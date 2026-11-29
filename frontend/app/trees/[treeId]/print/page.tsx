@@ -64,7 +64,7 @@ export default function PrintPage() {
         </header>
 
         <div className="print-canvas">
-          <TreeView people={people} relationships={rels} />
+          <TreeView people={people} relationships={rels} chrome={false} />
         </div>
 
         <footer className="print-foot muted row gap-xs">

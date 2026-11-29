@@ -1,9 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Keyboard,
+  Maximize2,
+  Minus,
+  Plus,
+} from "lucide-react";
 import type { Person, Relationship } from "@/lib/types";
 import { mediaUrl } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { genderClass, initials, lifespan } from "@/lib/people";
 import {
   computeTreeLayout,
   NODE_H,
@@ -16,9 +25,17 @@ interface Props {
   relationships: Relationship[];
   /** Person to center the view on ("show me my branch"). */
   mainId?: number | null;
+  /** Externally selected person (kept in sync with the detail panel). */
+  selectedId?: number | null;
   onSelect?: (personId: number) => void;
-  /** Double-click a node (e.g. to open the full profile). */
+  /** Double-click / Shift+Enter on a node (e.g. to open the full profile). */
   onOpen?: (personId: number) => void;
+  /** Show on-canvas controls (focus, zoom, minimap). Off for print. */
+  chrome?: boolean;
+  /** Extra space reserved on the right for a docked panel (px). */
+  insetRight?: number;
+  /** Extra space reserved at the bottom for a bottom sheet (px). */
+  insetBottom?: number;
 }
 
 interface Transform {
@@ -27,32 +44,46 @@ interface Transform {
   k: number;
 }
 
+type FocusMode = "all" | "ancestors" | "descendants";
+
 const MIN_K = 0.15;
 const MAX_K = 2.4;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-function genderClass(gender: string): string {
-  const g = (gender || "").toLowerCase();
-  if (g.startsWith("m")) return "male";
-  if (g.startsWith("f") || g.startsWith("w")) return "female";
-  return "genderless";
-}
-
 /**
  * Silsilah's own family-tree renderer — no third-party charting. Layout comes
- * from `computeTreeLayout`; this component draws the SVG (couple + parent-child
- * links and HTML cards) and owns pan / zoom / select / recenter.
+ * from `computeTreeLayout`; this component draws the SVG links and HTML cards
+ * and owns pan / zoom / select / recenter and keyboard navigation:
+ *   ↑ parent · ↓ child · ← → neighbour in the same generation
+ *   Enter select · Shift+Enter open profile · + / − zoom · 0 fit
  */
-export default function TreeView({ people, relationships, mainId, onSelect, onOpen }: Props) {
+export default function TreeView({
+  people,
+  relationships,
+  mainId,
+  selectedId,
+  onSelect,
+  onOpen,
+  chrome = true,
+  insetRight = 0,
+  insetBottom = 0,
+}: Props) {
   const { t } = useI18n();
   const wrapRef = useRef<HTMLDivElement>(null);
+  const nodeRefs = useRef(new Map<number, HTMLDivElement>());
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [tf, setTf] = useState<Transform>({ x: 0, y: 0, k: 1 });
   const [animate, setAnimate] = useState(false);
-  const [active, setActive] = useState<number | null>(mainId ?? null);
+  const [active, setActive] = useState<number | null>(selectedId ?? mainId ?? null);
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   const [hoverId, setHoverId] = useState<number | null>(null);
-  const [focusMode, setFocusMode] = useState<"all" | "ancestors" | "descendants">("all");
+  const [focusMode, setFocusMode] = useState<FocusMode>("all");
+  const [showKeys, setShowKeys] = useState(false);
+  const pendingFocus = useRef<number | null>(null);
+
+  // The usable viewport, excluding any docked panel / bottom sheet.
+  const viewW = Math.max(0, size.w - insetRight);
+  const viewH = Math.max(0, size.h - insetBottom);
 
   // Child/parent/spouse maps (from full data) for collapse logic + toggles.
   const { childrenOf, parentsOf, spousesOf } = useMemo(() => {
@@ -187,20 +218,20 @@ export default function TreeView({ people, relationships, mainId, onSelect, onOp
 
   const fitAll = useCallback(
     (smooth = false) => {
-      if (!size.w || !size.h || !layout.width) return;
+      if (!viewW || !viewH || !layout.width) return;
       const k = clamp(
-        Math.min(size.w / layout.width, size.h / layout.height, 1),
+        Math.min(viewW / layout.width, viewH / layout.height, 1),
         MIN_K,
         MAX_K
       );
       setAnimate(smooth);
       setTf({
-        x: (size.w - layout.width * k) / 2,
-        y: Math.max(24, (size.h - layout.height * k) / 2),
+        x: (viewW - layout.width * k) / 2,
+        y: Math.max(24, (viewH - layout.height * k) / 2),
         k,
       });
     },
-    [size, layout]
+    [viewW, viewH, layout]
   );
 
   // Fit the whole tree when the underlying data (or first size) changes —
@@ -208,12 +239,12 @@ export default function TreeView({ people, relationships, mainId, onSelect, onOp
   useEffect(() => {
     fitAll(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [people, relationships, size.w, size.h]);
+  }, [people, relationships, viewW, viewH]);
 
   function zoomBy(factor: number) {
-    if (!size.w) return;
-    const cx = size.w / 2;
-    const cy = size.h / 2;
+    if (!viewW) return;
+    const cx = viewW / 2;
+    const cy = viewH / 2;
     setAnimate(true);
     setTf((cur) => {
       const k = clamp(cur.k * factor, MIN_K, MAX_K);
@@ -226,45 +257,54 @@ export default function TreeView({ people, relationships, mainId, onSelect, onOp
     () => people.filter((p) => (childrenOf.get(p.id)?.length ?? 0) > 0).map((p) => p.id),
     [people, childrenOf]
   );
-  function collapseAll() {
-    setCollapsed(new Set(parentIds));
-  }
-  function expandAll() {
-    setCollapsed(new Set());
-  }
 
   // --- Minimap (overview + draggable viewport), shown for larger trees ---
-  const MM_W = 190;
-  const MM_H = 128;
+  const MM_W = 168;
+  const MM_H = 108;
   const mmScale = Math.min(
     MM_W / Math.max(layout.width, 1),
     MM_H / Math.max(layout.height, 1)
   );
-  const showMinimap = layout.nodes.length > 10 && size.w > 0;
+  const showMinimap = chrome && layout.nodes.length > 10 && size.w > 640;
   function minimapPanTo(clientX: number, clientY: number, svg: Element) {
     const rect = svg.getBoundingClientRect();
     const wx = (clientX - rect.left) / mmScale; // world x under the cursor
     const wy = (clientY - rect.top) / mmScale;
     setAnimate(false);
-    setTf((cur) => ({ x: size.w / 2 - wx * cur.k, y: size.h / 2 - wy * cur.k, k: cur.k }));
+    setTf((cur) => ({ x: viewW / 2 - wx * cur.k, y: viewH / 2 - wy * cur.k, k: cur.k }));
   }
 
   // Center on a specific person when asked (search / "center here").
   const centerOn = useCallback(
     (id: number, smooth = true) => {
       const n = nodeById.get(id);
-      if (!n || !size.w) return;
+      if (!n || !viewW) return;
       // Keep the current zoom (only nudge up if extremely zoomed out) so
       // focusing a person pans without a jarring jump.
-      const k = clamp(Math.max(tf.k, 0.4), MIN_K, MAX_K);
+      const k = clamp(Math.max(tf.k, 0.45), MIN_K, MAX_K);
       setAnimate(smooth);
       setTf({
-        x: size.w / 2 - (n.x + NODE_W / 2) * k,
-        y: size.h / 2.4 - (n.y + NODE_H / 2) * k,
+        x: viewW / 2 - (n.x + NODE_W / 2) * k,
+        y: viewH / 2.3 - (n.y + NODE_H / 2) * k,
         k,
       });
     },
-    [nodeById, size, tf.k]
+    [nodeById, viewW, viewH, tf.k]
+  );
+
+  // Pan so a node is visible, without recentring if it's already on screen.
+  const ensureVisible = useCallback(
+    (id: number) => {
+      const n = nodeById.get(id);
+      if (!n || !viewW) return;
+      const left = tf.x + n.x * tf.k;
+      const top = tf.y + n.y * tf.k;
+      const right = left + NODE_W * tf.k;
+      const bottom = top + NODE_H * tf.k;
+      const m = 32;
+      if (left < m || top < m || right > viewW - m || bottom > viewH - m) centerOn(id, true);
+    },
+    [nodeById, viewW, viewH, tf, centerOn]
   );
 
   useEffect(() => {
@@ -274,6 +314,12 @@ export default function TreeView({ people, relationships, mainId, onSelect, onOp
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mainId]);
+
+  // Follow external selection (panel links, search) without recentring twice.
+  useEffect(() => {
+    if (selectedId != null && selectedId !== active) setActive(selectedId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId]);
 
   // Re-fit when focus mode toggles, or (while focusing) when the anchor
   // person changes — the visible subtree size shifts, so re-frame it.
@@ -286,6 +332,14 @@ export default function TreeView({ people, relationships, mainId, onSelect, onOp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
 
+  // Move DOM focus after a keyboard step (node may have just re-rendered).
+  useEffect(() => {
+    const id = pendingFocus.current;
+    if (id == null) return;
+    pendingFocus.current = null;
+    nodeRefs.current.get(id)?.focus({ preventScroll: true });
+  });
+
   // --- Wheel zoom (around the cursor) ---
   useEffect(() => {
     const el = wrapRef.current;
@@ -297,7 +351,8 @@ export default function TreeView({ people, relationships, mainId, onSelect, onOp
       const py = e.clientY - rect.top;
       setAnimate(false);
       setTf((cur) => {
-        const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+        // Trackpad pinch sends ctrlKey + small deltas: scale smoothly.
+        const factor = e.ctrlKey ? Math.exp(-e.deltaY * 0.01) : e.deltaY < 0 ? 1.12 : 1 / 1.12;
         const k = clamp(cur.k * factor, MIN_K, MAX_K);
         const ratio = k / cur.k;
         return { x: px - (px - cur.x) * ratio, y: py - (py - cur.y) * ratio, k };
@@ -311,7 +366,7 @@ export default function TreeView({ people, relationships, mainId, onSelect, onOp
   const drag = useRef<{ sx: number; sy: number; ox: number; oy: number; moved: boolean } | null>(null);
 
   function onPointerDown(e: React.PointerEvent) {
-    (e.target as Element).setPointerCapture?.(e.pointerId);
+    if (e.button !== 0) return;
     drag.current = { sx: e.clientX, sy: e.clientY, ox: tf.x, oy: tf.y, moved: false };
     setAnimate(false);
   }
@@ -319,30 +374,125 @@ export default function TreeView({ people, relationships, mainId, onSelect, onOp
     if (!drag.current) return;
     const dx = e.clientX - drag.current.sx;
     const dy = e.clientY - drag.current.sy;
-    if (Math.abs(dx) + Math.abs(dy) > 4) drag.current.moved = true;
-    setTf((cur) => ({ ...cur, x: drag.current!.ox + dx, y: drag.current!.oy + dy }));
+    if (!drag.current.moved && Math.abs(dx) + Math.abs(dy) > 4) {
+      drag.current.moved = true;
+      // Capture only once it's a real pan, so plain clicks still reach nodes.
+      (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    }
+    if (drag.current.moved)
+      setTf((cur) => ({ ...cur, x: drag.current!.ox + dx, y: drag.current!.oy + dy }));
   }
   function onPointerUp() {
-    drag.current = null;
+    // Defer clearing so the click that ends a pan can see `moved`.
+    const d = drag.current;
+    setTimeout(() => {
+      if (drag.current === d) drag.current = null;
+    }, 0);
+  }
+
+  function select(id: number, { center = true, focus = false } = {}) {
+    setActive(id);
+    onSelect?.(id);
+    if (focus) pendingFocus.current = id;
+    if (focusMode === "all") {
+      if (center) centerOn(id, true);
+      else ensureVisible(id);
+    }
   }
 
   function handleNodeClick(id: number) {
     if (drag.current?.moved) return; // was a pan, not a click
-    setActive(id);
-    onSelect?.(id);
-    if (focusMode === "all") centerOn(id, true); // in focus mode the refit re-frames
+    select(id);
+  }
+
+  // Spatial neighbours for ←/→: same generation row, nearest by x.
+  function rowNeighbour(id: number, dir: 1 | -1): number | null {
+    const n = nodeById.get(id);
+    if (!n) return null;
+    const row = layout.nodes
+      .filter((m) => Math.abs(m.y - n.y) < 1)
+      .sort((a, b) => a.x - b.x);
+    const i = row.findIndex((m) => m.id === id);
+    return row[i + dir]?.id ?? null;
+  }
+  function nearestVisible(ids: number[], from: number): number | null {
+    const origin = nodeById.get(from);
+    const vis = ids.map((i) => nodeById.get(i)).filter(Boolean) as LayoutNode[];
+    if (!vis.length) return null;
+    if (!origin) return vis[0].id;
+    vis.sort((a, b) => Math.abs(a.x - origin.x) - Math.abs(b.x - origin.x));
+    return vis[0].id;
+  }
+
+  function onNodeKeyDown(e: React.KeyboardEvent, id: number) {
+    let next: number | null = null;
+    switch (e.key) {
+      case "ArrowUp":
+        next = nearestVisible(parentsOf.get(id) ?? [], id);
+        break;
+      case "ArrowDown":
+        next = nearestVisible(childrenOf.get(id) ?? [], id);
+        break;
+      case "ArrowLeft":
+        next = rowNeighbour(id, -1);
+        break;
+      case "ArrowRight":
+        next = rowNeighbour(id, 1);
+        break;
+      case "Enter":
+      case " ":
+        e.preventDefault();
+        if (e.shiftKey) onOpen?.(id);
+        else select(id);
+        return;
+      default:
+        return;
+    }
+    e.preventDefault();
+    if (next != null) select(next, { center: false, focus: true });
+  }
+
+  function onCanvasKeyDown(e: React.KeyboardEvent) {
+    if (e.target instanceof HTMLInputElement) return;
+    if (e.key === "+" || e.key === "=") {
+      e.preventDefault();
+      zoomBy(1.25);
+    } else if (e.key === "-" || e.key === "_") {
+      e.preventDefault();
+      zoomBy(1 / 1.25);
+    } else if (e.key === "0") {
+      e.preventDefault();
+      fitAll(true);
+    } else if (e.key === "Escape" && showKeys) {
+      setShowKeys(false);
+    }
   }
 
   const empty = layout.nodes.length === 0;
+  // The roving tab stop: the active node if visible, else the first node.
+  const tabStop = active != null && nodeById.has(active) ? active : layout.nodes[0]?.id;
+  const pathOf = (id: number | null) =>
+    id == null
+      ? null
+      : new Set<number>([
+          id,
+          ...(parentsOf.get(id) ?? []),
+          ...(childrenOf.get(id) ?? []),
+          ...(spousesOf.get(id) ?? []),
+        ]);
+  const selPath = hoverId == null ? pathOf(active) : null;
 
   return (
     <div
       ref={wrapRef}
       className={`tree-canvas${empty ? " tree-empty" : ""}`}
+      role="group"
+      aria-label={t("tree.canvasLabel")}
       onPointerDown={empty ? undefined : onPointerDown}
       onPointerMove={empty ? undefined : onPointerMove}
       onPointerUp={empty ? undefined : onPointerUp}
-      onPointerLeave={empty ? undefined : onPointerUp}
+      onPointerCancel={empty ? undefined : onPointerUp}
+      onKeyDown={onCanvasKeyDown}
     >
       {empty && <p className="muted">{t("tree.emptyPeople")}</p>}
       {!empty && (
@@ -354,14 +504,14 @@ export default function TreeView({ people, relationships, mainId, onSelect, onOp
           style={{
             transform: `translate(${tf.x}px, ${tf.y}px) scale(${tf.k})`,
             transformOrigin: "0 0",
-            transition: animate ? "transform 0.5s cubic-bezier(0.16,1,0.3,1)" : "none",
+            transition: animate ? "transform 0.45s cubic-bezier(0.16,1,0.3,1)" : "none",
           }}
         >
           <svg
             className={`tree-links${related ? " has-hover" : ""}`}
             width={layout.width}
             height={layout.height}
-            style={{ position: "absolute", top: 0, left: 0, overflow: "visible" }}
+            aria-hidden="true"
           >
             {layout.couples.map((c, i) => {
               const a = nodeById.get(c.a);
@@ -371,10 +521,11 @@ export default function TreeView({ people, relationships, mainId, onSelect, onOp
               const x1 = Math.min(a.x, b.x) + NODE_W;
               const x2 = Math.max(a.x, b.x);
               const hi = c.a === hoverId || c.b === hoverId;
+              const sel = !!selPath && (c.a === active || c.b === active);
               return (
                 <line
                   key={`c${i}`}
-                  className={`link-couple${hi ? " hi" : ""}`}
+                  className={`link-couple${hi ? " hi" : ""}${sel ? " sel" : ""}`}
                   x1={x1}
                   y1={y}
                   x2={x2}
@@ -392,11 +543,19 @@ export default function TreeView({ people, relationships, mainId, onSelect, onOp
               const cy = child.y;
               const midY = py + (cy - py) / 2;
               const hi = cl.child === hoverId || cl.parents.includes(hoverId ?? -1);
+              const sel = !!selPath && (cl.child === active || cl.parents.includes(active ?? -1));
+              // Rounded elbows read calmer than hard right angles.
+              const r = Math.min(10, Math.abs(cx - px) / 2, (cy - py) / 4);
+              const dir = cx > px ? 1 : -1;
+              const d =
+                Math.abs(cx - px) < 1
+                  ? `M ${px} ${py} V ${cy}`
+                  : `M ${px} ${py} V ${midY - r} Q ${px} ${midY} ${px + dir * r} ${midY} H ${cx - dir * r} Q ${cx} ${midY} ${cx} ${midY + r} V ${cy}`;
               return (
                 <path
                   key={`l${cl.child}`}
-                  className={`link-parent${hi ? " hi" : ""}`}
-                  d={`M ${px} ${py} V ${midY} H ${cx} V ${cy}`}
+                  className={`link-parent${hi ? " hi" : ""}${sel ? " sel" : ""}`}
+                  d={d}
                   fill="none"
                 />
               );
@@ -406,13 +565,19 @@ export default function TreeView({ people, relationships, mainId, onSelect, onOp
           {layout.nodes.map((n) => (
             <div
               key={n.id}
-              style={{ position: "absolute", left: n.x, top: n.y, width: NODE_W }}
+              className="tree-node-slot"
+              style={{ left: n.x, top: n.y, width: NODE_W }}
               onMouseEnter={() => !drag.current && setHoverId(n.id)}
               onMouseLeave={() => setHoverId((h) => (h === n.id ? null : h))}
               onDoubleClick={() => onOpen?.(n.id)}
             >
               <TreeCard
                 node={n}
+                refCb={(el) => {
+                  if (el) nodeRefs.current.set(n.id, el);
+                  else nodeRefs.current.delete(n.id);
+                }}
+                tabbable={n.id === tabStop}
                 selected={n.id === active}
                 dimmed={related != null && !related.has(n.id)}
                 sublabel={sublabel(n.person, t)}
@@ -420,55 +585,102 @@ export default function TreeView({ people, relationships, mainId, onSelect, onOp
                 collapsed={collapsed.has(n.id)}
                 hiddenCount={hiddenCount.get(n.id) ?? 0}
                 onClick={() => handleNodeClick(n.id)}
+                onKeyDown={(e) => onNodeKeyDown(e, n.id)}
                 onToggleCollapse={() => toggleCollapse(n.id)}
+                expandLabel={t("tree.expand")}
+                collapseLabel={t("tree.collapse")}
               />
             </div>
           ))}
         </div>
       )}
 
-      {!empty && active != null && (
-        <div className="tree-focus" onPointerDown={(e) => e.stopPropagation()}>
-          <span className="tree-focus-label">{t("tree.focus")}</span>
-          <button
-            className={focusMode === "ancestors" ? "active" : ""}
-            onClick={() => setFocusMode((m) => (m === "ancestors" ? "all" : "ancestors"))}
-          >
-            ↑ {t("tree.ancestors")}
-          </button>
-          <button
-            className={focusMode === "descendants" ? "active" : ""}
-            onClick={() => setFocusMode((m) => (m === "descendants" ? "all" : "descendants"))}
-          >
-            ↓ {t("tree.descendants")}
-          </button>
+      {chrome && !empty && (
+        <div
+          className="tree-float tree-focus"
+          role="radiogroup"
+          aria-label={t("tree.focus")}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          {(["all", "ancestors", "descendants"] as FocusMode[]).map((m) => (
+            <button
+              key={m}
+              role="radio"
+              aria-checked={focusMode === m}
+              className={focusMode === m ? "active" : ""}
+              disabled={m !== "all" && active == null}
+              onClick={() => setFocusMode(m)}
+            >
+              {m === "all" ? t("tree.everyone") : m === "ancestors" ? t("tree.ancestors") : t("tree.descendants")}
+            </button>
+          ))}
         </div>
       )}
 
-      {!empty && (
-        <div className="tree-controls" onPointerDown={(e) => e.stopPropagation()}>
+      {chrome && !empty && (
+        <div
+          className="tree-float tree-controls"
+          style={{ right: 14 + insetRight, bottom: 14 + insetBottom }}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
           {parentIds.length > 0 && (
             <button
               className="tree-ctrl"
-              onClick={() => (collapsed.size ? expandAll() : collapseAll())}
+              onClick={() => (collapsed.size ? setCollapsed(new Set()) : setCollapsed(new Set(parentIds)))}
               title={collapsed.size ? t("tree.expandAll") : t("tree.collapseAll")}
               aria-label={collapsed.size ? t("tree.expandAll") : t("tree.collapseAll")}
             >
-              {collapsed.size ? "⧉" : "⧈"}
+              {collapsed.size ? <ChevronsUpDown size={16} /> : <ChevronsDownUp size={16} />}
             </button>
           )}
-          <button className="tree-ctrl" onClick={() => zoomBy(1 / 1.25)} title={t("tree.zoomOut")}>−</button>
-          <button className="tree-ctrl" onClick={() => zoomBy(1.25)} title={t("tree.zoomIn")}>+</button>
-          <button className="tree-ctrl" onClick={() => fitAll(true)} title={t("tree.fit")}>⤢</button>
+          <span className="tree-ctrl-sep" />
+          <button className="tree-ctrl" onClick={() => zoomBy(1 / 1.25)} title={`${t("tree.zoomOut")} (−)`} aria-label={t("tree.zoomOut")}>
+            <Minus size={16} />
+          </button>
+          <span className="tree-zoom num" aria-live="polite">{Math.round(tf.k * 100)}%</span>
+          <button className="tree-ctrl" onClick={() => zoomBy(1.25)} title={`${t("tree.zoomIn")} (+)`} aria-label={t("tree.zoomIn")}>
+            <Plus size={16} />
+          </button>
+          <button className="tree-ctrl" onClick={() => fitAll(true)} title={`${t("tree.fit")} (0)`} aria-label={t("tree.fit")}>
+            <Maximize2 size={15} />
+          </button>
+          <span className="tree-ctrl-sep hide-sm" />
+          <button
+            className={`tree-ctrl hide-sm ${showKeys ? "on" : ""}`}
+            onClick={() => setShowKeys((s) => !s)}
+            title={t("tree.shortcuts")}
+            aria-label={t("tree.shortcuts")}
+            aria-expanded={showKeys}
+          >
+            <Keyboard size={16} />
+          </button>
+          {showKeys && (
+            <div className="tree-keys" role="note">
+              <div className="label">{t("tree.shortcuts")}</div>
+              <dl>
+                <dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>{t("keys.parentChild")}</dd>
+                <dt><kbd>←</kbd><kbd>→</kbd></dt><dd>{t("keys.sameGen")}</dd>
+                <dt><kbd>Enter</kbd></dt><dd>{t("keys.select")}</dd>
+                <dt><kbd>⇧</kbd><kbd>Enter</kbd></dt><dd>{t("keys.open")}</dd>
+                <dt><kbd>+</kbd><kbd>−</kbd><kbd>0</kbd></dt><dd>{t("keys.zoom")}</dd>
+                <dt><kbd>⌘</kbd><kbd>K</kbd></dt><dd>{t("keys.search")}</dd>
+              </dl>
+              <p className="muted text-xs mb-0">{t("tree.hint")}</p>
+            </div>
+          )}
         </div>
       )}
 
       {showMinimap && (
-        <div className="tree-minimap" onPointerDown={(e) => e.stopPropagation()}>
+        <div
+          className="tree-float tree-minimap"
+          style={{ bottom: 14 + insetBottom }}
+          onPointerDown={(e) => e.stopPropagation()}
+          aria-hidden="true"
+        >
           <svg
             width={layout.width * mmScale}
             height={layout.height * mmScale}
-            onClick={(e) => minimapPanTo(e.clientX, e.clientY, e.currentTarget)}
             onPointerDown={(e) => {
               e.stopPropagation();
               (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
@@ -481,7 +693,7 @@ export default function TreeView({ people, relationships, mainId, onSelect, onOp
             {layout.nodes.map((n) => (
               <rect
                 key={n.id}
-                className={`mm-node ${genderClass(n.person.gender)}`}
+                className={`mm-node ${genderClass(n.person.gender)} ${n.id === active ? "on" : ""}`}
                 x={n.x * mmScale}
                 y={n.y * mmScale}
                 width={NODE_W * mmScale}
@@ -493,8 +705,9 @@ export default function TreeView({ people, relationships, mainId, onSelect, onOp
               className="mm-view"
               x={(-tf.x / tf.k) * mmScale}
               y={(-tf.y / tf.k) * mmScale}
-              width={(size.w / tf.k) * mmScale}
-              height={(size.h / tf.k) * mmScale}
+              width={(viewW / tf.k) * mmScale}
+              height={(viewH / tf.k) * mmScale}
+              rx={2}
             />
           </svg>
         </div>
@@ -505,6 +718,8 @@ export default function TreeView({ people, relationships, mainId, onSelect, onOp
 
 function TreeCard({
   node,
+  refCb,
+  tabbable,
   selected,
   dimmed,
   sublabel,
@@ -512,9 +727,14 @@ function TreeCard({
   collapsed,
   hiddenCount,
   onClick,
+  onKeyDown,
   onToggleCollapse,
+  expandLabel,
+  collapseLabel,
 }: {
   node: LayoutNode;
+  refCb: (el: HTMLDivElement | null) => void;
+  tabbable: boolean;
   selected: boolean;
   dimmed: boolean;
   sublabel: string;
@@ -522,13 +742,17 @@ function TreeCard({
   collapsed: boolean;
   hiddenCount: number;
   onClick: () => void;
+  onKeyDown: (e: React.KeyboardEvent) => void;
   onToggleCollapse: () => void;
+  expandLabel: string;
+  collapseLabel: string;
 }) {
   const p = node.person;
   const photo = mediaUrl(p.photo);
+  const g = genderClass(p.gender);
   const cls = [
     "tree-node",
-    genderClass(p.gender),
+    g,
     p.is_living ? "" : "deceased",
     selected ? "selected" : "",
     dimmed ? "dimmed" : "",
@@ -540,13 +764,23 @@ function TreeCard({
   // (children now, or hidden descendants while collapsed).
   const showToggle = hasChildren && (!collapsed || hiddenCount > 0);
   return (
-    <div className={cls} onClick={onClick} role="button" title={p.name}>
-      <div className="tree-node-avatar">
+    <div
+      ref={refCb}
+      className={cls}
+      onClick={onClick}
+      onKeyDown={onKeyDown}
+      role="button"
+      tabIndex={tabbable ? 0 : -1}
+      aria-pressed={selected}
+      aria-label={[p.name, sublabel].filter(Boolean).join(", ")}
+      title={p.name}
+    >
+      <div className={`tree-node-avatar avatar ${g}`}>
         {photo ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={photo} alt="" />
+          <img src={photo} alt="" draggable={false} />
         ) : (
-          <span aria-hidden>👤</span>
+          <span aria-hidden>{initials(p.name)}</span>
         )}
       </div>
       <div className="tree-node-body">
@@ -556,30 +790,26 @@ function TreeCard({
       {showToggle && (
         <button
           className="tree-node-toggle"
-          title={collapsed ? "Expand" : "Collapse"}
+          title={collapsed ? `${expandLabel} (${hiddenCount})` : collapseLabel}
+          aria-label={collapsed ? `${expandLabel} (${hiddenCount})` : collapseLabel}
+          aria-expanded={!collapsed}
+          tabIndex={-1}
           onClick={(e) => {
             e.stopPropagation();
             onToggleCollapse();
           }}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          {collapsed ? `+${hiddenCount}` : "–"}
+          {collapsed ? `+${hiddenCount}` : <Minus size={12} strokeWidth={2.5} />}
         </button>
       )}
     </div>
   );
 }
 
-/** Compact, localized node sublabel: "b. 1965", "† 1940–2015", "† in memory". */
+/** Compact node sublabel: "1965 –", "† 1940 – 2015", "† In memory". */
 function sublabel(p: Person, t: (k: string, v?: Record<string, string | number>) => string): string {
-  const b = p.birth_date ? p.birth_date.slice(0, 4) : "";
-  const d = p.death_date ? p.death_date.slice(0, 4) : "";
-  if (!p.is_living) {
-    if (b && d) return `† ${b}–${d}`;
-    if (d) return `† ${d}`;
-    if (b) return `† ${b}`;
-    return `† ${t("person.inMemory")}`;
-  }
-  if (b) return `${t("node.born")} ${b}`;
-  return "";
+  const span = lifespan(p);
+  if (!p.is_living) return `† ${span || t("person.inMemory")}`;
+  return span;
 }

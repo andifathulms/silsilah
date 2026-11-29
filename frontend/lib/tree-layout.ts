@@ -1,11 +1,11 @@
 import type { Person, Relationship } from "./types";
 
 // Card geometry (shared with the renderer).
-export const NODE_W = 190;
-export const NODE_H = 78;
+export const NODE_W = 184;
+export const NODE_H = 64;
 const COUPLE_GAP = 14; // gap between spouses inside a couple
 const BLOCK_GAP = 34; // gap between separate couples/singles in a row
-const ROW_GAP = 76; // vertical gap between generations
+const ROW_GAP = 72; // vertical gap between generations
 const PAD = 48;
 
 export interface LayoutNode {
