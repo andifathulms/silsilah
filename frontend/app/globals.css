@@ -795,67 +795,66 @@ kbd {
 .tree-node-sub { font-size: var(--t-xs); color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- Home / trees dashboard ---------- */
-.create-tree {
-  display: flex;
-  align-items: flex-end;
-  gap: 1rem;
-  margin: 1.75rem 0 2rem;
-  padding: 1.25rem 1.4rem;
-  background: linear-gradient(135deg, var(--surface), var(--surface-2));
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow);
-}
-.create-tree-mark {
-  width: 52px; height: 52px;
-  display: grid; place-items: center;
-  font-size: 1.5rem;
-  border-radius: var(--r);
-  background: rgba(38, 138, 99, 0.12);
-  border: 1px solid rgba(38, 138, 99, 0.18);
-}
-.create-tree label { margin-bottom: 0.3rem; }
+.home { display: grid; gap: 1.75rem; }
+.home-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.home-title { margin: 0.35rem 0 0.35rem; }
+.home-sub { max-width: 52ch; margin: 0; }
 
 .tree-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 1.1rem;
+  gap: 1rem;
 }
 .tree-card {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  position: relative;
-  overflow: hidden;
+  gap: 0.55rem;
+  padding: 1.25rem;
+  color: var(--ink);
+  min-height: 188px;
 }
-.tree-card::before {
-  content: "";
-  position: absolute;
-  top: 0; left: 0; right: 0;
-  height: 4px;
-  background: var(--grad-gold);
-  opacity: 0;
-  transition: opacity 0.2s var(--ease);
+.tree-card:hover { color: var(--ink); }
+.tree-card:focus-visible { outline: none; box-shadow: var(--ring); }
+.faces { display: flex; margin-bottom: 0.4rem; }
+.faces .avatar {
+  width: 34px;
+  height: 34px;
+  margin-left: -8px;
+  font-size: var(--t-2xs);
+  box-shadow: 0 0 0 2px var(--surface), inset 0 0 0 1.5px color-mix(in srgb, var(--c) 45%, transparent);
 }
-.tree-card:hover::before { opacity: 1; }
-.tree-card:hover { text-decoration: none; }
-.tree-card-top { display: flex; align-items: center; justify-content: space-between; }
-.tree-card-glyph {
-  width: 44px; height: 44px;
-  display: grid; place-items: center;
-  font-size: 1.3rem;
-  border-radius: var(--r-sm);
-  background: rgba(38, 138, 99, 0.1);
-}
-.tree-card-name { margin: 0.2rem 0 0; }
-.tree-card-meta { font-size: 0.85rem; display: flex; gap: 0.35rem; }
-.tree-card-open {
+.faces .avatar:first-child { margin-left: 0; }
+.faces .avatar.more { --c: var(--muted); color: var(--ink-soft); background: var(--surface-2); }
+.tree-card-name { margin: 0; font-size: var(--t-xl); overflow-wrap: anywhere; }
+.tree-card-meta { display: flex; flex-wrap: wrap; gap: 0.35rem; font-size: var(--t-sm); color: var(--muted); }
+.tree-card-foot {
   margin-top: auto;
-  padding-top: 0.4rem;
-  color: var(--forest-600);
-  font-weight: 600;
-  font-size: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
 }
+.role-owner { color: var(--gold-600); font-weight: 550; }
+.tree-card-icons { display: inline-flex; align-items: center; gap: 0.75rem; color: var(--muted); }
+button.tree-card-new {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  white-space: normal;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-lg);
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-weight: 550;
+}
+button.tree-card-new:hover { background: var(--surface); color: var(--ink); border-color: var(--forest-400); }
+button.tree-card-new .empty-icon { margin: 0; width: 44px; height: 44px; }
 
 .empty-state {
   text-align: center;
@@ -864,15 +863,11 @@ kbd {
   border-radius: var(--r-lg);
   background: var(--surface);
 }
-.empty-mark {
-  font-size: 3rem;
-  animation: floatY 6s var(--ease) infinite;
-  margin-bottom: 0.5rem;
-}
+.empty-title { margin: 0 0 0.35rem; font-size: var(--t-xl); }
 .empty-state p { max-width: 42ch; margin-left: auto; margin-right: auto; }
 
 .skeleton-card {
-  height: 168px;
+  height: 188px;
   background: linear-gradient(100deg, var(--surface) 30%, var(--surface-2) 50%, var(--surface) 70%);
   background-size: 200% 100%;
   animation: shimmer 1.4s infinite linear;

@@ -93,7 +93,7 @@ export default function MembersPanel({ treeId }: { treeId: number }) {
               <div className="truncate strong">{m.username}</div>
               <div className="muted text-xs truncate">{m.email}</div>
             </div>
-            <span className={`badge ${m.role === "owner" ? "owner" : "forest"}`}>{m.role}</span>
+            <span className={`badge ${m.role === "owner" ? "owner" : "forest"}`}>{t(`role.${m.role}`)}</span>
           </div>
         ))}
       </div>

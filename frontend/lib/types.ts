@@ -16,6 +16,10 @@ export interface Tree {
   created_at: string;
   my_role: Role;
   member_count: number;
+  /** Dashboard stats, computed server-side on read. */
+  people_count?: number;
+  generation_count?: number;
+  preview_people?: { id: number; name: string; gender: string }[];
 }
 
 export interface Person {

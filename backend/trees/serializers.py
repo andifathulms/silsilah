@@ -37,9 +37,16 @@ class TreeMembershipSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "user"]
 
 
+PREVIEW_PEOPLE = 4
+
+
 class TreeSerializer(serializers.ModelSerializer):
     my_role = serializers.SerializerMethodField()
     member_count = serializers.SerializerMethodField()
+    # Dashboard card stats (read-only, computed on read — never stored).
+    people_count = serializers.SerializerMethodField()
+    generation_count = serializers.SerializerMethodField()
+    preview_people = serializers.SerializerMethodField()
 
     class Meta:
         model = Tree
@@ -51,6 +58,9 @@ class TreeSerializer(serializers.ModelSerializer):
             "created_at",
             "my_role",
             "member_count",
+            "people_count",
+            "generation_count",
+            "preview_people",
         ]
         read_only_fields = ["id", "owner", "created_at"]
 
@@ -60,6 +70,77 @@ class TreeSerializer(serializers.ModelSerializer):
 
     def get_member_count(self, obj):
         return obj.memberships.count()
+
+    def _stats(self, obj):
+        """People count, generation depth and a small preview, computed once
+        per tree from the parent_child edges of non-archived people."""
+        cached = getattr(obj, "_card_stats", None)
+        if cached is not None:
+            return cached
+
+        from people.models import Person, Relationship
+
+        people = list(
+            Person.objects.filter(tree=obj, is_archived=False)
+            .only("id", "name", "gender")
+            .order_by("name")
+        )
+        ids = {p.id for p in people}
+        parents_of = {}
+        for a, b in Relationship.objects.filter(
+            tree=obj, type=Relationship.TYPE_PARENT_CHILD
+        ).values_list("person_a", "person_b"):
+            if a in ids and b in ids:
+                parents_of.setdefault(b, []).append(a)
+
+        # Generation index = longest chain of ancestors above a person.
+        # Iterative with a visiting guard so bad data can't recurse forever.
+        depth = {}
+
+        def gen(pid):
+            if pid in depth:
+                return depth[pid]
+            stack = [(pid, False)]
+            visiting = set()
+            while stack:
+                node, done = stack.pop()
+                if node in depth:
+                    continue
+                if done:
+                    visiting.discard(node)
+                    ps = parents_of.get(node, [])
+                    depth[node] = 1 + max((depth.get(x, 0) for x in ps), default=0)
+                    continue
+                visiting.add(node)
+                stack.append((node, True))
+                for x in parents_of.get(node, []):
+                    if x not in depth and x not in visiting:
+                        stack.append((x, False))
+            return depth[pid]
+
+        for p in people:
+            gen(p.id)
+
+        oldest_first = sorted(people, key=lambda p: (depth.get(p.id, 1), p.name.lower()))
+        stats = {
+            "people_count": len(people),
+            "generation_count": max(depth.values(), default=0),
+            "preview_people": [
+                {"id": p.id, "name": p.name, "gender": p.gender}
+                for p in oldest_first[:PREVIEW_PEOPLE]
+            ],
+        }
+        obj._card_stats = stats
+        return stats
+
+    def get_people_count(self, obj):
+        return self._stats(obj)["people_count"]
+
+    def get_generation_count(self, obj):
+        return self._stats(obj)["generation_count"]
+
+    def get_preview_people(self, obj):
+        return self._stats(obj)["preview_people"]
 
 
 class InviteSerializer(serializers.Serializer):
