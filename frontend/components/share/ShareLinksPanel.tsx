@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { Person, ShareLink } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
+import { Check, Copy, GitBranch, Link2, Network } from "lucide-react";
 
 interface Props {
   treeId: number;
@@ -85,23 +86,25 @@ export default function ShareLinksPanel({ treeId, people }: Props) {
       {links.length === 0 ? (
         <p className="muted">{t("share.noLinks")}</p>
       ) : (
-        <div style={{ marginBottom: "1rem" }}>
+        <div className="field">
           {links.map((l) => (
             <div key={l.id} className="share-link-row">
-              <div className="row spread wrap" style={{ gap: "0.5rem" }}>
-                <span className="row" style={{ gap: "0.4rem" }}>
+              <div className="row spread wrap gap-sm">
+                <span className="row gap-xs">
                   <span className={`badge ${l.scope === "branch" ? "" : "forest"}`}>
+                    {l.scope === "branch" ? <GitBranch size={12} /> : <Network size={12} />}
                     {l.scope === "branch" ? t("share.branchBadge") : t("share.wholeTreeBadge")}
                   </span>
                   {l.root_person_name && (
-                    <span className="muted" style={{ fontSize: "0.85rem" }}>
+                    <span className="muted text-sm">
                       {l.root_person_name}
                       {l.include_ancestors ? " + " + t("panel.grandparents").toLowerCase() : ""}
                     </span>
                   )}
                 </span>
-                <span className="row" style={{ gap: "0.4rem" }}>
+                <span className="row gap-xs">
                   <button className="sm" onClick={() => copy(l)}>
+                    {copied === l.id ? <Check size={14} /> : <Copy size={14} />}
                     {copied === l.id ? t("members.copied") : t("members.copyLink")}
                   </button>
                   <button className="danger sm" onClick={() => remove(l.id)}>
@@ -153,7 +156,7 @@ export default function ShareLinksPanel({ treeId, people }: Props) {
         )}
         {error && <div className="error">{error}</div>}
         <button className="primary" type="submit">
-          {t("share.createLink")}
+          <Link2 size={16} /> {t("share.createLink")}
         </button>
       </form>
     </div>

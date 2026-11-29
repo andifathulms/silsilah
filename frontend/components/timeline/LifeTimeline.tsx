@@ -4,18 +4,23 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { LifeEvent, LifeEventType, Person } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
+import { formatDate } from "@/lib/people";
+import {
+  Baby, Briefcase, Flower2, GraduationCap, Heart, Home, Landmark, Lock, MapPin, Medal, Plane, Plus, Star, Trash2,
+} from "lucide-react";
 
-const EVENT_ICON: Record<LifeEventType, string> = {
-  birth: "👶",
-  marriage: "💍",
-  death: "🕊",
-  education: "🎓",
-  career: "💼",
-  residence: "🏠",
-  immigration: "✈️",
-  military: "🎖",
-  religious: "🕌",
-  other: "⭐",
+const ICON_PROPS = { size: 16, strokeWidth: 1.75 };
+const EVENT_ICON: Record<LifeEventType, React.ReactNode> = {
+  birth: <Baby {...ICON_PROPS} />,
+  marriage: <Heart {...ICON_PROPS} />,
+  death: <Flower2 {...ICON_PROPS} />,
+  education: <GraduationCap {...ICON_PROPS} />,
+  career: <Briefcase {...ICON_PROPS} />,
+  residence: <Home {...ICON_PROPS} />,
+  immigration: <Plane {...ICON_PROPS} />,
+  military: <Medal {...ICON_PROPS} />,
+  religious: <Landmark {...ICON_PROPS} />,
+  other: <Star {...ICON_PROPS} />,
 };
 
 interface Props {
@@ -30,7 +35,7 @@ interface Props {
  * fields, plus any custom LifeEvents — all sorted chronologically.
  */
 export default function LifeTimeline({ treeId, person, canEdit, redacted }: Props) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [events, setEvents] = useState<LifeEvent[]>([]);
   const [adding, setAdding] = useState(false);
 
@@ -48,10 +53,10 @@ export default function LifeTimeline({ treeId, person, canEdit, redacted }: Prop
   }, [treeId, person.id]);
 
   // Merge implicit birth/death with explicit events, sorted by date.
-  type Row = { key: string; icon: string; label: string; date: string | null; place?: string; description?: string; id?: number };
+  type Row = { key: string; icon: React.ReactNode; label: string; date: string | null; place?: string; description?: string; id?: number };
   const rows: Row[] = [];
   if (person.birth_date)
-    rows.push({ key: "b", icon: "👶", label: t("timeline.born"), date: person.birth_date });
+    rows.push({ key: "b", icon: EVENT_ICON.birth, label: t("timeline.born"), date: person.birth_date });
   for (const e of events)
     rows.push({
       key: `e${e.id}`,
@@ -63,7 +68,7 @@ export default function LifeTimeline({ treeId, person, canEdit, redacted }: Prop
       id: e.id,
     });
   if (person.death_date)
-    rows.push({ key: "d", icon: "🕊", label: t("timeline.died"), date: person.death_date });
+    rows.push({ key: "d", icon: EVENT_ICON.death, label: t("timeline.died"), date: person.death_date });
 
   rows.sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"));
 
@@ -76,28 +81,30 @@ export default function LifeTimeline({ treeId, person, canEdit, redacted }: Prop
   return (
     <div>
       {redacted && (
-        <p className="muted" style={{ fontSize: "0.85rem" }}>{t("timeline.privacyHidden")}</p>
+        <p className="notice"><Lock size={15} /> {t("timeline.privacyHidden")}</p>
       )}
 
       {rows.length === 0 ? (
-        <p className="muted" style={{ margin: 0 }}>{t("timeline.none")}</p>
+        <p className="muted mb-0">{t("timeline.none")}</p>
       ) : (
         <div className="lifeline">
           {rows.map((r) => (
             <div key={r.key} className="lifeline-item">
               <div className="lifeline-icon">{r.icon}</div>
               <div className="lifeline-body">
-                <div className="row spread" style={{ gap: "0.5rem" }}>
+                <div className="row spread gap-sm">
                   <strong>{r.label}</strong>
-                  <span className="muted" style={{ fontSize: "0.82rem", whiteSpace: "nowrap" }}>
-                    {r.date ? formatDate(r.date) : ""}
-                  </span>
+                  <time className="muted text-sm nowrap">
+                    {r.date ? formatDate(r.date, locale) : ""}
+                  </time>
                 </div>
-                {r.place && <div className="muted" style={{ fontSize: "0.85rem" }}>📍 {r.place}</div>}
-                {r.description && <div style={{ fontSize: "0.9rem", marginTop: "0.15rem" }}>{r.description}</div>}
+                {r.place && <div className="muted text-sm row gap-xs"><MapPin size={13} /> {r.place}</div>}
+                {r.description && <div className="lifeline-desc">{r.description}</div>}
               </div>
               {canEdit && r.id != null && (
-                <button className="sm ghost" onClick={() => remove(r.id!)} title="Delete">✕</button>
+                <button className="icon-btn sm ghost" onClick={() => remove(r.id!)} title={t("common.delete")} aria-label={t("common.delete")}>
+                  <Trash2 size={15} />
+                </button>
               )}
             </div>
           ))}
@@ -115,8 +122,8 @@ export default function LifeTimeline({ treeId, person, canEdit, redacted }: Prop
             }}
           />
         ) : (
-          <button style={{ marginTop: "0.85rem" }} onClick={() => setAdding(true)}>
-            {t("timeline.add")}
+          <button className="form-gap" onClick={() => setAdding(true)}>
+            <Plus size={16} /> {t("timeline.add")}
           </button>
         )
       )}
@@ -147,16 +154,16 @@ function EventForm({
   }
 
   return (
-    <form onSubmit={submit} className="upload-box" style={{ marginTop: "0.85rem" }}>
-      <div className="row wrap" style={{ gap: "0.5rem" }}>
-        <select value={type} onChange={(e) => setType(e.target.value as LifeEventType)} style={{ width: "auto" }}>
+    <form onSubmit={submit} className="upload-box">
+      <div className="field-row field">
+        <select value={type} onChange={(e) => setType(e.target.value as LifeEventType)} aria-label={t("timeline.typeLabel")}>
           {(Object.keys(EVENT_ICON) as LifeEventType[]).map((k) => (
-            <option key={k} value={k}>{EVENT_ICON[k]} {t(`event.${k}`)}</option>
+            <option key={k} value={k}>{t(`event.${k}`)}</option>
           ))}
         </select>
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ width: "auto" }} />
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label={t("timeline.dateLabel")} />
       </div>
-      <div className="field" style={{ marginTop: "0.5rem" }}>
+      <div className="field">
         <input placeholder={t("timeline.titlePh")} value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
       <div className="field">
@@ -173,8 +180,3 @@ function EventForm({
   );
 }
 
-function formatDate(iso: string): string {
-  const d = new Date(iso + "T00:00:00");
-  if (isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
-}

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, mediaUrl } from "@/lib/api";
 import type { MediaItem } from "@/lib/types";
+import { ImagePlus, Lock, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 
 interface Props {
@@ -76,11 +77,11 @@ export default function MediaGallery({
   return (
     <div>
       {redacted && (
-        <p className="muted" style={{ fontSize: "0.85rem" }}>{t("media.privacyHidden")}</p>
+        <p className="notice"><Lock size={15} /> {t("media.privacyHidden")}</p>
       )}
 
       {items.length === 0 ? (
-        <p className="muted" style={{ margin: redacted ? "0" : "0 0 0.5rem" }}>
+        <p className={`muted ${redacted ? "mb-0" : ""}`}>
           {t("media.none")}{canEdit ? t("media.addStart") : ""}
         </p>
       ) : (
@@ -90,8 +91,8 @@ export default function MediaGallery({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={mediaUrl(m.image) ?? ""} alt={m.caption || "photo"} />
               {canEdit && (
-                <button className="media-del" onClick={() => remove(m.id)} title="Delete">
-                  ✕
+                <button className="media-del" onClick={() => remove(m.id)} title={t("common.delete")} aria-label={t("common.delete")}>
+                  <X size={14} />
                 </button>
               )}
               {(m.caption || m.event_date) && (
@@ -109,7 +110,7 @@ export default function MediaGallery({
         <form onSubmit={upload} className="upload-box">
           <label>{t("media.addPhoto")}</label>
           <input ref={fileRef} type="file" accept="image/*" />
-          <div className="row wrap" style={{ marginTop: "0.5rem" }}>
+          <div className="upload-row">
             <input
               placeholder={t("media.captionPh")}
               value={caption}
@@ -119,10 +120,10 @@ export default function MediaGallery({
               type="date"
               value={eventDate}
               onChange={(e) => setEventDate(e.target.value)}
-              style={{ width: "auto" }}
+              aria-label={t("media.dateLabel")}
             />
             <button className="primary" type="submit" disabled={busy}>
-              {busy ? "…" : t("media.upload")}
+              <ImagePlus size={16} /> {busy ? t("common.saving") : t("media.upload")}
             </button>
           </div>
           {error && <div className="error">{error}</div>}

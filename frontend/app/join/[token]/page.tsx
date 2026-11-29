@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
 import type { InvitePreview } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
+import Logo from "@/components/Logo";
 
 export default function JoinPage() {
   const params = useParams();
@@ -45,9 +46,9 @@ export default function JoinPage() {
   }
 
   return (
-    <div className="container" style={{ maxWidth: 460, marginTop: "8vh" }}>
-      <div className="card animate-in" style={{ textAlign: "center" }}>
-        <div className="empty-mark" style={{ fontSize: "2.6rem" }}>🌳</div>
+    <div className="container join-wrap">
+      <div className="card join-card animate-in">
+        <div className="empty-icon"><Logo size={28} /></div>
         {error ? (
           <>
             <h2>{t("join.unavailable")}</h2>
@@ -59,17 +60,17 @@ export default function JoinPage() {
         ) : (
           <>
             <div className="eyebrow">{t("join.invited")}</div>
-            <h2 style={{ margin: "0.3rem 0" }}>{preview.tree.name}</h2>
+            <h2 className="join-title">{preview.tree.name}</h2>
             <p className="muted">
               {preview.invited_by ? t("join.invitedBy", { who: preview.invited_by }) : t("join.invitedGeneric")}{" "}
               {t("join.toJoinAs")} <strong>{preview.role}</strong>.
             </p>
             {preview.already_member ? (
               <a href={`/trees/${preview.tree.id}`}>
-                <button className="primary" style={{ width: "100%" }}>{t("join.openTree")}</button>
+                <button className="primary full">{t("join.openTree")}</button>
               </a>
             ) : (
-              <button className="primary" onClick={accept} disabled={busy} style={{ width: "100%" }}>
+              <button className="primary full" onClick={accept} disabled={busy}>
                 {busy ? t("join.joining") : isAuthenticated() ? t("join.acceptJoin") : t("join.signInJoin")}
               </button>
             )}

@@ -7,6 +7,8 @@ import { isAuthenticated } from "@/lib/auth";
 import type { Person, Relationship, Tree } from "@/lib/types";
 import TreeView from "@/components/tree-view/TreeView";
 import { useI18n } from "@/lib/i18n";
+import { ArrowLeft, Printer } from "lucide-react";
+import Logo from "@/components/Logo";
 
 /** A print/PDF-friendly poster of the whole tree. Use the browser's
  *  Print dialog (⌘/Ctrl-P) and "Save as PDF" for a shareable keepsake. */
@@ -45,15 +47,19 @@ export default function PrintPage() {
   return (
     <div className="print-page">
       <div className="print-toolbar no-print">
-        <button onClick={() => router.push(`/trees/${treeId}`)}>{t("print.back")}</button>
-        <span className="muted">{t("print.tip")}</span>
-        <button className="primary" onClick={() => window.print()}>{t("print.printSave")}</button>
+        <button className="ghost" onClick={() => router.push(`/trees/${treeId}`)}>
+          <ArrowLeft size={16} /> {t("print.back")}
+        </button>
+        <span className="muted text-sm hide-sm">{t("print.tip")}</span>
+        <button className="primary" onClick={() => window.print()}>
+          <Printer size={16} /> {t("print.printSave")}
+        </button>
       </div>
 
       <div className="print-sheet">
         <header className="print-head">
           <div className="eyebrow">{t("print.familyTree")}</div>
-          <h1 style={{ margin: "0.2rem 0" }}>{tree?.name ?? "…"}</h1>
+          <h1 className="print-title">{tree?.name ?? "…"}</h1>
           <div className="muted">{t("print.generated", { count: people.length, date: today })}</div>
         </header>
 
@@ -61,7 +67,9 @@ export default function PrintPage() {
           <TreeView people={people} relationships={rels} />
         </div>
 
-        <footer className="print-foot muted">{t("print.madeWith")}</footer>
+        <footer className="print-foot muted row gap-xs">
+          <Logo size={16} /> {t("print.madeWith")}
+        </footer>
       </div>
     </div>
   );

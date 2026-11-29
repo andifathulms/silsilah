@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { Invitation, Membership } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
+import { Check, Copy, Link2, Send } from "lucide-react";
 
 function inviteUrl(token: string): string {
   if (typeof window === "undefined") return `/join/${token}`;
@@ -85,14 +86,12 @@ export default function MembersPanel({ treeId }: { treeId: number }) {
       <div className="member-list">
         {members.map((m) => (
           <div key={m.id} className="member-row">
-            <div className="avatar" style={{ width: 36, height: 36, fontSize: "0.85rem" }}>
+            <div className="avatar brand-av">
               {(m.username || "?").charAt(0).toUpperCase()}
             </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontWeight: 600 }}>{m.username}</div>
-              <div className="muted" style={{ fontSize: "0.8rem", overflow: "hidden", textOverflow: "ellipsis" }}>
-                {m.email}
-              </div>
+            <div className="grow">
+              <div className="truncate strong">{m.username}</div>
+              <div className="muted text-xs truncate">{m.email}</div>
             </div>
             <span className={`badge ${m.role === "owner" ? "owner" : "forest"}`}>{m.role}</span>
           </div>
@@ -103,28 +102,30 @@ export default function MembersPanel({ treeId }: { treeId: number }) {
 
       {/* Invite by shareable link — no account needed up front */}
       <label>{t("members.inviteLink")}</label>
-      <div className="row" style={{ marginBottom: invites.length ? "0.75rem" : 0 }}>
+      <div className={`row ${invites.length ? "field" : ""}`}>
         <select
+          className="auto-w"
           value={linkRole}
           onChange={(e) => setLinkRole(e.target.value as "editor" | "viewer")}
-          style={{ width: "auto" }}
+          aria-label={t("members.inviteLink")}
         >
           <option value="viewer">{t("members.viewer")}</option>
           <option value="editor">{t("members.editor")}</option>
         </select>
         <button className="primary" type="button" onClick={makeLink}>
-          {t("members.generateLink")}
+          <Link2 size={16} /> {t("members.generateLink")}
         </button>
       </div>
 
       {invites.map((inv) => (
         <div key={inv.id} className="share-link-row">
-          <div className="row spread wrap" style={{ gap: "0.5rem" }}>
+          <div className="row spread wrap gap-sm">
             <span className={`badge ${inv.role === "editor" ? "forest" : ""}`}>
               {t("members.roleInvite", { role: inv.role === "editor" ? t("members.editor") : t("members.viewer") })}
             </span>
-            <span className="row" style={{ gap: "0.4rem" }}>
+            <span className="row gap-xs">
               <button className="sm" onClick={() => copyLink(inv)}>
+                {copied === inv.id ? <Check size={14} /> : <Copy size={14} />}
                 {copied === inv.id ? t("members.copied") : t("members.copyLink")}
               </button>
               <button className="danger sm" onClick={() => revokeLink(inv.id)}>{t("members.revoke")}</button>
@@ -147,15 +148,16 @@ export default function MembersPanel({ treeId }: { treeId: number }) {
             required
           />
           <select
+            className="auto-w"
             value={role}
             onChange={(e) => setRole(e.target.value as "editor" | "viewer")}
-            style={{ width: "auto" }}
+            aria-label={t("members.inviteEmail")}
           >
             <option value="viewer">{t("members.viewer")}</option>
             <option value="editor">{t("members.editor")}</option>
           </select>
           <button className="primary" type="submit" disabled={busy}>
-            {t("members.invite")}
+            <Send size={15} /> {t("members.invite")}
           </button>
         </div>
         {error && <div className="error">{error}</div>}

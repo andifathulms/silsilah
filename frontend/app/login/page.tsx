@@ -5,15 +5,17 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { setToken } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
+import { ArrowRight, GitFork, Lock, Users } from "lucide-react";
 import LangToggle from "@/components/LangToggle";
+import Logo from "@/components/Logo";
 
 export default function LoginPage() {
   const router = useRouter();
   const { t } = useI18n();
   const FEATURES = [
-    { icon: "🌳", title: t("login.f1t"), text: t("login.f1x") },
-    { icon: "🤝", title: t("login.f2t"), text: t("login.f2x") },
-    { icon: "🔒", title: t("login.f3t"), text: t("login.f3x") },
+    { icon: <GitFork size={18} />, title: t("login.f1t"), text: t("login.f1x") },
+    { icon: <Users size={18} />, title: t("login.f2t"), text: t("login.f2x") },
+    { icon: <Lock size={18} />, title: t("login.f3t"), text: t("login.f3x") },
   ];
   const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
@@ -59,7 +61,7 @@ export default function LoginPage() {
         <div className="auth-hero-glow" />
         <div className="auth-hero-inner">
           <div className="brand-lockup">
-            <span className="brand-mark">🌳</span>
+            <Logo size={28} className="on-dark" />
             <span>Silsilah</span>
           </div>
           <div className="brand-gloss">{t("login.gloss")}</div>
@@ -89,19 +91,19 @@ export default function LoginPage() {
 
       {/* Right — auth card */}
       <main className="auth-panel">
-        <div style={{ position: "absolute", top: "1.25rem", right: "1.5rem" }}>
+        <div className="auth-lang">
           <LangToggle />
         </div>
         <div className="auth-card animate-in">
           <div className="brand-lockup mobile-brand">
-            <span className="brand-mark">🌳</span>
+            <Logo size={26} />
             <span>Silsilah</span>
           </div>
 
           <h2 className="auth-heading">
             {mode === "login" ? t("login.welcome") : t("login.createAccount")}
           </h2>
-          <p className="muted" style={{ marginTop: "-0.3rem" }}>
+          <p className="muted auth-sub">
             {mode === "login" ? t("login.subLogin") : t("login.subRegister")}
           </p>
 
@@ -138,7 +140,7 @@ export default function LoginPage() {
               <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
             </div>
             {error && <div className="error">{error}</div>}
-            <button className="primary" type="submit" disabled={busy} style={{ width: "100%", marginTop: "0.4rem" }}>
+            <button className="primary full auth-submit" type="submit" disabled={busy}>
               {busy ? t("login.busy") : mode === "login" ? t("login.btnLogin") : t("login.btnRegister")}
             </button>
           </form>
@@ -146,7 +148,7 @@ export default function LoginPage() {
           <div className="demo-hint">
             <span className="muted">{t("login.demoHint")}</span>
             <button type="button" className="ghost sm" onClick={useDemo}>
-              {t("login.demoBtn")}
+              {t("login.demoBtn")} <ArrowRight size={14} />
             </button>
           </div>
         </div>

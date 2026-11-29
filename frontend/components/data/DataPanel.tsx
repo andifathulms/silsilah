@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { api, downloadGedcom } from "@/lib/api";
+import { CheckCircle2, Download, Upload } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 
 interface Props {
@@ -57,22 +58,23 @@ export default function DataPanel({ treeId, treeName, onImported }: Props) {
 
   return (
     <div>
-      <h4 style={{ marginTop: 0 }}>{t("data.export")}</h4>
-      <p className="muted" style={{ fontSize: "0.88rem", marginTop: 0 }}>{t("data.exportDesc")}</p>
-      <button className="primary" onClick={exportGed}>{t("data.downloadGedcom")}</button>
+      <h4 className="mt-0">{t("data.export")}</h4>
+      <p className="muted text-sm">{t("data.exportDesc")}</p>
+      <button onClick={exportGed}><Download size={16} /> {t("data.downloadGedcom")}</button>
 
       <div className="divider" />
 
-      <h4 style={{ marginTop: 0 }}>{t("data.import")}</h4>
-      <p className="muted" style={{ fontSize: "0.88rem", marginTop: 0 }}>{t("data.importDesc")}</p>
+      <h4 className="mt-0">{t("data.import")}</h4>
+      <p className="muted text-sm">{t("data.importDesc")}</p>
       <form onSubmit={importGed}>
         <input ref={fileRef} type="file" accept=".ged,text/plain" />
-        <button className="primary" type="submit" disabled={busy} style={{ marginTop: "0.6rem" }}>
+        <button className="primary form-gap" type="submit" disabled={busy}>
+          <Upload size={16} />
           {busy ? t("data.importing") : t("data.importBtn")}
         </button>
       </form>
 
-      {msg && <div className="rel-result" style={{ marginTop: "1rem" }}><span className="rel-result-icon">✅</span><span>{msg}</span></div>}
+      {msg && <div className="rel-result"><span className="rel-result-icon"><CheckCircle2 size={18} /></span><span>{msg}</span></div>}
       {error && <div className="error">{error}</div>}
     </div>
   );

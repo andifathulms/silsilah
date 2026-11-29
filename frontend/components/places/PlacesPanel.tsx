@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import type { PlaceGroup } from "@/lib/types";
+import { MapPin } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 
 /** Roots & places — where the family has lived, married, and migrated,
@@ -18,7 +19,7 @@ export default function PlacesPanel({ treeId }: { treeId: number }) {
 
   if (!places) return <p className="muted">{t("places.loading")}</p>;
   if (places.length === 0)
-    return <p className="muted" style={{ margin: 0 }}>{t("places.empty")}</p>;
+    return <p className="muted mb-0">{t("places.empty")}</p>;
 
   const max = Math.max(...places.map((p) => p.count));
 
@@ -26,8 +27,8 @@ export default function PlacesPanel({ treeId }: { treeId: number }) {
     <div className="places-list">
       {places.map((p) => (
         <div key={p.place} className="place-row">
-          <div className="row spread" style={{ gap: "0.5rem" }}>
-            <strong>📍 {p.place}</strong>
+          <div className="row spread gap-sm">
+            <strong className="row gap-xs"><MapPin size={15} className="muted" /> {p.place}</strong>
             <span className="badge forest">{p.count}</span>
           </div>
           <div className="place-bar">

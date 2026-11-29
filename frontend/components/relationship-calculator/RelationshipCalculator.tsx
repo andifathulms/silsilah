@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import type { Person } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
 import { kinSentence } from "@/lib/kinship";
+import { GitCompareArrows } from "lucide-react";
 
 interface Props {
   treeId: number;
@@ -49,7 +50,7 @@ export default function RelationshipCalculator({ treeId, person }: Props) {
 
   return (
     <div>
-      <p className="muted" style={{ marginTop: 0, fontSize: "0.88rem" }}>
+      <p className="muted text-sm mt-0">
         {t("relcalc.desc", { name: person.name })}
       </p>
       <select
@@ -67,10 +68,10 @@ export default function RelationshipCalculator({ treeId, person }: Props) {
           </option>
         ))}
       </select>
-      {busy && <p className="muted" style={{ marginTop: "0.75rem" }}>{t("relcalc.working")}</p>}
+      {busy && <p className="muted text-sm form-gap">{t("relcalc.working")}</p>}
       {result && !busy && (
         <div className="rel-result animate-in">
-          <span className="rel-result-icon">🧬</span>
+          <span className="rel-result-icon"><GitCompareArrows size={18} /></span>
           <span>{result}</span>
         </div>
       )}
