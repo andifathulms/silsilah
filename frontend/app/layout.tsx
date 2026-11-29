@@ -37,11 +37,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${fraunces.variable} ${inter.variable}`}>
+    <html lang="en" className={`${fraunces.variable} ${inter.variable}`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem('silsilah_theme');if(t){document.documentElement.setAttribute('data-theme',t)}}catch(e){}`,
+            // Stored choice wins; otherwise follow the OS. Always set an
+            // explicit value so CSS needs only one dark-theme block.
+            __html: `(function(){var t;try{t=localStorage.getItem('silsilah_theme')}catch(e){}if(t!=='dark'&&t!=='light'){t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)})()`,
           }}
         />
       </head>

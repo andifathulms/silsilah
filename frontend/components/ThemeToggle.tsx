@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Moon, Sun } from "lucide-react";
 
 /** Light/dark toggle. Persists to localStorage; layout applies it pre-paint. */
 export default function ThemeToggle() {
@@ -13,11 +14,8 @@ export default function ThemeToggle() {
   function toggle() {
     const next = dark ? "light" : "dark";
     setDark(!dark);
-    if (next === "dark") {
-      document.documentElement.setAttribute("data-theme", "dark");
-    } else {
-      document.documentElement.removeAttribute("data-theme");
-    }
+    // Always explicit: removing the attribute would fall back to the OS theme.
+    document.documentElement.setAttribute("data-theme", next);
     try {
       localStorage.setItem("silsilah_theme", next);
     } catch {
@@ -25,9 +23,10 @@ export default function ThemeToggle() {
     }
   }
 
+  const label = dark ? "Switch to light theme" : "Switch to dark theme";
   return (
-    <button className="icon-btn ghost" onClick={toggle} title="Toggle theme" aria-label="Toggle theme">
-      {dark ? "☀️" : "🌙"}
+    <button className="icon-btn ghost" onClick={toggle} title={label} aria-label={label}>
+      {dark ? <Sun size={18} /> : <Moon size={18} />}
     </button>
   );
 }
