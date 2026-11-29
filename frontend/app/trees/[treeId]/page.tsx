@@ -39,6 +39,7 @@ import PersonDetailPanel from "@/components/person-detail/PersonDetailPanel";
 import Modal from "@/components/Modal";
 import Menu, { MenuItem, MenuSeparator } from "@/components/ui/Menu";
 import BottomSheet from "@/components/ui/BottomSheet";
+import { useFeedback } from "@/components/ui/Feedback";
 import PersonForm from "@/components/person-form/PersonForm";
 import RelationshipForm from "@/components/relationship-form/RelationshipForm";
 import AddRelativeForm, { RelativeKind } from "@/components/relationship-form/AddRelativeForm";
@@ -65,6 +66,7 @@ export default function TreePage() {
   const params = useParams();
   const router = useRouter();
   const { t } = useI18n();
+  const { toast, confirm } = useFeedback();
   const treeId = Number(params.treeId);
   const isPhone = useMediaQuery(PHONE_QUERY);
   const compact = useMediaQuery("(max-width: 820px)");
@@ -171,42 +173,118 @@ export default function TreePage() {
     await reload();
   }
 
-  async function toggleLiving() {
-    if (!selected) return;
-    await api.updatePerson(treeId, selected.id, { is_living: !selected.is_living });
-    await reload();
+  // Run an action; surface failures as an error toast instead of throwing.
+  async function attempt(fn: () => Promise<void>) {
+    try {
+      await fn();
+    } catch (err) {
+      toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
+    }
   }
 
+  // Reversible: apply immediately, offer Undo.
+  async function toggleLiving() {
+    if (!selected) return;
+    const p = selected;
+    await attempt(async () => {
+      await api.updatePerson(treeId, p.id, { is_living: !p.is_living });
+      await reload();
+      toast({
+        message: t(p.is_living ? "feedback.markedDeceased" : "feedback.markedLiving", { name: p.name }),
+        action: {
+          label: t("common.undo"),
+          onAction: () =>
+            attempt(async () => {
+              await api.updatePerson(treeId, p.id, { is_living: p.is_living });
+              await reload();
+            }),
+        },
+      });
+    });
+  }
+
+  // Permanent: in-app dialog stating what will be lost; type the name.
   async function handleDeleteTree() {
-    if (!confirm(t("tree.deleteConfirm", { name: tree?.name ?? "" }))) return;
-    await api.deleteTree(treeId);
-    router.push("/");
+    if (!tree) return;
+    const ok = await confirm({
+      title: t("tree.deleteTitle", { name: tree.name }),
+      body: t("tree.deleteBody", { people: people.length + archived.length, rels: relationships.length }),
+      confirmLabel: t("tree.deleteTree"),
+      danger: true,
+      requireText: tree.name,
+    });
+    if (!ok) return;
+    await attempt(async () => {
+      await api.deleteTree(treeId);
+      toast({ tone: "success", message: t("feedback.treeDeleted", { name: tree.name }) });
+      router.push("/");
+    });
   }
 
   async function removePerson() {
     if (!selected) return;
-    if (!confirm(t("panel.removeConfirm", { name: selected.name }))) return;
-    await api.archivePerson(treeId, selected.id);
-    setSelectedId(null);
-    await reload();
+    const p = selected;
+    await attempt(async () => {
+      await api.archivePerson(treeId, p.id);
+      setSelectedId(null);
+      await reload();
+      toast({
+        message: t("feedback.archived", { name: p.name }),
+        action: { label: t("common.undo"), onAction: () => restorePerson(p.id, true) },
+      });
+    });
   }
 
   async function disconnectRel(relId: number, otherName: string) {
     if (!selected) return;
-    if (!confirm(t("panel.disconnectConfirm", { a: selected.name, b: otherName }))) return;
-    await api.deleteRelationship(treeId, relId);
-    await reload();
+    const rel = relationships.find((r) => r.id === relId);
+    const name = selected.name;
+    await attempt(async () => {
+      await api.deleteRelationship(treeId, relId);
+      await reload();
+      toast({
+        message: t("feedback.disconnected", { a: name, b: otherName }),
+        action: rel
+          ? {
+              label: t("common.undo"),
+              onAction: () =>
+                attempt(async () => {
+                  await api.createRelationship(treeId, {
+                    type: rel.type,
+                    person_a: rel.person_a,
+                    person_b: rel.person_b,
+                    start_date: rel.start_date,
+                    end_date: rel.end_date,
+                    is_biological: rel.is_biological,
+                  });
+                  await reload();
+                }),
+            }
+          : undefined,
+      });
+    });
   }
 
-  async function restorePerson(id: number) {
-    await api.updatePerson(treeId, id, { is_archived: false });
-    await reload();
+  async function restorePerson(id: number, reselect = false) {
+    await attempt(async () => {
+      await api.updatePerson(treeId, id, { is_archived: false });
+      await reload();
+      if (reselect) setSelectedId(id);
+    });
   }
 
   async function deleteForever(id: number, name: string) {
-    if (!confirm(t("tree.deleteForeverConfirm", { name }))) return;
-    await api.deletePerson(treeId, id);
-    await reload();
+    const ok = await confirm({
+      title: t("tree.deleteForeverTitle", { name }),
+      body: t("tree.deleteForeverConfirm", { name }),
+      confirmLabel: t("tree.deleteForever"),
+      danger: true,
+    });
+    if (!ok) return;
+    await attempt(async () => {
+      await api.deletePerson(treeId, id);
+      await reload();
+    });
   }
 
   const paletteActions: PaletteAction[] = useMemo(() => {

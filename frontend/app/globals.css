@@ -1864,3 +1864,79 @@ kbd {
   color: var(--forest-600);
   background: var(--forest-tint);
 }
+
+/* ---------- Toasts ---------- */
+.toast-region {
+  position: fixed;
+  z-index: 200;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  display: grid;
+  gap: 0.5rem;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0.4rem 0.4rem 0.4rem 0.95rem;
+  border-radius: var(--r);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: var(--t-md);
+  box-shadow: var(--shadow-lg);
+  animation: toastIn 0.22s var(--ease-out) both;
+}
+@keyframes toastIn { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+.toast-msg { min-width: 0; overflow-wrap: anywhere; }
+.toast-icon { flex-shrink: 0; }
+.toast.success .toast-icon { color: var(--forest-400); }
+.toast.error .toast-icon { color: var(--danger); }
+:root[data-theme="dark"] .toast.success .toast-icon { color: var(--accent-fill); }
+.toast-action {
+  min-height: 30px;
+  padding: 0.25rem 0.7rem;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  background: transparent;
+  color: var(--bg);
+  border-color: color-mix(in srgb, var(--bg) 32%, transparent);
+  box-shadow: none;
+}
+.toast-action:hover { background: color-mix(in srgb, var(--bg) 14%, transparent); border-color: color-mix(in srgb, var(--bg) 45%, transparent); }
+.toast-close {
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+.toast-close:hover { background: color-mix(in srgb, var(--bg) 14%, transparent); color: var(--bg); }
+
+/* ---------- Confirm dialog ---------- */
+.confirm-overlay { z-index: 150; align-items: center; padding-top: 1rem; }
+.confirm-card { max-width: 440px; }
+.confirm-body { display: flex; gap: 0.9rem; padding: 1.25rem 1.25rem 0.5rem; }
+.confirm-icon {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-full);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.confirm-text { margin-top: 0.35rem; font-size: var(--t-md); color: var(--ink-soft); }
+.confirm-type { margin-top: 1rem; }
+.confirm-type label { font-weight: 450; }
+.confirm-type strong { color: var(--ink); font-weight: 600; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 0.5rem; padding: 1rem 1.25rem 1.25rem; }

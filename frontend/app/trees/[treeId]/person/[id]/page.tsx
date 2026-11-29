@@ -13,6 +13,7 @@ import RelationshipCalculator from "@/components/relationship-calculator/Relatio
 import LifeTimeline from "@/components/timeline/LifeTimeline";
 import Comments from "@/components/comments/Comments";
 import { useI18n } from "@/lib/i18n";
+import { useFeedback } from "@/components/ui/Feedback";
 import { genderLabel } from "@/components/person-detail/PersonDetailPanel";
 
 const FIELD_KEYS: Record<string, string> = {
@@ -61,6 +62,7 @@ export default function PersonDetailPage() {
   const params = useParams();
   const router = useRouter();
   const { t } = useI18n();
+  const { toast } = useFeedback();
   const treeId = Number(params.treeId);
   const personId = Number(params.id);
 
@@ -102,16 +104,56 @@ export default function PersonDetailPage() {
     load();
   }, [load, router]);
 
+  // Archiving is reversible: do it, return to the tree, offer Undo.
   async function archive() {
-    if (!confirm(t("person.archiveConfirm", { name: person?.name ?? "" }))) return;
-    await api.archivePerson(treeId, personId);
+    const name = person?.name ?? "";
+    try {
+      await api.archivePerson(treeId, personId);
+    } catch (err) {
+      toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
+      return;
+    }
+    toast({
+      message: t("feedback.archived", { name }),
+      action: {
+        label: t("common.undo"),
+        onAction: async () => {
+          await api.updatePerson(treeId, personId, { is_archived: false });
+          router.push(`/trees/${treeId}/person/${personId}`);
+        },
+      },
+    });
     router.push(`/trees/${treeId}`);
   }
 
   async function disconnect(relId: number, otherName: string) {
-    if (!confirm(t("panel.disconnectConfirm", { a: person?.name ?? "", b: otherName }))) return;
-    await api.deleteRelationship(treeId, relId);
-    await load();
+    const rel = relationships.find((r) => r.id === relId);
+    try {
+      await api.deleteRelationship(treeId, relId);
+      await load();
+    } catch (err) {
+      toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
+      return;
+    }
+    toast({
+      message: t("feedback.disconnected", { a: person?.name ?? "", b: otherName }),
+      action: rel
+        ? {
+            label: t("common.undo"),
+            onAction: async () => {
+              await api.createRelationship(treeId, {
+                type: rel.type,
+                person_a: rel.person_a,
+                person_b: rel.person_b,
+                start_date: rel.start_date,
+                end_date: rel.end_date,
+                is_biological: rel.is_biological,
+              });
+              await load();
+            },
+          }
+        : undefined,
+    });
   }
 
   if (error) return <div className="container"><div className="error">{error}</div></div>;

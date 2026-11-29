@@ -5,6 +5,7 @@ import { api, mediaUrl } from "@/lib/api";
 import type { MediaItem } from "@/lib/types";
 import { ImagePlus, Lock, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { useFeedback } from "@/components/ui/Feedback";
 
 interface Props {
   treeId: number;
@@ -26,6 +27,7 @@ export default function MediaGallery({
   redacted,
 }: Props) {
   const { t } = useI18n();
+  const { confirm } = useFeedback();
   const [items, setItems] = useState<MediaItem[]>([]);
   const [caption, setCaption] = useState("");
   const [eventDate, setEventDate] = useState("");
@@ -69,7 +71,13 @@ export default function MediaGallery({
   }
 
   async function remove(id: number) {
-    if (!confirm(t("media.deleteConfirm"))) return;
+    const ok = await confirm({
+      title: t("media.deleteTitle"),
+      body: t("media.deleteConfirm"),
+      confirmLabel: t("common.delete"),
+      danger: true,
+    });
+    if (!ok) return;
     await api.deleteMedia(treeId, personId, id);
     await load();
   }

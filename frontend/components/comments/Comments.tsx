@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import type { Comment } from "@/lib/types";
 import { Trash2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { useFeedback } from "@/components/ui/Feedback";
 
 interface Props {
   treeId: number;
@@ -16,6 +17,7 @@ interface Props {
 /** Collaborative memories/stories on a person. */
 export default function Comments({ treeId, personId, personName, canPost }: Props) {
   const { t } = useI18n();
+  const { confirm } = useFeedback();
   const [comments, setComments] = useState<Comment[]>([]);
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
@@ -47,7 +49,13 @@ export default function Comments({ treeId, personId, personName, canPost }: Prop
   }
 
   async function remove(id: number) {
-    if (!confirm(t("comments.deleteConfirm"))) return;
+    const ok = await confirm({
+      title: t("comments.deleteTitle"),
+      body: t("comments.deleteConfirm"),
+      confirmLabel: t("common.delete"),
+      danger: true,
+    });
+    if (!ok) return;
     await api.deleteComment(treeId, personId, id);
     await load();
   }

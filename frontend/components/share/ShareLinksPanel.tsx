@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { Person, ShareLink } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
+import { useFeedback } from "@/components/ui/Feedback";
 import { Check, Copy, GitBranch, Link2, Network } from "lucide-react";
 
 interface Props {
@@ -23,6 +24,7 @@ function publicUrl(token: string): string {
  */
 export default function ShareLinksPanel({ treeId, people }: Props) {
   const { t } = useI18n();
+  const { confirm } = useFeedback();
   const [links, setLinks] = useState<ShareLink[]>([]);
   const [scope, setScope] = useState<"whole_tree" | "branch">("whole_tree");
   const [rootPerson, setRootPerson] = useState<number | "">("");
@@ -74,7 +76,13 @@ export default function ShareLinksPanel({ treeId, people }: Props) {
   }
 
   async function remove(id: number) {
-    if (!confirm("Revoke this share link? Anyone using it will lose access.")) return;
+    const ok = await confirm({
+      title: t("share.revokeTitle"),
+      body: t("share.revokeBody"),
+      confirmLabel: t("members.revoke"),
+      danger: true,
+    });
+    if (!ok) return;
     await api.deleteShareLink(treeId, id);
     await load();
   }

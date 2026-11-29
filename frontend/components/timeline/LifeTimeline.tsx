@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import type { LifeEvent, LifeEventType, Person } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
 import { formatDate } from "@/lib/people";
+import { useFeedback } from "@/components/ui/Feedback";
 import {
   Baby, Briefcase, Flower2, GraduationCap, Heart, Home, Landmark, Lock, MapPin, Medal, Plane, Plus, Star, Trash2,
 } from "lucide-react";
@@ -36,6 +37,7 @@ interface Props {
  */
 export default function LifeTimeline({ treeId, person, canEdit, redacted }: Props) {
   const { t, locale } = useI18n();
+  const { toast } = useFeedback();
   const [events, setEvents] = useState<LifeEvent[]>([]);
   const [adding, setAdding] = useState(false);
 
@@ -73,9 +75,28 @@ export default function LifeTimeline({ treeId, person, canEdit, redacted }: Prop
   rows.sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"));
 
   async function remove(id: number) {
-    if (!confirm(t("timeline.deleteConfirm"))) return;
+    // Reversible: delete now, re-create on Undo (events carry no history).
+    const ev = events.find((e) => e.id === id);
     await api.deleteEvent(treeId, person.id, id);
     await load();
+    toast({
+      message: t("feedback.eventDeleted", { title: ev?.title || t(`event.${ev?.type ?? "other"}`) }),
+      action: ev
+        ? {
+            label: t("common.undo"),
+            onAction: async () => {
+              await api.createEvent(treeId, person.id, {
+                type: ev.type,
+                title: ev.title,
+                date: ev.date,
+                place: ev.place,
+                description: ev.description,
+              });
+              await load();
+            },
+          }
+        : undefined,
+    });
   }
 
   return (
