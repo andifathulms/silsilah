@@ -26,6 +26,8 @@ interface Props {
   onDisconnect?: (relId: number, otherName: string) => void;
   onRecenter?: (personId: number) => void;
   onAddRelative?: (kind: "parent" | "child" | "spouse" | "sibling") => void;
+  /** Select a relative (chips in the panel). */
+  onSelectPerson?: (personId: number) => void;
 }
 
 function RelativeRow({

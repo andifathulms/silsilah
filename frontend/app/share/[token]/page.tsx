@@ -2,12 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import { ArrowRight, Eye, Lock, MousePointerClick } from "lucide-react";
 import { fetchPublicShare, mediaUrl } from "@/lib/api";
 import type { PublicPerson, PublicShare } from "@/lib/types";
 import TreeView from "@/components/tree-view/TreeView";
 import { useI18n } from "@/lib/i18n";
+import { formatDate, genderClass, initials, lifespan } from "@/lib/people";
+import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import LangToggle from "@/components/LangToggle";
+import ThemeToggle from "@/components/ThemeToggle";
+import Logo from "@/components/Logo";
 import { genderLabel } from "@/components/person-detail/PersonDetailPanel";
+
+const PANEL_W = 340;
+const PANEL_GAP = 12;
 
 /**
  * Anonymous, read-only view of a shared tree or branch. No auth: the token in
@@ -17,6 +25,7 @@ export default function PublicSharePage() {
   const params = useParams();
   const { t } = useI18n();
   const token = String(params.token);
+  const isPhone = useMediaQuery(PHONE_QUERY);
 
   const [share, setShare] = useState<PublicShare | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -26,15 +35,18 @@ export default function PublicSharePage() {
     fetchPublicShare(token)
       .then((s) => {
         setShare(s);
-        if (s.people.length) setSelectedId(s.people[0].id);
+        if (s.people.length) setSelectedId(s.root_person ?? s.people[0].id);
       })
       .catch((err) => setError(err.message));
   }, [token]);
 
   if (error)
     return (
-      <div className="container">
-        <div className="error">{t("pub.invalidLink")}</div>
+      <div className="container join-wrap">
+        <div className="card join-card">
+          <div className="empty-icon"><Lock size={24} /></div>
+          <p className="mb-0">{t("pub.invalidLink")}</p>
+        </div>
       </div>
     );
   if (!share) return <div className="container muted">{t("common.loading")}</div>;
@@ -43,94 +55,99 @@ export default function PublicSharePage() {
     share.people.find((p) => p.id === selectedId) ?? null;
 
   return (
-    <>
-      <header className="topbar">
+    <div className="workspace">
+      <header className="topbar wide">
         <div className="topbar-inner">
-          <span className="brand">
-            <span className="brand-mark">🌳</span> {share.tree.name}
-          </span>
-          <div className="row">
-            <LangToggle />
-            <span className="badge">
-              {t("pub.readonly")}{share.scope === "branch" ? t("pub.branch") : ""}
-            </span>
-            <a href="/login">
-              <button className="primary sm">{t("pub.buildYours")}</button>
+          <div className="topbar-left">
+            <a href="/login" className="brand brand-compact" aria-label="Silsilah">
+              <Logo size={22} />
+            </a>
+            <div className="topbar-context">
+              <h1 className="ws-title truncate">{share.tree.name}</h1>
+              <span className="badge hide-sm">
+                <Eye size={12} /> {t("pub.readonly")}
+                {share.scope === "branch" ? t("pub.branch") : ""}
+              </span>
+            </div>
+          </div>
+          <div className="topbar-right">
+            <span className="hide-sm"><LangToggle /></span>
+            <ThemeToggle />
+            <a href="/login" className="btn primary sm">
+              {t("pub.buildYours")} <ArrowRight size={14} />
             </a>
           </div>
         </div>
       </header>
-      <div className="container tree-container">
-        <div className="share-hero animate-in">
-          <div className="eyebrow">{t("pub.eyebrow")}</div>
-          <h1 style={{ margin: "0.2rem 0 0.3rem" }}>{share.tree.name}</h1>
-          <p className="muted" style={{ margin: 0 }}>{t("pub.explore")}</p>
-        </div>
 
-        <div className="tree-layout animate-in d1">
-          <div className="tree-stage">
-            <TreeView
-              people={share.people}
-              relationships={share.relationships}
-              mainId={share.root_person}
-              onSelect={setSelectedId}
-            />
-            {share.people.length > 0 && (
-              <div className="tree-hint">{t("tree.hint")}</div>
-            )}
-          </div>
-          <aside className="detail-col">
-            {selected ? (
-              <ReadOnlyDetail person={selected} />
-            ) : (
-              <div className="card detail-empty">
-                <div className="empty-mark" style={{ fontSize: "2rem" }}>👆</div>
-                <p className="muted" style={{ margin: 0 }}>{t("pub.selectPerson")}</p>
-              </div>
-            )}
-          </aside>
+      <main className="ws-body">
+        <div className="ws-canvas">
+          <TreeView
+            people={share.people}
+            relationships={share.relationships}
+            mainId={share.root_person}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            insetRight={isPhone ? 0 : PANEL_W + PANEL_GAP * 2}
+          />
         </div>
-
-        <footer className="share-foot muted">
-          {t("pub.madeWith")} <strong style={{ color: "var(--forest-600)" }}>🌳 Silsilah</strong> {t("pub.startFree")}
-        </footer>
-      </div>
-    </>
+        <aside className="ws-panel" aria-label={t("tree.panelLabel")}>
+          {selected ? (
+            <ReadOnlyDetail person={selected} />
+          ) : (
+            <div className="panel-empty">
+              <div className="empty-icon"><MousePointerClick size={24} /></div>
+              <p className="muted mb-0">{t("pub.selectPerson")}</p>
+            </div>
+          )}
+          <p className="ws-foot muted text-xs">
+            {t("pub.madeWith")} <strong>Silsilah</strong> {t("pub.startFree")}
+          </p>
+        </aside>
+      </main>
+    </div>
   );
 }
 
 function ReadOnlyDetail({ person }: { person: PublicPerson }) {
-  const { t } = useI18n();
-  const initial = person.name.charAt(0).toUpperCase();
+  const { t, locale } = useI18n();
+  const g = genderClass(person.gender);
+  const born = formatDate(person.birth_date, locale);
+  const died = formatDate(person.death_date, locale);
   return (
-    <div className="card detail-card">
-      <div className={`detail-banner ${person.is_living ? "living" : "deceased"}`} />
-      <div className="detail-head">
-        <div className="avatar detail-avatar">{initial}</div>
-        <div style={{ minWidth: 0 }}>
-          <h3 className="detail-name">{person.name}</h3>
-          <div className="detail-sub">
-            {person.gender && <span>{genderLabel(t, person.gender)} · </span>}
-            {person.is_living ? t("person.living") : t("person.inMemory")}
-            {person.birth_date ? ` · b. ${person.birth_date}` : ""}
-            {person.death_date ? ` · d. ${person.death_date}` : ""}
+    <div className="pd">
+      <div className="pd-head">
+        <span className={`avatar lg ${g}`}>{initials(person.name)}</span>
+        <div className="grow">
+          <h2 className="pd-name">{person.name}</h2>
+          <div className="pd-life num">
+            {lifespan(person) || (person.is_living ? t("person.living") : t("person.inMemory"))}
           </div>
         </div>
       </div>
-      {person._private_redacted && (
-        <p className="muted" style={{ fontSize: "0.82rem", marginTop: 0 }}>{t("pub.hidden")}</p>
-      )}
-      {person.notes && <p style={{ whiteSpace: "pre-wrap" }}>{person.notes}</p>}
-      {person.media.length > 0 && (
-        <div className="media-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(80px, 1fr))" }}>
-          {person.media.map((m) => (
-            <figure key={m.id} className="media-tile">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={mediaUrl(m.image) ?? ""} alt={m.caption || "photo"} title={m.caption} style={{ height: 78 }} />
-            </figure>
-          ))}
-        </div>
-      )}
+      <div className="pd-section">
+        {person._private_redacted && (
+          <p className="notice"><Lock size={15} /> {t("pub.hidden")}</p>
+        )}
+        <dl className="pd-facts">
+          {person.gender && (<><dt>{t("form.gender")}</dt><dd>{genderLabel(t, person.gender)}</dd></>)}
+          {born && (<><dt>{t("person.born")}</dt><dd className="num">{born}</dd></>)}
+          {died && (<><dt>{t("person.died")}</dt><dd className="num">{died}</dd></>)}
+          <dt>{t("person.status")}</dt>
+          <dd>{person.is_living ? t("person.living") : t("person.deceased")}</dd>
+        </dl>
+        {person.notes && <p className="prewrap text-sm pd-notes">{person.notes}</p>}
+        {person.media.length > 0 && (
+          <div className="media-grid compact">
+            {person.media.map((m) => (
+              <figure key={m.id} className="media-tile">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={mediaUrl(m.image) ?? ""} alt={m.caption || "photo"} title={m.caption} />
+              </figure>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,91 +1,107 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import {
+  Archive,
+  ArchiveRestore,
+  FolderInput,
+  Link2,
+  MapPin,
+  MoreHorizontal,
+  MousePointerClick,
+  PanelRightClose,
+  PanelRightOpen,
+  Pencil,
+  Plus,
+  Printer,
+  Search,
+  Share2,
+  Sprout,
+  Trash2,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { api } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
+import { genderClass, initials } from "@/lib/people";
+import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import type { Person, Relationship, Tree } from "@/lib/types";
 import TopBar from "@/components/TopBar";
 import TreeView from "@/components/tree-view/TreeView";
-import PeopleSearch from "@/components/tree-view/PeopleSearch";
+import CommandPalette, { type PaletteAction } from "@/components/tree-view/CommandPalette";
 import OnThisDay from "@/components/occasions/OnThisDay";
 import DataPanel from "@/components/data/DataPanel";
 import PlacesPanel from "@/components/places/PlacesPanel";
 import PersonDetailPanel from "@/components/person-detail/PersonDetailPanel";
 import Modal from "@/components/Modal";
+import Menu, { MenuItem, MenuSeparator } from "@/components/ui/Menu";
 import PersonForm from "@/components/person-form/PersonForm";
 import RelationshipForm from "@/components/relationship-form/RelationshipForm";
 import AddRelativeForm, { RelativeKind } from "@/components/relationship-form/AddRelativeForm";
 import MembersPanel from "@/components/members/MembersPanel";
 import ShareLinksPanel from "@/components/share/ShareLinksPanel";
 
+const PANEL_W = 340;
+const PANEL_GAP = 12;
+
+type Dialog =
+  | "addPerson"
+  | "connect"
+  | "members"
+  | "share"
+  | "data"
+  | "places"
+  | "archived"
+  | "rename"
+  | null;
+
 export default function TreePage() {
   const params = useParams();
   const router = useRouter();
   const { t } = useI18n();
   const treeId = Number(params.treeId);
-
-  // Size the tree canvas to the actual remaining viewport (not a fixed vh),
-  // so the bottom controls/minimap always sit in view regardless of how much
-  // header/occasions content sits above it.
-  const containerRef = useRef<HTMLDivElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
-  const [stageH, setStageH] = useState<number | null>(null);
-  useEffect(() => {
-    const measure = () => {
-      if (!stageRef.current) return;
-      const top = stageRef.current.getBoundingClientRect().top;
-      setStageH(Math.max(360, Math.round(window.innerHeight - top - 20)));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    if (containerRef.current) ro.observe(containerRef.current);
-    window.addEventListener("resize", measure);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, []);
+  const isPhone = useMediaQuery(PHONE_QUERY);
+  const compact = useMediaQuery("(max-width: 820px)");
 
   const [tree, setTree] = useState<Tree | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
   const [relationships, setRelationships] = useState<Relationship[]>([]);
+  const [archived, setArchived] = useState<Person[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [mainId, setMainId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
-  const [showAddPerson, setShowAddPerson] = useState(false);
-  const [showAddRel, setShowAddRel] = useState(false);
-  const [showMembers, setShowMembers] = useState(false);
-  const [showShare, setShowShare] = useState(false);
+  const [dialog, setDialog] = useState<Dialog>(null);
   const [addRelative, setAddRelative] = useState<RelativeKind | null>(null);
-  const [showData, setShowData] = useState(false);
-  const [showPlaces, setShowPlaces] = useState(false);
-  const [archived, setArchived] = useState<Person[]>([]);
-  const [showArchived, setShowArchived] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(true);
 
   const canEdit = tree?.my_role === "owner" || tree?.my_role === "editor";
   const isOwner = tree?.my_role === "owner";
 
   const reload = useCallback(async () => {
     try {
-      const [t, ppl, rels, all] = await Promise.all([
+      const [tr, ppl, rels, all] = await Promise.all([
         api.getTree(treeId),
         api.listPeople(treeId),
         api.listRelationships(treeId),
         api.listPeople(treeId, true),
       ]);
-      setTree(t);
+      setTree(tr);
       setPeople(ppl);
       setRelationships(rels);
       setArchived(all.filter((p) => p.is_archived));
-      if (selectedId == null && ppl.length) setSelectedId(ppl[0].id);
+      setSelectedId((cur) => (cur != null && ppl.some((p) => p.id === cur) ? cur : ppl[0]?.id ?? null));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load tree");
+    } finally {
+      setLoaded(true);
     }
-  }, [treeId, selectedId]);
+  }, [treeId]);
 
   useEffect(() => {
     if (!isAuthenticated()) {
@@ -93,14 +109,32 @@ export default function TreePage() {
       return;
     }
     reload();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [treeId]);
+  }, [treeId, reload, router]);
+
+  // ⌘K / Ctrl+K (and "/") open the command bar from anywhere on the page.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const typing =
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      } else if (e.key === "/" && !typing && !dialog) {
+        e.preventDefault();
+        setPaletteOpen(true);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [dialog]);
 
   const selected = people.find((p) => p.id === selectedId) || null;
 
   // A parent's spouse who isn't ALSO a parent of the selected person is a
   // likely missing co-parent (the exact "marriage ≠ parenthood" gap).
-  const coParentSuggestions: Person[] = (() => {
+  const coParentSuggestions: Person[] = useMemo(() => {
     if (!selected) return [];
     const parentIds = relationships
       .filter((r) => r.type === "parent_child" && r.person_b === selected.id)
@@ -115,7 +149,13 @@ export default function TreePage() {
       }
     }
     return [...found].map((id) => people.find((p) => p.id === id)).filter(Boolean) as Person[];
-  })();
+  }, [selected, relationships, people]);
+
+  function focusPerson(id: number) {
+    setMainId(id);
+    setSelectedId(id);
+    setPanelOpen(true);
+  }
 
   async function linkParent(parentId: number) {
     if (!selected) return;
@@ -165,130 +205,170 @@ export default function TreePage() {
     await reload();
   }
 
-  const roleBadge =
-    tree?.my_role === "owner" ? "owner" : "forest";
+  const paletteActions: PaletteAction[] = useMemo(() => {
+    const list: PaletteAction[] = [];
+    if (canEdit) {
+      list.push({ id: "add", label: t("tree.addPerson"), icon: <UserPlus size={16} />, run: () => setDialog("addPerson") });
+      if (people.length >= 2)
+        list.push({ id: "connect", label: t("tree.connect"), icon: <Link2 size={16} />, run: () => setDialog("connect") });
+      if (selected) {
+        (["parent", "sibling", "spouse", "child"] as RelativeKind[]).forEach((k) =>
+          list.push({
+            id: `rel-${k}`,
+            label: t("palette.addRelTo", { kind: t(`kind.${k}`), name: selected.name }),
+            icon: <Plus size={16} />,
+            run: () => setAddRelative(k),
+            keywords: t(`panel.${k}`),
+          })
+        );
+      }
+    }
+    if (people.length) {
+      list.push({ id: "places", label: t("tree.placesTitle"), icon: <MapPin size={16} />, run: () => setDialog("places") });
+      list.push({ id: "print", label: t("tree.print"), icon: <Printer size={16} />, run: () => router.push(`/trees/${treeId}/print`) });
+    }
+    if (isOwner) {
+      list.push({ id: "members", label: t("tree.members"), icon: <Users size={16} />, run: () => setDialog("members") });
+      list.push({ id: "share", label: t("tree.share"), icon: <Share2 size={16} />, run: () => setDialog("share") });
+    }
+    return list;
+  }, [canEdit, isOwner, people.length, selected, t, router, treeId]);
+
+  const docked = !isPhone && panelOpen && people.length > 0;
+  const closeDialog = () => setDialog(null);
+
+  const context = (
+    <nav className="ws-crumbs" aria-label="Breadcrumb">
+      <Link href="/" className="ws-crumb hide-sm">{t("tree.crumbMyTrees")}</Link>
+      <span className="ws-sep hide-sm" aria-hidden>/</span>
+      <h1 className="ws-title truncate" title={tree?.name}>{tree?.name ?? "…"}</h1>
+      {tree && (
+        <span className="ws-count num hide-sm">{t("tree.people", { count: people.length })}</span>
+      )}
+    </nav>
+  );
+
+  const actions = (
+    <div className="ws-actions">
+      <button className="ws-search" onClick={() => setPaletteOpen(true)} aria-label={t("palette.label")}>
+        <Search size={16} />
+        <span className="hide-md">{t("palette.trigger")}</span>
+        <kbd className="hide-md">⌘K</kbd>
+      </button>
+      <OnThisDay treeId={treeId} />
+      {canEdit && (
+        <>
+          <button className="hide-sm" onClick={() => setDialog("connect")} disabled={people.length < 2}>
+            <Link2 size={16} /> <span className="hide-md">{t("tree.connect")}</span>
+          </button>
+          <button className="primary" onClick={() => setDialog("addPerson")} aria-label={t("tree.addPerson")}>
+            <Plus size={16} /> <span className="hide-sm">{t("tree.addPerson")}</span>
+          </button>
+        </>
+      )}
+      <Menu
+        label={t("common.more")}
+        triggerClassName="icon-btn ghost"
+        trigger={<MoreHorizontal size={18} />}
+      >
+        {canEdit && compact && (
+          <MenuItem icon={<Link2 size={16} />} onSelect={() => setDialog("connect")} disabled={people.length < 2}>
+            {t("tree.connect")}
+          </MenuItem>
+        )}
+        {people.length > 0 && (
+          <>
+            <MenuItem icon={<MapPin size={16} />} onSelect={() => setDialog("places")}>{t("tree.places")}</MenuItem>
+            <MenuItem icon={<Printer size={16} />} href={`/trees/${treeId}/print`}>{t("tree.print")}</MenuItem>
+          </>
+        )}
+        {canEdit && (
+          <MenuItem icon={<FolderInput size={16} />} onSelect={() => setDialog("data")}>{t("tree.dataTitle")}</MenuItem>
+        )}
+        {canEdit && archived.length > 0 && (
+          <MenuItem icon={<Archive size={16} />} onSelect={() => setDialog("archived")} hint={archived.length}>
+            {t("tree.archivedTitle")}
+          </MenuItem>
+        )}
+        {isOwner && (
+          <>
+            <MenuSeparator />
+            <MenuItem icon={<Users size={16} />} onSelect={() => setDialog("members")}>{t("tree.members")}</MenuItem>
+            <MenuItem icon={<Share2 size={16} />} onSelect={() => setDialog("share")}>{t("tree.share")}</MenuItem>
+            <MenuItem icon={<Pencil size={16} />} onSelect={() => setDialog("rename")}>{t("tree.rename")}</MenuItem>
+            <MenuSeparator />
+            <MenuItem icon={<Trash2 size={16} />} onSelect={handleDeleteTree} danger>{t("tree.deleteTree")}</MenuItem>
+          </>
+        )}
+      </Menu>
+    </div>
+  );
 
   return (
-    <>
-      <TopBar />
-      <div className="container tree-container" ref={containerRef}>
-        {error && <div className="error">{error}</div>}
+    <div className="workspace">
+      <TopBar wide context={context} actions={actions} />
 
-        <nav className="crumbs animate-in">
-          <Link href="/">{t("tree.crumbMyTrees")}</Link>
-          <span className="muted">/</span>
-          <span className="muted">{tree?.name ?? "…"}</span>
-        </nav>
+      {error && <div className="error ws-error">{error}</div>}
 
-        <header className="tree-header animate-in d1">
-          <div>
-            <h1 style={{ marginBottom: "0.35rem" }}>{tree?.name ?? t("home.loading")}</h1>
-            <div className="row wrap" style={{ gap: "0.5rem" }}>
-              <span className="badge forest">👥 {t("tree.people", { count: people.length })}</span>
-              {tree && <span className={`badge ${roleBadge}`}>{tree.my_role}</span>}
-              {canEdit && archived.length > 0 && (
-                <button
-                  className="badge archived-chip"
-                  onClick={() => setShowArchived(true)}
-                  title={t("tree.archivedTitle")}
-                >
-                  🗄 {t("tree.archivedChip", { n: archived.length })}
-                </button>
+      <main className="ws-body">
+        <div className="ws-canvas">
+          {loaded && people.length === 0 ? (
+            <div className="onboarding">
+              <div className="empty-icon"><Sprout size={26} /></div>
+              <h2 className="onboarding-title">{canEdit ? t("tree.onboardTitle") : t("tree.emptyPeople")}</h2>
+              {canEdit && (
+                <>
+                  <p className="muted onboarding-text">{t("tree.onboardText")}</p>
+                  <button className="primary" onClick={() => setDialog("addPerson")}>
+                    <UserPlus size={16} /> {t("tree.startSelf")}
+                  </button>
+                  <ol className="onboarding-steps">
+                    <li>{t("tree.step1")}</li>
+                    <li>{t("tree.step2")}</li>
+                    <li>{t("tree.step3")}</li>
+                  </ol>
+                </>
               )}
             </div>
-          </div>
-          <div className="tree-toolbar">
-            {people.length > 0 && (
-              <>
-                <button className="ghost" onClick={() => setShowPlaces(true)}>
-                  🗺 <span className="hide-sm">{t("tree.places")}</span>
-                </button>
-                <Link href={`/trees/${treeId}/print`}>
-                  <button className="ghost">🖨 <span className="hide-sm">{t("tree.print")}</span></button>
-                </Link>
-              </>
-            )}
-            {canEdit && (
-              <>
-                <button className="primary" onClick={() => setShowAddPerson(true)}>
-                  <span>＋</span> {t("tree.addPerson")}
-                </button>
-                <button onClick={() => setShowAddRel(true)} disabled={people.length < 2}>
-                  🔗 <span className="hide-sm">{t("tree.connect")}</span>
-                </button>
-                <button className="ghost" onClick={() => setShowData(true)}>
-                  📁 <span className="hide-sm">{t("tree.data")}</span>
-                </button>
-              </>
-            )}
-            {isOwner && (
-              <div className="row" style={{ gap: "0.5rem" }}>
-                <button className="ghost" onClick={() => setShowMembers(true)}>
-                  👥 <span className="hide-sm">{t("tree.members")}</span>
-                </button>
-                <button className="ghost" onClick={() => setShowShare(true)}>
-                  🔗 <span className="hide-sm">{t("tree.share")}</span>
-                </button>
-                <button className="icon-btn danger" onClick={handleDeleteTree} title="Delete tree">
-                  🗑
-                </button>
-              </div>
-            )}
-          </div>
-        </header>
+          ) : (
+            <TreeView
+              people={people}
+              relationships={relationships}
+              mainId={mainId}
+              selectedId={selectedId}
+              onSelect={(id) => {
+                setSelectedId(id);
+                setPanelOpen(true);
+              }}
+              onOpen={(id) => router.push(`/trees/${treeId}/person/${id}`)}
+              insetRight={docked ? PANEL_W + PANEL_GAP * 2 : 0}
+            />
+          )}
+        </div>
 
-        {tree && people.length > 0 && <OnThisDay treeId={treeId} />}
+        {people.length > 0 && !isPhone && !panelOpen && (
+          <button
+            className="ws-panel-reopen tree-float"
+            onClick={() => setPanelOpen(true)}
+            title={t("tree.showPanel")}
+            aria-label={t("tree.showPanel")}
+          >
+            <PanelRightOpen size={18} />
+          </button>
+        )}
 
-        <div className="tree-layout animate-in d2">
-          <div
-            className="tree-stage"
-            ref={stageRef}
-            style={stageH ? { height: stageH } : undefined}
-          >
-            {people.length > 2 && (
-              <div className="tree-search-wrap">
-                <PeopleSearch
-                  people={people}
-                  onPick={(id) => {
-                    setMainId(id);
-                    setSelectedId(id);
-                  }}
-                />
-              </div>
+        {people.length > 0 && (panelOpen || isPhone) && (
+          <aside className="ws-panel" aria-label={t("tree.panelLabel")}>
+            {!isPhone && (
+              <button
+                className="icon-btn sm ghost ws-panel-close"
+                onClick={() => setPanelOpen(false)}
+                title={t("tree.hidePanel")}
+                aria-label={t("tree.hidePanel")}
+              >
+                <PanelRightClose size={16} />
+              </button>
             )}
-            {tree && people.length === 0 && canEdit ? (
-              <div className="onboarding">
-                <div className="empty-mark" style={{ fontSize: "3rem" }}>🌱</div>
-                <h2 style={{ margin: "0.25rem 0" }}>{t("tree.onboardTitle")}</h2>
-                <p className="muted" style={{ maxWidth: "34ch", margin: "0 auto 1rem" }}>
-                  {t("tree.onboardText")}
-                </p>
-                <button className="primary" onClick={() => setShowAddPerson(true)}>
-                  {t("tree.startSelf")}
-                </button>
-                <ol className="onboarding-steps">
-                  <li><strong>1.</strong> {t("tree.step1")}</li>
-                  <li><strong>2.</strong> {t("tree.step2")}</li>
-                  <li><strong>3.</strong> {t("tree.step3")}</li>
-                </ol>
-              </div>
-            ) : (
-              <TreeView
-                people={people}
-                relationships={relationships}
-                mainId={mainId}
-                onSelect={setSelectedId}
-                onOpen={(id) => router.push(`/trees/${treeId}/person/${id}`)}
-              />
-            )}
-            {people.length > 0 && (
-              <div className="tree-hint">{t("tree.hint")}</div>
-            )}
-          </div>
-          <aside
-            className="detail-col"
-            style={stageH ? { maxHeight: stageH, overflowY: "auto" } : undefined}
-          >
             {selected ? (
               <PersonDetailPanel
                 treeId={treeId}
@@ -301,92 +381,83 @@ export default function TreePage() {
                 onRemove={removePerson}
                 onDisconnect={disconnectRel}
                 onAddRelative={(kind) => setAddRelative(kind)}
-                onRecenter={(id) => {
-                  setMainId(id);
-                  setSelectedId(id);
-                }}
+                onRecenter={focusPerson}
+                onSelectPerson={focusPerson}
               />
             ) : (
-              <div className="card detail-empty">
-                <div className="empty-mark" style={{ fontSize: "2.2rem" }}>👆</div>
-                <p className="muted" style={{ margin: 0 }}>
-                  {people.length ? t("tree.selectEmpty") : t("tree.addFirstEmpty")}
-                </p>
+              <div className="panel-empty">
+                <div className="empty-icon"><MousePointerClick size={24} /></div>
+                <p className="muted mb-0">{t("tree.selectEmpty")}</p>
               </div>
             )}
           </aside>
-        </div>
-      </div>
+        )}
+      </main>
 
-      {showAddPerson && (
-        <Modal
-          title={t("tree.addPerson")}
-          subtitle={t("tree.addPersonSub")}
-          onClose={() => setShowAddPerson(false)}
-        >
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        people={people}
+        actions={paletteActions}
+        onPickPerson={focusPerson}
+      />
+
+      {dialog === "addPerson" && (
+        <Modal title={t("tree.addPerson")} subtitle={t("tree.addPersonSub")} onClose={closeDialog}>
           <PersonForm
             submitLabel={t("tree.addPerson")}
-            onCancel={() => setShowAddPerson(false)}
+            onCancel={closeDialog}
             onSubmit={async (values) => {
               const created = await api.createPerson(treeId, {
                 ...values,
                 birth_date: values.birth_date || null,
                 death_date: values.death_date || null,
               });
-              setShowAddPerson(false);
+              closeDialog();
               await reload();
-              setSelectedId(created.id);
+              focusPerson(created.id);
             }}
           />
         </Modal>
       )}
 
-      {showAddRel && (
-        <Modal
-          title={t("tree.connect")}
-          subtitle={t("tree.connectSub")}
-          onClose={() => setShowAddRel(false)}
-        >
+      {dialog === "connect" && (
+        <Modal title={t("tree.connect")} subtitle={t("tree.connectSub")} onClose={closeDialog}>
           <RelationshipForm
             people={people}
             anchorId={selectedId ?? undefined}
-            onCancel={() => setShowAddRel(false)}
+            onCancel={closeDialog}
             onSubmit={async (body) => {
               await api.createRelationship(treeId, body);
-              setShowAddRel(false);
+              closeDialog();
               await reload();
             }}
           />
         </Modal>
       )}
 
-      {showArchived && (
-        <Modal
-          title={t("tree.archivedTitle")}
-          subtitle={t("tree.archivedSub")}
-          onClose={() => setShowArchived(false)}
-        >
+      {dialog === "archived" && (
+        <Modal title={t("tree.archivedTitle")} subtitle={t("tree.archivedSub")} onClose={closeDialog}>
           {archived.length === 0 ? (
-            <p className="muted" style={{ margin: 0 }}>{t("tree.noArchived")}</p>
+            <p className="muted mb-0">{t("tree.noArchived")}</p>
           ) : (
             <div className="member-list">
               {archived.map((p) => (
                 <div key={p.id} className="member-row">
-                  <div className="avatar" style={{ width: 34, height: 34, fontSize: "0.8rem" }}>
-                    {p.name.charAt(0).toUpperCase()}
-                  </div>
-                  <span style={{ flex: 1, minWidth: 0 }}>{p.name}</span>
+                  <span className={`avatar ${genderClass(p.gender)}`}>{initials(p.name)}</span>
+                  <span className="grow truncate">{p.name}</span>
                   {isOwner && (
                     <button
-                      className="sm danger"
+                      className="icon-btn sm danger"
                       onClick={() => deleteForever(p.id, p.name)}
                       title={t("tree.deleteForever")}
+                      aria-label={`${t("tree.deleteForever")}: ${p.name}`}
                     >
-                      🗑
+                      <Trash2 size={15} />
                     </button>
                   )}
-                  <button className="sm primary" onClick={() => restorePerson(p.id)}>
-                    ↩ {t("tree.restore")}
+                  <button className="sm" onClick={() => restorePerson(p.id)}>
+                    <ArchiveRestore size={15} /> {t("tree.restore")}
                   </button>
                 </div>
               ))}
@@ -395,49 +466,41 @@ export default function TreePage() {
         </Modal>
       )}
 
-      {showMembers && tree && (
-        <Modal
-          title={t("tree.members")}
-          subtitle={t("tree.membersSub")}
-          onClose={() => setShowMembers(false)}
-        >
+      {dialog === "rename" && tree && (
+        <Modal title={t("tree.rename")} onClose={closeDialog}>
+          <RenameForm
+            initial={tree.name}
+            onCancel={closeDialog}
+            onSave={async (name) => {
+              await api.updateTree(treeId, { name });
+              closeDialog();
+              await reload();
+            }}
+          />
+        </Modal>
+      )}
+
+      {dialog === "members" && tree && (
+        <Modal title={t("tree.members")} subtitle={t("tree.membersSub")} onClose={closeDialog} size="lg">
           <MembersPanel treeId={treeId} />
         </Modal>
       )}
 
-      {showShare && tree && (
-        <Modal
-          title={t("tree.share")}
-          subtitle={t("tree.shareSub")}
-          onClose={() => setShowShare(false)}
-        >
+      {dialog === "share" && tree && (
+        <Modal title={t("tree.share")} subtitle={t("tree.shareSub")} onClose={closeDialog} size="lg">
           <ShareLinksPanel treeId={treeId} people={people} />
         </Modal>
       )}
 
-      {showPlaces && tree && (
-        <Modal
-          title={t("tree.placesTitle")}
-          subtitle={t("tree.placesSub")}
-          onClose={() => setShowPlaces(false)}
-        >
+      {dialog === "places" && tree && (
+        <Modal title={t("tree.placesTitle")} subtitle={t("tree.placesSub")} onClose={closeDialog} size="lg">
           <PlacesPanel treeId={treeId} />
         </Modal>
       )}
 
-      {showData && tree && (
-        <Modal
-          title={t("tree.dataTitle")}
-          subtitle={t("tree.dataSub")}
-          onClose={() => setShowData(false)}
-        >
-          <DataPanel
-            treeId={treeId}
-            treeName={tree.name}
-            onImported={() => {
-              reload();
-            }}
-          />
+      {dialog === "data" && tree && (
+        <Modal title={t("tree.dataTitle")} subtitle={t("tree.dataSub")} onClose={closeDialog}>
+          <DataPanel treeId={treeId} treeName={tree.name} onImported={() => reload()} />
         </Modal>
       )}
 
@@ -461,6 +524,43 @@ export default function TreePage() {
           />
         </Modal>
       )}
-    </>
+    </div>
+  );
+}
+
+function RenameForm({
+  initial,
+  onSave,
+  onCancel,
+}: {
+  initial: string;
+  onSave: (name: string) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const { t } = useI18n();
+  const [name, setName] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!name.trim()) return;
+        setBusy(true);
+        try {
+          await onSave(name.trim());
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <label htmlFor="tree-name">{t("tree.nameLabel")}</label>
+      <input id="tree-name" value={name} onChange={(e) => setName(e.target.value)} required />
+      <div className="form-actions">
+        <button type="button" onClick={onCancel}>{t("common.cancel")}</button>
+        <button className="primary" type="submit" disabled={busy || !name.trim()}>
+          {busy ? t("common.saving") : t("common.save")}
+        </button>
+      </div>
+    </form>
   );
 }
