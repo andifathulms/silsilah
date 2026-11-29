@@ -581,7 +581,7 @@ export default function TreeView({
                 selected={n.id === active}
                 dimmed={related != null && !related.has(n.id)}
                 sublabel={sublabel(n.person, t)}
-                hasChildren={(childrenOf.get(n.id)?.length ?? 0) > 0}
+                hasChildren={chrome && (childrenOf.get(n.id)?.length ?? 0) > 0}
                 collapsed={collapsed.has(n.id)}
                 hiddenCount={hiddenCount.get(n.id) ?? 0}
                 onClick={() => handleNodeClick(n.id)}

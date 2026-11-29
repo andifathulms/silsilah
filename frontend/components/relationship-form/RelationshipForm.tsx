@@ -128,8 +128,8 @@ export default function RelationshipForm({
       )}
 
       {type === "spouse" && (
-        <div className="row">
-          <div className="field" style={{ flex: 1 }}>
+        <div className="field-row">
+          <div className="field">
             <label>{t("relform.married")}</label>
             <input
               type="date"
@@ -137,7 +137,7 @@ export default function RelationshipForm({
               onChange={(e) => setStartDate(e.target.value)}
             />
           </div>
-          <div className="field" style={{ flex: 1 }}>
+          <div className="field">
             <label>{t("relform.ended")}</label>
             <input
               type="date"
@@ -149,15 +149,15 @@ export default function RelationshipForm({
       )}
 
       {error && <div className="error">{error}</div>}
-      <div className="row">
-        <button className="primary" type="submit" disabled={busy}>
-          {busy ? t("common.saving") : t("relform.add")}
-        </button>
+      <div className="form-actions">
         {onCancel && (
           <button type="button" onClick={onCancel}>
             {t("common.cancel")}
           </button>
         )}
+        <button className="primary" type="submit" disabled={busy}>
+          {busy ? t("common.saving") : t("relform.add")}
+        </button>
       </div>
     </form>
   );

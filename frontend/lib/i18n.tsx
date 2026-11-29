@@ -43,6 +43,9 @@ const en: Dict = {
   "login.busy": "Just a moment…",
   "login.demoHint": "Just exploring?",
   "login.demoBtn": "Use demo account",
+  "login.showPassword": "Show password",
+  "login.hidePassword": "Hide password",
+  "login.pwHint": "At least 8 characters.",
 
   "home.greetMorning": "Good morning",
   "home.greetAfternoon": "Good afternoon",
@@ -494,6 +497,9 @@ const id: Dict = {
   "login.busy": "Sebentar…",
   "login.demoHint": "Cuma lihat-lihat?",
   "login.demoBtn": "Pakai akun demo",
+  "login.showPassword": "Tampilkan kata sandi",
+  "login.hidePassword": "Sembunyikan kata sandi",
+  "login.pwHint": "Minimal 8 karakter.",
 
   "home.greetMorning": "Selamat pagi",
   "home.greetAfternoon": "Selamat siang",

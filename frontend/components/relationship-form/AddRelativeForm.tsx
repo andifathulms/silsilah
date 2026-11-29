@@ -125,11 +125,11 @@ export default function AddRelativeForm({ treeId, anchor, kind, people, onDone, 
 
   return (
     <div>
-      <p className="muted" style={{ marginTop: 0, fontSize: "0.88rem" }}>
+      <p className="muted text-sm mt-0">
         {t("addrel.addingA")} <strong>{kindLabel}</strong> {t("addrel.of")} <strong>{anchor.name}</strong>.
       </p>
 
-      <div className="segmented" style={{ margin: "0 0 1rem" }}>
+      <div className="segmented segmented-tight">
         <button type="button" className={mode === "new" ? "active" : ""} onClick={() => setMode("new")}>
           {t("addrel.newPerson")}
         </button>
@@ -140,9 +140,9 @@ export default function AddRelativeForm({ treeId, anchor, kind, people, onDone, 
 
       {kind === "child" && (relatives?.spouses.length ?? 0) > 0 && (
         <div className="coparent-box">
-          <div className="rel-label" style={{ marginBottom: "0.4rem" }}>{t("addrel.alsoChildOf")}</div>
+          <div className="label coparent-title">{t("addrel.alsoChildOf")}</div>
           {relatives!.spouses.map((s) => (
-            <label key={s.id} className="check" style={{ marginBottom: "0.3rem" }}>
+            <label key={s.id} className="check coparent-check">
               <input type="checkbox" checked={coParentIds.has(s.id)} onChange={() => toggleCoParent(s.id)} />
               {s.name}
             </label>
@@ -153,12 +153,12 @@ export default function AddRelativeForm({ treeId, anchor, kind, people, onDone, 
       {kind === "sibling" && relatives && (
         <div className="coparent-box">
           {relatives.parents.length > 0 ? (
-            <span className="muted" style={{ fontSize: "0.85rem" }}>
+            <span className="muted text-sm">
               {relatives.parents.length > 1 ? t("addrel.willShare") : t("addrel.willShareOne")}{" "}
               <strong>{relatives.parents.map((p) => p.name).join(" & ")}</strong>.
             </span>
           ) : (
-            <span className="muted" style={{ fontSize: "0.85rem" }}>
+            <span className="muted text-sm">
               {t("addrel.noParents", { name: anchor.name })}
             </span>
           )}
@@ -178,15 +178,15 @@ export default function AddRelativeForm({ treeId, anchor, kind, people, onDone, 
               ))}
             </select>
             {candidates.length === 0 && (
-              <p className="muted" style={{ fontSize: "0.82rem" }}>{t("addrel.noEligible")}</p>
+              <p className="hint">{t("addrel.noEligible")}</p>
             )}
           </div>
           {error && <div className="error">{error}</div>}
-          <div className="row">
+          <div className="form-actions">
+            <button type="button" onClick={onCancel}>{t("common.cancel")}</button>
             <button className="primary" type="submit" disabled={busy || existingId === ""}>
               {busy ? t("addrel.linking") : t("addrel.linkAs", { kind: kindLabel })}
             </button>
-            <button type="button" onClick={onCancel}>{t("common.cancel")}</button>
           </div>
         </form>
       )}

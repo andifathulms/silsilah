@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { setToken } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
-import { ArrowRight, GitFork, Lock, Users } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, GitFork, Lock, Users } from "lucide-react";
 import LangToggle from "@/components/LangToggle";
 import Logo from "@/components/Logo";
 
@@ -23,6 +23,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showPw, setShowPw] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -126,18 +127,55 @@ export default function LoginPage() {
 
           <form onSubmit={submit}>
             <div className="field">
-              <label>{t("login.username")}</label>
-              <input value={username} onChange={(e) => setUsername(e.target.value)} required autoFocus />
+              <label htmlFor="login-username">{t("login.username")}</label>
+              <input
+                id="login-username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+                autoFocus
+              />
             </div>
             {mode === "register" && (
               <div className="field">
-                <label>{t("login.email")}</label>
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                <label htmlFor="login-email">{t("login.email")}</label>
+                <input
+                  id="login-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="email"
+                  required
+                />
               </div>
             )}
             <div className="field">
-              <label>{t("login.password")}</label>
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
+              <label htmlFor="login-password">{t("login.password")}</label>
+              <div className="input-affix">
+                <input
+                  id="login-password"
+                  type={showPw ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  required
+                  minLength={8}
+                />
+                <button
+                  type="button"
+                  className="icon-btn sm ghost"
+                  onClick={() => setShowPw((v) => !v)}
+                  aria-label={showPw ? t("login.hidePassword") : t("login.showPassword")}
+                  aria-pressed={showPw}
+                  title={showPw ? t("login.hidePassword") : t("login.showPassword")}
+                >
+                  {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+              {mode === "register" && <p className="hint">{t("login.pwHint")}</p>}
             </div>
             {error && <div className="error">{error}</div>}
             <button className="primary full auth-submit" type="submit" disabled={busy}>
