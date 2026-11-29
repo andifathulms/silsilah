@@ -12,10 +12,12 @@ import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import LangToggle from "@/components/LangToggle";
 import ThemeToggle from "@/components/ThemeToggle";
 import Logo from "@/components/Logo";
+import BottomSheet from "@/components/ui/BottomSheet";
 import { genderLabel } from "@/components/person-detail/PersonDetailPanel";
 
 const PANEL_W = 340;
 const PANEL_GAP = 12;
+const SHEET_PEEK = 176;
 
 /**
  * Anonymous, read-only view of a shared tree or branch. No auth: the token in
@@ -30,6 +32,7 @@ export default function PublicSharePage() {
   const [share, setShare] = useState<PublicShare | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [sheetExpanded, setSheetExpanded] = useState(false);
 
   useEffect(() => {
     fetchPublicShare(token)
@@ -53,6 +56,22 @@ export default function PublicSharePage() {
 
   const selected: PublicPerson | null =
     share.people.find((p) => p.id === selectedId) ?? null;
+
+  const panel = (
+    <>
+      {selected ? (
+        <ReadOnlyDetail person={selected} />
+      ) : (
+        <div className="panel-empty">
+          <div className="empty-icon"><MousePointerClick size={24} /></div>
+          <p className="muted mb-0">{t("pub.selectPerson")}</p>
+        </div>
+      )}
+      <p className="ws-foot muted text-xs">
+        {t("pub.madeWith")} <strong>Silsilah</strong> {t("pub.startFree")}
+      </p>
+    </>
+  );
 
   return (
     <div className="workspace">
@@ -89,21 +108,22 @@ export default function PublicSharePage() {
             selectedId={selectedId}
             onSelect={setSelectedId}
             insetRight={isPhone ? 0 : PANEL_W + PANEL_GAP * 2}
+            insetBottom={isPhone ? SHEET_PEEK : 0}
           />
         </div>
-        <aside className="ws-panel" aria-label={t("tree.panelLabel")}>
-          {selected ? (
-            <ReadOnlyDetail person={selected} />
-          ) : (
-            <div className="panel-empty">
-              <div className="empty-icon"><MousePointerClick size={24} /></div>
-              <p className="muted mb-0">{t("pub.selectPerson")}</p>
-            </div>
-          )}
-          <p className="ws-foot muted text-xs">
-            {t("pub.madeWith")} <strong>Silsilah</strong> {t("pub.startFree")}
-          </p>
-        </aside>
+        {isPhone ? (
+          <BottomSheet
+            expanded={sheetExpanded}
+            onExpandedChange={setSheetExpanded}
+            label={t("tree.panelLabel")}
+            expandLabel={t("tree.showPanel")}
+            collapseLabel={t("tree.hidePanel")}
+          >
+            {panel}
+          </BottomSheet>
+        ) : (
+          <aside className="ws-panel" aria-label={t("tree.panelLabel")}>{panel}</aside>
+        )}
       </main>
     </div>
   );

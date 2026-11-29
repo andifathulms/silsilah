@@ -38,6 +38,7 @@ import PlacesPanel from "@/components/places/PlacesPanel";
 import PersonDetailPanel from "@/components/person-detail/PersonDetailPanel";
 import Modal from "@/components/Modal";
 import Menu, { MenuItem, MenuSeparator } from "@/components/ui/Menu";
+import BottomSheet from "@/components/ui/BottomSheet";
 import PersonForm from "@/components/person-form/PersonForm";
 import RelationshipForm from "@/components/relationship-form/RelationshipForm";
 import AddRelativeForm, { RelativeKind } from "@/components/relationship-form/AddRelativeForm";
@@ -46,6 +47,8 @@ import ShareLinksPanel from "@/components/share/ShareLinksPanel";
 
 const PANEL_W = 340;
 const PANEL_GAP = 12;
+/** Visible height of the phone bottom sheet when collapsed ("peek"). */
+const SHEET_PEEK = 176;
 
 type Dialog =
   | "addPerson"
@@ -79,6 +82,7 @@ export default function TreePage() {
   const [addRelative, setAddRelative] = useState<RelativeKind | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
+  const [sheetExpanded, setSheetExpanded] = useState(false);
 
   const canEdit = tree?.my_role === "owner" || tree?.my_role === "editor";
   const isOwner = tree?.my_role === "owner";
@@ -235,6 +239,28 @@ export default function TreePage() {
   }, [canEdit, isOwner, people.length, selected, t, router, treeId]);
 
   const docked = !isPhone && panelOpen && people.length > 0;
+
+  const panelContent = selected ? (
+    <PersonDetailPanel
+      treeId={treeId}
+      person={selected}
+      canEdit={canEdit}
+      relationships={relationships}
+      coParentSuggestions={coParentSuggestions}
+      onLinkParent={linkParent}
+      onToggleLiving={toggleLiving}
+      onRemove={removePerson}
+      onDisconnect={disconnectRel}
+      onAddRelative={(kind) => setAddRelative(kind)}
+      onRecenter={focusPerson}
+      onSelectPerson={focusPerson}
+    />
+  ) : (
+    <div className="panel-empty">
+      <div className="empty-icon"><MousePointerClick size={24} /></div>
+      <p className="muted mb-0">{t("tree.selectEmpty")}</p>
+    </div>
+  );
   const closeDialog = () => setDialog(null);
 
   const context = (
@@ -261,7 +287,7 @@ export default function TreePage() {
           <button className="hide-sm" onClick={() => setDialog("connect")} disabled={people.length < 2}>
             <Link2 size={16} /> <span className="hide-md">{t("tree.connect")}</span>
           </button>
-          <button className="primary" onClick={() => setDialog("addPerson")} aria-label={t("tree.addPerson")}>
+          <button className="primary hide-phone" onClick={() => setDialog("addPerson")} aria-label={t("tree.addPerson")}>
             <Plus size={16} /> <span className="hide-sm">{t("tree.addPerson")}</span>
           </button>
         </>
@@ -342,6 +368,7 @@ export default function TreePage() {
               }}
               onOpen={(id) => router.push(`/trees/${treeId}/person/${id}`)}
               insetRight={docked ? PANEL_W + PANEL_GAP * 2 : 0}
+              insetBottom={isPhone ? SHEET_PEEK : 0}
             />
           )}
         </div>
@@ -357,40 +384,42 @@ export default function TreePage() {
           </button>
         )}
 
-        {people.length > 0 && (panelOpen || isPhone) && (
+        {people.length > 0 && isPhone && (
+          <BottomSheet
+            expanded={sheetExpanded}
+            onExpandedChange={setSheetExpanded}
+            label={t("tree.panelLabel")}
+            expandLabel={t("tree.showPanel")}
+            collapseLabel={t("tree.hidePanel")}
+          >
+            {panelContent}
+          </BottomSheet>
+        )}
+
+        {people.length > 0 && !isPhone && panelOpen && (
           <aside className="ws-panel" aria-label={t("tree.panelLabel")}>
-            {!isPhone && (
-              <button
-                className="icon-btn sm ghost ws-panel-close"
-                onClick={() => setPanelOpen(false)}
-                title={t("tree.hidePanel")}
-                aria-label={t("tree.hidePanel")}
-              >
-                <PanelRightClose size={16} />
-              </button>
-            )}
-            {selected ? (
-              <PersonDetailPanel
-                treeId={treeId}
-                person={selected}
-                canEdit={canEdit}
-                relationships={relationships}
-                coParentSuggestions={coParentSuggestions}
-                onLinkParent={linkParent}
-                onToggleLiving={toggleLiving}
-                onRemove={removePerson}
-                onDisconnect={disconnectRel}
-                onAddRelative={(kind) => setAddRelative(kind)}
-                onRecenter={focusPerson}
-                onSelectPerson={focusPerson}
-              />
-            ) : (
-              <div className="panel-empty">
-                <div className="empty-icon"><MousePointerClick size={24} /></div>
-                <p className="muted mb-0">{t("tree.selectEmpty")}</p>
-              </div>
-            )}
+            <button
+              className="icon-btn sm ghost ws-panel-close"
+              onClick={() => setPanelOpen(false)}
+              title={t("tree.hidePanel")}
+              aria-label={t("tree.hidePanel")}
+            >
+              <PanelRightClose size={16} />
+            </button>
+            {panelContent}
           </aside>
+        )}
+
+        {isPhone && canEdit && people.length > 0 && !sheetExpanded && (
+          <button
+            className="fab primary"
+            style={{ bottom: SHEET_PEEK + 64 }}
+            onClick={() => setDialog("addPerson")}
+            aria-label={t("tree.addPerson")}
+            title={t("tree.addPerson")}
+          >
+            <Plus size={22} />
+          </button>
         )}
       </main>
 
