@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { Person } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
 
@@ -15,18 +15,15 @@ export interface PersonFormValues {
 
 interface Props {
   initial?: Partial<Person>;
+  submitLabel?: string;
   onSubmit: (values: PersonFormValues) => Promise<void>;
   onCancel?: () => void;
-  submitLabel?: string;
 }
 
-export default function PersonForm({
-  initial,
-  onSubmit,
-  onCancel,
-  submitLabel,
-}: Props) {
+export default function PersonForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
   const { t } = useI18n();
+  const uid = useId();
+  const id = (k: string) => `${uid}-${k}`;
   const [values, setValues] = useState<PersonFormValues>({
     name: initial?.name ?? "",
     gender: initial?.gender ?? "",
@@ -61,18 +58,21 @@ export default function PersonForm({
   return (
     <form onSubmit={submit}>
       <div className="field">
-        <label>{t("form.name")}</label>
+        <label htmlFor={id("name")}>{t("form.name")}</label>
         <input
+          id={id("name")}
           value={values.name}
           onChange={(e) => set("name", e.target.value)}
           required
           autoFocus
+          autoComplete="off"
         />
       </div>
-      <div className="row">
-        <div className="field" style={{ flex: 1 }}>
-          <label>{t("form.gender")}</label>
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor={id("gender")}>{t("form.gender")}</label>
           <select
+            id={id("gender")}
             value={values.gender}
             onChange={(e) => set("gender", e.target.value)}
           >
@@ -82,7 +82,7 @@ export default function PersonForm({
             <option value="other">{t("gender.other")}</option>
           </select>
         </div>
-        <div className="field" style={{ flex: 1, display: "flex", alignItems: "flex-end" }}>
+        <div className="field field-check">
           <label className="check">
             <input
               type="checkbox"
@@ -93,18 +93,20 @@ export default function PersonForm({
           </label>
         </div>
       </div>
-      <div className="row">
-        <div className="field" style={{ flex: 1 }}>
-          <label>{t("form.birthDate")}</label>
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor={id("birth")}>{t("form.birthDate")}</label>
           <input
+            id={id("birth")}
             type="date"
             value={values.birth_date ?? ""}
             onChange={(e) => set("birth_date", e.target.value)}
           />
         </div>
-        <div className="field" style={{ flex: 1 }}>
-          <label>{t("form.deathDate")}</label>
+        <div className="field">
+          <label htmlFor={id("death")}>{t("form.deathDate")}</label>
           <input
+            id={id("death")}
             type="date"
             value={values.death_date ?? ""}
             onChange={(e) => set("death_date", e.target.value)}
@@ -113,23 +115,24 @@ export default function PersonForm({
         </div>
       </div>
       <div className="field">
-        <label>{t("form.notes")}</label>
+        <label htmlFor={id("notes")}>{t("form.notes")}</label>
         <textarea
-          rows={3}
+          id={id("notes")}
+          rows={4}
           value={values.notes}
           onChange={(e) => set("notes", e.target.value)}
         />
       </div>
       {error && <div className="error">{error}</div>}
-      <div className="row">
-        <button className="primary" type="submit" disabled={busy}>
-          {busy ? t("common.saving") : submitLabel ?? t("common.save")}
-        </button>
+      <div className="form-actions">
         {onCancel && (
           <button type="button" onClick={onCancel}>
             {t("common.cancel")}
           </button>
         )}
+        <button className="primary" type="submit" disabled={busy}>
+          {busy ? t("common.saving") : submitLabel ?? t("common.save")}
+        </button>
       </div>
     </form>
   );

@@ -2,7 +2,17 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import {
+  Archive,
+  ArrowRight,
+  GitCompareArrows,
+  Lock,
+  MoreHorizontal,
+  Network,
+  Pencil,
+  X,
+} from "lucide-react";
 import { api, mediaUrl } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
 import type { ChangeLogEntry, Person, Relationship, Relatives, Tree } from "@/lib/types";
@@ -12,9 +22,12 @@ import MediaGallery from "@/components/media/MediaGallery";
 import RelationshipCalculator from "@/components/relationship-calculator/RelationshipCalculator";
 import LifeTimeline from "@/components/timeline/LifeTimeline";
 import Comments from "@/components/comments/Comments";
+import Menu, { MenuItem, MenuSeparator } from "@/components/ui/Menu";
+import Tabs, { TabPanel } from "@/components/ui/Tabs";
 import { useI18n } from "@/lib/i18n";
 import { useFeedback } from "@/components/ui/Feedback";
-import { genderLabel } from "@/components/person-detail/PersonDetailPanel";
+import { genderLabel, lifeLine } from "@/components/person-detail/PersonDetailPanel";
+import { formatDate, genderClass, initials, year } from "@/lib/people";
 
 const FIELD_KEYS: Record<string, string> = {
   name: "form.name",
@@ -25,28 +38,28 @@ const FIELD_KEYS: Record<string, string> = {
   notes: "form.notes",
 };
 
+type TabId = "overview" | "family" | "timeline" | "photos" | "stories" | "history";
+const TAB_IDS: TabId[] = ["overview", "family", "timeline", "photos", "stories", "history"];
+
 function ChangeLog({ entries }: { entries: ChangeLogEntry[] }) {
   const { t } = useI18n();
-  if (!entries.length)
-    return <p className="muted" style={{ margin: 0 }}>{t("person.noRelationships")}</p>;
+  if (!entries.length) return <p className="muted mb-0">{t("person.noHistory")}</p>;
   return (
     <div className="timeline">
       {entries.map((e) => (
         <div key={e.id} className="timeline-item">
           <div className="timeline-dot" />
-          <div>
-            <div className="muted" style={{ fontSize: "0.8rem" }}>
-              <strong style={{ color: "var(--ink-soft)" }}>
-                {e.changed_by_username ?? "—"}
-              </strong>{" "}
-              · {new Date(e.changed_at).toLocaleString()}
+          <div className="grow">
+            <div className="muted text-sm">
+              <strong className="history-who">{e.changed_by_username ?? "—"}</strong>{" "}
+              · <time>{new Date(e.changed_at).toLocaleString()}</time>
             </div>
             <ul className="diff-list">
               {Object.entries(e.diff).map(([field, [oldV, newV]]) => (
                 <li key={field}>
                   <span className="diff-field">{FIELD_KEYS[field] ? t(FIELD_KEYS[field]).replace(" *", "") : field}</span>
                   <span className="diff-old">{String(oldV ?? "—")}</span>
-                  <span className="diff-arrow">→</span>
+                  <ArrowRight size={13} className="diff-arrow" />
                   <span className="diff-new">{String(newV ?? "—")}</span>
                 </li>
               ))}
@@ -61,7 +74,8 @@ function ChangeLog({ entries }: { entries: ChangeLogEntry[] }) {
 export default function PersonDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const { t } = useI18n();
+  const search = useSearchParams();
+  const { t, locale } = useI18n();
   const { toast } = useFeedback();
   const treeId = Number(params.treeId);
   const personId = Number(params.id);
@@ -73,8 +87,19 @@ export default function PersonDetailPage() {
   const [changelog, setChangelog] = useState<ChangeLogEntry[] | null>(null);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTabState] = useState<TabId>("overview");
 
   const canEdit = tree?.my_role === "owner" || tree?.my_role === "editor";
+
+  // Tabs are bookmarkable via the URL hash (#family, #photos, …).
+  useEffect(() => {
+    const h = window.location.hash.slice(1) as TabId;
+    if (TAB_IDS.includes(h)) setTabState(h);
+  }, []);
+  function setTab(id: string) {
+    setTabState(id as TabId);
+    history.replaceState(null, "", id === "overview" ? window.location.pathname + window.location.search : `#${id}`);
+  }
 
   const load = useCallback(async () => {
     try {
@@ -103,6 +128,14 @@ export default function PersonDetailPage() {
     }
     load();
   }, [load, router]);
+
+  // "Edit details" from the tree panel deep-links here with ?edit=1.
+  useEffect(() => {
+    if (canEdit && search.get("edit") === "1") {
+      setEditing(true);
+      setTabState("overview");
+    }
+  }, [canEdit, search]);
 
   // Archiving is reversible: do it, return to the tree, offer Undo.
   async function archive() {
@@ -156,70 +189,121 @@ export default function PersonDetailPage() {
     });
   }
 
-  if (error) return <div className="container"><div className="error">{error}</div></div>;
+  if (error)
+    return (
+      <>
+        <TopBar />
+        <div className="container"><div className="error">{error}</div></div>
+      </>
+    );
   if (!person)
     return (
       <>
         <TopBar />
-        <div className="container muted">{t("common.loading")}</div>
+        <div className="container profile-layout" aria-busy="true">
+          <div className="card profile-id skeleton-card" />
+          <div className="card skeleton-card" />
+        </div>
       </>
     );
 
-  const initial = person.name.charAt(0).toUpperCase();
   const photo = mediaUrl(person.photo);
-  const lifespan = [person.birth_date?.slice(0, 4), person.death_date?.slice(0, 4)];
+  const g = genderClass(person.gender);
+  const familyCount = relatives
+    ? relatives.parents.length + relatives.spouses.length + relatives.children.length
+    : 0;
+
+  const tabs = [
+    { id: "overview", label: t("person.tabOverview") },
+    { id: "family", label: t("person.family"), count: familyCount },
+    { id: "timeline", label: t("person.tabTimeline") },
+    { id: "photos", label: t("person.tabPhotos") },
+    { id: "stories", label: t("person.tabStories") },
+    ...(canEdit ? [{ id: "history", label: t("person.tabHistory") }] : []),
+  ];
+
+  const context = (
+    <nav className="ws-crumbs" aria-label="Breadcrumb">
+      <Link href="/" className="ws-crumb hide-sm">{t("tree.crumbMyTrees")}</Link>
+      <span className="ws-sep hide-sm" aria-hidden>/</span>
+      <Link href={`/trees/${treeId}`} className="ws-crumb truncate">{tree?.name ?? "…"}</Link>
+      <span className="ws-sep" aria-hidden>/</span>
+      <span className="ws-title truncate">{person.name}</span>
+    </nav>
+  );
 
   return (
     <>
-      <TopBar />
-      <div className="container">
-        <nav className="crumbs animate-in">
-          <Link href="/">{t("tree.crumbMyTrees")}</Link>
-          <span className="muted">/</span>
-          <Link href={`/trees/${treeId}`}>{tree?.name ?? "Tree"}</Link>
-          <span className="muted">/</span>
-          <span className="muted">{person.name}</span>
-        </nav>
-
-        {/* Profile hero */}
-        <div className="profile-hero animate-in d1">
-          <div className={`profile-hero-bg ${person.is_living ? "" : "deceased"}`} />
-          <div className="profile-hero-content">
-            <div className="avatar profile-avatar">
-              {photo ? <img src={photo} alt={person.name} /> : initial}
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <h1 style={{ margin: 0, color: "#fff" }}>{person.name}</h1>
-              <div className="row wrap" style={{ gap: "0.4rem", marginTop: "0.5rem" }}>
-                <span className="badge" style={{ background: "rgba(255,255,255,0.16)", color: "#fff", border: "1px solid rgba(255,255,255,0.2)" }}>
-                  {person.is_living ? `● ${t("person.living")}` : t("person.inMemory")}
-                </span>
-                {person.gender && (
-                  <span className="badge" style={{ background: "rgba(255,255,255,0.16)", color: "#fff", border: "1px solid rgba(255,255,255,0.2)" }}>
-                    {genderLabel(t, person.gender)}
-                  </span>
-                )}
-                {(lifespan[0] || lifespan[1]) && (
-                  <span className="badge" style={{ background: "rgba(255,255,255,0.16)", color: "#fff", border: "1px solid rgba(255,255,255,0.2)" }}>
-                    {lifespan[0] ?? "?"}{person.death_date ? `–${lifespan[1]}` : ""}
-                  </span>
-                )}
-              </div>
-            </div>
-            {canEdit && !editing && (
-              <div className="row profile-actions">
-                <button onClick={() => setEditing(true)}>✎ {t("person.edit")}</button>
-                <button className="danger" onClick={archive}>{t("person.archive")}</button>
-              </div>
+      <TopBar context={context} />
+      <div className="container profile-layout">
+        {/* Identity column — stays in view while the story scrolls */}
+        <aside className="profile-id card">
+          <div className={`profile-photo ${g} ${photo ? "has-photo" : ""} ${person.is_living ? "" : "deceased"}`}>
+            {photo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photo} alt={person.name} />
+            ) : (
+              <span>{initials(person.name)}</span>
             )}
           </div>
-        </div>
-
-        <div className="profile-grid animate-in d2">
-          <div className="card">
-            {editing ? (
+          <div>
+            <h1 className="profile-name">{person.name}</h1>
+            <p className="profile-life num">{lifeLine(person, t, locale)}</p>
+          </div>
+          {person._private_redacted && (
+            <p className="notice mb-0"><Lock size={15} /> {t("person.privacyHidden")}</p>
+          )}
+          <dl className="pd-facts profile-facts">
+            <dt>{t("form.gender")}</dt>
+            <dd>{person.gender ? genderLabel(t, person.gender) : "—"}</dd>
+            <dt>{t("person.born")}</dt>
+            <dd className="num">{formatDate(person.birth_date, locale) || "—"}</dd>
+            {!person.is_living && (
               <>
-                <h3 style={{ marginTop: 0 }}>{t("person.editDetails")}</h3>
+                <dt>{t("person.died")}</dt>
+                <dd className="num">{formatDate(person.death_date, locale) || "—"}</dd>
+              </>
+            )}
+            <dt>{t("person.status")}</dt>
+            <dd>{person.is_living ? t("person.living") : t("person.deceased")}</dd>
+          </dl>
+          <div className="profile-actions">
+            {canEdit && !editing && (
+              <button
+                className="primary grow"
+                onClick={() => {
+                  setEditing(true);
+                  setTab("overview");
+                }}
+              >
+                <Pencil size={15} /> {t("person.editDetails")}
+              </button>
+            )}
+            <Link href={`/trees/${treeId}`} className={`btn ${canEdit && !editing ? "" : "grow"}`} title={t("person.viewInTree")}>
+              <Network size={15} /> <span className={canEdit && !editing ? "sr-only" : ""}>{t("person.viewInTree")}</span>
+            </Link>
+            {canEdit && (
+              <Menu label={t("panel.moreActions")} triggerClassName="icon-btn" trigger={<MoreHorizontal size={18} />}>
+                <MenuItem icon={<GitCompareArrows size={16} />} onSelect={() => setTab("family")}>
+                  {t("person.relCalc")}
+                </MenuItem>
+                <MenuSeparator />
+                <MenuItem icon={<Archive size={16} />} onSelect={archive} danger>
+                  {t("panel.archivePerson")}
+                </MenuItem>
+              </Menu>
+            )}
+          </div>
+        </aside>
+
+        {/* Story column */}
+        <main className="profile-main">
+          <Tabs tabs={tabs} active={tab} onChange={setTab} label={t("person.sections")} idPrefix="profile" />
+
+          <TabPanel id="overview" active={tab} idPrefix="profile">
+            {editing ? (
+              <section className="card">
+                <h2 className="card-title">{t("person.editDetails")}</h2>
                 <PersonForm
                   initial={person}
                   submitLabel={t("person.saveChanges")}
@@ -232,86 +316,148 @@ export default function PersonDetailPage() {
                     });
                     setEditing(false);
                     await load();
+                    toast({ tone: "success", message: t("feedback.saved") });
                   }}
                 />
-              </>
+              </section>
             ) : (
               <>
-                <h3 style={{ marginTop: 0 }}>{t("person.details")}</h3>
-                {person._private_redacted && (
-                  <p className="muted" style={{ fontSize: "0.85rem", marginTop: 0 }}>
-                    🔒 {t("person.privacyHidden")}
-                  </p>
-                )}
-                <dl className="detail-dl">
-                  <dt>{t("form.gender")}</dt><dd>{person.gender ? genderLabel(t, person.gender) : "—"}</dd>
-                  <dt>{t("person.born")}</dt><dd>{person.birth_date || "—"}</dd>
-                  <dt>{t("person.died")}</dt><dd>{person.death_date || "—"}</dd>
-                  <dt>{t("person.status")}</dt><dd>{person.is_living ? t("person.living") : t("person.deceased")}</dd>
-                </dl>
-                {person.notes && (
-                  <>
-                    <h4 style={{ marginBottom: "0.4rem" }}>{t("person.notes")}</h4>
-                    <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>{person.notes}</p>
-                  </>
-                )}
+                <section className="card">
+                  <h2 className="card-title">{t("person.notes")}</h2>
+                  {person.notes ? (
+                    <p className="prewrap mb-0 profile-notes">{person.notes}</p>
+                  ) : (
+                    <p className="muted mb-0">
+                      {t("person.noNotes")}{" "}
+                      {canEdit && (
+                        <button className="link-btn" onClick={() => setEditing(true)}>{t("person.addNotes")}</button>
+                      )}
+                    </p>
+                  )}
+                </section>
+                <section className="card">
+                  <div className="card-head">
+                    <h2 className="card-title">{t("person.family")}</h2>
+                    <button className="ghost sm" onClick={() => setTab("family")}>
+                      {t("person.seeAll")} <ArrowRight size={14} />
+                    </button>
+                  </div>
+                  {relatives ? (
+                    <FamilySummary treeId={treeId} relatives={relatives} relationships={relationships} person={person} />
+                  ) : (
+                    <p className="muted mb-0">{t("common.loading")}</p>
+                  )}
+                </section>
               </>
             )}
-          </div>
+          </TabPanel>
 
-          <div className="card">
-            <h3 style={{ marginTop: 0 }}>{t("person.family")}</h3>
-            {relatives ? (
-              <RelativeLinks
-                treeId={treeId}
-                person={person}
-                relatives={relatives}
-                relationships={relationships}
-                canEdit={canEdit}
-                onDisconnect={disconnect}
-              />
-            ) : (
-              <p className="muted">{t("common.loading")}</p>
-            )}
-            <div className="divider" />
-            <h4 style={{ margin: "0 0 0.6rem" }}>🧮 {t("person.relCalc")}</h4>
-            <RelationshipCalculator treeId={treeId} person={person} />
-          </div>
-        </div>
+          <TabPanel id="family" active={tab} idPrefix="profile">
+            <section className="card">
+              <h2 className="card-title">{t("person.family")}</h2>
+              {relatives ? (
+                <RelativeLinks
+                  treeId={treeId}
+                  person={person}
+                  relatives={relatives}
+                  relationships={relationships}
+                  canEdit={canEdit}
+                  onDisconnect={disconnect}
+                />
+              ) : (
+                <p className="muted">{t("common.loading")}</p>
+              )}
+            </section>
+            <section className="card">
+              <h2 className="card-title"><GitCompareArrows size={18} /> {t("person.relCalc")}</h2>
+              <RelationshipCalculator treeId={treeId} person={person} />
+            </section>
+          </TabPanel>
 
-        <div className="card animate-in d3" style={{ marginTop: "1.25rem" }}>
-          <h3 style={{ marginTop: 0 }}>🕰 {t("person.timeline")}</h3>
-          <LifeTimeline
-            treeId={treeId}
-            person={person}
-            canEdit={canEdit}
-            redacted={person._private_redacted}
-          />
-        </div>
+          <TabPanel id="timeline" active={tab} idPrefix="profile">
+            <section className="card">
+              <h2 className="card-title">{t("person.timeline")}</h2>
+              <LifeTimeline treeId={treeId} person={person} canEdit={canEdit} redacted={person._private_redacted} />
+            </section>
+          </TabPanel>
 
-        <div className="card animate-in d3" style={{ marginTop: "1.25rem" }}>
-          <h3 style={{ marginTop: 0 }}>📷 {t("person.photos")}</h3>
-          <MediaGallery
-            treeId={treeId}
-            personId={personId}
-            canEdit={canEdit}
-            redacted={person._private_redacted}
-          />
-        </div>
+          <TabPanel id="photos" active={tab} idPrefix="profile">
+            <section className="card">
+              <h2 className="card-title">{t("person.photos")}</h2>
+              <MediaGallery treeId={treeId} personId={personId} canEdit={canEdit} redacted={person._private_redacted} />
+            </section>
+          </TabPanel>
 
-        <div className="card animate-in d4" style={{ marginTop: "1.25rem" }}>
-          <h3 style={{ marginTop: 0 }}>💬 {t("person.stories")}</h3>
-          <Comments treeId={treeId} personId={personId} personName={person.name} canPost={canEdit} />
-        </div>
+          <TabPanel id="stories" active={tab} idPrefix="profile">
+            <section className="card">
+              <h2 className="card-title">{t("person.stories")}</h2>
+              <Comments treeId={treeId} personId={personId} personName={person.name} canPost={canEdit} />
+            </section>
+          </TabPanel>
 
-        {canEdit && (
-          <div className="card animate-in d4" style={{ marginTop: "1.25rem" }}>
-            <h3 style={{ marginTop: 0 }}>🕓 {t("person.changeHistory")}</h3>
-            {changelog ? <ChangeLog entries={changelog} /> : <p className="muted">{t("common.loading")}</p>}
-          </div>
-        )}
+          {canEdit && (
+            <TabPanel id="history" active={tab} idPrefix="profile">
+              <section className="card">
+                <h2 className="card-title">{t("person.changeHistory")}</h2>
+                {changelog ? <ChangeLog entries={changelog} /> : <p className="muted">{t("common.loading")}</p>}
+              </section>
+            </TabPanel>
+          )}
+        </main>
       </div>
     </>
+  );
+}
+
+/** Compact family overview: parents, spouses (with years), children. */
+function FamilySummary({
+  treeId,
+  person,
+  relatives,
+  relationships,
+}: {
+  treeId: number;
+  person: Person;
+  relatives: Relatives;
+  relationships: Relationship[];
+}) {
+  const { t } = useI18n();
+  const spouseYears = (rid: number) => {
+    const r = relationships.find(
+      (x) =>
+        x.type === "spouse" &&
+        ((x.person_a === person.id && x.person_b === rid) || (x.person_a === rid && x.person_b === person.id))
+    );
+    if (!r || (!r.start_date && !r.end_date)) return "";
+    return `${year(r.start_date) || "?"}–${year(r.end_date)}`;
+  };
+  const groups: [string, Person[], boolean][] = [
+    [t("panel.parents"), relatives.parents, false],
+    [t("panel.spouses"), relatives.spouses, true],
+    [t("panel.children"), relatives.children, false],
+  ];
+  if (!groups.some(([, l]) => l.length)) return <p className="muted mb-0">{t("person.noRelationships")}</p>;
+  return (
+    <div className="rel-list">
+      {groups.map(([label, list, isSpouse]) =>
+        list.length ? (
+          <div key={label} className="rel-row">
+            <span className="rel-label">{label}</span>
+            <div className="rel-people">
+              {list.map((p) => (
+                <span key={p.id} className="person-chip">
+                  <Link href={`/trees/${treeId}/person/${p.id}`} className="person-chip-main">
+                    <span className={`avatar xs ${genderClass(p.gender)}`}>{initials(p.name)}</span>
+                    <span className="truncate">{p.name}</span>
+                    {isSpouse && spouseYears(p.id) && <small className="num">{spouseYears(p.id)}</small>}
+                  </Link>
+                </span>
+              ))}
+            </div>
+          </div>
+        ) : null
+      )}
+    </div>
   );
 }
 
@@ -331,6 +477,7 @@ function RelativeLinks({
   onDisconnect: (relId: number, otherName: string) => void;
 }) {
   const { t } = useI18n();
+  const [editing, setEditing] = useState(false);
   type Kind = "parent" | "spouse" | "child" | undefined;
   const groups: { label: string; list: Person[]; kind: Kind }[] = [
     { label: t("panel.parents"), list: relatives.parents, kind: "parent" },
@@ -352,34 +499,45 @@ function RelativeLinks({
   };
 
   const anyRelatives = groups.some((g) => g.list.length > 0);
-  if (!anyRelatives)
-    return <p className="muted" style={{ margin: 0 }}>{t("person.noRelationships")}</p>;
+  if (!anyRelatives) return <p className="muted mb-0">{t("person.noRelationships")}</p>;
+  const anyDirect = groups.some((g) => g.kind && g.list.length > 0);
   return (
-    <div className="rel-list" style={{ borderTop: "none", paddingTop: 0 }}>
+    <div className="rel-list">
+      {canEdit && anyDirect && (
+        <div className="row spread">
+          <span className="muted text-sm">{editing ? t("person.disconnectHint") : ""}</span>
+          <button className="ghost sm" onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
+            {editing ? t("panel.done") : t("person.editConnections")}
+          </button>
+        </div>
+      )}
       {groups.map(({ label, list, kind }) =>
         list.length ? (
           <div key={label} className="rel-row">
             <span className="rel-label">{label}</span>
-            <span className="rel-people">
-              {list.map((p, i) => {
-                const relId = canEdit && kind ? findRel(kind, p.id) : null;
+            <div className="rel-people">
+              {list.map((p) => {
+                const relId = editing && canEdit && kind ? findRel(kind, p.id) : null;
                 return (
-                  <span key={p.id} className="rel-chip">
-                    <Link href={`/trees/${treeId}/person/${p.id}`}>{p.name}</Link>
+                  <span key={p.id} className={`person-chip ${relId != null ? "editing" : ""}`}>
+                    <Link href={`/trees/${treeId}/person/${p.id}`} className="person-chip-main">
+                      <span className={`avatar xs ${genderClass(p.gender)}`}>{initials(p.name)}</span>
+                      <span className="truncate">{p.name}</span>
+                    </Link>
                     {relId != null && (
                       <button
-                        className="rel-x"
-                        title={t("panel.disconnect")}
+                        className="person-chip-x"
+                        title={`${t("panel.disconnect")}: ${p.name}`}
+                        aria-label={`${t("panel.disconnect")}: ${p.name}`}
                         onClick={() => onDisconnect(relId, p.name)}
                       >
-                        ✕
+                        <X size={13} />
                       </button>
                     )}
-                    {i < list.length - 1 ? " " : ""}
                   </span>
                 );
               })}
-            </span>
+            </div>
           </div>
         ) : null
       )}

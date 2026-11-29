@@ -61,10 +61,10 @@ export default function TopBar({ context, actions, wide }: Props) {
 
         <div className="topbar-right">
           {actions}
-          <span className={actions ? "hide-md" : ""}>
+          <span className={actions ? "hide-md" : "hide-sm"}>
             <LangToggle />
           </span>
-          <span className={actions ? "hide-md" : ""}>
+          <span className={actions ? "hide-md" : "hide-sm"}>
             <ThemeToggle />
           </span>
           <Menu
@@ -88,12 +88,10 @@ export default function TopBar({ context, actions, wide }: Props) {
               </div>
             }
           >
-            {actions && (
-              <div className="menu-prefs">
-                <LangToggle />
-                <ThemeToggle />
-              </div>
-            )}
+            <div className="menu-prefs">
+              <LangToggle />
+              <ThemeToggle />
+            </div>
             <MenuItem icon={<Home size={16} />} href="/">
               {t("nav.myTrees")}
             </MenuItem>
