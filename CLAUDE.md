@@ -23,6 +23,8 @@ backend/
   trees/          # Tree, TreeMembership models + views
   people/          # Person, Relationship models + views
   accounts/        # auth
+  billing/         # plans, entitlements (limits), payments, patungan, print orders
+  reunions/        # Reunion + RSVP, gated to Paguyuban plans
 frontend/
   app/
     trees/[treeId]/           # tree view page
@@ -155,3 +157,13 @@ above — don't scatter role checks inline in each view.
   marriage test family (at minimum: 2 marriages for one person, one adopted
   child, one unknown-parent case) — the edge cases are the whole point of this
   data model and need to be exercised in dev, not discovered in production.
+
+## Billing rules
+
+- Plans are bought per tree; only `billing.services` may change `Tree.plan`
+  (never the tree API). Prices/limits live only in `billing/plans.py`.
+- Enforce limits on write via `billing.entitlements` (raises 402
+  `plan_limit`); the frontend only displays entitlements.
+- Never gate privacy, inviting viewers, or GEDCOM export. Never delete data
+  when a plan lapses.
+- Payment state changes go through the idempotent `mark_paid` / `mark_failed`.

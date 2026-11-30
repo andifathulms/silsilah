@@ -55,6 +55,36 @@ Backend runs on http://localhost:8000, frontend on http://localhost:3000.
   optionally ancestors). Public visitors get Viewer-level privacy.
   Frontend route: `/share/<token>`; API: `GET /api/share/<token>/`
 
+## Plans & payments
+
+The family pays per **tree**, never per person: viewers and contributors are
+always free. Plans, limits and prices live in one place,
+`backend/billing/plans.py`; limits are enforced server-side in
+`backend/billing/entitlements.py` and return `402 {"code": "plan_limit"}`.
+
+| Plan | Price (IDR) | Highlights |
+|---|---|---|
+| Gratis | 0 | 150 people, 5 editors, 500 MB photos, unlimited viewers |
+| Keluarga | 249.000 / year or 29.000 / month | unlimited people & editors, 20 GB, HD exports |
+| Warisan | 1.490.000 once | Keluarga for life, first 1,000 families |
+| Paguyuban | from 2.500.000 / year | reunions + RSVPs, branding, print discounts |
+
+Also sold: printed posters and family books (`PrintOrder`), fulfilled by a
+print partner and tracked from Django admin.
+
+- **Patungan**: the owner opens a split-payment link; relatives chip in
+  without an account until the plan is covered (`/pay/<token>`).
+- **Lapsed plans** never delete data; only new additions beyond the free
+  limits are blocked.
+- **Providers**: set `MIDTRANS_SERVER_KEY` to use Midtrans Snap (QRIS,
+  e-wallets, VA, cards); webhook at `/api/billing/webhooks/midtrans/`
+  (signature + amount verified). Without it, payments are manual bank
+  transfers confirmed in Django admin (Payments → "Confirm payment received").
+  With `DJANGO_DEBUG=true` the checkout page can simulate success/failure.
+- After deploying storage quotas once, run
+  `python manage.py backfill_media_sizes`.
+- Tests: `python manage.py test billing reunions`.
+
 ## Project layout
 
 ```
@@ -63,6 +93,8 @@ backend/
   accounts/     # auth
   trees/        # Tree, TreeMembership, permissions
   people/       # Person, Relationship, PersonChangeLog + derived endpoints
+  billing/      # plans, entitlements, payments, patungan, print orders
+  reunions/     # Reunion + RSVP (Paguyuban plan)
 frontend/
   app/          # App Router pages
   components/    # tree-view, person-form, relationship-form
