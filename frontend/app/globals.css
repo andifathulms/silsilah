@@ -2049,3 +2049,39 @@ table.history tr:last-child td { border-bottom: none; }
 .pay-contributors { display: grid; gap: 0.5rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 .pay-contributors ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; font-size: var(--t-md); }
 .pay-contributors li { display: flex; justify-content: space-between; gap: 1rem; }
+
+/* ---------- Print orders + watermark ---------- */
+.print-notes { max-width: 1100px; margin: 1rem auto 0; padding: 0 var(--gutter); display: grid; gap: 0.75rem; }
+.print-notes .notice { align-items: center; }
+.print-orders ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.print-orders li { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; font-size: var(--t-md); }
+.print-sheet { position: relative; overflow: hidden; }
+.print-sheet.watermarked::after {
+  content: attr(data-watermark) "\A\A" attr(data-watermark) "\A\A" attr(data-watermark);
+  white-space: pre;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  transform: rotate(-24deg);
+  font: 600 clamp(2rem, 6vw, 4.5rem)/1.1 var(--font-serif);
+  color: color-mix(in srgb, var(--ink) 7%, transparent);
+  pointer-events: none;
+  z-index: 3;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.print-products { border: 0; margin: 0 0 0.5rem; padding: 0; display: grid; gap: 0.4rem; }
+.print-option {
+  display: flex; align-items: center; gap: 0.75rem;
+  margin: 0; padding: 0.7rem 0.85rem;
+  border: 1px solid var(--border-strong); border-radius: var(--r);
+  font-size: var(--t-md); font-weight: 450; color: var(--ink); cursor: pointer;
+}
+.print-option.on { border-color: var(--forest-500); background: var(--forest-tint); }
+.print-option input { width: auto; accent-color: var(--forest-600); }
+.print-option .grow { display: grid; }
+.print-total { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; align-self: end; min-height: 42px; }
+.print-total-amount { font-size: var(--t-xl); font-weight: 650; }
+.print-ship-title { display: flex; align-items: center; gap: 0.4rem; margin: 0.5rem 0 0.75rem; }
