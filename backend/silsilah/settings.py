@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "trees",
     "people",
     "billing",
+    "reunions",
 ]
 
 MIDDLEWARE = [
