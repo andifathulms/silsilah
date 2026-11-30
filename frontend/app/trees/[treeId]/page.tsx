@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import {
   Archive,
   ArchiveRestore,
+  CalendarDays,
   CreditCard,
   FolderInput,
   Link2,
@@ -409,6 +410,7 @@ export default function TreePage() {
             {t("tree.archivedTitle")}
           </MenuItem>
         )}
+        <MenuItem icon={<CalendarDays size={16} />} href={`/trees/${treeId}/reunions`}>{t("reunion.title")}</MenuItem>
         <MenuItem icon={<CreditCard size={16} />} href={`/trees/${treeId}/billing`} hint={tree?.plan?.name}>
           {t("billing.title")}
         </MenuItem>

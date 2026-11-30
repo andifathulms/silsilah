@@ -2085,3 +2085,31 @@ table.history tr:last-child td { border-bottom: none; }
 .print-total { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; align-self: end; min-height: 42px; }
 .print-total-amount { font-size: var(--t-xl); font-weight: 650; }
 .print-ship-title { display: flex; align-items: center; gap: 0.4rem; margin: 0.5rem 0 0.75rem; }
+
+/* ---------- Reunions ---------- */
+.reunions { display: grid; gap: 1.25rem; max-width: 860px; }
+.upsell { display: flex; gap: 1rem; align-items: flex-start; }
+.upsell .empty-icon { margin: 0; flex-shrink: 0; }
+.reunion-list { display: grid; gap: 1rem; }
+.reunion-card { display: grid; gap: 1rem; }
+.reunion-top { display: flex; gap: 1rem; align-items: flex-start; }
+.reunion-title { margin: 0 0 0.2rem; font-size: var(--t-xl); }
+.reunion-loc { margin-top: 0.2rem; color: var(--ink-soft); }
+.reunion-desc { margin: 0; color: var(--ink-soft); }
+.date-chip {
+  flex-shrink: 0; width: 58px; border-radius: var(--r); overflow: hidden;
+  border: 1px solid var(--border); text-align: center; background: var(--surface);
+}
+.date-chip-m { display: block; padding: 2px 0; font-size: var(--t-2xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; background: var(--forest-tint); color: var(--forest-700); }
+.date-chip-d { display: block; padding: 4px 0 6px; font: 500 var(--t-xl)/1.1 var(--font-serif); }
+.date-chip.sm { width: 44px; }
+.date-chip.sm .date-chip-d { font-size: var(--t-lg); padding: 2px 0 4px; }
+.reunion-counts { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; padding: 0.75rem 0.9rem; background: var(--surface-2); border-radius: var(--r); font-size: var(--t-md); }
+.rsvp { display: grid; gap: 0.5rem; }
+.rsvp-buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.guests { display: flex; align-items: center; gap: 0.5rem; }
+.guests-n { min-width: 1.5em; text-align: center; font-weight: 600; }
+.attendees { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; gap: 0.3rem; font-size: var(--t-md); }
+.attendees li { display: flex; gap: 0.75rem; }
+.reunion-past ul { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
+.reunion-past li { display: flex; align-items: center; gap: 0.75rem; }
