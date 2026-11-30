@@ -53,7 +53,7 @@ export default function JoinPage() {
           <>
             <h2>{t("join.unavailable")}</h2>
             <p className="muted">{error}</p>
-            <a href="/"><button>{t("join.goHome")}</button></a>
+            <a href="/trees" className="btn">{t("join.goHome")}</a>
           </>
         ) : !preview ? (
           <p className="muted">{t("join.loading")}</p>

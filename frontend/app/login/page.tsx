@@ -40,7 +40,7 @@ export default function LoginPage() {
         window.localStorage.removeItem("silsilah_pending_invite");
         router.push(`/join/${pendingInvite}`);
       } else {
-        router.push("/");
+        router.push("/trees");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");

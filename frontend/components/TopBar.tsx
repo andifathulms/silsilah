@@ -48,7 +48,7 @@ export default function TopBar({ context, actions, wide }: Props) {
       <div className="topbar-inner">
         <div className="topbar-left">
           <Link
-            href="/"
+            href="/trees"
             className={`brand ${context ? "brand-compact" : ""}`}
             title={`Silsilah — ${t("brand.gloss")}`}
             aria-label="Silsilah"
@@ -92,7 +92,7 @@ export default function TopBar({ context, actions, wide }: Props) {
               <LangToggle />
               <ThemeToggle />
             </div>
-            <MenuItem icon={<Home size={16} />} href="/">
+            <MenuItem icon={<Home size={16} />} href="/trees">
               {t("nav.myTrees")}
             </MenuItem>
             <MenuItem icon={<LogOut size={16} />} onSelect={handleLogout} danger>

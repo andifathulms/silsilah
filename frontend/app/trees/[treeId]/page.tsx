@@ -217,7 +217,7 @@ export default function TreePage() {
     await attempt(async () => {
       await api.deleteTree(treeId);
       toast({ tone: "success", message: t("feedback.treeDeleted", { name: tree.name }) });
-      router.push("/");
+      router.push("/trees");
     });
   }
 
@@ -343,7 +343,7 @@ export default function TreePage() {
 
   const context = (
     <nav className="ws-crumbs" aria-label="Breadcrumb">
-      <Link href="/" className="ws-crumb hide-sm">{t("tree.crumbMyTrees")}</Link>
+      <Link href="/trees" className="ws-crumb hide-sm">{t("tree.crumbMyTrees")}</Link>
       <span className="ws-sep hide-sm" aria-hidden>/</span>
       <h1 className="ws-title truncate" title={tree?.name}>{tree?.name ?? "…"}</h1>
       {tree && (

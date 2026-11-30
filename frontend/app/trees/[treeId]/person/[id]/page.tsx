@@ -224,7 +224,7 @@ export default function PersonDetailPage() {
 
   const context = (
     <nav className="ws-crumbs" aria-label="Breadcrumb">
-      <Link href="/" className="ws-crumb hide-sm">{t("tree.crumbMyTrees")}</Link>
+      <Link href="/trees" className="ws-crumb hide-sm">{t("tree.crumbMyTrees")}</Link>
       <span className="ws-sep hide-sm" aria-hidden>/</span>
       <Link href={`/trees/${treeId}`} className="ws-crumb truncate">{tree?.name ?? "…"}</Link>
       <span className="ws-sep" aria-hidden>/</span>
