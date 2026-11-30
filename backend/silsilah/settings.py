@@ -141,3 +141,16 @@ CORS_ALLOWED_ORIGINS = env(
     "CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
 ).split(",")
 CORS_ALLOW_CREDENTIALS = True
+
+# --- Billing / payments ---
+# Where the frontend lives (checkout return URLs, patungan links).
+FRONTEND_URL = env("FRONTEND_URL", "http://localhost:3100").rstrip("/")
+# Midtrans Snap. Leave empty to use manual bank-transfer confirmation.
+MIDTRANS_SERVER_KEY = env("MIDTRANS_SERVER_KEY", "")
+MIDTRANS_IS_PRODUCTION = env_bool("MIDTRANS_IS_PRODUCTION", False)
+# Shown on the checkout page for manual payments (bank account / QRIS info).
+BANK_TRANSFER_INSTRUCTIONS = env(
+    "BANK_TRANSFER_INSTRUCTIONS",
+    "Transfer the exact amount and include the order ID in the transfer note. "
+    "Your plan activates as soon as we confirm the payment.",
+)

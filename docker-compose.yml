@@ -49,6 +49,10 @@ services:
       DJANGO_DEBUG: "true"
       DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,backend"
       CORS_ALLOWED_ORIGINS: "http://localhost:${FRONTEND_PORT:-3100},http://127.0.0.1:${FRONTEND_PORT:-3100}"
+      FRONTEND_URL: "http://localhost:${FRONTEND_PORT:-3100}"
+      # Set to enable Midtrans Snap; empty = manual bank-transfer confirmation
+      MIDTRANS_SERVER_KEY: "${MIDTRANS_SERVER_KEY:-}"
+      MIDTRANS_IS_PRODUCTION: "${MIDTRANS_IS_PRODUCTION:-false}"
     ports:
       - "${BACKEND_PORT:-8100}:8000"
     depends_on:
