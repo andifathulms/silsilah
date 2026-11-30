@@ -8,6 +8,8 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from billing import entitlements
+
 from .models import Invitation, Tree, TreeMembership
 from .permissions import IsTreeOwner
 from .serializers import (
@@ -58,6 +60,8 @@ class TreeViewSet(viewsets.ModelViewSet):
         serializer = InviteSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         invited_user = serializer.context["invited_user"]
+        if serializer.validated_data["role"] == TreeMembership.ROLE_EDITOR:
+            entitlements.check_editor_slot(tree, invited_user)
         membership, created = TreeMembership.objects.update_or_create(
             tree=tree,
             user=invited_user,
@@ -86,6 +90,8 @@ class TreeViewSet(viewsets.ModelViewSet):
         new_role = request.data.get("role")
         if new_role not in (TreeMembership.ROLE_EDITOR, TreeMembership.ROLE_VIEWER):
             raise ValidationError("role must be 'editor' or 'viewer'.")
+        if new_role == TreeMembership.ROLE_EDITOR:
+            entitlements.check_editor_slot(tree, membership.user)
         membership.role = new_role
         membership.save(update_fields=["role"])
         return Response(TreeMembershipSerializer(membership).data)
@@ -104,7 +110,10 @@ class InvitationViewSet(viewsets.ModelViewSet):
         return Invitation.objects.filter(tree_id=self.kwargs["tree_id"])
 
     def perform_create(self, serializer):
-        serializer.save(tree=self.get_tree(), invited_by=self.request.user)
+        tree = self.get_tree()
+        if serializer.validated_data.get("role") == TreeMembership.ROLE_EDITOR:
+            entitlements.check_editor_slot(tree)
+        serializer.save(tree=tree, invited_by=self.request.user)
 
 
 class InvitationPreviewView(APIView):
@@ -133,6 +142,8 @@ class InvitationAcceptView(APIView):
     def post(self, request, token=None):
         invite = get_object_or_404(Invitation, token=token)
         existing_role = invite.tree.role_for(request.user)
+        if invite.role == TreeMembership.ROLE_EDITOR and existing_role != TreeMembership.ROLE_OWNER:
+            entitlements.check_editor_slot(invite.tree, request.user)
         if existing_role == TreeMembership.ROLE_OWNER:
             return Response(
                 {"detail": "You already own this tree.", "tree": invite.tree_id}

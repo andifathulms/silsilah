@@ -47,6 +47,10 @@ class TreeSerializer(serializers.ModelSerializer):
     people_count = serializers.SerializerMethodField()
     generation_count = serializers.SerializerMethodField()
     preview_people = serializers.SerializerMethodField()
+    # Plan is read-only here: only billing.services changes it after payment.
+    plan = serializers.SerializerMethodField()
+    plan_expires_at = serializers.DateTimeField(read_only=True)
+    entitlements = serializers.SerializerMethodField()
 
     class Meta:
         model = Tree
@@ -61,8 +65,11 @@ class TreeSerializer(serializers.ModelSerializer):
             "people_count",
             "generation_count",
             "preview_people",
+            "plan",
+            "plan_expires_at",
+            "entitlements",
         ]
-        read_only_fields = ["id", "owner", "created_at"]
+        read_only_fields = ["id", "owner", "created_at", "plan_expires_at"]
 
     def get_my_role(self, obj):
         request = self.context.get("request")
@@ -70,6 +77,13 @@ class TreeSerializer(serializers.ModelSerializer):
 
     def get_member_count(self, obj):
         return obj.memberships.count()
+
+    def get_plan(self, obj):
+        p = obj.effective_plan
+        return {"code": p.code, "name": p.name, "family": p.family}
+
+    def get_entitlements(self, obj):
+        return obj.effective_plan.entitlements()
 
     def _stats(self, obj):
         """People count, generation depth and a small preview, computed once

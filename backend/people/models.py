@@ -248,6 +248,8 @@ class MediaItem(models.Model):
         Person, on_delete=models.CASCADE, related_name="media"
     )
     image = models.ImageField(upload_to="media/")
+    # Stored at upload time so storage quotas don't need to stat S3 objects.
+    size_bytes = models.PositiveBigIntegerField(default=0)
     caption = models.CharField(max_length=300, blank=True)
     event_date = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

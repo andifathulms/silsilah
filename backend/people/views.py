@@ -6,6 +6,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from billing import entitlements
 from trees.models import Tree
 from trees.permissions import IsTreeMember, IsTreeOwner
 
@@ -60,7 +61,15 @@ class PersonViewSet(TreeScopedMixin, viewsets.ModelViewSet):
         return qs
 
     def perform_create(self, serializer):
-        serializer.save(tree=self.get_tree())
+        tree = self.get_tree()
+        entitlements.check_people(tree)
+        serializer.save(tree=tree)
+
+    def perform_update(self, serializer):
+        # Restoring an archived person counts toward the plan's people limit.
+        if serializer.instance.is_archived and serializer.validated_data.get("is_archived") is False:
+            entitlements.check_people(self.get_tree())
+        super().perform_update(serializer)
 
     @action(detail=True, methods=["post"])
     def archive(self, request, tree_id=None, pk=None):
@@ -185,7 +194,10 @@ class MediaItemViewSet(TreeScopedMixin, viewsets.ModelViewSet):
         person = get_object_or_404(
             Person, pk=self.kwargs["person_id"], tree_id=self.kwargs["tree_id"]
         )
-        serializer.save(person=person)
+        upload = self.request.FILES.get("image")
+        size = getattr(upload, "size", 0) or 0
+        entitlements.check_storage(person.tree, size)
+        serializer.save(person=person, size_bytes=size)
 
 
 class CommentViewSet(TreeScopedMixin, viewsets.ModelViewSet):
@@ -336,6 +348,12 @@ class GedcomView(APIView):
         text = upload.read().decode("utf-8", errors="replace") if upload else request.data.get("text", "")
         if not text.strip():
             return Response({"detail": "No GEDCOM content provided."}, status=400)
+        # Each individual record is "0 @Ixx@ INDI"; check the plan up front so
+        # an import never half-completes.
+        incoming = sum(
+            1 for line in text.splitlines() if line.strip().startswith("0 @") and line.strip().endswith("INDI")
+        )
+        entitlements.check_people(tree, adding=incoming)
         result = import_gedcom(tree, text, user=request.user)
         return Response(result, status=status.HTTP_201_CREATED)
 

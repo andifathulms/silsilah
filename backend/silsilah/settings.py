@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "accounts",
     "trees",
     "people",
+    "billing",
 ]
 
 MIDDLEWARE = [

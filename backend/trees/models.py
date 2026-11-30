@@ -15,9 +15,20 @@ class Tree(models.Model):
     )
     is_public_link_enabled = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Billing: plans are bought per tree (the family pays, not each person).
+    # Only billing.services may change these — never the tree API.
+    plan = models.CharField(max_length=32, default="gratis")
+    # Null with a paid plan = lifetime (Warisan). Ignored for Gratis.
+    plan_expires_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return self.name
+
+    @property
+    def effective_plan(self):
+        from billing.entitlements import effective_plan
+
+        return effective_plan(self)
 
     def role_for(self, user):
         """Return the requesting user's role in this tree, or None."""
