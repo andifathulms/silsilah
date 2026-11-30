@@ -14,6 +14,7 @@ import Logo from "@/components/Logo";
 import ThemeToggle from "@/components/ThemeToggle";
 import { LANDING, LANDING_PATH, type LandingLocale } from "@/lib/landing-copy";
 import { NavAuth, StartLink } from "./AuthLinks";
+import JsonLd from "./JsonLd";
 import KinDemo from "./KinDemo";
 import LangSwitch from "./LangSwitch";
 import Pricing from "./Pricing";
@@ -27,6 +28,7 @@ export default function Landing({ locale }: { locale: LandingLocale }) {
 
   return (
     <div className="lp" lang={locale}>
+      <JsonLd locale={locale} />
       <header className="lp-nav">
         <div className="lp-wrap lp-nav-inner">
           <Link href={LANDING_PATH[locale]} className="brand" aria-label="Silsilah">
