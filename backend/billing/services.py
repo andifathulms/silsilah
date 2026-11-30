@@ -100,3 +100,18 @@ def mark_failed(payment, status=Payment.STATUS_FAILED, payload=None):
 def plan_name(product_code):
     p = PRODUCTS.get(product_code)
     return get_plan(p.plan).name if p and p.plan else ""
+
+
+def quote_print(tree, product_code, quantity):
+    """Price a print order: the larger of the bulk discount (books) and the
+    plan's print discount (Paguyuban) applies — they don't stack."""
+    product = PRODUCTS.get(product_code)
+    if not product or product.kind != "print" or not product.available:
+        raise ValidationError({"product": "Unknown print product."})
+    if quantity < 1 or quantity > 500:
+        raise ValidationError({"quantity": "Order between 1 and 500 copies."})
+    bulk = product.bulk_discount_pct if product.bulk_min and quantity >= product.bulk_min else 0
+    discount = max(bulk, effective_plan(tree).print_discount_pct)
+    unit = product.price
+    amount = round(unit * quantity * (100 - discount) / 100)
+    return {"product": product, "unit_price": unit, "discount_pct": discount, "amount": amount}

@@ -110,3 +110,54 @@ class Payment(models.Model):
 
     def __str__(self):
         return f"{self.order_id} · {self.description} · {self.status}"
+
+
+class PrintOrder(models.Model):
+    """A printed keepsake (poster or family book), fulfilled by a print
+    partner. Paid through a regular Payment; production and shipping are
+    tracked here from Django admin."""
+
+    STATUS_AWAITING = "awaiting_payment"
+    STATUS_PAID = "paid"
+    STATUS_PRODUCTION = "in_production"
+    STATUS_SHIPPED = "shipped"
+    STATUS_CANCELLED = "cancelled"
+    STATUS_CHOICES = [
+        (STATUS_AWAITING, "Awaiting payment"),
+        (STATUS_PAID, "Paid — to produce"),
+        (STATUS_PRODUCTION, "In production"),
+        (STATUS_SHIPPED, "Shipped"),
+        (STATUS_CANCELLED, "Cancelled"),
+    ]
+
+    tree = models.ForeignKey(Tree, on_delete=models.CASCADE, related_name="print_orders")
+    payment = models.ForeignKey(
+        Payment, on_delete=models.SET_NULL, null=True, blank=True, related_name="print_orders"
+    )
+    product = models.CharField(max_length=40)
+    quantity = models.PositiveIntegerField(default=1)
+    unit_price = models.PositiveIntegerField()
+    discount_pct = models.PositiveSmallIntegerField(default=0)
+    amount = models.PositiveIntegerField()
+    recipient_name = models.CharField(max_length=120)
+    phone = models.CharField(max_length=30)
+    address = models.TextField()
+    city = models.CharField(max_length=80)
+    postal_code = models.CharField(max_length=10, blank=True)
+    notes = models.CharField(max_length=500, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_AWAITING)
+    tracking_number = models.CharField(max_length=80, blank=True)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    shipped_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.quantity}× {self.product} for {self.tree}"
+
+    def mark_paid(self):
+        if self.status == self.STATUS_AWAITING:
+            self.status = self.STATUS_PAID
+            self.save(update_fields=["status"])

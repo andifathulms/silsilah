@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Patungan, Payment
+from .models import Patungan, Payment, PrintOrder
 from .plans import MIN_CONTRIBUTION, PRODUCTS
 
 
@@ -52,3 +52,25 @@ class ContributionSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=120)
     email = serializers.EmailField(required=False, allow_blank=True)
     amount = serializers.IntegerField(min_value=MIN_CONTRIBUTION)
+
+
+class PrintOrderSerializer(serializers.ModelSerializer):
+    product_name = serializers.SerializerMethodField()
+    payment_status = serializers.CharField(source="payment.status", read_only=True, default=None)
+    order_id = serializers.CharField(source="payment.order_id", read_only=True, default=None)
+
+    class Meta:
+        model = PrintOrder
+        fields = [
+            "id", "product", "product_name", "quantity", "unit_price", "discount_pct", "amount",
+            "recipient_name", "phone", "address", "city", "postal_code", "notes",
+            "status", "tracking_number", "payment_status", "order_id", "created_at", "shipped_at",
+        ]
+        read_only_fields = [
+            "id", "unit_price", "discount_pct", "amount", "status", "tracking_number",
+            "payment_status", "order_id", "created_at", "shipped_at",
+        ]
+
+    def get_product_name(self, obj):
+        p = PRODUCTS.get(obj.product)
+        return p.name if p else obj.product

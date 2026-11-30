@@ -11,7 +11,7 @@ from trees.models import Tree, TreeMembership
 
 from . import services
 from .entitlements import effective_plan, usage
-from .models import Patungan, Payment
+from .models import Patungan, Payment, PrintOrder
 from .plans import PRODUCTS, catalog
 from .providers import MidtransProvider, ProviderError, get_provider
 from .serializers import (
@@ -20,6 +20,7 @@ from .serializers import (
     PatunganCreateSerializer,
     PatunganSerializer,
     PaymentSerializer,
+    PrintOrderSerializer,
 )
 
 
@@ -263,3 +264,57 @@ class MidtransWebhookView(APIView):
                 p, Payment.STATUS_EXPIRED if outcome == "expired" else Payment.STATUS_FAILED, payload
             )
         return Response({"ok": True})
+
+
+class PrintOrderView(APIView):
+    """List (members) and place (owner/editor) print orders for a tree.
+    GET ?quote=product&quantity=n returns a price quote without ordering."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, tree_id):
+        tree, _ = _tree_for(request, tree_id)
+        product = request.query_params.get("quote")
+        if product:
+            try:
+                qty = int(request.query_params.get("quantity", 1))
+            except ValueError:
+                raise ValidationError({"quantity": "Must be a number."})
+            q = services.quote_print(tree, product, qty)
+            return Response({k: v for k, v in q.items() if k != "product"})
+        return Response(PrintOrderSerializer(tree.print_orders.all()[:50], many=True).data)
+
+    def post(self, request, tree_id):
+        tree, role = _tree_for(request, tree_id)
+        if role not in (TreeMembership.ROLE_OWNER, TreeMembership.ROLE_EDITOR):
+            raise PermissionDenied("Only owners and editors can order prints.")
+        ser = PrintOrderSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        q = services.quote_print(tree, ser.validated_data["product"], ser.validated_data.get("quantity", 1))
+        product = q["product"]
+        payment = Payment(
+            tree=tree,
+            kind=Payment.KIND_PRINT,
+            product=product.code,
+            description=f"{ser.validated_data.get('quantity', 1)}× {product.name} — {tree.name}"[:200],
+            amount=q["amount"],
+            payer_name=ser.validated_data["recipient_name"],
+            payer_email=request.user.email,
+            created_by=request.user,
+        )
+        try:
+            services.start_checkout(payment, f"{settings.FRONTEND_URL}/trees/{tree.id}/print?ordered=1")
+        except ProviderError as e:
+            return _provider_error(e)
+        order = ser.save(
+            tree=tree,
+            payment=payment,
+            unit_price=q["unit_price"],
+            discount_pct=q["discount_pct"],
+            amount=q["amount"],
+            created_by=request.user,
+        )
+        return Response(
+            {**PrintOrderSerializer(order).data, "redirect_url": payment.redirect_url},
+            status=status.HTTP_201_CREATED,
+        )

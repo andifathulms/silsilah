@@ -1,7 +1,8 @@
 from django.contrib import admin, messages
+from django.utils import timezone
 
 from . import services
-from .models import Patungan, Payment
+from .models import Patungan, Payment, PrintOrder
 
 
 @admin.register(Payment)
@@ -26,3 +27,24 @@ class PatunganAdmin(admin.ModelAdmin):
     list_display = ("tree", "product", "target_amount", "status", "created_at", "funded_at")
     list_filter = ("status", "product")
     readonly_fields = ("token",)
+
+
+@admin.register(PrintOrder)
+class PrintOrderAdmin(admin.ModelAdmin):
+    list_display = ("id", "tree", "product", "quantity", "amount", "status", "city", "created_at")
+    list_filter = ("status", "product")
+    search_fields = ("tree__name", "recipient_name", "phone", "tracking_number")
+    readonly_fields = ("payment", "unit_price", "discount_pct", "amount", "created_at")
+    actions = ["start_production", "mark_shipped"]
+
+    @admin.action(description="Move to production")
+    def start_production(self, request, queryset):
+        n = queryset.filter(status=PrintOrder.STATUS_PAID).update(status=PrintOrder.STATUS_PRODUCTION)
+        self.message_user(request, f"{n} order(s) in production.", messages.SUCCESS)
+
+    @admin.action(description="Mark shipped (add tracking numbers first)")
+    def mark_shipped(self, request, queryset):
+        n = queryset.filter(
+            status__in=[PrintOrder.STATUS_PAID, PrintOrder.STATUS_PRODUCTION]
+        ).update(status=PrintOrder.STATUS_SHIPPED, shipped_at=timezone.now())
+        self.message_user(request, f"{n} order(s) marked shipped.", messages.SUCCESS)
