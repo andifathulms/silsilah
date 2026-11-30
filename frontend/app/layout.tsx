@@ -9,6 +9,7 @@ const fraunces = Fraunces({
   variable: "--font-display",
   display: "swap",
   axes: ["SOFT"],
+  style: ["normal", "italic"],
 });
 const inter = Inter({
   subsets: ["latin"],
