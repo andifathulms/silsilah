@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import {
   Archive,
   ArchiveRestore,
+  CreditCard,
   FolderInput,
   Link2,
   MapPin,
@@ -23,7 +24,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, isPlanLimit } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { genderClass, initials } from "@/lib/people";
@@ -178,6 +179,8 @@ export default function TreePage() {
     try {
       await fn();
     } catch (err) {
+      // Plan limits already get their own toast (with an upgrade action).
+      if (isPlanLimit(err)) return;
       toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
     }
   }
@@ -346,9 +349,21 @@ export default function TreePage() {
       <Link href="/trees" className="ws-crumb hide-sm">{t("tree.crumbMyTrees")}</Link>
       <span className="ws-sep hide-sm" aria-hidden>/</span>
       <h1 className="ws-title truncate" title={tree?.name}>{tree?.name ?? "…"}</h1>
-      {tree && (
-        <span className="ws-count num hide-sm">{t("tree.people", { count: people.length })}</span>
-      )}
+      {tree && (() => {
+        const max = tree.entitlements?.max_people ?? null;
+        const near = max != null && people.length >= max - 10;
+        return near ? (
+          <Link
+            href={`/trees/${treeId}/billing`}
+            className={`ws-count num near-limit ${people.length >= max! ? "full" : ""}`}
+            title={t("billing.seePlans")}
+          >
+            {people.length} / {max} · {tree.plan?.name}
+          </Link>
+        ) : (
+          <span className="ws-count num hide-sm">{t("tree.people", { count: people.length })}</span>
+        );
+      })()}
     </nav>
   );
 
@@ -394,6 +409,9 @@ export default function TreePage() {
             {t("tree.archivedTitle")}
           </MenuItem>
         )}
+        <MenuItem icon={<CreditCard size={16} />} href={`/trees/${treeId}/billing`} hint={tree?.plan?.name}>
+          {t("billing.title")}
+        </MenuItem>
         {isOwner && (
           <>
             <MenuSeparator />

@@ -20,6 +20,9 @@ export interface Tree {
   people_count?: number;
   generation_count?: number;
   preview_people?: { id: number; name: string; gender: string }[];
+  plan?: PlanRef;
+  plan_expires_at?: string | null;
+  entitlements?: Entitlements;
 }
 
 export interface Person {
@@ -176,4 +179,137 @@ export interface PublicShare {
   root_person: number | null;
   people: PublicPerson[];
   relationships: Relationship[];
+}
+
+// --- Billing ---------------------------------------------------------------
+export interface PlanRef {
+  code: string;
+  name: string;
+  family: "gratis" | "keluarga" | "paguyuban";
+}
+
+export interface Entitlements {
+  max_people: number | null;
+  max_editors: number | null;
+  storage_mb: number;
+  hd_export: boolean;
+  full_history: boolean;
+  reunions: boolean;
+  branding: boolean;
+  print_discount_pct: number;
+}
+
+export interface CatalogPlan extends Entitlements, PlanRef {}
+
+export interface Product {
+  code: string;
+  name: string;
+  kind: "plan" | "print";
+  price: number;
+  plan: string | null;
+  days: number | null;
+  bulk_min: number | null;
+  bulk_discount_pct: number;
+  available: boolean;
+  note: string;
+}
+
+export interface Catalog {
+  currency: "IDR";
+  plans: CatalogPlan[];
+  products: Product[];
+  warisan_cap: number;
+  warisan_left: number;
+  min_contribution: number;
+}
+
+export interface PaymentRecord {
+  order_id: string;
+  kind: "plan" | "contribution" | "print";
+  product: string;
+  description: string;
+  amount: number;
+  status: "pending" | "paid" | "failed" | "expired";
+  provider: string;
+  payer_name: string;
+  created_at: string;
+  paid_at: string | null;
+}
+
+export interface PaymentStatus extends PaymentRecord {
+  tree_name: string;
+  return_path: string;
+  can_simulate: boolean;
+  bank_transfer: string;
+}
+
+export interface Patungan {
+  token: string;
+  tree: number;
+  tree_name: string;
+  product: string;
+  product_name: string;
+  target_amount: number;
+  raised: number;
+  status: "open" | "funded" | "cancelled";
+  message: string;
+  contributors: { name: string; amount: number; paid_at: string | null }[];
+  created_at: string;
+  funded_at: string | null;
+}
+
+export interface TreeBilling {
+  plan: PlanRef;
+  plan_expires_at: string | null;
+  entitlements: Entitlements;
+  usage: { people: number; editors: number; storage_bytes: number };
+  is_owner: boolean;
+  payments?: PaymentRecord[];
+  patungan?: Patungan[];
+}
+
+export interface PrintOrder {
+  id: number;
+  product: string;
+  product_name: string;
+  quantity: number;
+  unit_price: number;
+  discount_pct: number;
+  amount: number;
+  recipient_name: string;
+  phone: string;
+  address: string;
+  city: string;
+  postal_code: string;
+  notes: string;
+  status: "awaiting_payment" | "paid" | "in_production" | "shipped" | "cancelled";
+  tracking_number: string;
+  payment_status: string | null;
+  order_id: string | null;
+  created_at: string;
+  shipped_at: string | null;
+}
+
+export interface PlanLimitDetail {
+  code: "plan_limit";
+  limit: "people" | "editors" | "storage" | "reunions" | string;
+  allowed: number | null;
+  plan: string;
+  detail: string;
+}
+
+// --- Reunions --------------------------------------------------------------
+export type RsvpStatus = "yes" | "maybe" | "no";
+
+export interface Reunion {
+  id: number;
+  title: string;
+  starts_at: string;
+  location: string;
+  description: string;
+  created_by_username: string | null;
+  created_at: string;
+  counts: { yes: number; maybe: number; no: number; headcount: number };
+  my_rsvp: { status: RsvpStatus; guests: number; note: string } | null;
+  attendees: { name: string; status: RsvpStatus; guests: number }[];
 }

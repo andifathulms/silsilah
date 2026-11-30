@@ -10,8 +10,16 @@ import type {
   MediaItem,
   Membership,
   Occasion,
+  Catalog,
+  Patungan,
+  PaymentStatus,
   Person,
   PlaceGroup,
+  PlanLimitDetail,
+  PrintOrder,
+  Reunion,
+  RsvpStatus,
+  TreeBilling,
   PublicShare,
   Relationship,
   Relatives,
@@ -58,6 +66,29 @@ export function fetchPublicShare(token: string): Promise<PublicShare> {
   });
 }
 
+/** An API error that keeps the HTTP status and response body. */
+export class ApiError extends Error {
+  status: number;
+  data: unknown;
+  constructor(message: string, status: number, data: unknown) {
+    super(message);
+    this.status = status;
+    this.data = data;
+  }
+}
+
+/** Fired on window whenever the server rejects a write for plan reasons, so
+ * one listener can offer an upgrade anywhere in the app. */
+export const PLAN_LIMIT_EVENT = "silsilah:plan-limit";
+
+export function isPlanLimit(err: unknown): err is ApiError & { data: PlanLimitDetail } {
+  return (
+    err instanceof ApiError &&
+    err.status === 402 &&
+    (err.data as PlanLimitDetail | null)?.code === "plan_limit"
+  );
+}
+
 interface Paginated<T> {
   count: number;
   next: string | null;
@@ -89,7 +120,11 @@ async function request<T>(
     const message =
       (data && (data.detail || JSON.stringify(data))) ||
       `Request failed: ${res.status}`;
-    throw new Error(message);
+    const err = new ApiError(typeof message === "string" ? message : JSON.stringify(message), res.status, data);
+    if (isPlanLimit(err) && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent(PLAN_LIMIT_EVENT, { detail: data }));
+    }
+    throw err;
   }
   return data as T;
 }
@@ -336,5 +371,71 @@ export const api = {
   deleteShareLink: (treeId: number, id: number) =>
     request<void>(`/trees/${treeId}/share-links/${id}/`, {
       method: "DELETE",
+    }),
+
+  // --- Billing ------------------------------------------------------------
+  catalog: () => request<Catalog>("/billing/catalog/"),
+
+  treeBilling: (treeId: number) => request<TreeBilling>(`/trees/${treeId}/billing/`),
+
+  checkout: (treeId: number, product: string) =>
+    request<{ order_id: string; redirect_url: string }>(`/trees/${treeId}/billing/checkout/`, {
+      method: "POST",
+      body: JSON.stringify({ product }),
+    }),
+
+  createPatungan: (treeId: number, product: string, message: string) =>
+    request<Patungan>(`/trees/${treeId}/billing/patungan/`, {
+      method: "POST",
+      body: JSON.stringify({ product, message }),
+    }),
+
+  getPatungan: (token: string) => request<Patungan>(`/patungan/${token}/`),
+
+  cancelPatungan: (token: string) =>
+    request<Patungan>(`/patungan/${token}/cancel/`, { method: "POST" }),
+
+  contribute: (token: string, body: { name: string; email?: string; amount: number }) =>
+    request<{ order_id: string; redirect_url: string }>(`/patungan/${token}/contribute/`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  paymentStatus: (orderId: string) => request<PaymentStatus>(`/payments/${orderId}/`),
+
+  simulatePayment: (orderId: string, result: "paid" | "failed") =>
+    request<PaymentStatus>(`/payments/${orderId}/simulate/`, {
+      method: "POST",
+      body: JSON.stringify({ result }),
+    }),
+
+  // --- Print orders -------------------------------------------------------
+  printQuote: (treeId: number, product: string, quantity: number) =>
+    request<{ unit_price: number; discount_pct: number; amount: number }>(
+      `/trees/${treeId}/print-orders/?quote=${encodeURIComponent(product)}&quantity=${quantity}`
+    ),
+
+  listPrintOrders: (treeId: number) => request<PrintOrder[]>(`/trees/${treeId}/print-orders/`),
+
+  createPrintOrder: (treeId: number, body: Partial<PrintOrder>) =>
+    request<PrintOrder & { redirect_url: string }>(`/trees/${treeId}/print-orders/`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  // --- Reunions -----------------------------------------------------------
+  listReunions: (treeId: number) =>
+    request<{ upcoming: Reunion[]; past: Reunion[] }>(`/trees/${treeId}/reunions/`),
+
+  createReunion: (treeId: number, body: Partial<Reunion>) =>
+    request<Reunion>(`/trees/${treeId}/reunions/`, { method: "POST", body: JSON.stringify(body) }),
+
+  deleteReunion: (treeId: number, id: number) =>
+    request<void>(`/trees/${treeId}/reunions/${id}/`, { method: "DELETE" }),
+
+  rsvp: (treeId: number, id: number, body: { status: RsvpStatus; guests?: number; note?: string }) =>
+    request<Reunion>(`/trees/${treeId}/reunions/${id}/rsvp/`, {
+      method: "POST",
+      body: JSON.stringify(body),
     }),
 };

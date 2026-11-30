@@ -118,6 +118,9 @@ function TreeCard({ tree }: { tree: Tree }) {
         </div>
       )}
       <h2 className="tree-card-name">{tree.name}</h2>
+      {tree.plan && tree.plan.code !== "gratis" && (
+        <span className={`plan-badge sm ${tree.plan.family}`}>{tree.plan.name}</span>
+      )}
       <div className="tree-card-meta num">
         {people === 0 ? (
           <span>{t("home.noPeopleYet")}</span>
