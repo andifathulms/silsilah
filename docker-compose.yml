@@ -64,6 +64,8 @@ services:
     environment:
       # Browser-side calls hit the host-published backend port.
       NEXT_PUBLIC_API_BASE: "http://localhost:${BACKEND_PORT:-8100}/api"
+      # Public origin for canonical URLs, hreflang, sitemap and OG images.
+      NEXT_PUBLIC_SITE_URL: "${SITE_URL:-http://localhost:${FRONTEND_PORT:-3100}}"
     ports:
       - "${FRONTEND_PORT:-3100}:3000"
     depends_on:

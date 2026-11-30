@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Fraunces, Inter } from "next/font/google";
 import "./globals.css";
 import Providers from "@/components/Providers";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 // Display serif with soft, editorial character for headings; humanist sans for UI.
 const fraunces = Fraunces({
@@ -18,12 +20,18 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Silsilah — Your family's story, beautifully mapped",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "Silsilah: Your family's story, beautifully mapped",
+    template: "%s · Silsilah",
+  },
   description:
     "Build a living family tree with the people you love. Add relatives, preserve photos and stories, and explore generations in an interactive, elegant view.",
+  applicationName: SITE_NAME,
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon.svg", apple: "/icon.svg" },
-  appleWebApp: { capable: true, title: "Silsilah", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: "default" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
@@ -37,8 +45,9 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const lang = headers().get("x-silsilah-lang") ?? "en";
   return (
-    <html lang="en" className={`${fraunces.variable} ${inter.variable}`} suppressHydrationWarning>
+    <html lang={lang} className={`${fraunces.variable} ${inter.variable}`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
