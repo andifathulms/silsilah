@@ -38,6 +38,8 @@ TRACKED_FIELDS = [
     "burial_plot",
     "burial_lat",
     "burial_lng",
+    "religion",
+    "ethnicity",
 ]
 
 # Transient store keyed by instance id() to pass the computed diff from

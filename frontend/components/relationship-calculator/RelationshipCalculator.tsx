@@ -4,20 +4,23 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { Person } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
-import { kinSentence } from "@/lib/kinship";
+import { kinSentence, regionalTerm, type KinshipStyle } from "@/lib/kinship";
 import { GitCompareArrows } from "lucide-react";
 
 interface Props {
   treeId: number;
   person: Person;
+  /** The tree's regional kinship terms ("jawa" → Eyang, Pakde…). */
+  kinshipStyle?: KinshipStyle;
 }
 
 /** "How is X related to me?" — pick another person, get a kinship label. */
-export default function RelationshipCalculator({ treeId, person }: Props) {
+export default function RelationshipCalculator({ treeId, person, kinshipStyle }: Props) {
   const { t, locale } = useI18n();
   const [people, setPeople] = useState<Person[]>([]);
   const [otherId, setOtherId] = useState<number | "">("");
   const [result, setResult] = useState<string | null>(null);
+  const [term, setTerm] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -27,16 +30,12 @@ export default function RelationshipCalculator({ treeId, person }: Props) {
   async function compute(id: number) {
     setBusy(true);
     setResult(null);
+    setTerm(null);
     try {
       const res = await api.getRelationship(treeId, person.id, id);
-      setResult(
-        kinSentence(locale, t, res.other_name, person.name, {
-          kind: res.kind,
-          up: res.up,
-          down: res.down,
-          gender: res.gender,
-        })
-      );
+      const struct = { kind: res.kind, up: res.up, down: res.down, gender: res.gender };
+      setResult(kinSentence(locale, t, res.other_name, person.name, struct));
+      setTerm(regionalTerm(kinshipStyle, struct));
     } catch {
       setResult(t("relcalc.error"));
     } finally {
@@ -72,7 +71,15 @@ export default function RelationshipCalculator({ treeId, person }: Props) {
       {result && !busy && (
         <div className="rel-result animate-in">
           <span className="rel-result-icon"><GitCompareArrows size={18} /></span>
-          <span>{result}</span>
+          <span>
+            {result}
+            {term && (
+              <span className="rel-term">
+                {t("kin.calledAs", { term })}
+                <span className="muted text-xs"> · {t(`kin.style.${kinshipStyle}`)}</span>
+              </span>
+            )}
+          </span>
         </div>
       )}
     </div>

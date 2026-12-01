@@ -21,6 +21,7 @@ import ClaimStrip from "@/components/proposals/ClaimStrip";
 import type { ChangeLogEntry, Person, PersonFact, Relationship, Relatives, Tree } from "@/lib/types";
 import FactsPanel, { ConfidenceTag, confidenceFor } from "@/components/facts/FactsPanel";
 import { ContactCard, GraveCard, RemembranceCard } from "@/components/person-detail/ProfileCards";
+import HeritagePanel from "@/components/heritage/HeritagePanel";
 import TopBar from "@/components/TopBar";
 import PersonForm from "@/components/person-form/PersonForm";
 import MediaGallery from "@/components/media/MediaGallery";
@@ -43,8 +44,8 @@ const FIELD_KEYS: Record<string, string> = {
   notes: "form.notes",
 };
 
-type TabId = "overview" | "family" | "timeline" | "photos" | "stories" | "history";
-const TAB_IDS: TabId[] = ["overview", "family", "timeline", "photos", "stories", "history"];
+type TabId = "overview" | "family" | "timeline" | "photos" | "stories" | "heritage" | "history";
+const TAB_IDS: TabId[] = ["overview", "family", "timeline", "photos", "stories", "heritage", "history"];
 
 function ChangeLog({ entries }: { entries: ChangeLogEntry[] }) {
   const { t } = useI18n();
@@ -234,6 +235,7 @@ export default function PersonDetailPage() {
     { id: "timeline", label: t("person.tabTimeline") },
     { id: "photos", label: t("person.tabPhotos") },
     { id: "stories", label: t("person.tabStories") },
+    { id: "heritage", label: t("heritage.tab") },
     ...(canEditThis ? [{ id: "history", label: t("person.tabHistory") }] : []),
   ];
 
@@ -315,6 +317,18 @@ export default function PersonDetailPage() {
               <>
                 <dt>{t("pf.deathPlace")}</dt>
                 <dd>{person.death_place}</dd>
+              </>
+            )}
+            {person.ethnicity && (
+              <>
+                <dt>{t("pf.ethnicity")}</dt>
+                <dd>{person.ethnicity}</dd>
+              </>
+            )}
+            {person.religion && (
+              <>
+                <dt>{t("pf.religion")}</dt>
+                <dd>{person.religion}</dd>
               </>
             )}
             {person.marga && (
@@ -449,7 +463,7 @@ export default function PersonDetailPage() {
             </section>
             <section className="card">
               <h2 className="card-title"><GitCompareArrows size={18} /> {t("person.relCalc")}</h2>
-              <RelationshipCalculator treeId={treeId} person={person} />
+              <RelationshipCalculator treeId={treeId} person={person} kinshipStyle={tree?.kinship_style} />
             </section>
           </TabPanel>
 
@@ -475,6 +489,18 @@ export default function PersonDetailPage() {
                 personId={personId}
                 personName={person.name}
                 canPost={canEdit || (!person.is_living && !!tree?.my_role)}
+              />
+            </section>
+          </TabPanel>
+
+          <TabPanel id="heritage" active={tab} idPrefix="profile">
+            <section className="card">
+              <h2 className="card-title">{t("heritage.title.section")}</h2>
+              <HeritagePanel
+                treeId={treeId}
+                personId={personId}
+                canAdd={canEdit}
+                redacted={person._private_redacted}
               />
             </section>
           </TabPanel>

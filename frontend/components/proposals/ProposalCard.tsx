@@ -44,6 +44,8 @@ const FIELD_ORDER = [
   "burial_plot",
   "burial_lat",
   "burial_lng",
+  "religion",
+  "ethnicity",
   "notes",
 ];
 

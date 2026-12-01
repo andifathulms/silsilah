@@ -46,6 +46,9 @@ PERSON_FIELDS = [
     "burial_plot",
     "burial_lat",
     "burial_lng",
+    # Culture (private)
+    "religion",
+    "ethnicity",
 ]
 RELATIONSHIP_FIELDS = ["type", "person_a", "person_b", "start_date", "end_date", "is_biological"]
 

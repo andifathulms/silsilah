@@ -8,6 +8,7 @@ from .models import (
     MediaItem,
     Person,
     PersonChangeLog,
+    HeritageItem,
     PersonFact,
     Relationship,
     ShareLink,
@@ -17,6 +18,8 @@ from .models import (
 # is still living (PRD #20).
 PRIVATE_LIVING_FIELDS = ["birth_date", "photo", "notes", "birth_place", "domicile"]
 CONTACT_FIELDS = ["phone", "contact_email"]
+# Hidden from Viewers and public visitors whether the person is living or not.
+PRIVATE_ALWAYS_FIELDS = ["religion", "ethnicity"]
 
 EDITOR_ROLES = {TreeMembership.ROLE_OWNER, TreeMembership.ROLE_EDITOR}
 
@@ -68,6 +71,8 @@ class PersonSerializer(serializers.ModelSerializer):
             "phone",
             "contact_email",
             "contact_visibility",
+            "religion",
+            "ethnicity",
         ]
         read_only_fields = [
             "id", "tree", "created_at", "claimed_by", "phone", "contact_email", "contact_visibility",
@@ -86,6 +91,9 @@ class PersonSerializer(serializers.ModelSerializer):
                 data[field] = ""
         if not is_self:
             data.pop("contact_visibility", None)
+        if not is_editor and not is_self:
+            for field in PRIVATE_ALWAYS_FIELDS:
+                data[field] = None
         if instance.is_living and not is_editor and not is_self:
             for field in PRIVATE_LIVING_FIELDS:
                 data[field] = None
@@ -327,3 +335,39 @@ class PersonContactSerializer(serializers.ModelSerializer):
     class Meta:
         model = Person
         fields = ["phone", "contact_email", "contact_visibility"]
+
+
+class HeritageItemSerializer(serializers.ModelSerializer):
+    created_by_username = serializers.CharField(
+        source="created_by.username", read_only=True, default=None
+    )
+    file_kind = serializers.SerializerMethodField()
+
+    class Meta:
+        model = HeritageItem
+        fields = [
+            "id",
+            "person",
+            "kind",
+            "title",
+            "body",
+            "file",
+            "file_kind",
+            "date",
+            "created_by",
+            "created_by_username",
+            "created_at",
+        ]
+        read_only_fields = ["id", "person", "created_by", "created_at"]
+
+    def get_file_kind(self, obj):
+        if not obj.file:
+            return None
+        name = obj.file.name.lower()
+        audio = (".mp3", ".m4a", ".aac", ".wav", ".ogg", ".oga", ".opus", ".webm", ".amr", ".3gp")
+        return "audio" if name.endswith(audio) else "image"
+
+    def validate(self, attrs):
+        if attrs.get("kind") == "recording" and not attrs.get("file"):
+            raise serializers.ValidationError({"file": "Attach the audio recording."})
+        return attrs

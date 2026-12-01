@@ -152,6 +152,15 @@ class Command(BaseCommand):
         parent_child(budi, hana)
         parent_child(gita, hana)
 
+        # Family heritage on the grandfather.
+        from people.models import HeritageItem
+
+        HeritageItem.objects.create(
+            person=grandpa, kind="story", title="Merantau dari Klaten ke Jakarta",
+            body="Tahun 1962 Bapak berangkat naik kereta dengan satu koper dan alamat seorang paman.",
+            created_by=owner,
+        )
+
         # Pending proposals from the editor, so the approval queue, ghost
         # nodes and pending-edit badges are exercised in dev.
         from proposals import services as proposals

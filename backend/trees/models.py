@@ -49,6 +49,16 @@ class Tree(models.Model):
     owner_last_seen_at = models.DateTimeField(default=timezone.now)
     # Set when the backup asks to take over; cleared if the owner comes back.
     takeover_requested_at = models.DateTimeField(null=True, blank=True)
+    # Regional kinship terms shown beside the formal label (Eyang, Ompung…).
+    KINSHIP_CHOICES = [
+        ("umum", "General Indonesian"),
+        ("jawa", "Javanese"),
+        ("sunda", "Sundanese"),
+        ("batak", "Batak Toba"),
+        ("minang", "Minangkabau"),
+        ("bugis", "Bugis"),
+    ]
+    kinship_style = models.CharField(max_length=10, choices=KINSHIP_CHOICES, default="umum")
 
     def __str__(self):
         return self.name

@@ -64,6 +64,9 @@ class Person(models.Model):
     phone = models.CharField(max_length=30, blank=True)  # WhatsApp
     contact_email = models.EmailField(blank=True)
     contact_visibility = models.CharField(max_length=8, choices=CONTACT_VISIBILITY, default="members")
+    # Optional, and private: only editors and the person themselves see them.
+    religion = models.CharField(max_length=60, blank=True)
+    ethnicity = models.CharField(max_length=60, blank=True)  # suku
     is_archived = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     # "Ini saya": the member's own account, linked once the owner confirms the
@@ -398,6 +401,47 @@ class PersonFact(models.Model):
 
     def __str__(self):
         return f"{self.get_kind_display()} for {self.person}.{self.field}"
+
+
+def validate_heritage_file(f):
+    content_type = getattr(f, "content_type", "") or ""
+    if content_type and not (content_type.startswith("image/") or content_type.startswith("audio/")):
+        raise ValidationError("Upload a photo or an audio recording.")
+    if getattr(f, "size", 0) > HeritageItem.MAX_BYTES:
+        raise ValidationError("Files can be up to 25 MB.")
+
+
+class HeritageItem(models.Model):
+    """Warisan keluarga tied to a person: a voice recording of an elder, a
+    written story, a recipe, or an heirloom (keris, batik, old Qur'an).
+
+    Like media, a living person's items are hidden from Viewers. Uploaded
+    files count toward the tree's storage.
+    """
+
+    MAX_BYTES = 25 * 1024 * 1024
+    KIND_CHOICES = [
+        ("recording", "Voice recording"),
+        ("story", "Story"),
+        ("recipe", "Recipe"),
+        ("heirloom", "Heirloom"),
+    ]
+
+    person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="heritage")
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES)
+    title = models.CharField(max_length=200)
+    body = models.TextField(blank=True)
+    file = models.FileField(upload_to="heritage/", null=True, blank=True, validators=[validate_heritage_file])
+    size_bytes = models.PositiveBigIntegerField(default=0)
+    date = models.DateField(null=True, blank=True)  # recorded on / made in
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["kind", "-created_at"]
+
+    def __str__(self):
+        return f"{self.get_kind_display()}: {self.title}"
 
 
 class Comment(models.Model):

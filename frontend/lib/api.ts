@@ -6,6 +6,7 @@ import type {
   ChangeOpInput,
   ChangeRequest,
   PersonFact,
+  HeritageItem,
   Comment,
   Invitation,
   InvitePreview,
@@ -347,6 +348,25 @@ export const api = {
     if (attachment) form.append("attachment", attachment);
     return request<PersonFact>(`/trees/${treeId}/people/${personId}/facts/`, { method: "POST", body: form });
   },
+
+  // --- Heritage (recordings, stories, recipes, heirlooms) ------------------
+  listHeritage: (treeId: number, personId: number) =>
+    request<Paginated<HeritageItem> | HeritageItem[]>(`/trees/${treeId}/people/${personId}/heritage/`).then(unwrap),
+
+  createHeritage: (
+    treeId: number,
+    personId: number,
+    body: { kind: string; title: string; body?: string; date?: string },
+    file?: File | null
+  ) => {
+    const form = new FormData();
+    Object.entries(body).forEach(([k, v]) => v && form.append(k, v));
+    if (file) form.append("file", file);
+    return request<HeritageItem>(`/trees/${treeId}/people/${personId}/heritage/`, { method: "POST", body: form });
+  },
+
+  deleteHeritage: (treeId: number, personId: number, id: number) =>
+    request<void>(`/trees/${treeId}/people/${personId}/heritage/${id}/`, { method: "DELETE" }),
 
   deleteFact: (treeId: number, personId: number, factId: number) =>
     request<void>(`/trees/${treeId}/people/${personId}/facts/${factId}/`, { method: "DELETE" }),

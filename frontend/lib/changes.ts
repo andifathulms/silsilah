@@ -35,6 +35,8 @@ export const PERSON_FIELDS = [
   "burial_plot",
   "burial_lat",
   "burial_lng",
+  "religion",
+  "ethnicity",
 ] as const;
 export type PersonField = (typeof PERSON_FIELDS)[number];
 export type PersonValues = Partial<Record<PersonField, unknown>>;

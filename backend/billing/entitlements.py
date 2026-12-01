@@ -50,12 +50,13 @@ def editor_count(tree):
 
 
 def storage_bytes(tree):
-    """Everything uploaded for a tree: photos and source documents."""
-    from people.models import MediaItem, PersonFact
+    """Everything uploaded for a tree: photos, source documents, recordings."""
+    from people.models import HeritageItem, MediaItem, PersonFact
 
-    media = MediaItem.objects.filter(person__tree=tree).aggregate(s=Sum("size_bytes"))["s"] or 0
-    facts = PersonFact.objects.filter(person__tree=tree).aggregate(s=Sum("size_bytes"))["s"] or 0
-    return media + facts
+    total = 0
+    for model in (MediaItem, PersonFact, HeritageItem):
+        total += model.objects.filter(person__tree=tree).aggregate(s=Sum("size_bytes"))["s"] or 0
+    return total
 
 
 def usage(tree):

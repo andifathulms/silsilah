@@ -87,6 +87,7 @@ class TreeSerializer(serializers.ModelSerializer):
             "plan_expires_at",
             "entitlements",
             "approval_mode",
+            "kinship_style",
             "my_write_mode",
             "pending_count",
             "backup_owner",

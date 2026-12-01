@@ -7,6 +7,7 @@ from .models import (
     Person,
     PersonChangeLog,
     PersonFact,
+    HeritageItem,
     Relationship,
     ShareLink,
 )
@@ -60,3 +61,9 @@ class ShareLinkAdmin(admin.ModelAdmin):
 class PersonFactAdmin(admin.ModelAdmin):
     list_display = ("person", "field", "kind", "value", "confidence", "created_at")
     list_filter = ("kind", "field", "person__tree")
+
+
+@admin.register(HeritageItem)
+class HeritageItemAdmin(admin.ModelAdmin):
+    list_display = ("person", "kind", "title", "created_at")
+    list_filter = ("kind", "person__tree")

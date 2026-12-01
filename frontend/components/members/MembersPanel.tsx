@@ -23,6 +23,7 @@ export default function MembersPanel({
   const { t } = useI18n();
   const [approval, setApproval] = useState(tree?.approval_mode !== "off");
   const [backup, setBackup] = useState<number | "">(tree?.backup_owner ?? "");
+  const [kinStyle, setKinStyle] = useState(tree?.kinship_style ?? "umum");
   const [members, setMembers] = useState<Membership[]>([]);
   const [invites, setInvites] = useState<Invitation[]>([]);
   const [email, setEmail] = useState("");
@@ -111,6 +112,18 @@ export default function MembersPanel({
     }
   }
 
+  async function changeKinStyle(value: NonNullable<Tree["kinship_style"]>) {
+    const prev = kinStyle;
+    setKinStyle(value);
+    try {
+      await api.updateTree(treeId, { kinship_style: value });
+      onTreeChanged?.();
+    } catch (err) {
+      setKinStyle(prev);
+      setError(err instanceof Error ? err.message : t("feedback.failed"));
+    }
+  }
+
   async function toggleTrusted(m: Membership) {
     setError(null);
     try {
@@ -160,6 +173,22 @@ export default function MembersPanel({
               ))}
           </select>
           <p className="hint mb-0">{t("backup.hint")}</p>
+        </section>
+      )}
+
+      {tree && (
+        <section className="approval-setting">
+          <label htmlFor="kinship-style" className="strong">{t("kin.settingTitle")}</label>
+          <select
+            id="kinship-style"
+            value={kinStyle}
+            onChange={(e) => changeKinStyle(e.target.value as NonNullable<Tree["kinship_style"]>)}
+          >
+            {(["umum", "jawa", "sunda", "batak", "minang", "bugis"] as const).map((k) => (
+              <option key={k} value={k}>{t(`kin.style.${k}`)}</option>
+            ))}
+          </select>
+          <p className="hint mb-0">{t("kin.settingHint")}</p>
         </section>
       )}
 

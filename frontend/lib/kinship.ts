@@ -100,3 +100,79 @@ export function kinSentence(
     return t("rel.sentenceUnrelated", { other: otherName, person: personName, label });
   return t("rel.sentence", { other: otherName, person: personName, label });
 }
+
+// --- Panggilan menurut daerah -------------------------------------------------
+// What a family commonly *calls* a relative, by regional tradition. Shown
+// beside the formal label as a guide; usage varies between families, and
+// where a term depends on which parent's side or on age, both are given.
+
+export type KinshipStyle = "umum" | "jawa" | "sunda" | "batak" | "minang" | "bugis";
+
+type Terms = { M?: string; F?: string; N?: string };
+
+const REGIONAL: Record<KinshipStyle, Record<string, Terms>> = {
+  umum: {
+    parent: { M: "Ayah / Bapak", F: "Ibu" },
+    grandparent: { M: "Kakek", F: "Nenek" },
+    greatGrandparent: { N: "Buyut" },
+    pibling: { M: "Om / Paman", F: "Tante / Bibi" },
+    grandchild: { N: "Cucu" },
+    greatGrandchild: { N: "Cicit" },
+  },
+  jawa: {
+    parent: { M: "Bapak / Rama", F: "Ibu / Simbok" },
+    grandparent: { M: "Mbah Kakung / Eyang Kakung", F: "Mbah Putri / Eyang Putri" },
+    greatGrandparent: { N: "Mbah Buyut" },
+    pibling: { M: "Pakde (lebih tua dari orang tua) / Paklik (lebih muda)", F: "Bude / Bulik" },
+    grandchild: { N: "Putu" },
+    greatGrandchild: { N: "Buyut" },
+  },
+  sunda: {
+    parent: { M: "Bapa", F: "Ema" },
+    grandparent: { M: "Aki", F: "Nini" },
+    greatGrandparent: { N: "Buyut" },
+    pibling: { M: "Uwa (lebih tua dari orang tua) / Mamang (lebih muda)", F: "Uwa / Bibi" },
+    grandchild: { N: "Incu" },
+    greatGrandchild: { N: "Buyut" },
+  },
+  batak: {
+    parent: { M: "Amang", F: "Inang" },
+    grandparent: { M: "Ompung Doli", F: "Ompung Boru" },
+    pibling: {
+      M: "Amangtua / Amanguda (pihak ayah) · Tulang (pihak ibu)",
+      F: "Namboru (pihak ayah) · Inangtua / Inanguda (pihak ibu)",
+    },
+    grandchild: { N: "Pahompu" },
+  },
+  minang: {
+    parent: { M: "Abak / Apak", F: "Amak / Ande" },
+    grandparent: { M: "Inyiak / Angku", F: "Nenek / Uci" },
+    pibling: { M: "Mamak (pihak ibu) · Pak Tuo / Pak Etek (pihak ayah)", F: "Etek / Mak Tuo" },
+    grandchild: { N: "Cucu" },
+  },
+  bugis: {
+    parent: { M: "Ambo'", F: "Indo'" },
+    grandparent: { M: "Lato'", F: "Nene'" },
+    pibling: { N: "Amure" },
+    grandchild: { N: "Eppo" },
+  },
+};
+
+function slot(s: RelStruct): string | null {
+  if (s.kind === "ancestor") return s.up === 1 ? "parent" : s.up === 2 ? "grandparent" : s.up === 3 ? "greatGrandparent" : null;
+  if (s.kind === "descendant") return s.down === 2 ? "grandchild" : s.down === 3 ? "greatGrandchild" : null;
+  if (s.kind === "pibling" && s.up === 2) return "pibling";
+  return null;
+}
+
+/** "Eyang Kakung", "Tulang"… or null when the tradition has no set term. */
+export function regionalTerm(style: KinshipStyle | undefined, s: RelStruct): string | null {
+  if (!style) return null;
+  const key = slot(s);
+  if (!key) return null;
+  const terms = REGIONAL[style]?.[key];
+  if (!terms) return null;
+  if (s.gender === "M") return terms.M ?? terms.N ?? null;
+  if (s.gender === "F") return terms.F ?? terms.N ?? null;
+  return terms.N ?? ([terms.M, terms.F].filter(Boolean).join(" · ") || null);
+}

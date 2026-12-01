@@ -1,4 +1,8 @@
+import shutil
+import tempfile
+
 from django.contrib.auth.models import User
+from django.test import override_settings
 from rest_framework.test import APITestCase
 
 from people.gedcom import export_gedcom
@@ -200,3 +204,64 @@ class PlacesContactMemoryTests(APITestCase):
         places = {p["place"] for p in self.client.get(f"/api/trees/{self.tree.id}/places/").data["places"]}
         self.assertIn("TPU Ngagel", places)
         self.assertNotIn("Surabaya", places)  # a living person's birthplace
+
+
+_TMP_MEDIA = tempfile.mkdtemp(prefix="silsilah-test-media-")
+
+
+@override_settings(MEDIA_ROOT=_TMP_MEDIA)
+class HeritageAndCultureTests(APITestCase):
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(_TMP_MEDIA, ignore_errors=True)
+        super().tearDownClass()
+
+    def setUp(self):
+        self.owner = User.objects.create_user("owner", "o@example.com", "pass12345")
+        self.viewer = User.objects.create_user("viewer", "v@example.com", "pass12345")
+        self.tree = Tree.objects.create(name="T", owner=self.owner)
+        TreeMembership.objects.create(tree=self.tree, user=self.owner, role="owner")
+        TreeMembership.objects.create(tree=self.tree, user=self.viewer, role="viewer")
+        self.darmo = Person.objects.create(
+            tree=self.tree, name="Darmo", is_living=False, religion="Islam", ethnicity="Jawa"
+        )
+        self.url = f"/api/trees/{self.tree.id}/people/{self.darmo.id}/heritage/"
+
+    def test_story_and_recording(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        self.client.force_authenticate(self.owner)
+        res = self.client.post(self.url, {"kind": "story", "title": "Merantau ke Jakarta", "body": "Tahun 1958…"})
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual(self.client.post(self.url, {"kind": "recording", "title": "Suara Mbah"}).status_code, 400)
+        audio = SimpleUploadedFile("mbah.m4a", b"\x00" * 2048, content_type="audio/mp4")
+        res = self.client.post(self.url, {"kind": "recording", "title": "Suara Mbah", "file": audio})
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual(res.data["file_kind"], "audio")
+        from billing.entitlements import storage_bytes
+
+        self.assertEqual(storage_bytes(self.tree), 2048)
+
+    def test_non_media_upload_rejected(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        self.client.force_authenticate(self.owner)
+        doc = SimpleUploadedFile("x.pdf", b"%PDF", content_type="application/pdf")
+        res = self.client.post(self.url, {"kind": "heirloom", "title": "Keris", "file": doc})
+        self.assertEqual(res.status_code, 400)
+
+    def test_religion_and_ethnicity_hidden_from_viewers_even_when_deceased(self):
+        self.client.force_authenticate(self.viewer)
+        data = self.client.get(f"/api/trees/{self.tree.id}/people/{self.darmo.id}/").data
+        self.assertIsNone(data["religion"])
+        self.assertIsNone(data["ethnicity"])
+        self.client.force_authenticate(self.owner)
+        data = self.client.get(f"/api/trees/{self.tree.id}/people/{self.darmo.id}/").data
+        self.assertEqual(data["religion"], "Islam")
+
+    def test_owner_sets_kinship_style(self):
+        self.client.force_authenticate(self.owner)
+        res = self.client.patch(f"/api/trees/{self.tree.id}/", {"kinship_style": "batak"}, format="json")
+        self.assertEqual(res.data["kinship_style"], "batak")
+        res = self.client.patch(f"/api/trees/{self.tree.id}/", {"kinship_style": "klingon"}, format="json")
+        self.assertEqual(res.status_code, 400)

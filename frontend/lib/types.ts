@@ -23,6 +23,8 @@ export interface Tree {
   plan?: PlanRef;
   plan_expires_at?: string | null;
   entitlements?: Entitlements;
+  /** Regional kinship terms shown beside the formal label. */
+  kinship_style?: "umum" | "jawa" | "sunda" | "batak" | "minang" | "bugis";
   /** "contributors" = editors' changes wait for the owner's approval. */
   approval_mode?: ApprovalMode;
   /** How the requester's writes land in this tree. */
@@ -85,6 +87,9 @@ export interface Person {
   contact_email?: string;
   /** Only sent to the claimant themselves. */
   contact_visibility?: "admin" | "members" | "nobody";
+  /** Private: only editors and the person themselves get these. */
+  religion?: string | null;
+  ethnicity?: string | null;
   /** Client-only: id of the pending proposal that would create this person. */
   _pending?: number;
   /** Client-only: number of pending proposals that change this person. */
@@ -471,4 +476,19 @@ export interface ChangeRequest {
   refs?: Record<string, number>;
   /** On revert: ops that couldn't be fully undone. */
   skipped_ops?: number[];
+}
+
+/** Warisan: a voice recording, story, recipe or heirloom tied to a person. */
+export interface HeritageItem {
+  id: number;
+  person: number;
+  kind: "recording" | "story" | "recipe" | "heirloom";
+  title: string;
+  body: string;
+  file: string | null;
+  file_kind: "audio" | "image" | null;
+  date: string | null;
+  created_by: number | null;
+  created_by_username: string | null;
+  created_at: string;
 }

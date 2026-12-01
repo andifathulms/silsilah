@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     CommentViewSet,
+    HeritageItemViewSet,
     GedcomView,
     LifeEventViewSet,
     MediaItemViewSet,
@@ -37,6 +38,9 @@ event_list = LifeEventViewSet.as_view({"get": "list", "post": "create"})
 event_detail = LifeEventViewSet.as_view(
     {"get": "retrieve", "patch": "partial_update", "delete": "destroy"}
 )
+
+heritage_list = HeritageItemViewSet.as_view({"get": "list", "post": "create"})
+heritage_detail = HeritageItemViewSet.as_view({"delete": "destroy"})
 
 fact_list = PersonFactViewSet.as_view({"get": "list", "post": "create"})
 fact_detail = PersonFactViewSet.as_view({"delete": "destroy"})
@@ -107,6 +111,16 @@ urlpatterns = [
         "trees/<int:tree_id>/people/<int:pk>/contact/",
         PersonContactView.as_view(),
         name="person-contact",
+    ),
+    path(
+        "trees/<int:tree_id>/people/<int:person_id>/heritage/",
+        heritage_list,
+        name="heritage-list",
+    ),
+    path(
+        "trees/<int:tree_id>/people/<int:person_id>/heritage/<int:pk>/",
+        heritage_detail,
+        name="heritage-detail",
     ),
     # Sources and alternative versions of facts
     path(

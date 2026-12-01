@@ -30,6 +30,9 @@ export interface PersonFormValues {
   burial_plot: string;
   burial_lat: number | null;
   burial_lng: number | null;
+  // Culture (private)
+  religion: string;
+  ethnicity: string;
 }
 
 interface Props {
@@ -70,6 +73,8 @@ export default function PersonForm({ initial, submitLabel, proposing, onSubmit, 
     burial_plot: initial?.burial_plot ?? "",
     burial_lat: initial?.burial_lat != null ? Number(initial.burial_lat) : null,
     burial_lng: initial?.burial_lng != null ? Number(initial.burial_lng) : null,
+    religion: initial?.religion ?? "",
+    ethnicity: initial?.ethnicity ?? "",
   });
   const [coords, setCoords] = useState(
     initial?.burial_lat != null && initial?.burial_lng != null ? `${initial.burial_lat}, ${initial.burial_lng}` : ""
@@ -250,6 +255,21 @@ export default function PersonForm({ initial, submitLabel, proposing, onSubmit, 
             </div>
           </>
         )}
+      </details>
+
+      <details className="form-more" open={!!(initial?.religion || initial?.ethnicity)}>
+        <summary>{t("pf.cultureSection")}</summary>
+        <div className="field-row">
+          <div className="field">
+            <label htmlFor={id("religion")}>{t("pf.religion")}</label>
+            <input id={id("religion")} value={values.religion} onChange={(e) => set("religion", e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor={id("ethnicity")}>{t("pf.ethnicity")}</label>
+            <input id={id("ethnicity")} value={values.ethnicity} onChange={(e) => set("ethnicity", e.target.value)} placeholder="Jawa, Batak, Minang…" />
+          </div>
+        </div>
+        <p className="hint mt-0">{t("pf.cultureHint")}</p>
       </details>
 
       <div className="field">
