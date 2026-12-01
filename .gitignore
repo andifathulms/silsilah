@@ -39,3 +39,6 @@ htmlcov/
 
 # GEDCOM / data exports
 exports/
+
+# Deploy state on the server (dumps, current/previous release)
+.deploy/
