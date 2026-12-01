@@ -8,18 +8,30 @@ export const OG_SIZE = { width: 1200, height: 630 };
  * fails (offline build), and the image falls back to the built-in sans. */
 async function loadFont(family: string, text: string): Promise<ArrayBuffer | null> {
   try {
-    const css = await (
-      await fetch(
-        `https://fonts.googleapis.com/css2?family=${family}&text=${encodeURIComponent(text)}`,
-        { cache: "force-cache" }
-      )
-    ).text();
-    const url = css.match(/src: url\((.+?)\) format\('(opentype|truetype)'\)/)?.[1];
+    const cssRes = await fetch(
+      `https://fonts.googleapis.com/css2?family=${family}&text=${encodeURIComponent(text)}`,
+      { cache: "force-cache" }
+    );
+    if (!cssRes.ok) return null;
+    const url = (await cssRes.text()).match(/src: url\((.+?)\) format\('(opentype|truetype)'\)/)?.[1];
     if (!url) return null;
-    return await (await fetch(url, { cache: "force-cache" })).arrayBuffer();
+    const fontRes = await fetch(url, { cache: "force-cache" });
+    if (!fontRes.ok) return null;
+    const data = await fontRes.arrayBuffer();
+    // Only hand the renderer a real TrueType/OpenType file: a throttled or
+    // error response would otherwise crash the build (seen as a flaky
+    // "reading 'split'" while prerendering /opengraph-image).
+    return isFont(data) ? data : null;
   } catch {
     return null;
   }
+}
+
+function isFont(data: ArrayBuffer): boolean {
+  if (data.byteLength < 12) return false;
+  const tag = new DataView(data).getUint32(0);
+  // 0x00010000 = TrueType, "OTTO" = CFF OpenType, "true" = legacy Apple TrueType.
+  return tag === 0x00010000 || tag === 0x4f54544f || tag === 0x74727565;
 }
 
 /** The 1200×630 share card for one language of the landing page. */
