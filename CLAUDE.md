@@ -183,3 +183,13 @@ above — don't scatter role checks inline in each view.
 - Never gate privacy, inviting viewers, or GEDCOM export. Never delete data
   when a plan lapses.
 - Payment state changes go through the idempotent `mark_paid` / `mark_failed`.
+
+## Production (shared VPS)
+
+- Production runs on the VPS shared with dearguest; read `deploy/SHARED-VPS.md`
+  before changing `docker-compose.prod.yml`, the Dockerfiles or `scripts/`.
+- Images are built only in CI (`.github/workflows/ci.yml`) and pulled on the
+  server. Keep every container's memory limit and `oom_score_adj`, the `fl-`
+  prefix, and no host ports.
+- `NEXT_PUBLIC_*` values are baked in at image build (`SITE_URL` repo
+  variable); the API is same-origin at `/api`.
