@@ -371,6 +371,16 @@ export const api = {
   deleteFact: (treeId: number, personId: number, factId: number) =>
     request<void>(`/trees/${treeId}/people/${personId}/facts/${factId}/`, { method: "DELETE" }),
 
+  /** The one profile photo per person (free on every plan). */
+  setProfilePhoto: (treeId: number, personId: number, file: File) => {
+    const form = new FormData();
+    form.append("photo", file);
+    return request<Person>(`/trees/${treeId}/people/${personId}/photo/`, { method: "POST", body: form });
+  },
+
+  removeProfilePhoto: (treeId: number, personId: number) =>
+    request<void>(`/trees/${treeId}/people/${personId}/photo/`, { method: "DELETE" }),
+
   /** The claimant's own WhatsApp/email and who may see them. */
   updateContact: (
     treeId: number,

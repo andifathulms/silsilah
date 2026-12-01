@@ -53,6 +53,16 @@ export default function BillingPage() {
 
   const product = (code: string) => catalog?.products.find((p) => p.code === code);
 
+  // "Patungan keluarga" from the upgrade sheet lands here with ?split=1:
+  // open the split dialog for Keluarga straight away (owner only).
+  useEffect(() => {
+    if (!catalog || !billing?.is_owner) return;
+    if (new URLSearchParams(window.location.search).get("split") !== "1") return;
+    const keluarga = catalog.products.find((p) => p.code === "keluarga_year");
+    if (keluarga) setSplitFor(keluarga);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [catalog, billing]);
+
   async function pay(code: string) {
     setBusy(code);
     try {

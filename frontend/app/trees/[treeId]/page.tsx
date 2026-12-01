@@ -30,6 +30,8 @@ import { api, isPlanLimit } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
 import { ChangeSet, commit, type CommitResult } from "@/lib/changes";
 import { buildGhosts, relativeTime, touchesPerson } from "@/lib/proposals";
+import { generationIndex } from "@/lib/generations";
+import PlanMeter from "@/components/billing/PlanMeter";
 import { useI18n } from "@/lib/i18n";
 import { genderClass, initials } from "@/lib/people";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
@@ -160,6 +162,8 @@ export default function TreePage() {
   }, [dialog]);
 
   const selected = people.find((p) => p.id === selectedId) || null;
+  // Generation depth for the free plan's limit (the server still enforces it).
+  const gens = useMemo(() => generationIndex(people.map((p) => p.id), relationships), [people, relationships]);
 
   // Pending proposals on the canvas: ghost people/links and edit badges.
   const ghosts = useMemo(() => buildGhosts(pending, treeId), [pending, treeId]);
@@ -448,21 +452,8 @@ export default function TreePage() {
       <Link href="/trees" className="ws-crumb hide-sm">{t("tree.crumbMyTrees")}</Link>
       <span className="ws-sep hide-sm" aria-hidden>/</span>
       <h1 className="ws-title truncate" title={tree?.name}>{tree?.name ?? "…"}</h1>
-      {tree && (() => {
-        const max = tree.entitlements?.max_people ?? null;
-        const near = max != null && people.length >= max - 10;
-        return near ? (
-          <Link
-            href={`/trees/${treeId}/billing`}
-            className={`ws-count num near-limit ${people.length >= max! ? "full" : ""}`}
-            title={t("billing.seePlans")}
-          >
-            {people.length} / {max} · {tree.plan?.name}
-          </Link>
-        ) : (
-          <span className="ws-count num hide-sm">{t("tree.people", { count: people.length })}</span>
-        );
-      })()}
+      {tree && <span className="ws-count num hide-sm">{t("tree.people", { count: people.length })}</span>}
+      {tree && <PlanMeter tree={tree} people={people.length} generations={gens.total} />}
     </nav>
   );
 

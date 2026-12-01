@@ -6,6 +6,7 @@ import { api, isPlanLimit, mediaUrl } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import type { FactField, PersonFact } from "@/lib/types";
 import { useFeedback } from "@/components/ui/Feedback";
+import LockedFeature from "@/components/billing/LockedFeature";
 
 const FIELDS: FactField[] = ["name", "birth_date", "death_date", "birth_place", "death_place", "burial_place", "parents", "other"];
 
@@ -30,12 +31,15 @@ export default function FactsPanel({
   personId,
   facts,
   canAdd,
+  attachLocked,
   onChanged,
 }: {
   treeId: number;
   personId: number;
   facts: PersonFact[];
   canAdd: boolean;
+  /** No gallery on this plan: sources are text only. */
+  attachLocked?: boolean;
   onChanged: () => void;
 }) {
   const { t } = useI18n();
@@ -176,7 +180,11 @@ export default function FactsPanel({
             </div>
             <div className="field">
               <label htmlFor={`${uid}-file`}>{t("facts.attach")}</label>
-              <input id={`${uid}-file`} type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+              {attachLocked ? (
+                <LockedFeature what={t("facts.attachLocked")} />
+              ) : (
+                <input id={`${uid}-file`} type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+              )}
             </div>
           </div>
           <div className="form-actions">

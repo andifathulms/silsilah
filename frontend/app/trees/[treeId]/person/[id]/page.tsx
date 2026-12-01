@@ -22,6 +22,7 @@ import type { ChangeLogEntry, Person, PersonFact, Relationship, Relatives, Tree 
 import FactsPanel, { ConfidenceTag, confidenceFor } from "@/components/facts/FactsPanel";
 import { ContactCard, GraveCard, RemembranceCard } from "@/components/person-detail/ProfileCards";
 import HeritagePanel from "@/components/heritage/HeritagePanel";
+import ProfilePhotoButton from "@/components/person-detail/ProfilePhotoButton";
 import TopBar from "@/components/TopBar";
 import PersonForm from "@/components/person-form/PersonForm";
 import MediaGallery from "@/components/media/MediaGallery";
@@ -262,6 +263,9 @@ export default function PersonDetailPage() {
             ) : (
               <span>{initials(person.name)}</span>
             )}
+            {(tree?.my_role === "owner" || isSelf || (tree?.my_role === "editor" && !!tree.my_write_mode)) && (
+              <ProfilePhotoButton treeId={treeId} personId={personId} hasPhoto={!!photo} onChanged={load} />
+            )}
           </div>
           <div>
             <h1 className="profile-name">{fullName(person)}</h1>
@@ -424,6 +428,7 @@ export default function PersonDetailPage() {
                       personId={personId}
                       facts={facts}
                       canAdd={canEdit}
+                      attachLocked={tree?.entitlements?.gallery === false}
                       onChanged={() => api.listFacts(treeId, personId).then(setFacts).catch(() => {})}
                     />
                   </section>
@@ -477,7 +482,13 @@ export default function PersonDetailPage() {
           <TabPanel id="photos" active={tab} idPrefix="profile">
             <section className="card">
               <h2 className="card-title">{t("person.photos")}</h2>
-              <MediaGallery treeId={treeId} personId={personId} canEdit={canEdit} redacted={person._private_redacted} />
+              <MediaGallery
+                treeId={treeId}
+                personId={personId}
+                canEdit={canEdit}
+                redacted={person._private_redacted}
+                locked={tree?.entitlements?.gallery === false}
+              />
             </section>
           </TabPanel>
 
@@ -501,6 +512,7 @@ export default function PersonDetailPage() {
                 personId={personId}
                 canAdd={canEdit}
                 redacted={person._private_redacted}
+                filesLocked={tree?.entitlements?.gallery === false}
               />
             </section>
           </TabPanel>

@@ -2308,3 +2308,27 @@ table.history tr:last-child td { border-bottom: none; }
 .heritage-audio { width: 100%; max-width: 100%; }
 .heritage-img { max-width: 100%; max-height: 320px; border-radius: var(--r-xs); object-fit: cover; }
 .rel-term { display: block; margin-top: 0.25rem; font-size: var(--t-sm); color: var(--gold-600); font-weight: 600; }
+
+
+/* Plan limits */
+.plan-meter { display: inline-flex; flex-direction: column; gap: 2px; text-decoration: none; padding: 0.15rem 0.5rem; border-radius: var(--r-sm); background: var(--gold-100); color: var(--gold-600); font-size: var(--t-2xs); font-weight: 600; }
+.plan-meter-row { display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
+.plan-meter-bar { width: 48px; height: 5px; border-radius: 999px; background: color-mix(in srgb, var(--gold-500) 25%, transparent); overflow: hidden; }
+.plan-meter-fill { display: block; height: 100%; background: var(--gold-500); }
+.plan-meter-fill.full { background: var(--danger); }
+.upgrade-sheet { display: grid; gap: 0.6rem; }
+.upgrade-reason { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0; }
+.upgrade-reason .lucide { flex-shrink: 0; margin-top: 3px; color: var(--gold-600); }
+.upgrade-actions { flex-wrap: wrap; }
+.locked-feature {
+  display: flex; align-items: center; gap: 0.5rem; width: 100%; margin: 0.5rem 0; padding: 0.55rem 0.75rem; text-align: left;
+  border: 1px dashed var(--gold-border); border-radius: var(--r-sm); background: var(--gold-100); color: var(--ink-soft); font-size: var(--t-sm);
+}
+.locked-feature:hover { border-color: var(--gold-500); background: var(--gold-100); }
+.locked-feature .lucide { flex-shrink: 0; color: var(--gold-600); }
+.locked-feature-cta { color: var(--gold-600); font-weight: 600; white-space: nowrap; }
+.profile-photo { position: relative; }
+.profile-photo-btn {
+  position: absolute; right: 8px; bottom: 8px; width: 34px; height: 34px; min-height: 0; padding: 0; border-radius: 50%;
+  display: grid; place-items: center; background: var(--surface); color: var(--ink); border: 1px solid var(--border-strong); box-shadow: var(--shadow-sm);
+}

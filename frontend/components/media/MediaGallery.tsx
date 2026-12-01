@@ -5,6 +5,7 @@ import { api, mediaUrl } from "@/lib/api";
 import type { MediaItem } from "@/lib/types";
 import { ImagePlus, Lock, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import LockedFeature from "@/components/billing/LockedFeature";
 import { useFeedback } from "@/components/ui/Feedback";
 
 interface Props {
@@ -14,6 +15,8 @@ interface Props {
   /** When the person is living and viewer lacks access, the backend returns
    * nothing — show a privacy hint instead of an empty gallery. */
   redacted?: boolean;
+  /** The plan doesn't include the gallery: show the lock instead of upload. */
+  locked?: boolean;
 }
 
 /**
@@ -25,6 +28,7 @@ export default function MediaGallery({
   personId,
   canEdit,
   redacted,
+  locked,
 }: Props) {
   const { t } = useI18n();
   const { confirm } = useFeedback();
@@ -114,7 +118,8 @@ export default function MediaGallery({
         </div>
       )}
 
-      {canEdit && (
+      {canEdit && locked && <LockedFeature what={t("media.lockedWhat")} />}
+      {canEdit && !locked && (
         <form onSubmit={upload} className="upload-box">
           <label>{t("media.addPhoto")}</label>
           <input ref={fileRef} type="file" accept="image/*" />

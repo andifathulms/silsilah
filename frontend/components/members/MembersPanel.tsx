@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import type { Invitation, Membership, Tree } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
 import { Check, Copy, Link2, Send } from "lucide-react";
+import LockedFeature from "@/components/billing/LockedFeature";
 
 function inviteUrl(token: string): string {
   if (typeof window === "undefined") return `/join/${token}`;
@@ -24,6 +25,8 @@ export default function MembersPanel({
   const [approval, setApproval] = useState(tree?.approval_mode !== "off");
   const [backup, setBackup] = useState<number | "">(tree?.backup_owner ?? "");
   const [kinStyle, setKinStyle] = useState(tree?.kinship_style ?? "umum");
+  // Gratis has no editors: offer the role as a paid option instead of an error.
+  const editorsLocked = tree?.entitlements?.max_editors === 0;
   const [members, setMembers] = useState<Membership[]>([]);
   const [invites, setInvites] = useState<Invitation[]>([]);
   const [email, setEmail] = useState("");
@@ -192,6 +195,8 @@ export default function MembersPanel({
         </section>
       )}
 
+      {editorsLocked && <LockedFeature what={t("members.editorsLocked")} limit="editors" />}
+
       <div className="member-list">
         {members.map((m) => (
           <div key={m.id} className="member-row">
@@ -230,7 +235,9 @@ export default function MembersPanel({
           aria-label={t("members.inviteLink")}
         >
           <option value="viewer">{t("members.viewer")}</option>
-          <option value="editor">{t("members.editor")}</option>
+          <option value="editor" disabled={editorsLocked}>
+            {t("members.editor")}{editorsLocked ? ` · ${t("upgrade.paid")}` : ""}
+          </option>
         </select>
         <button className="primary" type="button" onClick={makeLink}>
           <Link2 size={16} /> {t("members.generateLink")}
@@ -274,7 +281,9 @@ export default function MembersPanel({
             aria-label={t("members.inviteEmail")}
           >
             <option value="viewer">{t("members.viewer")}</option>
-            <option value="editor">{t("members.editor")}</option>
+            <option value="editor" disabled={editorsLocked}>
+            {t("members.editor")}{editorsLocked ? ` · ${t("upgrade.paid")}` : ""}
+          </option>
           </select>
           <button className="primary" type="submit" disabled={busy}>
             <Send size={15} /> {t("members.invite")}

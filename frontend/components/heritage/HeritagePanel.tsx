@@ -7,6 +7,7 @@ import { useI18n } from "@/lib/i18n";
 import { formatDate } from "@/lib/people";
 import type { HeritageItem } from "@/lib/types";
 import { useFeedback } from "@/components/ui/Feedback";
+import LockedFeature from "@/components/billing/LockedFeature";
 
 const KINDS: HeritageItem["kind"][] = ["recording", "story", "recipe", "heirloom"];
 const ICONS = {
@@ -22,18 +23,21 @@ export default function HeritagePanel({
   personId,
   canAdd,
   redacted,
+  filesLocked,
 }: {
   treeId: number;
   personId: number;
   canAdd: boolean;
   redacted?: boolean;
+  /** No gallery on this plan: stories and recipes as text, no files. */
+  filesLocked?: boolean;
 }) {
   const { t, locale } = useI18n();
   const { toast, confirm } = useFeedback();
   const uid = useId();
   const [items, setItems] = useState<HeritageItem[] | null>(null);
   const [adding, setAdding] = useState(false);
-  const [kind, setKind] = useState<HeritageItem["kind"]>("recording");
+  const [kind, setKind] = useState<HeritageItem["kind"]>(filesLocked ? "story" : "recording");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [date, setDate] = useState("");
@@ -144,7 +148,10 @@ export default function HeritagePanel({
               <label htmlFor={`${uid}-kind`}>{t("heritage.kindLabel")}</label>
               <select id={`${uid}-kind`} value={kind} onChange={(e) => setKind(e.target.value as HeritageItem["kind"])}>
                 {KINDS.map((k) => (
-                  <option key={k} value={k}>{t(`heritage.kind.${k}`)}</option>
+                  <option key={k} value={k} disabled={filesLocked && k === "recording"}>
+                    {t(`heritage.kind.${k}`)}
+                    {filesLocked && k === "recording" ? ` · ${t("upgrade.paid")}` : ""}
+                  </option>
                 ))}
               </select>
             </div>
@@ -157,6 +164,9 @@ export default function HeritagePanel({
             <label htmlFor={`${uid}-title`}>{t("heritage.title")}</label>
             <input id={`${uid}-title`} value={title} onChange={(e) => setTitle(e.target.value)} required placeholder={t(`heritage.titleHint.${kind}`)} />
           </div>
+          {filesLocked ? (
+            <LockedFeature what={t("heritage.filesLocked")} />
+          ) : (
           <div className="field">
             <label htmlFor={`${uid}-file`}>{needsFile ? t("heritage.audio") : t("heritage.photo")}</label>
             <input
@@ -168,6 +178,7 @@ export default function HeritagePanel({
             />
             {needsFile && <p className="hint">{t("heritage.audioHint")}</p>}
           </div>
+          )}
           <div className="field">
             <label htmlFor={`${uid}-body`}>{kind === "recipe" ? t("heritage.recipeBody") : t("heritage.body")}</label>
             <textarea id={`${uid}-body`} rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
