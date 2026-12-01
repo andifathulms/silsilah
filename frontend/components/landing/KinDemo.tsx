@@ -62,7 +62,7 @@ export default function KinDemo({ c }: { c: LandingCopy["demo"] }) {
           >
             <span className="lp-node-av" aria-hidden="true">{p.name.split(" ").map((w) => w[0]).join("").slice(0, 2)}</span>
             <span className="lp-node-name">{p.name}</span>
-            <span className="lp-node-years num">{p.id === "citra" ? c.you : `${p.dec ? "† " : ""}${p.years}`}</span>
+            <span className="lp-node-years num">{p.id === "citra" ? c.you : p.years}</span>
           </button>
         ))}
       </div>

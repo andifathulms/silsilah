@@ -293,11 +293,13 @@ export default function AddRelativeForm({ treeId, anchor, kind, people, proposin
           <div className="chips-row">
             {kind !== "parent" && !(multi && lines.length > 1) && (
               <>
+                {/* For a spouse the choice reads Suami / Istri and starts on the
+                    opposite of the person they married (the server does the same). */}
                 <button type="button" className={`chip-btn${gender === "male" ? " on" : ""}`} onClick={() => setGender(gender === "male" ? "" : "male")}>
-                  {t("gender.male")}
+                  {kind === "spouse" ? t("quick.husband") : t("gender.male")}
                 </button>
                 <button type="button" className={`chip-btn${gender === "female" ? " on" : ""}`} onClick={() => setGender(gender === "female" ? "" : "female")}>
-                  {t("gender.female")}
+                  {kind === "spouse" ? t("quick.wife") : t("gender.female")}
                 </button>
               </>
             )}

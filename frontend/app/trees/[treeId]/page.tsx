@@ -666,6 +666,7 @@ export default function TreePage() {
               insetRight={docked ? PANEL_W + PANEL_GAP * 2 : 0}
               insetBottom={isPhone ? SHEET_PEEK : 0}
               onAddRelative={canEdit ? (id, kind) => requestAdd(id, kind) : undefined}
+              rootStorageKey={`silsilah_line_${treeId}`}
               addLocked={(id, kind) => addBlockedBy(id, kind) !== null}
             />
           )}

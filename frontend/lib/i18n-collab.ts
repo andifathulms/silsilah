@@ -462,6 +462,14 @@ export const collabEn: Dict = {
   "members.codeNotEmailed": "The email couldn't be sent. Share code {code} yourself.",
   "members.addedByEmail": "{name} already had an account and was added",
   "members.emailHint": "Someone with an account is added straight away. Anyone else gets an email with a one-time invite code.",
+  "quick.husband": "Husband",
+  "quick.wife": "Wife",
+  // Family line (garis keturunan)
+  "lineage.mode": "Family line",
+  "lineage.of": "Line of {name}",
+  "lineage.back": "Back to {name}",
+  "lineage.showFamily": "Show {name}'s own family",
+  "lineage.unconnected": "{n} not connected · show all",
 };
 
 export const collabId: Dict = {
@@ -906,4 +914,11 @@ export const collabId: Dict = {
   "members.codeNotEmailed": "Email tidak terkirim. Bagikan kode {code} sendiri.",
   "members.addedByEmail": "{name} sudah punya akun dan langsung ditambahkan",
   "members.emailHint": "Yang sudah punya akun langsung ditambahkan. Yang belum akan menerima email berisi kode undangan sekali pakai.",
+  "quick.husband": "Suami",
+  "quick.wife": "Istri",
+  "lineage.mode": "Garis keturunan",
+  "lineage.of": "Garis keturunan {name}",
+  "lineage.back": "Kembali ke {name}",
+  "lineage.showFamily": "Lihat keluarga {name}",
+  "lineage.unconnected": "{n} belum terhubung · lihat semua",
 };

@@ -142,7 +142,7 @@ function ReadOnlyDetail({ person }: { person: PublicPerson }) {
           <h2 className="pd-name">{fullName(person)}</h2>
           {person.nickname && <div className="pd-nick">&ldquo;{person.nickname}&rdquo;</div>}
           <div className="pd-life num">
-            {lifespan(person) || (person.is_living ? t("person.living") : t("person.inMemory"))}
+            {lifespan(person) || (person.is_living ? t("person.living") : "")}
           </div>
         </div>
       </div>

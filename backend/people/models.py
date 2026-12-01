@@ -281,7 +281,22 @@ class Relationship(models.Model):
 
     def save(self, *args, **kwargs):
         self.full_clean(exclude=None, validate_unique=False)
+        creating = self._state.adding
         super().save(*args, **kwargs)
+        if creating and self.type == self.TYPE_SPOUSE:
+            self._match_spouse_gender()
+
+    OPPOSITE = {"male": "female", "female": "male"}
+
+    def _match_spouse_gender(self):
+        """A new marriage where only one spouse's gender is known fills in
+        the other (suami ↔ istri), whichever way the couple was added."""
+        a, b = self.person_a, self.person_b
+        for known, other in ((a, b), (b, a)):
+            if known.gender in self.OPPOSITE and not other.gender:
+                other.gender = self.OPPOSITE[known.gender]
+                other.save(update_fields=["gender"])
+                return
 
 
 class PersonChangeLog(models.Model):

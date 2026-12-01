@@ -179,28 +179,40 @@ export function computeTreeLayout(
   const maxGen = Math.max(...[...blockGen.values()]);
   const rows: number[][] = Array.from({ length: maxGen + 1 }, () => []);
   const seenOrder = new Set<number>();
-  // Siblings left to right: "anak ke-" first, then birth date. Only the
-  // block member born into the family decides (not a spouse marrying in).
-  const sibRank = (b: number): [number, string] => {
-    let best: [number, string] = [Number.MAX_SAFE_INTEGER, "9999"];
-    for (const m of blockMembers.get(b)!) {
-      if (!parentsOf.get(m)?.length) continue;
-      const p = byId.get(m)!;
-      const r: [number, string] = [p.birth_order ?? Number.MAX_SAFE_INTEGER, p.birth_date ?? "9999"];
-      if (r[0] < best[0] || (r[0] === best[0] && r[1] < best[1])) best = r;
-    }
-    return best;
+  // Siblings left to right. "Anak ke-N" is a position: that child takes the
+  // Nth slot. Siblings without a number fill the other slots by birth date,
+  // then in the order they were added. Only the block
+  // member born into the family counts (not a spouse who married in).
+  // The member of block b who is a child of parent block P (in a couple
+  // block where both spouses' parents are shown, each belongs to a different
+  // set of siblings).
+  const parentBlockOf = (m: number) => {
+    const ps = parentsOf.get(m);
+    return ps?.length ? blockOf.get(ps[0]) : undefined;
   };
-  const bySibRank = (x: number, y: number) => {
-    const a = sibRank(x);
-    const b = sibRank(y);
-    return a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0);
+  const orderSiblings = (blocks: number[], P: number): number[] => {
+    const sibling = (b: number) => {
+      for (const m of blockMembers.get(b)!) if (parentBlockOf(m) === P) return byId.get(m)!;
+      return byId.get(blockMembers.get(b)![0])!;
+    };
+    const numbered = blocks
+      .filter((b) => sibling(b).birth_order != null)
+      .sort((x, y) => sibling(x).birth_order! - sibling(y).birth_order!);
+    // Known birth dates first, oldest first; then the order they were added.
+    const rest = blocks
+      .filter((b) => sibling(b).birth_order == null)
+      .map((b) => ({ b, d: sibling(b).birth_date ?? "~", id: sibling(b).id }))
+      .sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : x.id - y.id))
+      .map((o) => o.b);
+    const out = [...rest];
+    for (const b of numbered) out.splice(Math.min(Math.max(sibling(b).birth_order! - 1, 0), out.length), 0, b);
+    return out;
   };
   const dfs = (b: number) => {
     if (seenOrder.has(b)) return;
     seenOrder.add(b);
     rows[blockGen.get(b)!].push(b);
-    for (const c of [...(blockChildren.get(b) ?? [])].sort(bySibRank)) dfs(c);
+    for (const c of orderSiblings([...(blockChildren.get(b) ?? [])], b)) dfs(c);
   };
   for (const b of blockMembers.keys()) if (!(blockParents.get(b)?.size)) dfs(b);
   for (const b of blockMembers.keys()) if (!seenOrder.has(b)) dfs(b);
@@ -225,6 +237,33 @@ export function computeTreeLayout(
         .map((o) => o.b);
     reindex();
   }
+  // Crossing reduction may shuffle siblings (a couple with children gets
+  // pulled toward them). Put each set of siblings back in birth order within
+  // the slots they occupy, so the family's order always wins.
+  for (let g = 0; g <= maxGen; g++) {
+    const groups = new Map<number, number[]>(); // parent block → row slots
+    rows[g].forEach((b, i) => {
+      for (const m of blockMembers.get(b)!) {
+        const P = parentBlockOf(m);
+        if (P === undefined) continue;
+        const slots = groups.get(P) ?? groups.set(P, []).get(P)!;
+        if (!slots.includes(i)) slots.push(i);
+      }
+    });
+    // Biggest families first; a couple block that belongs to two families is
+    // placed by the first and left alone by the second.
+    const fixed = new Set<number>();
+    for (const [P, all] of [...groups].sort((x, y) => y[1].length - x[1].length)) {
+      const slots = all.filter((i) => !fixed.has(i));
+      if (slots.length < 2) continue;
+      const ordered = orderSiblings(slots.map((i) => rows[g][i]), P);
+      slots.forEach((slot, k) => {
+        rows[g][slot] = ordered[k];
+        fixed.add(slot);
+      });
+    }
+  }
+  reindex();
 
   // --- 5. X by iterative barycenter with per-row overlap resolution ---
   const blockWidth = (b: number) => {

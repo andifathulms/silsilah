@@ -2408,3 +2408,20 @@ table.history tr:last-child td { border-bottom: none; }
 .join-state { display: grid; place-items: center; width: 48px; height: 48px; margin: 0 auto; border-radius: 50%; background: var(--pending-tint); color: var(--pending); }
 
 .join-addme { display: grid; gap: 0.45rem; padding: 0.7rem 0.8rem; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); }
+
+
+/* Family line: folded married-in families */
+.tree-node-family {
+  position: absolute; top: -9px; left: 10px; z-index: 2; min-height: 0; height: 20px; padding: 0 0.45rem;
+  display: inline-flex; align-items: center; gap: 0.2rem; border-radius: var(--r-full);
+  background: var(--surface); color: var(--forest-700); border: 1px solid var(--forest-400);
+  font-size: var(--t-2xs); font-weight: 700; box-shadow: var(--shadow-sm); cursor: pointer;
+}
+.tree-node-family:hover { background: var(--forest-tint); border-color: var(--forest-600); }
+.tree-line {
+  top: 58px; left: 14px; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
+  max-width: calc(100% - 32px); padding: 0.3rem 0.4rem; border-radius: var(--r-full);
+  background: var(--surface-raised); border: 1px solid var(--border); box-shadow: var(--shadow-sm); font-size: var(--t-xs);
+}
+.tree-line-name { font-weight: 600; color: var(--ink-soft); padding: 0 0.4rem; }
+.tree-line-back, .tree-line-more { min-height: 26px; padding: 0.1rem 0.6rem; font-size: var(--t-xs); border-radius: var(--r-full); }

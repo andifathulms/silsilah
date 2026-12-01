@@ -265,3 +265,35 @@ class HeritageAndCultureTests(APITestCase):
         self.assertEqual(res.data["kinship_style"], "batak")
         res = self.client.patch(f"/api/trees/{self.tree.id}/", {"kinship_style": "klingon"}, format="json")
         self.assertEqual(res.status_code, 400)
+
+
+class SpouseGenderTests(APITestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user("owner", "o@example.com", "pass12345")
+        self.tree = Tree.objects.create(name="T", owner=self.owner, plan="keluarga")
+        TreeMembership.objects.create(tree=self.tree, user=self.owner, role="owner")
+        self.client.force_authenticate(self.owner)
+
+    def add_spouse(self, anchor, payload):
+        return self.client.post(
+            f"/api/trees/{self.tree.id}/change-requests/",
+            {"ops": [
+                {"action": "create_person", "temp_ref": "new:1", "payload": payload},
+                {"action": "create_relationship", "payload": {"type": "spouse", "person_a": anchor.id, "person_b": "new:1"}},
+            ]},
+            format="json",
+        )
+
+    def test_new_spouse_gets_the_opposite_gender(self):
+        riyu = Person.objects.create(tree=self.tree, name="Riyu", gender="female")
+        res = self.add_spouse(riyu, {"name": "Indra"})
+        self.assertEqual(Person.objects.get(pk=res.data["refs"]["new:1"]).gender, "male")
+
+    def test_works_the_other_way_and_never_overrides(self):
+        unknown = Person.objects.create(tree=self.tree, name="X")
+        self.add_spouse(unknown, {"name": "Siti", "gender": "female"})
+        unknown.refresh_from_db()
+        self.assertEqual(unknown.gender, "male")
+        both = Person.objects.create(tree=self.tree, name="Y", gender="female")
+        res = self.add_spouse(both, {"name": "Z", "gender": "female"})
+        self.assertEqual(Person.objects.get(pk=res.data["refs"]["new:1"]).gender, "female")

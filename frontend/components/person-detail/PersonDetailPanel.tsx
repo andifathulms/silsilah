@@ -68,7 +68,7 @@ export function lifeLine(p: Person, t: (k: string, v?: Record<string, string | n
   }
   const b = preciseYear(p.birth_date, p.birth_date_precision);
   const d = preciseYear(p.death_date, p.death_date_precision);
-  const span = b || d ? `${b || "?"} – ${d || "?"}` : t("person.inMemory");
+  const span = b || d ? `${b || "?"} – ${d || "?"}` : "";
   return age != null && p.death_date ? `${span} · ${t("panel.aged", { n: age })}` : span;
 }
 

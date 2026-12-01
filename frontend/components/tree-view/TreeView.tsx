@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronsDownUp, ChevronsUpDown, Keyboard, Maximize2, Minus, Plus, Lock } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, Keyboard, Maximize2, Minus, Plus, Lock, Users } from "lucide-react";
+import { defaultRoot, familyGraph, foldedFamilies, lineageSet, rootFor } from "@/lib/lineage";
 import type { Person, Relationship } from "@/lib/types";
 import { mediaUrl } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
@@ -33,6 +34,8 @@ interface Props {
   onAddRelative?: (personId: number, kind: AddKind) => void;
   /** Whether adding that relation would pass the plan's limits (shows a lock). */
   addLocked?: (personId: number, kind: AddKind) => boolean;
+  /** localStorage key for the family line this viewer last looked at. */
+  rootStorageKey?: string;
 }
 
 export type AddKind = "parent" | "child" | "spouse";
@@ -43,7 +46,19 @@ interface Transform {
   k: number;
 }
 
-type FocusMode = "all" | "ancestors" | "descendants";
+type FocusMode = "lineage" | "all" | "ancestors" | "descendants";
+// Modes that follow the selected person (and re-frame when it changes).
+const followsActive = (m: FocusMode) => m === "ancestors" || m === "descendants";
+
+function readRoot(key?: string): number | null {
+  if (!key) return null;
+  try {
+    const v = window.localStorage.getItem(key);
+    return v ? Number(v) : null;
+  } catch {
+    return null;
+  }
+}
 
 const MIN_K = 0.15;
 const MAX_K = 2.4;
@@ -68,6 +83,7 @@ export default function TreeView({
   insetBottom = 0,
   onAddRelative,
   addLocked,
+  rootStorageKey,
 }: Props) {
   const { t } = useI18n();
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -78,7 +94,13 @@ export default function TreeView({
   const [active, setActive] = useState<number | null>(selectedId ?? mainId ?? null);
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   const [hoverId, setHoverId] = useState<number | null>(null);
-  const [focusMode, setFocusMode] = useState<FocusMode>("all");
+  // The family line being viewed (garis keturunan); "all" shows everyone.
+  const [focusMode, setFocusMode] = useState<FocusMode>(chrome ? "lineage" : "all");
+  const [lineageRoot, setLineageRoot] = useState<number | null>(() =>
+    typeof window === "undefined" ? null : readRoot(rootStorageKey)
+  );
+  // Lines visited via a family badge, for "back".
+  const [rootTrail, setRootTrail] = useState<number[]>([]);
   const [showKeys, setShowKeys] = useState(false);
   const pendingFocus = useRef<number | null>(null);
 
@@ -150,8 +172,39 @@ export default function TreeView({
 
   // Focus mode: restrict to a person's ancestors or descendants (+ spouses,
   // so couples still render). null = whole tree.
+  const graph = useMemo(() => familyGraph(people, relationships), [people, relationships]);
+  const mainRoot = useMemo(() => defaultRoot(graph), [graph]);
+  const root = lineageRoot != null && graph.byId.has(lineageRoot) ? lineageRoot : mainRoot;
+  const lineage = useMemo(
+    () => (focusMode === "lineage" && root != null ? lineageSet(graph, root) : null),
+    [focusMode, root, graph]
+  );
+  const folded = useMemo(() => (lineage ? foldedFamilies(graph, lineage) : null), [graph, lineage]);
+
+  function switchLine(next: number | null, { remember = true } = {}) {
+    if (remember && root != null && next !== root) setRootTrail((tr) => [...tr, root]);
+    setLineageRoot(next);
+    try {
+      if (rootStorageKey) {
+        if (next == null || next === mainRoot) window.localStorage.removeItem(rootStorageKey);
+        else window.localStorage.setItem(rootStorageKey, String(next));
+      }
+    } catch {
+      /* per-viewer convenience only */
+    }
+  }
+
+  // Picking someone outside the current line (search, a relative's chip)
+  // switches to the line they belong to instead of showing an empty canvas.
+  useEffect(() => {
+    if (focusMode !== "lineage" || mainId == null || !lineage || lineage.has(mainId) || !graph.byId.has(mainId)) return;
+    const r = rootFor(graph, mainId);
+    if (r != null && r !== root) switchLine(r);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mainId]);
+
   const focusSet = useMemo(() => {
-    if (focusMode === "all" || active == null) return null;
+    if (focusMode === "all" || focusMode === "lineage" || active == null) return null;
     const set = new Set<number>([active]);
     const step = focusMode === "ancestors" ? parentsOf : childrenOf;
     const stack = [active];
@@ -169,13 +222,14 @@ export default function TreeView({
   }, [focusMode, active, parentsOf, childrenOf, spousesOf]);
 
   const { visiblePeople, visibleRels } = useMemo(() => {
-    if (hidden.size === 0 && !focusSet)
+    if (hidden.size === 0 && !focusSet && !lineage)
       return { visiblePeople: people, visibleRels: relationships };
-    const show = (id: number) => !hidden.has(id) && (!focusSet || focusSet.has(id));
+    const show = (id: number) =>
+      !hidden.has(id) && (!focusSet || focusSet.has(id)) && (!lineage || lineage.has(id));
     const vp = people.filter((p) => show(p.id));
     const vr = relationships.filter((r) => show(r.person_a) && show(r.person_b));
     return { visiblePeople: vp, visibleRels: vr };
-  }, [people, relationships, hidden, focusSet]);
+  }, [people, relationships, hidden, focusSet, lineage]);
 
   const layout = useMemo(
     () => computeTreeLayout(visiblePeople, visibleRels),
@@ -339,9 +393,9 @@ export default function TreeView({
   useEffect(() => {
     fitAll(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusMode]);
+  }, [focusMode, root]);
   useEffect(() => {
-    if (focusMode !== "all") fitAll(true);
+    if (followsActive(focusMode)) fitAll(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
 
@@ -407,10 +461,30 @@ export default function TreeView({
     setActive(id);
     onSelect?.(id);
     if (focus) pendingFocus.current = id;
-    if (focusMode === "all") {
+    if (!followsActive(focusMode)) {
       if (center) centerOn(id, true);
       else ensureVisible(id);
     }
+  }
+
+  /** Family badge: show the line this person was born into. */
+  function showFamilyOf(id: number) {
+    const r = rootFor(graph, id);
+    if (r == null || r === root) {
+      setFocusMode("all");
+    } else {
+      switchLine(r);
+      setFocusMode("lineage");
+    }
+    setActive(id);
+    onSelect?.(id);
+    setTimeout(() => centerOn(id, true), 80);
+  }
+
+  function backLine() {
+    const prev = rootTrail[rootTrail.length - 1];
+    setRootTrail((tr) => tr.slice(0, -1));
+    switchLine(prev ?? null, { remember: false });
   }
 
   function handleNodeClick(id: number) {
@@ -598,6 +672,9 @@ export default function TreeView({
                 hasChildren={chrome && (childrenOf.get(n.id)?.length ?? 0) > 0}
                 collapsed={collapsed.has(n.id)}
                 hiddenCount={hiddenCount.get(n.id) ?? 0}
+                familyCount={chrome ? folded?.counts.get(n.id) ?? 0 : 0}
+                onShowFamily={() => showFamilyOf(n.id)}
+                familyLabel={t("lineage.showFamily", { name: n.person.name })}
                 onClick={() => handleNodeClick(n.id)}
                 onKeyDown={(e) => onNodeKeyDown(e, n.id)}
                 onToggleCollapse={() => toggleCollapse(n.id)}
@@ -623,18 +700,40 @@ export default function TreeView({
           aria-label={t("tree.focus")}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          {(["all", "ancestors", "descendants"] as FocusMode[]).map((m) => (
+          {(["lineage", "all", "ancestors", "descendants"] as FocusMode[]).map((m) => (
             <button
               key={m}
               role="radio"
               aria-checked={focusMode === m}
               className={focusMode === m ? "active" : ""}
-              disabled={m !== "all" && active == null}
+              disabled={followsActive(m) && active == null}
               onClick={() => setFocusMode(m)}
             >
-              {m === "all" ? t("tree.everyone") : m === "ancestors" ? t("tree.ancestors") : t("tree.descendants")}
+              {m === "lineage"
+                ? t("lineage.mode")
+                : m === "all"
+                  ? t("tree.everyone")
+                  : m === "ancestors"
+                    ? t("tree.ancestors")
+                    : t("tree.descendants")}
             </button>
           ))}
+        </div>
+      )}
+
+      {chrome && !empty && focusMode === "lineage" && root != null && (
+        <div className="tree-float tree-line" onPointerDown={(e) => e.stopPropagation()}>
+          {rootTrail.length > 0 && (
+            <button type="button" className="tree-line-back" onClick={backLine}>
+              ← {t("lineage.back", { name: graph.byId.get(rootTrail[rootTrail.length - 1])?.name ?? "" })}
+            </button>
+          )}
+          <span className="tree-line-name">{t("lineage.of", { name: graph.byId.get(root)?.name ?? "" })}</span>
+          {(folded?.unconnected ?? 0) > 0 && (
+            <button type="button" className="tree-line-more" onClick={() => setFocusMode("all")}>
+              {t("lineage.unconnected", { n: folded!.unconnected })}
+            </button>
+          )}
         </div>
       )}
 
@@ -794,6 +893,9 @@ function TreeCard({
   onToggleCollapse,
   expandLabel,
   collapseLabel,
+  familyCount = 0,
+  onShowFamily,
+  familyLabel,
 }: {
   node: LayoutNode;
   refCb: (el: HTMLDivElement | null) => void;
@@ -809,6 +911,10 @@ function TreeCard({
   onToggleCollapse: () => void;
   expandLabel: string;
   collapseLabel: string;
+  /** Relatives folded away behind this person (married-in families). */
+  familyCount?: number;
+  onShowFamily?: () => void;
+  familyLabel?: string;
 }) {
   const p = node.person;
   const photo = mediaUrl(p.photo);
@@ -851,6 +957,23 @@ function TreeCard({
         <div className="tree-node-name">{p.name}</div>
         {sublabel && <div className="tree-node-sub">{sublabel}</div>}
       </div>
+      {familyCount > 0 && onShowFamily && (
+        <button
+          type="button"
+          className="tree-node-family"
+          title={`${familyLabel} (${familyCount})`}
+          aria-label={`${familyLabel} (${familyCount})`}
+          tabIndex={-1}
+          onClick={(e) => {
+            e.stopPropagation();
+            onShowFamily();
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+        >
+          <Users size={11} strokeWidth={2.5} /> {familyCount}
+        </button>
+      )}
       {!!p._pending_edits && (
         <span className="tree-node-pending" aria-hidden>{p._pending_edits}</span>
       )}
@@ -874,15 +997,13 @@ function TreeCard({
   );
 }
 
-/** Compact node sublabel: "1965 –", "† 1940 – 2015", "† In memory". */
+/** Compact node sublabel: "1965 –", "1940 – 2015", "Mbah Uti · ± 1943 – 2020". */
 function sublabel(p: Person, t: (k: string, v?: Record<string, string | number>) => string): string {
   if (p._pending) return t("proposals.pendingNode");
   const span = lifespan(p);
   // The name the family uses goes first on the card: "Mbah Uti · ± 1943 – 2020".
-  if (p.nickname) {
-    const rest = p.is_living ? span : `† ${span || t("person.inMemory")}`;
-    return rest ? `${p.nickname} · ${rest}` : p.nickname;
-  }
-  if (!p.is_living) return `† ${span || t("person.inMemory")}`;
+  // Deceased people are told apart by the card's colour, not a symbol or
+  // a religious phrase.
+  if (p.nickname) return span ? `${p.nickname} · ${span}` : p.nickname;
   return span;
 }
