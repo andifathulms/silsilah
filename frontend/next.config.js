@@ -6,6 +6,8 @@ const NOINDEX_PATHS = ["/trees/:path*", "/trees", "/share/:path*", "/join/:path*
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Production image runs `node server.js` from .next/standalone (Dockerfile.prod).
+  output: "standalone",
   images: {
     remotePatterns: [
       { protocol: "http", hostname: "localhost" },
