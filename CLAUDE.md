@@ -127,6 +127,11 @@ class PersonChangeLog(models.Model):
   never shadow rows, so derived queries can't see pending data. New Person
   fields must be added to `PERSON_FIELDS` (proposals), `TRACKED_FIELDS`
   (changelog) and the frontend `lib/changes.ts` list.
+- **Joining**: all code/link rules (expiry, uses, revoke, rate limit of 10
+  wrong guesses/hour, never lowering a role, editor → viewer when the plan
+  has no slot) live in `trees/joining.py`. Approving a join request is the
+  identity check, so it links the chosen person directly; joining without
+  approval turns the choice into a normal claim proposal.
 - **Review rights**: `Tree.can_review` (owner, or the backup admin while the
   owner has been away 60+ days). Additive evidence (photos, events, sources,
   heritage) is written directly by editors, not through proposals.
@@ -143,6 +148,13 @@ POST       /api/trees/{id}/takeover/          # backup admin handover
 GET/POST   /api/trees/{id}/change-requests/   # every structural write
 POST       /api/trees/{id}/change-requests/{id}/approve|reject|withdraw|revert|comments|keep-alternative/
 POST/DELETE /api/trees/{id}/people/{id}/claim/  # "Ini saya"
+GET/POST   /api/trees/{id}/invitations/       # invite codes {role, max_uses, expires_in_days, needs_approval, person, label}
+POST       /api/trees/{id}/invitations/{id}/revoke/
+GET        /api/join/{code-or-token}/         # preview: tree name, inviter, role only (rate-limited)
+GET        /api/join/{code}/people/?q=        # "Yang mana Anda?" name search for code holders
+POST       /api/join/{code}/accept/           {person?} → member | joined | pending
+GET        /api/trees/{id}/join-requests/     # approve {role?} / decline {note?}
+GET        /api/me/join-requests/
 PATCH      /api/trees/{id}/people/{id}/contact/ # claimant only
 GET/POST   /api/trees/{id}/people/
 GET/PATCH  /api/trees/{id}/people/{id}/

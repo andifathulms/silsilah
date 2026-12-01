@@ -42,6 +42,14 @@ trees, GEDCOM import/export (candidate for v1.1 if cheap to add).
 A user can belong to multiple trees (their own family, their spouse's family, etc.)
 with a different role in each.
 
+**Joining with an invite code.** The Owner creates a short code (e.g.
+`DARMO-7K4PQ9`) with a role, optionally for a specific person, with a use limit
+and expiry, and shares it on WhatsApp or as a QR at a reunion. A relative types
+it under "Punya kode undangan?" (or opens the link), signs up if needed, and
+says which person in the tree they are. Viewer codes join at once; contributor
+codes wait for the Owner, whose approval also links that person as their
+profile. Codes can be cancelled; members show which code they joined with.
+
 Edits from Editors to existing people/relationships should be visible as a change
 (who changed what, when) rather than a silent overwrite — family data is often
 contested ("I thought grandpa was born in 1955, not 1953").

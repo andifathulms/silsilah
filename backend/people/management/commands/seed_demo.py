@@ -189,6 +189,22 @@ class Command(BaseCommand):
             note="Menurut cerita Bu Dewi, Bapak lahir setahun lebih awal.",
         )
 
+        # Invite codes to try "Punya kode undangan?" in dev.
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from trees.models import Invitation, display_code
+
+        viewer_code = Invitation.objects.create(
+            tree=tree, role="viewer", invited_by=owner, label="Grup WhatsApp keluarga",
+            expires_at=timezone.now() + timedelta(days=30),
+        )
+        editor_code = Invitation.objects.create(
+            tree=tree, role="editor", invited_by=owner, max_uses=1, needs_approval=True,
+            person=gita, label="untuk Gita", expires_at=timezone.now() + timedelta(days=7),
+        )
+
         self.stdout.write(self.style.SUCCESS(
             f"Seeded '{tree.name}' (id={tree.id}) with "
             f"{tree.people.count()} people and {tree.relationships.count()} relationships."
@@ -199,5 +215,7 @@ class Command(BaseCommand):
             "  - Fajar is adopted (is_biological=False)\n"
             "  - Gita has unknown parents (married in)\n"
             "  - 2 pending proposals from the editor (a new child, a disputed birth date)\n"
+            f"  - invite codes: viewer {display_code(viewer_code.code)}, "
+            f"contributor for Gita {display_code(editor_code.code)}\n"
             "Owner login: demo / demopass123    Editor login: editor / editorpass123"
         )
