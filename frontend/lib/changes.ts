@@ -12,7 +12,22 @@ import type {
 } from "./types";
 
 /** Person fields a change may set (mirrors proposals.services.PERSON_FIELDS). */
-export const PERSON_FIELDS = ["name", "gender", "birth_date", "death_date", "is_living", "notes"] as const;
+export const PERSON_FIELDS = [
+  "name",
+  "gender",
+  "birth_date",
+  "death_date",
+  "is_living",
+  "notes",
+  "nickname",
+  "title_prefix",
+  "title_suffix",
+  "marga",
+  "other_names",
+  "birth_date_precision",
+  "death_date_precision",
+  "birth_order",
+] as const;
 export type PersonField = (typeof PERSON_FIELDS)[number];
 export type PersonValues = Partial<Record<PersonField, unknown>>;
 
@@ -21,7 +36,7 @@ function clean(values: PersonValues): PersonValues {
   for (const f of PERSON_FIELDS) {
     if (!(f in values)) continue;
     let v = values[f];
-    if ((f === "birth_date" || f === "death_date") && !v) v = null;
+    if ((f === "birth_date" || f === "death_date" || f === "birth_order") && (v === "" || v === undefined)) v = null;
     out[f] = v;
   }
   return out;
@@ -49,7 +64,10 @@ export class ChangeSet {
     const changed: PersonValues = {};
     for (const [k, v] of Object.entries(next)) {
       const cur = (person as unknown as Record<string, unknown>)[k];
-      if ((cur ?? null) !== (v ?? null) && !(cur == null && v === "")) changed[k as PersonField] = v;
+      const same = Array.isArray(v) || Array.isArray(cur)
+        ? JSON.stringify(cur ?? []) === JSON.stringify(v ?? [])
+        : (cur ?? null) === (v ?? null) || (cur == null && v === "");
+      if (!same) changed[k as PersonField] = v;
     }
     if (Object.keys(changed).length)
       this.ops.push({ action: "update_person", target_person: person.id, payload: changed });

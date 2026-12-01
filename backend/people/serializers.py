@@ -47,6 +47,14 @@ class PersonSerializer(serializers.ModelSerializer):
             "created_at",
             "claimed_by",
             "claimed_by_username",
+            "nickname",
+            "title_prefix",
+            "title_suffix",
+            "marga",
+            "other_names",
+            "birth_date_precision",
+            "death_date_precision",
+            "birth_order",
         ]
         read_only_fields = ["id", "tree", "created_at", "claimed_by"]
 
@@ -218,6 +226,13 @@ class PublicPersonSerializer(serializers.ModelSerializer):
             "photo",
             "notes",
             "media",
+            "nickname",
+            "title_prefix",
+            "title_suffix",
+            "marga",
+            "birth_date_precision",
+            "death_date_precision",
+            "birth_order",
         ]
 
     def to_representation(self, instance):

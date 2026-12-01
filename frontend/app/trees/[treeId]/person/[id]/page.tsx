@@ -30,7 +30,7 @@ import Tabs, { TabPanel } from "@/components/ui/Tabs";
 import { useI18n } from "@/lib/i18n";
 import { useFeedback } from "@/components/ui/Feedback";
 import { genderLabel, lifeLine } from "@/components/person-detail/PersonDetailPanel";
-import { formatDate, genderClass, initials, year } from "@/lib/people";
+import { formatDate, formatPersonDate, fullName, genderClass, initials, year } from "@/lib/people";
 
 const FIELD_KEYS: Record<string, string> = {
   name: "form.name",
@@ -258,7 +258,8 @@ export default function PersonDetailPage() {
             )}
           </div>
           <div>
-            <h1 className="profile-name">{person.name}</h1>
+            <h1 className="profile-name">{fullName(person)}</h1>
+            {person.nickname && <p className="profile-nick">&ldquo;{person.nickname}&rdquo;</p>}
             <p className="profile-life num">{lifeLine(person, t, locale)}</p>
           </div>
           {person._private_redacted && (
@@ -269,11 +270,29 @@ export default function PersonDetailPage() {
             <dt>{t("form.gender")}</dt>
             <dd>{person.gender ? genderLabel(t, person.gender) : "—"}</dd>
             <dt>{t("person.born")}</dt>
-            <dd className="num">{formatDate(person.birth_date, locale) || "—"}</dd>
+            <dd className="num">{formatPersonDate(person.birth_date, person.birth_date_precision, locale) || "—"}</dd>
             {!person.is_living && (
               <>
                 <dt>{t("person.died")}</dt>
-                <dd className="num">{formatDate(person.death_date, locale) || "—"}</dd>
+                <dd className="num">{formatPersonDate(person.death_date, person.death_date_precision, locale) || "—"}</dd>
+              </>
+            )}
+            {person.birth_order != null && (
+              <>
+                <dt>{t("pf.birthOrder")}</dt>
+                <dd className="num">{person.birth_order}</dd>
+              </>
+            )}
+            {person.marga && (
+              <>
+                <dt>{t("pf.marga")}</dt>
+                <dd>{person.marga}</dd>
+              </>
+            )}
+            {!!person.other_names?.length && (
+              <>
+                <dt>{t("pf.otherNames")}</dt>
+                <dd>{person.other_names.join(", ")}</dd>
               </>
             )}
             <dt>{t("person.status")}</dt>

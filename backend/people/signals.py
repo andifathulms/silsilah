@@ -20,6 +20,14 @@ TRACKED_FIELDS = [
     "notes",
     "is_archived",
     "photo",
+    "nickname",
+    "title_prefix",
+    "title_suffix",
+    "marga",
+    "other_names",
+    "birth_date_precision",
+    "death_date_precision",
+    "birth_order",
 ]
 
 # Transient store keyed by instance id() to pass the computed diff from
@@ -47,7 +55,7 @@ def capture_person_diff(sender, instance, **kwargs):
         diff = {}
         for field in TRACKED_FIELDS:
             new = _serialize(getattr(instance, field))
-            if new not in (None, "", False):
+            if new not in (None, "", False, [], "exact"):
                 diff[field] = [None, new]
         _PENDING_DIFFS[id(instance)] = diff
         return

@@ -64,11 +64,21 @@ export interface Person {
   /** "Ini saya": the member who claimed this person as their profile. */
   claimed_by?: number | null;
   claimed_by_username?: string | null;
+  nickname?: string;
+  title_prefix?: string;
+  title_suffix?: string;
+  marga?: string;
+  other_names?: string[];
+  birth_date_precision?: DatePrecision;
+  death_date_precision?: DatePrecision;
+  birth_order?: number | null;
   /** Client-only: id of the pending proposal that would create this person. */
   _pending?: number;
   /** Client-only: number of pending proposals that change this person. */
   _pending_edits?: number;
 }
+
+export type DatePrecision = "exact" | "year" | "about" | "before" | "after";
 
 export type RelationshipType = "parent_child" | "spouse";
 

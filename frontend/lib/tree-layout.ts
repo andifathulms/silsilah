@@ -179,11 +179,28 @@ export function computeTreeLayout(
   const maxGen = Math.max(...[...blockGen.values()]);
   const rows: number[][] = Array.from({ length: maxGen + 1 }, () => []);
   const seenOrder = new Set<number>();
+  // Siblings left to right: "anak ke-" first, then birth date. Only the
+  // block member born into the family decides (not a spouse marrying in).
+  const sibRank = (b: number): [number, string] => {
+    let best: [number, string] = [Number.MAX_SAFE_INTEGER, "9999"];
+    for (const m of blockMembers.get(b)!) {
+      if (!parentsOf.get(m)?.length) continue;
+      const p = byId.get(m)!;
+      const r: [number, string] = [p.birth_order ?? Number.MAX_SAFE_INTEGER, p.birth_date ?? "9999"];
+      if (r[0] < best[0] || (r[0] === best[0] && r[1] < best[1])) best = r;
+    }
+    return best;
+  };
+  const bySibRank = (x: number, y: number) => {
+    const a = sibRank(x);
+    const b = sibRank(y);
+    return a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0);
+  };
   const dfs = (b: number) => {
     if (seenOrder.has(b)) return;
     seenOrder.add(b);
     rows[blockGen.get(b)!].push(b);
-    for (const c of blockChildren.get(b) ?? []) dfs(c);
+    for (const c of [...(blockChildren.get(b) ?? [])].sort(bySibRank)) dfs(c);
   };
   for (const b of blockMembers.keys()) if (!(blockParents.get(b)?.size)) dfs(b);
   for (const b of blockMembers.keys()) if (!seenOrder.has(b)) dfs(b);

@@ -18,7 +18,24 @@ from .models import ChangeOp, ChangeRequest
 
 # Person fields a proposal may set. Kept in one list so the write serializer,
 # conflict detection and revert agree.
-PERSON_FIELDS = ["name", "gender", "birth_date", "death_date", "is_living", "notes"]
+PERSON_FIELDS = [
+    "name",
+    "gender",
+    "birth_date",
+    "death_date",
+    "is_living",
+    "notes",
+    # Names
+    "nickname",
+    "title_prefix",
+    "title_suffix",
+    "marga",
+    "other_names",
+    # Uncertain dates
+    "birth_date_precision",
+    "death_date_precision",
+    "birth_order",
+]
 RELATIONSHIP_FIELDS = ["type", "person_a", "person_b", "start_date", "end_date", "is_biological"]
 
 MODE_DIRECT = "direct"  # applied on submit

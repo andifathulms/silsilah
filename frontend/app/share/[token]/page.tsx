@@ -7,7 +7,7 @@ import { fetchPublicShare, mediaUrl } from "@/lib/api";
 import type { PublicPerson, PublicShare } from "@/lib/types";
 import TreeView from "@/components/tree-view/TreeView";
 import { useI18n } from "@/lib/i18n";
-import { formatDate, genderClass, initials, lifespan } from "@/lib/people";
+import { formatPersonDate, fullName, genderClass, initials, lifespan } from "@/lib/people";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import LangToggle from "@/components/LangToggle";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -132,14 +132,15 @@ export default function PublicSharePage() {
 function ReadOnlyDetail({ person }: { person: PublicPerson }) {
   const { t, locale } = useI18n();
   const g = genderClass(person.gender);
-  const born = formatDate(person.birth_date, locale);
-  const died = formatDate(person.death_date, locale);
+  const born = formatPersonDate(person.birth_date, person.birth_date_precision, locale);
+  const died = formatPersonDate(person.death_date, person.death_date_precision, locale);
   return (
     <div className="pd">
       <div className="pd-head">
         <span className={`avatar lg ${g}`}>{initials(person.name)}</span>
         <div className="grow">
-          <h2 className="pd-name">{person.name}</h2>
+          <h2 className="pd-name">{fullName(person)}</h2>
+          {person.nickname && <div className="pd-nick">&ldquo;{person.nickname}&rdquo;</div>}
           <div className="pd-life num">
             {lifespan(person) || (person.is_living ? t("person.living") : t("person.inMemory"))}
           </div>

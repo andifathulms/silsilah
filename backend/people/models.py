@@ -11,15 +11,44 @@ def _share_token():
     return uuid.uuid4().hex
 
 
+def validate_name_list(value):
+    """other_names: a short list of plain strings."""
+    if not isinstance(value, list) or len(value) > 12:
+        raise ValidationError("Give up to 12 other names as a list.")
+    for v in value:
+        if not isinstance(v, str) or not v.strip() or len(v) > 120:
+            raise ValidationError("Each other name must be text of up to 120 characters.")
+
+
 class Person(models.Model):
+    # How sure a date is. Year-only dates are stored as 1 January.
+    PRECISION_EXACT = "exact"
+    PRECISION_CHOICES = [
+        ("exact", "Exact"),
+        ("year", "Year only"),
+        ("about", "About"),
+        ("before", "Before"),
+        ("after", "After"),
+    ]
+
     tree = models.ForeignKey(Tree, on_delete=models.CASCADE, related_name="people")
     name = models.CharField(max_length=200)
     gender = models.CharField(max_length=20, blank=True)
     birth_date = models.DateField(null=True, blank=True)
     death_date = models.DateField(null=True, blank=True)
+    birth_date_precision = models.CharField(max_length=8, choices=PRECISION_CHOICES, default=PRECISION_EXACT)
+    death_date_precision = models.CharField(max_length=8, choices=PRECISION_CHOICES, default=PRECISION_EXACT)
+    # "Anak ke-": orders siblings when birth dates are unknown.
+    birth_order = models.PositiveSmallIntegerField(null=True, blank=True)
     is_living = models.BooleanField(default=True)
     photo = models.ImageField(upload_to="people/", null=True, blank=True)
     notes = models.TextField(blank=True)
+    # Names as the family actually uses them.
+    nickname = models.CharField(max_length=100, blank=True)  # nama panggilan
+    title_prefix = models.CharField(max_length=60, blank=True)  # H., Raden, dr.
+    title_suffix = models.CharField(max_length=60, blank=True)  # S.Pd., M.Sc.
+    marga = models.CharField(max_length=100, blank=True)  # marga / fam
+    other_names = models.JSONField(default=list, blank=True, validators=[validate_name_list])
     is_archived = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     # "Ini saya": the member's own account, linked once the owner confirms the

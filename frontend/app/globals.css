@@ -2257,3 +2257,13 @@ table.history tr:last-child td { border-bottom: none; }
 .claim-offer { cursor: pointer; border-style: dashed; min-height: 0; justify-content: flex-start; }
 .claim-offer:hover { border-color: var(--forest-500); color: var(--forest-700); background: var(--forest-tint); }
 .profile-id .claim-strip { margin: 0; }
+
+
+/* Person form: extra sections and uncertain dates */
+.form-more { margin: 0 0 1rem; border: 1px solid var(--border); border-radius: var(--r-sm); padding: 0 0.85rem; }
+.form-more > summary { cursor: pointer; padding: 0.6rem 0; font-size: var(--t-sm); font-weight: 600; color: var(--ink-soft); }
+.form-more[open] > summary { margin-bottom: 0.25rem; }
+.precise-date { display: flex; gap: 0.4rem; }
+.precise-date select { flex: 0 0 auto; width: auto; max-width: 48%; }
+.precise-date input { flex: 1; min-width: 0; }
+.pd-nick, .profile-nick { color: var(--muted); font-size: var(--t-sm); font-style: italic; margin: 0.1rem 0 0; }

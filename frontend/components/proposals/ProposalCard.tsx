@@ -19,7 +19,22 @@ interface Props {
   onChanged: (cr: ChangeRequest) => void;
 }
 
-const FIELD_ORDER = ["name", "gender", "birth_date", "death_date", "is_living", "notes"];
+const FIELD_ORDER = [
+  "title_prefix",
+  "name",
+  "title_suffix",
+  "nickname",
+  "marga",
+  "other_names",
+  "gender",
+  "birth_date",
+  "birth_date_precision",
+  "death_date",
+  "death_date_precision",
+  "birth_order",
+  "is_living",
+  "notes",
+];
 
 export default function ProposalCard({ treeId, cr, people, canReview, treeName, onChanged }: Props) {
   const { t, locale } = useI18n();
@@ -42,6 +57,8 @@ export default function ProposalCard({ treeId, cr, people, canReview, treeName, 
     if (value === null || value === undefined || value === "") return t("cr.empty");
     if (field === "is_living") return value ? t("cr.yes") : t("cr.no");
     if (field === "gender") return t(`gender.${value}`);
+    if (field.endsWith("_precision")) return t(`pf.precision.${value}`);
+    if (Array.isArray(value)) return value.length ? value.join(", ") : t("cr.empty");
     if (field.endsWith("_date")) {
       const d = new Date(String(value));
       return isNaN(d.getTime())
@@ -373,6 +390,32 @@ function FieldInput({
         <option value="female">{t("gender.female")}</option>
         <option value="other">{t("gender.other")}</option>
       </select>
+    );
+  if (field.endsWith("_precision"))
+    return (
+      <select id={id} value={String(value ?? "exact")} onChange={(e) => onChange(e.target.value)}>
+        {["exact", "year", "about", "before", "after"].map((p) => (
+          <option key={p} value={p}>{t(`pf.precision.${p}`)}</option>
+        ))}
+      </select>
+    );
+  if (field === "other_names")
+    return (
+      <input
+        id={id}
+        value={Array.isArray(value) ? value.join(", ") : String(value ?? "")}
+        onChange={(e) => onChange(e.target.value.split(",").map((x) => x.trim()).filter(Boolean))}
+      />
+    );
+  if (field === "birth_order")
+    return (
+      <input
+        id={id}
+        type="number"
+        min={1}
+        value={value == null ? "" : String(value)}
+        onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
+      />
     );
   if (field.endsWith("_date"))
     return (

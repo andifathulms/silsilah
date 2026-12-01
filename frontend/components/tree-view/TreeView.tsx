@@ -832,6 +832,11 @@ function TreeCard({
 function sublabel(p: Person, t: (k: string, v?: Record<string, string | number>) => string): string {
   if (p._pending) return t("proposals.pendingNode");
   const span = lifespan(p);
+  // The name the family uses goes first on the card: "Mbah Uti · ± 1943 – 2020".
+  if (p.nickname) {
+    const rest = p.is_living ? span : `† ${span || t("person.inMemory")}`;
+    return rest ? `${p.nickname} · ${rest}` : p.nickname;
+  }
   if (!p.is_living) return `† ${span || t("person.inMemory")}`;
   return span;
 }

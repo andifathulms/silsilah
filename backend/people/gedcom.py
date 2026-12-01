@@ -29,8 +29,14 @@ def _split_name(name):
     return " ".join(parts[:-1]), parts[-1]
 
 
-def _ged_date(d):
-    return f"{d.day} {_MONTH_NAMES[d.month]} {d.year}"
+_PRECISION_PREFIX = {"about": "ABT ", "before": "BEF ", "after": "AFT "}
+
+
+def _ged_date(d, precision="exact"):
+    """GEDCOM date, keeping how sure it is: "ABT 1920", "BEF 1945", "1931"."""
+    if precision == "exact":
+        return f"{d.day} {_MONTH_NAMES[d.month]} {d.year}"
+    return f"{_PRECISION_PREFIX.get(precision, '')}{d.year}"
 
 
 def export_gedcom(tree):
@@ -78,6 +84,14 @@ def export_gedcom(tree):
         given, surname = _split_name(p.name)
         lines.append(f"0 @I{p.id}@ INDI")
         lines.append(f"1 NAME {given} /{surname}/")
+        if p.title_prefix:
+            lines.append(f"2 NPFX {p.title_prefix}")
+        if p.nickname:
+            lines.append(f"2 NICK {p.nickname}")
+        if p.title_suffix:
+            lines.append(f"2 NSFX {p.title_suffix}")
+        for other in p.other_names or []:
+            lines.append(f"1 NAME {other}")
         g = (p.gender or "").lower()
         if g.startswith("m"):
             lines.append("1 SEX M")
@@ -85,10 +99,10 @@ def export_gedcom(tree):
             lines.append("1 SEX F")
         if p.birth_date:
             lines.append("1 BIRT")
-            lines.append(f"2 DATE {_ged_date(p.birth_date)}")
+            lines.append(f"2 DATE {_ged_date(p.birth_date, p.birth_date_precision)}")
         if p.death_date:
             lines.append("1 DEAT")
-            lines.append(f"2 DATE {_ged_date(p.death_date)}")
+            lines.append(f"2 DATE {_ged_date(p.death_date, p.death_date_precision)}")
         for fid in person_fams.get(p.id, []):
             lines.append(f"1 FAMS @F{fid}@")
         if p.id in person_famc:

@@ -22,10 +22,28 @@ export function year(date: string | null | undefined): string {
   return date ? date.slice(0, 4) : "";
 }
 
-/** Compact life span: "1965 –", "1940 – 2015", "– 2015", or "". */
-export function lifespan(p: { birth_date?: string | null; death_date?: string | null; is_living?: boolean }): string {
-  const b = year(p.birth_date);
-  const d = year(p.death_date);
+type Precision = "exact" | "year" | "about" | "before" | "after" | undefined;
+
+const SHORT_MARK: Record<string, string> = { about: "±", before: "<", after: ">" };
+
+/** Year with a compact uncertainty mark: "± 1943", "< 1945", "1931". */
+export function preciseYear(date: string | null | undefined, precision?: Precision): string {
+  const y = year(date);
+  if (!y) return "";
+  const mark = precision ? SHORT_MARK[precision] : undefined;
+  return mark ? `${mark} ${y}` : y;
+}
+
+/** Compact life span: "1965 –", "1940 – 2015", "± 1943 – 2020", or "". */
+export function lifespan(p: {
+  birth_date?: string | null;
+  death_date?: string | null;
+  is_living?: boolean;
+  birth_date_precision?: Precision;
+  death_date_precision?: Precision;
+}): string {
+  const b = preciseYear(p.birth_date, p.birth_date_precision);
+  const d = preciseYear(p.death_date, p.death_date_precision);
   if (b && d) return `${b} – ${d}`;
   if (d) return `– ${d}`;
   if (b) return p.is_living === false ? `${b} – ?` : `${b} –`;
@@ -54,4 +72,29 @@ export function formatDate(date: string | null | undefined, locale: string): str
     month: "short",
     year: "numeric",
   });
+}
+
+const PRECISION_WORDS: Record<string, Record<string, string>> = {
+  en: { about: "about", before: "before", after: "after" },
+  id: { about: "sekitar", before: "sebelum", after: "setelah" },
+};
+
+/** Date as precise as it's known: "2 Nov 1965", "1931", "sekitar 1943". */
+export function formatPersonDate(
+  date: string | null | undefined,
+  precision: Precision,
+  locale: string
+): string {
+  if (!date) return "";
+  if (!precision || precision === "exact") return formatDate(date, locale);
+  const y = year(date);
+  if (precision === "year") return y;
+  const word = (PRECISION_WORDS[locale] ?? PRECISION_WORDS.en)[precision];
+  return word ? `${word} ${y}` : y;
+}
+
+/** Name with titles: "H. Darmo Wiryo, S.Pd." */
+export function fullName(p: { name: string; title_prefix?: string; title_suffix?: string }): string {
+  const core = [p.title_prefix?.trim(), p.name].filter(Boolean).join(" ");
+  return p.title_suffix?.trim() ? `${core}, ${p.title_suffix.trim()}` : core;
 }

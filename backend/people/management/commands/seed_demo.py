@@ -95,18 +95,23 @@ class Command(BaseCommand):
 
         # --- Generation 1: grandparents -----------------------------------
         grandpa = person("Bapak Rahman", gender="male", is_living=False,
-                         birth_date="1940-03-12", death_date="2015-06-01")
+                         birth_date="1940-03-12", death_date="2015-06-01",
+                         nickname="Mbah Kakung", title_prefix="H.")
+        # An uncertain date, as with most pre-independence births.
         grandma = person("Ibu Siti", gender="female", is_living=False,
-                        birth_date="1943-08-22", death_date="2020-01-15")
+                        birth_date="1943-01-01", birth_date_precision="about",
+                        death_date="2020-01-15", nickname="Mbah Uti", title_prefix="Hj.",
+                        other_names=["Siti Aminah"])
         spouse(grandpa, grandma, start="1962-05-01")
 
         # --- Generation 2: their children ---------------------------------
         # Ahmad remarries → two marriages (edge case #1).
-        ahmad = person("Ahmad Rahman", gender="male", birth_date="1965-11-02")
+        ahmad = person("Ahmad Rahman", gender="male", birth_date="1965-11-02", birth_order=1)
         parent_child(grandpa, ahmad)
         parent_child(grandma, ahmad)
 
-        siti_aunt = person("Dewi Rahman", gender="female", birth_date="1968-04-19")
+        siti_aunt = person("Dewi Rahman", gender="female", birth_date="1968-04-19", birth_order=2,
+                           title_suffix="S.Pd.")
         parent_child(grandpa, siti_aunt)
         parent_child(grandma, siti_aunt)
 
