@@ -91,6 +91,10 @@ class PersonSerializer(serializers.ModelSerializer):
                 data[field] = ""
         if not is_self:
             data.pop("contact_visibility", None)
+        if role is None:
+            # Public-link visitors don't learn which account is which relative.
+            data.pop("claimed_by", None)
+            data.pop("claimed_by_username", None)
         if not is_editor and not is_self:
             for field in PRIVATE_ALWAYS_FIELDS:
                 data[field] = None

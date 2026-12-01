@@ -59,8 +59,8 @@ class ChangeRequestViewSet(
         params = self.request.query_params
         if params.get("status"):
             qs = qs.filter(status__in=params["status"].split(","))
-        if params.get("person"):
-            pid = params["person"]
+        if params.get("person", "").isdigit():
+            pid = int(params["person"])
             qs = qs.filter(Q(ops__target_person_id=pid) | Q(ops__result_id=pid)).distinct()
         if params.get("mine") in ("1", "true"):
             qs = qs.filter(author=self.request.user)

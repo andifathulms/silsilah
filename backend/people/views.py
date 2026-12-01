@@ -60,6 +60,25 @@ class TreeScopedMixin:
         ctx["tree"] = self.get_tree()
         return ctx
 
+    def check_can_change(self, obj):
+        """In an approval-mode tree, editors add photos, events, sources and
+        heritage freely, but may only change or remove what they added
+        themselves; anything else needs the owner."""
+        tree = self.get_tree()
+        if not tree.requires_proposals(self.request.user):
+            return
+        added_by = getattr(obj, "created_by_id", None) or getattr(obj, "author_id", None)
+        if added_by != self.request.user.id:
+            raise PermissionDenied("In this tree only the admin can change or remove what others added.")
+
+    def perform_update(self, serializer):
+        self.check_can_change(serializer.instance)
+        super().perform_update(serializer)
+
+    def perform_destroy(self, instance):
+        self.check_can_change(instance)
+        super().perform_destroy(instance)
+
 
 class PersonViewSet(TreeScopedMixin, viewsets.ModelViewSet):
     serializer_class = PersonSerializer

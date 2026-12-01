@@ -98,7 +98,7 @@ class Tree(models.Model):
             user
             and user.is_authenticated
             and self.backup_owner_id == user.id
-            and self.role_for(user) is not None
+            and self.role_for(user) == TreeMembership.ROLE_EDITOR
         )
 
     def owner_inactive_days(self):

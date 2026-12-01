@@ -229,7 +229,7 @@ def normalize_ops(tree, raw_ops):
                         raise serializers.ValidationError(
                             {"ops": f"Change {i + 1}: {ref} must be created earlier in the same proposal."}
                         )
-                elif not Person.objects.filter(pk=ref, tree=tree).exists():
+                elif not isinstance(ref, int) or not Person.objects.filter(pk=ref, tree=tree).exists():
                     raise serializers.ValidationError({"ops": f"Change {i + 1}: person not found."})
 
         elif action == ChangeOp.DELETE_RELATIONSHIP:
@@ -290,6 +290,9 @@ def apply_ops(tree, ops, actor, *, check_limits=True):
 
             elif op.action == ChangeOp.UPDATE_PERSON:
                 person = _live_target(op)
+                # Revert restores what was there just before this write, not
+                # what was there when the proposal was sent.
+                op.base = _person_snapshot(person, op.payload.keys())
                 ser = PersonWriteSerializer(person, data=op.payload, partial=True)
                 ser.is_valid(raise_exception=True)
                 for k, v in ser.validated_data.items():
@@ -494,11 +497,23 @@ def approve(cr, reviewer, edits=None):
 
 
 @transaction.atomic
+def _no_self_review(cr, reviewer):
+    """Only the owner may decide their own requests; a backup admin can't
+    approve what they proposed themselves."""
+    if cr.author_id == reviewer.id and cr.tree.role_for(reviewer) != TreeMembership.ROLE_OWNER:
+        raise PermissionDenied("Someone else has to review your own proposal.")
+
+
 def _approve(cr, reviewer, edits):
     cr = _lock_pending(cr)
+    _no_self_review(cr, reviewer)
+    if edits is not None and not isinstance(edits, dict):
+        raise serializers.ValidationError({"edits": "Send edits as {change id: values}."})
     ops = list(cr.ops.select_related("target_person"))
     for op in ops:
         new_payload = (edits or {}).get(op.id) or (edits or {}).get(str(op.id))
+        if new_payload is not None and not isinstance(new_payload, dict):
+            raise serializers.ValidationError({"edits": "Each edit must be an object of field values."})
         if new_payload is not None and op.action in (ChangeOp.CREATE_PERSON, ChangeOp.UPDATE_PERSON):
             allowed = {k: v for k, v in new_payload.items() if k in PERSON_FIELDS}
             if allowed != op.payload:
@@ -507,7 +522,7 @@ def _approve(cr, reviewer, edits):
 
     apply_ops(cr.tree, ops, cr.author or reviewer)
     for op in ops:
-        op.save(update_fields=["payload", "original_payload", "result_id"])
+        op.save(update_fields=["payload", "original_payload", "result_id", "base"])
     cr.status = ChangeRequest.STATUS_APPROVED
     cr.reviewed_by = reviewer
     cr.reviewed_at = timezone.now()
@@ -547,6 +562,18 @@ def replace_ops(cr, user, raw_ops, note=None):
     cr = _lock_pending(cr)
     if raw_ops is not None:
         normalized = normalize_ops(cr.tree, raw_ops)
+        # An edited proposal must be the same kind of request the author could
+        # send today: a viewer's suggestion can't grow into structural changes,
+        # and a claim can't be rewritten at all.
+        if any(op.action == ChangeOp.CLAIM_PERSON for op in cr.ops.all()) or any(
+            op["action"] == ChangeOp.CLAIM_PERSON for op in normalized
+        ):
+            raise serializers.ValidationError({"detail": "A profile claim can't be edited; withdraw it instead."})
+        pending, kind = classify(cr.tree, user, normalized)
+        if not pending or kind != cr.kind:
+            raise serializers.ValidationError(
+                {"detail": "These changes can't replace this proposal. Withdraw it and send them again."}
+            )
         ops = _build_ops(cr, normalized)
         dry_run(cr.tree, ops, user)
         cr.ops.all().delete()
@@ -598,6 +625,9 @@ def revert(cr, user):
         elif op.action in (ChangeOp.ARCHIVE_PERSON, ChangeOp.RESTORE_PERSON):
             person = Person.objects.filter(pk=op.result_id, tree=cr.tree).first()
             if person:
+                if op.action == ChangeOp.ARCHIVE_PERSON and person.is_archived:
+                    # Un-archiving brings them back into the plan's count.
+                    entitlements.check_people(cr.tree)
                 person.is_archived = op.action == ChangeOp.RESTORE_PERSON
                 person._changed_by = user
                 person.save()
@@ -615,6 +645,8 @@ def revert(cr, user):
             if a is None or b is None:
                 skipped.append(op.id)
                 continue
+            if Relationship.objects.filter(tree=cr.tree, type=snap["type"], person_a=a, person_b=b).exists():
+                continue  # re-added since; don't duplicate it
             try:
                 Relationship.objects.create(
                     tree=cr.tree,
@@ -655,6 +687,7 @@ def keep_as_alternative(cr, reviewer):
     proposed values beside the current ones, with the author's note as the
     source. Only for proposals that edit facts."""
     cr = _lock_pending(cr)
+    _no_self_review(cr, reviewer)
     ops = list(cr.ops.select_related("target_person"))
     if not ops or any(op.action != ChangeOp.UPDATE_PERSON for op in ops):
         raise serializers.ValidationError({"detail": "Only edits to a person's details can be kept as another version."})

@@ -113,11 +113,8 @@ class TreeSerializer(serializers.ModelSerializer):
         tree = self.instance
         if value is None or tree is None:
             return value
-        role = tree.role_for(value)
-        if role is None:
-            raise serializers.ValidationError("The backup admin must be a member of the tree.")
-        if role == TreeMembership.ROLE_OWNER:
-            raise serializers.ValidationError("Choose someone other than the owner.")
+        if tree.role_for(value) != TreeMembership.ROLE_EDITOR:
+            raise serializers.ValidationError("The backup admin must be one of the tree's editors.")
         return value
 
     def get_my_can_review(self, obj):

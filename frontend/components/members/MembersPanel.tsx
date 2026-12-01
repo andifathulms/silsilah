@@ -167,7 +167,7 @@ export default function MembersPanel({
           >
             <option value="">{t("backup.none")}</option>
             {members
-              .filter((m) => m.role !== "owner")
+              .filter((m) => m.role === "editor")
               .map((m) => (
                 <option key={m.user} value={m.user}>{m.username}</option>
               ))}

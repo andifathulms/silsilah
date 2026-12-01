@@ -120,4 +120,9 @@ class ChangeRequestSerializer(serializers.ModelSerializer):
             for op in data["ops"]:
                 op["base"] = {}
                 op["conflicts"] = []
+                # The reviewer may have corrected private values before
+                # approving; the author only ever sees what they sent.
+                if op["original_payload"] is not None:
+                    op["payload"] = op["original_payload"]
+                op["original_payload"] = None
         return data

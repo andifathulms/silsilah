@@ -29,6 +29,17 @@ class ApprovalRequired(PermissionDenied):
         )
 
 
+def tree_of(obj):
+    """The Tree an object belongs to: itself, its .tree, or its person's tree
+    (photos, events, comments, sources, heritage hang off a Person)."""
+    if isinstance(obj, Tree):
+        return obj
+    tree = getattr(obj, "tree", None)
+    if tree is None and getattr(obj, "person", None) is not None:
+        tree = obj.person.tree
+    return tree
+
+
 def get_tree_from_view(view):
     """Resolve the Tree a view operates on from its URL kwargs."""
     tree_id = view.kwargs.get("tree_id") or view.kwargs.get("pk")
@@ -64,7 +75,7 @@ class IsTreeMember(BasePermission):
         return role in EDITOR_ROLES
 
     def has_object_permission(self, request, view, obj):
-        tree = getattr(obj, "tree", None) or obj
+        tree = tree_of(obj)
         role = tree.role_for(request.user)
         if request.method in SAFE_METHODS:
             return role is not None or tree.is_public_link_enabled

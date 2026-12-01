@@ -130,7 +130,7 @@ export const collabEn: Dict = {
   // Backup admin
   "backup.title": "Backup admin",
   "backup.hint":
-    "If you stop opening this tree, your backup can review proposals after 60 days and ask to take over after 180 days. You get an email and 7 days to come back first.",
+    "Pick one of the editors. If you stop opening this tree, your backup can review proposals after 60 days and ask to take over after 180 days. You get an email and 7 days to come back first.",
   "backup.none": "No backup",
   "backup.saved": "Backup admin saved",
   "backup.reviewing": "The admin hasn't opened this tree for {n} days. As backup admin, you can review proposals.",
@@ -408,7 +408,7 @@ export const collabId: Dict = {
 
   "backup.title": "Admin cadangan",
   "backup.hint":
-    "Jika Anda tidak membuka pohon ini, admin cadangan bisa meninjau usulan setelah 60 hari dan meminta mengambil alih setelah 180 hari. Anda akan mendapat email dan 7 hari untuk kembali.",
+    "Pilih salah satu editor. Jika Anda tidak membuka pohon ini, admin cadangan bisa meninjau usulan setelah 60 hari dan meminta mengambil alih setelah 180 hari. Anda akan mendapat email dan 7 hari untuk kembali.",
   "backup.none": "Tidak ada",
   "backup.saved": "Admin cadangan tersimpan",
   "backup.reviewing": "Admin belum membuka pohon ini selama {n} hari. Sebagai admin cadangan, Anda bisa meninjau usulan.",
