@@ -373,10 +373,6 @@ class InviteSerializer(serializers.Serializer):
     )
 
     def validate_email(self, value):
-        user = User.objects.filter(email__iexact=value).first()
-        if not user:
-            raise serializers.ValidationError(
-                "No user with this email. They must sign up first."
-            )
-        self.context["invited_user"] = user
+        # No account yet is fine: they get an email with an invite code.
+        self.context["invited_user"] = User.objects.filter(email__iexact=value).first()
         return value

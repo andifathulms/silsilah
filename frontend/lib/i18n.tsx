@@ -455,7 +455,7 @@ const en: Dict = {
   "members.copyLink": "Copy link",
   "members.copied": "Copied",
   "members.revoke": "Revoke",
-  "members.inviteEmail": "Or invite an existing member by email",
+  "members.inviteEmail": "Or invite by email",
   "members.invite": "Invite",
   "members.roleInvite": "{role} invite",
 
@@ -1060,7 +1060,7 @@ const id: Dict = {
   "members.copyLink": "Salin tautan",
   "members.copied": "Tersalin",
   "members.revoke": "Cabut",
-  "members.inviteEmail": "Atau undang anggota yang sudah punya akun lewat email",
+  "members.inviteEmail": "Atau undang lewat email",
   "members.invite": "Undang",
   "members.roleInvite": "Undangan {role}",
 

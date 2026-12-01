@@ -458,6 +458,10 @@ export const collabEn: Dict = {
   "joincode.backToPick": "I'm already in the tree",
   "joinreq.addMe": "add as {name}",
   "joinreq.addMeUnder": "add as {name}, child of {parents}",
+  "members.codeEmailed": "Invite code {code} sent to {email}",
+  "members.codeNotEmailed": "The email couldn't be sent. Share code {code} yourself.",
+  "members.addedByEmail": "{name} already had an account and was added",
+  "members.emailHint": "Someone with an account is added straight away. Anyone else gets an email with a one-time invite code.",
 };
 
 export const collabId: Dict = {
@@ -898,4 +902,8 @@ export const collabId: Dict = {
   "joincode.backToPick": "Saya sudah ada di pohon",
   "joinreq.addMe": "tambahkan sebagai {name}",
   "joinreq.addMeUnder": "tambahkan sebagai {name}, anak {parents}",
+  "members.codeEmailed": "Kode undangan {code} dikirim ke {email}",
+  "members.codeNotEmailed": "Email tidak terkirim. Bagikan kode {code} sendiri.",
+  "members.addedByEmail": "{name} sudah punya akun dan langsung ditambahkan",
+  "members.emailHint": "Yang sudah punya akun langsung ditambahkan. Yang belum akan menerima email berisi kode undangan sekali pakai.",
 };

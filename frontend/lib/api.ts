@@ -201,8 +201,13 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
+  /** Someone with an account is added ("added"); anyone else is emailed a
+   * single-use invite code ("code_sent"). */
   invite: (treeId: number, email: string, role: "editor" | "viewer") =>
-    request<Membership>(`/trees/${treeId}/invite/`, {
+    request<
+      | (Membership & { result: "added"; emailed: boolean })
+      | (Invitation & { result: "code_sent"; emailed: boolean })
+    >(`/trees/${treeId}/invite/`, {
       method: "POST",
       body: JSON.stringify({ email, role }),
     }),

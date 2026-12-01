@@ -22,7 +22,9 @@ export default function MembersPanel({
   people?: Person[];
   onTreeChanged?: () => void;
 }) {
-  const { confirm } = useFeedback();
+  const { confirm, toast } = useFeedback();
+  // Bumped to refresh the codes list after an email invite creates a code.
+  const [codesKey, setCodesKey] = useState(0);
   const { locale } = useI18n();
   const { t } = useI18n();
   const [approval, setApproval] = useState(tree?.approval_mode !== "off");
@@ -54,9 +56,20 @@ export default function MembersPanel({
     setBusy(true);
     setError(null);
     try {
-      await api.invite(treeId, email, role);
+      const res = await api.invite(treeId, email, role);
+      if (res.result === "code_sent") {
+        toast({
+          tone: res.emailed ? "success" : "default",
+          message: res.emailed
+            ? t("members.codeEmailed", { email, code: res.display_code })
+            : t("members.codeNotEmailed", { code: res.display_code }),
+        });
+      } else {
+        toast({ tone: "success", message: t("members.addedByEmail", { name: res.username }) });
+      }
       setEmail("");
       await load();
+      setCodesKey((k) => k + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Invite failed");
     } finally {
@@ -262,12 +275,13 @@ export default function MembersPanel({
 
       <div className="divider" />
 
-      {tree && <InviteCodes treeId={treeId} tree={tree} people={people} />}
+      {tree && <InviteCodes key={codesKey} treeId={treeId} tree={tree} people={people} />}
 
       <div className="divider" />
 
       <form onSubmit={invite}>
         <label>{t("members.inviteEmail")}</label>
+        <p className="hint mt-0">{t("members.emailHint")}</p>
         <div className="row">
           <input
             type="email"

@@ -103,3 +103,37 @@ class InviteCodeTests(APITestCase):
         self.client.force_authenticate(self.owner)
         res = self.client.post(self.base, {"role": "viewer", "person": stranger.id}, format="json")
         self.assertEqual(res.status_code, 400)
+
+
+class EmailInviteTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.owner = User.objects.create_user("owner", "o@example.com", "pass12345")
+        self.tree = Tree.objects.create(name="Keluarga Besar Darmo", owner=self.owner, plan="keluarga")
+        TreeMembership.objects.create(tree=self.tree, user=self.owner, role="owner")
+        self.client.force_authenticate(self.owner)
+
+    def test_new_email_gets_a_single_use_code(self):
+        from django.core import mail
+
+        res = self.client.post(f"/api/trees/{self.tree.id}/invite/", {"email": "pakde@example.com", "role": "viewer"})
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual(res.data["result"], "code_sent")
+        self.assertTrue(res.data["emailed"])
+        inv = Invitation.objects.get(email="pakde@example.com")
+        self.assertEqual(inv.max_uses, 1)
+        self.assertEqual(mail.outbox[0].to, ["pakde@example.com"])
+        self.assertIn(res.data["display_code"], mail.outbox[0].body)
+
+        newcomer = User.objects.create_user("pakde", "pakde@example.com", "pass12345")
+        self.client.force_authenticate(newcomer)
+        self.assertEqual(self.client.post(f"/api/join/{inv.code}/accept/").data["status"], "joined")
+
+    def test_existing_account_is_added_and_told(self):
+        from django.core import mail
+
+        rina = User.objects.create_user("rina", "rina@example.com", "pass12345")
+        res = self.client.post(f"/api/trees/{self.tree.id}/invite/", {"email": "RINA@example.com", "role": "editor"})
+        self.assertEqual(res.data["result"], "added")
+        self.assertEqual(self.tree.role_for(rina), "editor")
+        self.assertIn("ditambahkan", mail.outbox[0].subject)

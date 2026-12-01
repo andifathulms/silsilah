@@ -80,20 +80,48 @@ class TreeViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"], url_path="invite")
     def invite(self, request, pk=None):
+        """Invite by email. Someone with an account is added and told so;
+        anyone else gets an email with a single-use invite code."""
+        from proposals import notify
+
+        from .serializers import CODE_DEFAULTS
+
         tree = self.get_object()
         serializer = InviteSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"]
+        role = serializer.validated_data["role"]
         invited_user = serializer.context["invited_user"]
-        if serializer.validated_data["role"] == TreeMembership.ROLE_EDITOR:
+        if role == TreeMembership.ROLE_EDITOR:
             entitlements.check_editor_slot(tree, invited_user)
-        membership, created = TreeMembership.objects.update_or_create(
+
+        if invited_user is not None:
+            membership, created = TreeMembership.objects.update_or_create(
+                tree=tree, user=invited_user, defaults={"role": role}
+            )
+            emailed = notify.added_to_tree(tree, invited_user, request.user, role)
+            return Response(
+                {**TreeMembershipSerializer(membership).data, "result": "added", "emailed": emailed},
+                status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+            )
+
+        # The email itself is the identity check, so the code joins directly.
+        from datetime import timedelta
+
+        inv = Invitation.objects.create(
             tree=tree,
-            user=invited_user,
-            defaults={"role": serializer.validated_data["role"]},
+            role=role,
+            email=email,
+            invited_by=request.user,
+            max_uses=1,
+            needs_approval=False,
+            label=email,
+            expires_at=timezone.now() + timedelta(days=CODE_DEFAULTS[role]["days"]),
         )
+        emailed = notify.invite_code(inv, request.user)
         return Response(
-            TreeMembershipSerializer(membership).data,
-            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+            {**InvitationSerializer(inv, context={"tree": tree}).data, "result": "code_sent", "emailed": emailed},
+            status=status.HTTP_201_CREATED,
         )
 
     @action(
