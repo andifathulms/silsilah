@@ -202,6 +202,11 @@ above — don't scatter role checks inline in each view.
   `plan_limit`); the frontend only displays entitlements.
 - Never gate privacy, inviting viewers, or GEDCOM export. Never delete data
   when a plan lapses.
+- Gratis = 50 people, 4 generations (`people.graph.generation_count`), no
+  editors, no gallery (profile photo stays free). Writes that make a tree
+  deeper than the plan allows are rolled back with 402 `generations`; a tree
+  already over a limit after a lapse can still be edited, just not grown.
+  Editors over the plan's editor limit act as viewers (suggestions only).
 - Payment state changes go through the idempotent `mark_paid` / `mark_failed`.
 
 ## Production (shared VPS)

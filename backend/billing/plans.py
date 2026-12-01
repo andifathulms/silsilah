@@ -24,6 +24,10 @@ class Plan:
     max_people: Optional[int]  # None = unlimited
     max_editors: Optional[int]  # editors besides the owner; None = unlimited
     storage_mb: int
+    max_generations: Optional[int] = None  # longest parent → child chain
+    # Photo gallery, document scans and recordings. The one profile photo per
+    # person is free on every plan.
+    gallery: bool = True
     hd_export: bool = False  # print/poster without watermark
     full_history: bool = True
     reunions: bool = False  # reunion events + RSVP (Paguyuban)
@@ -43,7 +47,10 @@ GRATIS = "gratis"
 PLANS = {
     p.code: p
     for p in [
-        Plan("gratis", "Gratis", "gratis", max_people=150, max_editors=5, storage_mb=500),
+        # Free: one household line, shared with unlimited viewers. Editors,
+        # the gallery and great-grandparents onward are what families pay for.
+        Plan("gratis", "Gratis", "gratis", max_people=50, max_editors=0, storage_mb=100,
+             max_generations=4, gallery=False),
         Plan("keluarga", "Keluarga", "keluarga", max_people=None, max_editors=None,
              storage_mb=20 * 1024, hd_export=True),
         Plan("warisan", "Warisan", "keluarga", max_people=None, max_editors=None,

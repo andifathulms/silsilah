@@ -251,6 +251,10 @@ export interface PlanRef {
 
 export interface Entitlements {
   max_people: number | null;
+  /** Longest parent → child chain the plan allows (null = unlimited). */
+  max_generations: number | null;
+  /** Photo gallery, document scans and recordings. */
+  gallery: boolean;
   max_editors: number | null;
   storage_mb: number;
   hd_export: boolean;

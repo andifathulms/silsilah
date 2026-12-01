@@ -12,7 +12,7 @@ class ProposalTestBase(APITestCase):
         self.owner = User.objects.create_user("owner", "o@example.com", "pass12345")
         self.editor = User.objects.create_user("editor", "e@example.com", "pass12345")
         self.viewer = User.objects.create_user("viewer", "v@example.com", "pass12345")
-        self.tree = Tree.objects.create(name="Keluarga Darmo", owner=self.owner)
+        self.tree = Tree.objects.create(name="Keluarga Darmo", owner=self.owner, plan="keluarga")  # paid: editors, gallery
         TreeMembership.objects.create(tree=self.tree, user=self.owner, role="owner")
         self.editor_m = TreeMembership.objects.create(tree=self.tree, user=self.editor, role="editor")
         TreeMembership.objects.create(tree=self.tree, user=self.viewer, role="viewer")
@@ -213,12 +213,19 @@ class ProposalFlowTests(ProposalTestBase):
     def test_plan_limit_checked_on_approve_not_submit(self):
         from billing.plans import PLANS
 
+        # Proposed while the paid plan was active, approved after it lapsed
+        # and the tree is at the Gratis people limit.
+        res = self.propose(self.editor, self.add_child_ops(self.rina.id))
+        self.assertEqual(res.status_code, 202)
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        Tree.objects.filter(pk=self.tree.pk).update(plan_expires_at=timezone.now() - timedelta(days=1))
         limit = PLANS["gratis"].max_people
         Person.objects.bulk_create(
             [Person(tree=self.tree, name=f"P{i}") for i in range(limit - Person.objects.count())]
         )
-        res = self.propose(self.editor, self.add_child_ops(self.rina.id))
-        self.assertEqual(res.status_code, 202)
         self.as_(self.owner)
         res = self.client.post(f"{self.url}{res.data['id']}/approve/")
         self.assertEqual(res.status_code, 402)

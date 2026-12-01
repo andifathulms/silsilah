@@ -72,6 +72,18 @@ class IsTreeMember(BasePermission):
         # of an approval-mode tree must go through /change-requests/ instead.
         if getattr(view, "approval_gated", False) and tree.requires_proposals(request.user):
             raise ApprovalRequired()
+        if role == TreeMembership.ROLE_EDITOR:
+            from billing import entitlements
+
+            if not entitlements.editors_active(tree):
+                plan = entitlements.effective_plan(tree)
+                raise entitlements.PlanLimitExceeded(
+                    "editors",
+                    plan.max_editors,
+                    plan.code,
+                    "This tree's plan doesn't include editors right now. You can still "
+                    "suggest corrections; the admin can upgrade so you can edit again.",
+                )
         return role in EDITOR_ROLES
 
     def has_object_permission(self, request, view, obj):

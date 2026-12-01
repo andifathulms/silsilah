@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status, viewsets
@@ -100,10 +101,16 @@ class PersonViewSet(TreeScopedMixin, viewsets.ModelViewSet):
         serializer.save(tree=tree)
 
     def perform_update(self, serializer):
-        # Restoring an archived person counts toward the plan's people limit.
-        if serializer.instance.is_archived and serializer.validated_data.get("is_archived") is False:
-            entitlements.check_people(self.get_tree())
-        super().perform_update(serializer)
+        # Restoring an archived person counts toward the plan's limits.
+        tree = self.get_tree()
+        restoring = serializer.instance.is_archived and serializer.validated_data.get("is_archived") is False
+        if restoring:
+            entitlements.check_people(tree)
+        with transaction.atomic():
+            before = entitlements.generations_before(tree) if restoring else 0
+            super().perform_update(serializer)
+            if restoring:
+                entitlements.check_generations(tree, before)
 
     @action(detail=True, methods=["post"])
     def archive(self, request, tree_id=None, pk=None):
@@ -205,7 +212,11 @@ class RelationshipViewSet(TreeScopedMixin, viewsets.ModelViewSet):
         return qs
 
     def perform_create(self, serializer):
-        serializer.save(tree=self.get_tree())
+        tree = self.get_tree()
+        with transaction.atomic():
+            before = entitlements.generations_before(tree)
+            serializer.save(tree=tree)
+            entitlements.check_generations(tree, before)
 
 
 class MediaItemViewSet(TreeScopedMixin, viewsets.ModelViewSet):
@@ -224,6 +235,12 @@ class MediaItemViewSet(TreeScopedMixin, viewsets.ModelViewSet):
         if person.is_living and self.get_role() not in EDITOR_ROLES:
             return MediaItem.objects.none()
         return person.media.all()
+
+    def create(self, request, *args, **kwargs):
+        # The plan check comes before file validation, so a free tree gets
+        # the upgrade message rather than an image error.
+        entitlements.check_gallery(self.get_tree())
+        return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         person = get_object_or_404(
@@ -258,6 +275,7 @@ class PersonFactViewSet(TreeScopedMixin, viewsets.ModelViewSet):
         upload = self.request.FILES.get("attachment")
         size = getattr(upload, "size", 0) or 0
         if size:
+            entitlements.check_gallery(person.tree)
             entitlements.check_storage(person.tree, size)
         serializer.save(person=person, created_by=self.request.user, size_bytes=size)
 
@@ -283,6 +301,7 @@ class HeritageItemViewSet(TreeScopedMixin, viewsets.ModelViewSet):
         upload = self.request.FILES.get("file")
         size = getattr(upload, "size", 0) or 0
         if size:
+            entitlements.check_gallery(person.tree)
             entitlements.check_storage(person.tree, size)
         serializer.save(person=person, created_by=self.request.user, size_bytes=size)
 
@@ -391,6 +410,55 @@ class PersonContactView(APIView):
         return Response(ser.data)
 
 
+class PersonPhotoView(APIView):
+    """The one profile photo per person, free on every plan.
+
+    Set by the owner, the member who claimed the profile, or an editor. In an
+    approval-mode tree an editor can add a photo where there is none, but not
+    replace someone else's choice. Viewers can't.
+    """
+
+    permission_classes = [IsAuthenticated, IsTreeMemberAnyRole]
+    MAX_BYTES = 5 * 1024 * 1024
+
+    def _check(self, request, tree, person):
+        user = request.user
+        role = tree.role_for(user)
+        if role == "owner" or person.claimed_by_id == user.id:
+            return
+        if role == "editor" and entitlements.editors_active(tree):
+            if not tree.requires_proposals(user) or not person.photo:
+                return
+        raise PermissionDenied("Only the admin, an editor, or the person themselves can set this photo.")
+
+    def post(self, request, tree_id=None, pk=None):
+        tree = get_object_or_404(Tree, pk=tree_id)
+        person = get_object_or_404(Person, pk=pk, tree=tree)
+        self._check(request, tree, person)
+        upload = request.FILES.get("photo")
+        if upload is None:
+            return Response({"photo": "Choose a photo."}, status=status.HTTP_400_BAD_REQUEST)
+        if not (getattr(upload, "content_type", "") or "").startswith("image/"):
+            return Response({"photo": "Upload an image."}, status=status.HTTP_400_BAD_REQUEST)
+        if upload.size > self.MAX_BYTES:
+            return Response({"photo": "Photos can be up to 5 MB."}, status=status.HTTP_400_BAD_REQUEST)
+        person.photo = upload
+        person._changed_by = request.user
+        person.save()
+        return Response(PersonSerializer(person, context={"request": request, "role": tree.role_for(request.user), "tree": tree}).data)
+
+    def delete(self, request, tree_id=None, pk=None):
+        tree = get_object_or_404(Tree, pk=tree_id)
+        person = get_object_or_404(Person, pk=pk, tree=tree)
+        role = tree.role_for(request.user)
+        if role != "owner" and person.claimed_by_id != request.user.id:
+            raise PermissionDenied("Only the admin or the person themselves can remove this photo.")
+        person.photo = None
+        person._changed_by = request.user
+        person.save()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class PlacesView(APIView):
     """Aggregate the family's places from life events — a roots/migration map.
 
@@ -487,7 +555,10 @@ class GedcomView(APIView):
             1 for line in text.splitlines() if line.strip().startswith("0 @") and line.strip().endswith("INDI")
         )
         entitlements.check_people(tree, adding=incoming)
-        result = import_gedcom(tree, text, user=request.user)
+        with transaction.atomic():
+            before = entitlements.generations_before(tree)
+            result = import_gedcom(tree, text, user=request.user)
+            entitlements.check_generations(tree, before)
         return Response(result, status=status.HTTP_201_CREATED)
 
 

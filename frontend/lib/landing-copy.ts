@@ -10,7 +10,7 @@ const en = {
   meta: {
     title: "Silsilah: Online Family Tree You Build Together, Free",
     description:
-      "Build your family tree with relatives over WhatsApp. Handles remarriage, adoption and half-siblings. Private by default. Free for up to 150 people.",
+      "Build your family tree with relatives over WhatsApp. Handles remarriage, adoption and half-siblings. Private by default. Free for up to 50 people and 4 generations.",
     ogTitle: "The family tree your relatives build together.",
     ogKicker: "Online family tree · made in Indonesia",
   },
@@ -22,7 +22,7 @@ const en = {
     sub: "Invite the family from WhatsApp, and everyone adds the branch they know best. Remarriages, adoptions and half-siblings fit naturally, and living relatives stay private by default.",
     cta: "Start your tree, free",
     cta2: "See how it works",
-    trust: ["Free up to 150 people", "No card needed", "Export your data anytime"],
+    trust: ["Free for 4 generations", "No card needed", "Export your data anytime"],
   },
   demo: {
     label: "Interactive demo of Citra's family tree",
@@ -76,7 +76,7 @@ const en = {
   features: {
     eyebrow: "Everything in one place",
     title: "Built for the way Indonesian families actually share.",
-    invite: { t: "Invite from the family WhatsApp group", d: "Send one link. Relatives join as viewers or editors and fill in their own branch. Viewers and contributors never pay." },
+    invite: { t: "Invite from the family WhatsApp group", d: "Send one link. Relatives join for free as viewers and can suggest corrections; on a paid plan they can edit with you. Relatives never pay." },
     tree: { t: "A tree that stays readable", d: "Pan, zoom and fold branches. Focus on one person's ancestors or descendants.", stat: "500+", statLabel: "people in one tree, still easy to explore" },
     stories: { t: "Photos, stories, timelines", d: "Keep the migrations, marriages and memories that turn a name into a person." },
     history: { t: "Every edit is recorded", d: "See who changed what and when, so a busy family tree stays trustworthy." },
@@ -153,8 +153,8 @@ const en = {
     perMonthApprox: "About {x} a month",
     monthlyNote: "Cancel anytime, nothing is deleted",
     freeForever: "Free forever",
-    gratis: { name: "Gratis", tag: "To start your tree", f: ["Up to 150 people", "Unlimited viewers, 5 editors", "Privacy for living relatives", "GEDCOM import & export"] },
-    keluarga: { name: "Keluarga", tag: "For the family keeper", f: ["Unlimited people & editors", "20 GB of photos", "HD poster & book export", "Split the cost with patungan"] },
+    gratis: { name: "Gratis", tag: "To start your tree", f: ["Up to 50 people, 4 generations", "Unlimited viewers who can suggest corrections", "A profile photo for everyone", "Privacy and GEDCOM import & export"] },
+    keluarga: { name: "Keluarga", tag: "For the family keeper", f: ["Unlimited people & generations", "Relatives edit with you, with your approval", "Photo gallery, documents & recordings (20 GB)", "HD poster & book export"] },
     warisan: { name: "Warisan", tag: "Pay once, keep for life", sub: "First 1,000 families only", f: ["Everything in Keluarga", "No renewals, ever"] },
     paguyuban: { name: "Paguyuban", tag: "For family associations", sub: "Up to 2,000+ people", f: ["Reunions & RSVPs", "Association name on prints", "15–20% off books"] },
     cta: "Start free",
@@ -167,7 +167,7 @@ const en = {
     eyebrow: "FAQ",
     title: "Questions families ask.",
     items: [
-      { q: "Is it really free?", a: "Yes. A tree with up to 150 people, unlimited viewers and 5 editors is free forever. Most families start here and only upgrade when the tree outgrows it." },
+      { q: "Is it really free?", a: "Yes. A tree of up to 50 people across 4 generations, with unlimited viewers, is free forever. Upgrade when you want to go back to great-grandparents, add relatives as editors, or keep a photo gallery." },
       { q: "Who pays, and what is patungan?", a: "Only the tree's owner needs to pay, once for the whole family. With patungan, the owner shares a link and relatives chip in any amount until the plan is covered." },
       { q: "Can my family see our tree without an account?", a: "Yes, through a view-only link you can turn on or off. Birth dates, photos and notes of living relatives stay hidden on those links." },
       { q: "We already have a tree in another app. Can we bring it?", a: "Yes. Import a GEDCOM file and your people and relationships come across. You can export back to GEDCOM at any time." },
@@ -204,7 +204,7 @@ const id: LandingCopy = {
   meta: {
     title: "Silsilah: Aplikasi Pohon Keluarga Online, Gratis",
     description:
-      "Buat silsilah keluarga bersama kerabat lewat WhatsApp. Mendukung pernikahan kedua, adopsi, dan saudara tiri. Privat sejak awal. Gratis hingga 150 orang.",
+      "Buat silsilah keluarga bersama kerabat lewat WhatsApp. Mendukung pernikahan kedua, adopsi, dan saudara tiri. Privat sejak awal. Gratis hingga 50 orang dan 4 generasi.",
     ogTitle: "Pohon keluarga yang dibangun bersama.",
     ogKicker: "Aplikasi silsilah keluarga · buatan Indonesia",
   },
@@ -216,7 +216,7 @@ const id: LandingCopy = {
     sub: "Undang keluarga lewat WhatsApp, dan setiap orang mengisi cabang yang paling mereka kenal. Pernikahan kedua, adopsi, dan saudara tiri tercatat dengan rapi, dan data kerabat yang masih hidup privat sejak awal.",
     cta: "Mulai pohonmu, gratis",
     cta2: "Lihat cara kerjanya",
-    trust: ["Gratis hingga 150 orang", "Tanpa kartu kredit", "Ekspor data kapan saja"],
+    trust: ["Gratis untuk 4 generasi", "Tanpa kartu kredit", "Ekspor data kapan saja"],
   },
   demo: {
     label: "Demo interaktif pohon keluarga Citra",
@@ -346,8 +346,8 @@ const id: LandingCopy = {
     perMonthApprox: "Sekitar {x} per bulan",
     monthlyNote: "Bisa berhenti kapan saja, tidak ada yang dihapus",
     freeForever: "Gratis selamanya",
-    gratis: { name: "Gratis", tag: "Untuk memulai pohonmu", f: ["Hingga 150 orang", "Penonton tanpa batas, 5 editor", "Privasi kerabat yang masih hidup", "Impor & ekspor GEDCOM"] },
-    keluarga: { name: "Keluarga", tag: "Untuk penjaga silsilah keluarga", f: ["Orang & editor tanpa batas", "20 GB foto", "Ekspor poster & buku HD", "Patungan dengan kerabat"] },
+    gratis: { name: "Gratis", tag: "Untuk memulai pohonmu", f: ["Hingga 50 orang, 4 generasi", "Penonton tanpa batas yang bisa menyarankan koreksi", "Foto profil untuk semua orang", "Privasi serta impor & ekspor GEDCOM"] },
+    keluarga: { name: "Keluarga", tag: "Untuk penjaga silsilah keluarga", f: ["Orang & generasi tanpa batas", "Kerabat ikut mengedit, dengan persetujuan Anda", "Galeri foto, dokumen & rekaman (20 GB)", "Ekspor poster & buku HD"] },
     warisan: { name: "Warisan", tag: "Sekali bayar, seumur hidup", sub: "Hanya untuk 1.000 keluarga pertama", f: ["Semua fitur Keluarga", "Tanpa perpanjangan"] },
     paguyuban: { name: "Paguyuban", tag: "Untuk paguyuban keluarga", sub: "Hingga 2.000+ orang", f: ["Reuni & RSVP", "Nama paguyuban di cetakan", "Diskon buku 15–20%"] },
     cta: "Mulai gratis",
@@ -360,7 +360,7 @@ const id: LandingCopy = {
     eyebrow: "Tanya jawab",
     title: "Pertanyaan yang sering diajukan.",
     items: [
-      { q: "Benar-benar gratis?", a: "Ya. Pohon hingga 150 orang, penonton tanpa batas, dan 5 editor gratis selamanya. Kebanyakan keluarga mulai dari sini dan baru upgrade saat pohonnya makin besar." },
+      { q: "Benar-benar gratis?", a: "Ya. Pohon hingga 50 orang dalam 4 generasi, dengan penonton tanpa batas, gratis selamanya. Upgrade saat ingin menelusuri sampai buyut, mengajak kerabat jadi editor, atau menyimpan galeri foto." },
       { q: "Siapa yang membayar, dan apa itu patungan?", a: "Hanya pemilik pohon yang perlu membayar, sekali untuk seluruh keluarga. Dengan patungan, pemilik membagikan tautan dan kerabat ikut membayar seikhlasnya sampai paket terpenuhi." },
       { q: "Bisakah keluarga melihat pohon tanpa akun?", a: "Bisa, lewat tautan khusus lihat yang bisa kamu aktifkan atau matikan. Tanggal lahir, foto, dan catatan kerabat yang masih hidup tetap tersembunyi di tautan itu." },
       { q: "Kami sudah punya pohon di aplikasi lain. Bisa dipindahkan?", a: "Bisa. Impor file GEDCOM, dan orang beserta hubungannya ikut pindah. Kamu juga bisa mengekspor kembali ke GEDCOM kapan saja." },

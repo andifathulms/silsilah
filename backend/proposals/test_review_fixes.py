@@ -14,7 +14,7 @@ class ReviewFixTests(APITestCase):
         self.owner = User.objects.create_user("owner", "o@example.com", "pass12345")
         self.editor = User.objects.create_user("editor", "e@example.com", "pass12345")
         self.viewer = User.objects.create_user("viewer", "v@example.com", "pass12345")
-        self.tree = Tree.objects.create(name="T", owner=self.owner)
+        self.tree = Tree.objects.create(name="T", owner=self.owner, plan="keluarga")  # paid: editors, gallery
         TreeMembership.objects.create(tree=self.tree, user=self.owner, role="owner")
         TreeMembership.objects.create(tree=self.tree, user=self.editor, role="editor")
         TreeMembership.objects.create(tree=self.tree, user=self.viewer, role="viewer")

@@ -67,6 +67,11 @@ class Command(BaseCommand):
         )
         TreeMembership.objects.create(tree=tree, user=owner, role="owner")
         TreeMembership.objects.create(tree=tree, user=editor, role="editor")
+        # Editors, the gallery and 5+ generations are paid features; give the
+        # demo family a year of Keluarga through the billing service.
+        from billing.services import activate_plan
+
+        activate_plan(tree, "keluarga_year")
 
         def person(name, **kwargs):
             p = Person(tree=tree, name=name, **kwargs)

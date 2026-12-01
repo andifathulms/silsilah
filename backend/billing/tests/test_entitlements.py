@@ -5,6 +5,9 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from billing.entitlements import effective_plan
+from billing.plans import PLANS
+
+FREE = PLANS["gratis"]
 from people.models import Person
 from trees.models import Invitation, Tree, TreeMembership
 
@@ -27,21 +30,21 @@ class PlanLimitTests(APITestCase):
         )
 
     def test_gratis_people_limit_returns_402_with_details(self):
-        self.fill_people(150)
+        self.fill_people(FREE.max_people)
         res = self.client.post(f"/api/trees/{self.tree.id}/people/", {"name": "One too many"})
         self.assertEqual(res.status_code, 402)
         self.assertEqual(res.data["code"], "plan_limit")
         self.assertEqual(res.data["limit"], "people")
-        self.assertEqual(res.data["allowed"], 150)
+        self.assertEqual(res.data["allowed"], FREE.max_people)
 
     def test_archived_people_do_not_count(self):
-        self.fill_people(150)
+        self.fill_people(FREE.max_people)
         Person.objects.filter(tree=self.tree).update(is_archived=True)
         res = self.client.post(f"/api/trees/{self.tree.id}/people/", {"name": "Fits"})
         self.assertEqual(res.status_code, 201)
 
     def test_restoring_archived_person_respects_limit(self):
-        self.fill_people(150)
+        self.fill_people(FREE.max_people)
         archived = Person.objects.create(tree=self.tree, name="Old", is_archived=True)
         res = self.client.patch(
             f"/api/trees/{self.tree.id}/people/{archived.id}/", {"is_archived": False}, format="json"
@@ -52,7 +55,7 @@ class PlanLimitTests(APITestCase):
         self.tree.plan = "keluarga"
         self.tree.plan_expires_at = timezone.now() + timedelta(days=30)
         self.tree.save()
-        self.fill_people(150)
+        self.fill_people(FREE.max_people)
         res = self.client.post(f"/api/trees/{self.tree.id}/people/", {"name": "Allowed"})
         self.assertEqual(res.status_code, 201)
 
@@ -75,9 +78,7 @@ class PlanLimitTests(APITestCase):
         self.assertEqual(self.tree.plan, "gratis")
 
     def test_editor_limit_on_invite_links_but_viewers_are_free(self):
-        for i in range(5):
-            u = User.objects.create_user(f"ed{i}", f"ed{i}@example.com", "pass12345")
-            TreeMembership.objects.create(tree=self.tree, user=u, role=TreeMembership.ROLE_EDITOR)
+        # Gratis has no editors at all; viewers are always free.
         res = self.client.post(f"/api/trees/{self.tree.id}/invitations/", {"role": "editor"})
         self.assertEqual(res.status_code, 402)
         self.assertEqual(res.data["limit"], "editors")
@@ -86,9 +87,6 @@ class PlanLimitTests(APITestCase):
 
     def test_accepting_editor_invite_checks_slot(self):
         invite = Invitation.objects.create(tree=self.tree, role="editor", invited_by=self.owner)
-        for i in range(5):
-            u = User.objects.create_user(f"ed{i}", f"ed{i}@example.com", "pass12345")
-            TreeMembership.objects.create(tree=self.tree, user=u, role=TreeMembership.ROLE_EDITOR)
         newcomer = User.objects.create_user("new", "new@example.com", "pass12345")
         self.client.force_authenticate(newcomer)
         res = self.client.post(f"/api/invitations/{invite.token}/accept/")
@@ -97,5 +95,115 @@ class PlanLimitTests(APITestCase):
     def test_tree_serializer_exposes_plan_and_entitlements(self):
         res = self.client.get(f"/api/trees/{self.tree.id}/")
         self.assertEqual(res.data["plan"]["code"], "gratis")
-        self.assertEqual(res.data["entitlements"]["max_people"], 150)
+        self.assertEqual(res.data["entitlements"]["max_people"], FREE.max_people)
+        self.assertEqual(res.data["entitlements"]["max_generations"], FREE.max_generations)
+        self.assertFalse(res.data["entitlements"]["gallery"])
         self.assertFalse(res.data["entitlements"]["hd_export"])
+
+
+class NewFreeLimitTests(APITestCase):
+    """Gratis: 4 generations, 50 people, no editors, no gallery; the profile
+    photo stays free."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user("owner", "o@example.com", "pass12345")
+        self.client.force_authenticate(self.owner)
+        self.tree = make_tree(self.owner)
+        self.url = f"/api/trees/{self.tree.id}/change-requests/"
+
+    def chain(self, n):
+        people = [Person.objects.create(tree=self.tree, name=f"G{i}") for i in range(n)]
+        from people.models import Relationship
+
+        for a, b in zip(people, people[1:]):
+            Relationship.objects.create(tree=self.tree, type="parent_child", person_a=a, person_b=b)
+        return people
+
+    def add_child(self, parent):
+        return self.client.post(
+            self.url,
+            {"ops": [
+                {"action": "create_person", "temp_ref": "new:1", "payload": {"name": "Next"}},
+                {"action": "create_relationship",
+                 "payload": {"type": "parent_child", "person_a": parent.id, "person_b": "new:1"}},
+            ]},
+            format="json",
+        )
+
+    def test_fifth_generation_needs_upgrade(self):
+        people = self.chain(4)
+        res = self.add_child(people[-1])
+        self.assertEqual(res.status_code, 402)
+        self.assertEqual(res.data["limit"], "generations")
+        self.assertFalse(Person.objects.filter(name="Next").exists())  # rolled back
+        # Adding within the existing depth (a sibling) is fine.
+        self.assertEqual(self.add_child(people[-2]).status_code, 201)
+        # So is going deeper on a paid plan.
+        self.tree.plan = "keluarga"
+        self.tree.save()
+        self.assertEqual(self.add_child(people[-1]).status_code, 201)
+
+    def test_direct_relationship_endpoint_checks_generations(self):
+        people = self.chain(4)
+        extra = Person.objects.create(tree=self.tree, name="Above")
+        res = self.client.post(
+            f"/api/trees/{self.tree.id}/relationships/",
+            {"type": "parent_child", "person_a": extra.id, "person_b": people[0].id},
+        )
+        self.assertEqual(res.status_code, 402)
+
+    def test_lapsed_tree_over_limit_can_still_be_edited(self):
+        self.tree.plan = "keluarga"
+        self.tree.save()
+        people = self.chain(6)
+        self.tree.plan_expires_at = timezone.now() - timedelta(days=1)
+        self.tree.save()
+        res = self.client.post(
+            self.url,
+            {"ops": [{"action": "update_person", "target_person": people[0].id, "payload": {"notes": "x"}}]},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201)
+
+    def test_editors_on_lapsed_plan_only_suggest(self):
+        editor = User.objects.create_user("ed", "ed@example.com", "pass12345")
+        TreeMembership.objects.create(tree=self.tree, user=editor, role=TreeMembership.ROLE_EDITOR)
+        p = Person.objects.create(tree=self.tree, name="Darmo", is_living=False)
+        self.client.force_authenticate(editor)
+        self.assertIsNone(self.client.get(f"/api/trees/{self.tree.id}/").data["my_write_mode"])
+        res = self.client.post(
+            self.url,
+            {"ops": [{"action": "update_person", "target_person": p.id, "payload": {"notes": "x"}}]},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 202)
+        self.assertEqual(res.data["kind"], "suggestion")
+        res = self.client.post(f"/api/trees/{self.tree.id}/people/{p.id}/events/", {"type": "other", "title": "x"})
+        self.assertEqual(res.status_code, 402)
+
+    def test_gallery_is_premium_but_profile_photo_is_free(self):
+        import shutil
+        import tempfile
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+
+        tmp = tempfile.mkdtemp()
+        p = Person.objects.create(tree=self.tree, name="Darmo")
+        png = (b"\x89PNG\r\n\x1a\n" + b"\x00" * 64)
+        try:
+            with override_settings(MEDIA_ROOT=tmp):
+                res = self.client.post(
+                    f"/api/trees/{self.tree.id}/people/{p.id}/media/",
+                    {"image": SimpleUploadedFile("a.png", png, content_type="image/png")},
+                )
+                self.assertEqual(res.status_code, 402)
+                self.assertEqual(res.data["limit"], "gallery")
+                res = self.client.post(
+                    f"/api/trees/{self.tree.id}/people/{p.id}/photo/",
+                    {"photo": SimpleUploadedFile("a.png", png, content_type="image/png")},
+                )
+                self.assertEqual(res.status_code, 200, res.data)
+                self.assertTrue(res.data["photo"])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)

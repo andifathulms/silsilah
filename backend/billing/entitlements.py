@@ -81,6 +81,55 @@ def check_people(tree, adding=1):
         )
 
 
+def editors_active(tree):
+    """Editors can write only while the plan covers them. When a paid plan
+    lapses, editors keep their membership and history but act as viewers
+    (they can still send suggestions) until the family renews."""
+    plan = effective_plan(tree)
+    return plan.max_editors is None or editor_count(tree) <= plan.max_editors
+
+
+def check_generations(tree, before):
+    """Called after a write, inside its transaction: refuse it if it made the
+    tree deeper than the plan allows. A tree already over the limit (after a
+    lapse) can still be edited as long as it doesn't get deeper."""
+    from people.graph import generation_count
+
+    plan = effective_plan(tree)
+    if plan.max_generations is None:
+        return
+    after = generation_count(tree)
+    if after > plan.max_generations and after > before:
+        raise PlanLimitExceeded(
+            "generations",
+            plan.max_generations,
+            plan.code,
+            f"{plan.name} trees go up to {plan.max_generations} generations. "
+            "Upgrade the tree's plan to go further back or further down.",
+        )
+
+
+def generations_before(tree):
+    """Snapshot for check_generations; 0 when the plan has no limit (cheap)."""
+    if effective_plan(tree).max_generations is None:
+        return 0
+    from people.graph import generation_count
+
+    return generation_count(tree)
+
+
+def check_gallery(tree):
+    plan = effective_plan(tree)
+    if not plan.gallery:
+        raise PlanLimitExceeded(
+            "gallery",
+            None,
+            plan.code,
+            f"Photo galleries, documents and recordings aren't included in {plan.name}. "
+            "Each person's profile photo is free.",
+        )
+
+
 def check_editor_slot(tree, user=None):
     """Called before granting the editor role. Re-granting an existing editor
     is always fine."""
@@ -94,12 +143,17 @@ def check_editor_slot(tree, user=None):
     ).exists():
         return
     if editor_count(tree) >= plan.max_editors:
+        allows = (
+            f"{plan.name} doesn't include editors"
+            if plan.max_editors == 0
+            else f"{plan.name} allows {plan.max_editors} editors"
+        )
         raise PlanLimitExceeded(
             "editors",
             plan.max_editors,
             plan.code,
-            f"{plan.name} allows {plan.max_editors} editors. Invite more people as "
-            "viewers (always free), or upgrade for unlimited editors.",
+            f"{allows}. Invite relatives as viewers (always free; they can suggest "
+            "corrections), or upgrade so they can edit with you.",
         )
 
 

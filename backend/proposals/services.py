@@ -84,6 +84,8 @@ def write_mode(tree, user):
     if role == TreeMembership.ROLE_OWNER:
         return MODE_DIRECT
     if role == TreeMembership.ROLE_EDITOR:
+        if not entitlements.editors_active(tree):
+            return None  # plan doesn't cover editors: they suggest, like viewers
         if tree.approval_mode == Tree.APPROVAL_OFF:
             return MODE_DIRECT
         membership = tree.memberships.filter(user=user).only("is_trusted").first()
@@ -264,10 +266,13 @@ def apply_ops(tree, ops, actor, *, check_limits=True):
     transaction. Sets ``result_id`` on each op. Returns {temp_ref: person_id}."""
     refs = {}
 
+    generations_before = 0
     if check_limits:
         adding = sum(1 for op in ops if op.action in (ChangeOp.CREATE_PERSON, ChangeOp.RESTORE_PERSON))
         if adding:
             entitlements.check_people(tree, adding=adding)
+        if any(op.action in (ChangeOp.CREATE_RELATIONSHIP, ChangeOp.RESTORE_PERSON) for op in ops):
+            generations_before = entitlements.generations_before(tree)
 
     def resolve(ref):
         if isinstance(ref, str) and ref.startswith("new:"):
@@ -346,6 +351,9 @@ def apply_ops(tree, ops, actor, *, check_limits=True):
             raise
         except (DjangoValidationError, serializers.ValidationError) as exc:
             _raise_op_error(i, exc)
+
+    if check_limits and any(op.action in (ChangeOp.CREATE_RELATIONSHIP, ChangeOp.RESTORE_PERSON) for op in ops):
+        entitlements.check_generations(tree, generations_before)
 
     return {ref: person.id for ref, person in refs.items()}
 

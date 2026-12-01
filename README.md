@@ -64,7 +64,7 @@ always free. Plans, limits and prices live in one place,
 
 | Plan | Price (IDR) | Highlights |
 |---|---|---|
-| Gratis | 0 | 150 people, 5 editors, 500 MB photos, unlimited viewers |
+| Gratis | 0 | 50 people, 4 generations, unlimited viewers (suggest only), profile photos; no editors or gallery |
 | Keluarga | 249.000 / year or 29.000 / month | unlimited people & editors, 20 GB, HD exports |
 | Warisan | 1.490.000 once | Keluarga for life, first 1,000 families |
 | Paguyuban | from 2.500.000 / year | reunions + RSVPs, branding, print discounts |
