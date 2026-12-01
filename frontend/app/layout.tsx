@@ -46,12 +46,12 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const lang = headers().get("x-silsilah-lang") ?? "en";
+  const lang = (await headers()).get("x-silsilah-lang") ?? "en";
   return (
     <html lang={lang} className={`${fraunces.variable} ${inter.variable}`} suppressHydrationWarning>
       <head>

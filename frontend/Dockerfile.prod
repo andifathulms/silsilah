@@ -1,11 +1,11 @@
 # Production image: built in CI, pulled on the shared VPS (never built there).
 # NEXT_PUBLIC_* values are inlined at build time, so they are build args.
-FROM node:20-alpine AS deps
+FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-FROM node:20-alpine AS build
+FROM node:22-alpine AS build
 WORKDIR /app
 ARG NEXT_PUBLIC_SITE_URL
 # Same origin as the site: the shared nginx routes /api/ to Django.
@@ -18,7 +18,7 @@ COPY . .
 RUN test -n "$NEXT_PUBLIC_SITE_URL" || (echo "NEXT_PUBLIC_SITE_URL build arg is required" && exit 1)
 RUN npm run build
 
-FROM node:20-alpine
+FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

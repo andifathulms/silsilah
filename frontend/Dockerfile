@@ -1,6 +1,6 @@
 # Dev-mode image: NEXT_PUBLIC_* is read at runtime so the API port can be
 # changed via compose env without a rebuild.
-FROM node:20-alpine
+FROM node:22-alpine
 
 WORKDIR /app
 
