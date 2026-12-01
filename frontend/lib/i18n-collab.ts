@@ -285,6 +285,7 @@ export const collabEn: Dict = {
   "heritage.delete": "Delete",
   "heritage.deleteTitle": "Delete \"{title}\"?",
   "heritage.deleteBody": "This removes it and any attached file for everyone in the tree.",
+  "data.importOwnerOnly": "In this tree, only the admin can import a GEDCOM file, because changes need their approval.",
 };
 
 export const collabId: Dict = {
@@ -558,4 +559,5 @@ export const collabId: Dict = {
   "heritage.delete": "Hapus",
   "heritage.deleteTitle": "Hapus \"{title}\"?",
   "heritage.deleteBody": "Ini akan menghapusnya beserta file yang dilampirkan untuk semua anggota pohon.",
+  "data.importOwnerOnly": "Di pohon ini hanya admin yang bisa mengimpor file GEDCOM, karena perubahan perlu persetujuannya.",
 };

@@ -9,10 +9,12 @@ interface Props {
   treeId: number;
   treeName: string;
   onImported: () => void;
+  /** Import writes many people at once: only the owner, in approval-mode trees. */
+  canImport?: boolean;
 }
 
 /** GEDCOM import/export — move a tree in or out of Silsilah. */
-export default function DataPanel({ treeId, treeName, onImported }: Props) {
+export default function DataPanel({ treeId, treeName, onImported, canImport = true }: Props) {
   const { t } = useI18n();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -65,14 +67,20 @@ export default function DataPanel({ treeId, treeName, onImported }: Props) {
       <div className="divider" />
 
       <h4 className="mt-0">{t("data.import")}</h4>
-      <p className="muted text-sm">{t("data.importDesc")}</p>
-      <form onSubmit={importGed}>
-        <input ref={fileRef} type="file" accept=".ged,text/plain" />
-        <button className="primary form-gap" type="submit" disabled={busy}>
-          <Upload size={16} />
-          {busy ? t("data.importing") : t("data.importBtn")}
-        </button>
-      </form>
+      {canImport ? (
+        <>
+          <p className="muted text-sm">{t("data.importDesc")}</p>
+          <form onSubmit={importGed}>
+            <input ref={fileRef} type="file" accept=".ged,text/plain" />
+            <button className="primary form-gap" type="submit" disabled={busy}>
+              <Upload size={16} />
+              {busy ? t("data.importing") : t("data.importBtn")}
+            </button>
+          </form>
+        </>
+      ) : (
+        <p className="muted text-sm mb-0">{t("data.importOwnerOnly")}</p>
+      )}
 
       {msg && <div className="rel-result"><span className="rel-result-icon"><CheckCircle2 size={18} /></span><span>{msg}</span></div>}
       {error && <div className="error">{error}</div>}

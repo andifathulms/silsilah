@@ -799,7 +799,12 @@ export default function TreePage() {
 
       {dialog === "data" && tree && (
         <Modal title={t("tree.dataTitle")} subtitle={t("tree.dataSub")} onClose={closeDialog}>
-          <DataPanel treeId={treeId} treeName={tree.name} onImported={() => reload()} />
+          <DataPanel
+            treeId={treeId}
+            treeName={tree.name}
+            onImported={() => reload()}
+            canImport={isOwner || tree.approval_mode === "off"}
+          />
         </Modal>
       )}
 
