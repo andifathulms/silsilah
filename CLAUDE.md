@@ -25,6 +25,7 @@ backend/
   accounts/        # auth
   billing/         # plans, entitlements (limits), payments, patungan, print orders
   reunions/        # Reunion + RSVP, gated to Paguyuban plans
+  proposals/       # Usulan: ChangeRequest/ChangeOp, approval, revert, claims
 frontend/
   app/
     trees/[treeId]/           # tree view page
@@ -113,8 +114,22 @@ class PersonChangeLog(models.Model):
   frontend to hide fields it already received.
 - **Changelog (PRD #9)**: simplest correct approach is a `pre_save` signal on
   `Person` that diffs the incoming instance against the DB copy and writes a
-  `PersonChangeLog` row. Keep it dumb (field-level diff) rather than building
-  approval/revert in v1.
+  `PersonChangeLog` row. Keep it dumb (field-level diff).
+- **Proposals (Usulan)**: every structural write (people, relationships,
+  archive/restore, profile claims) goes through `POST /change-requests/` as a
+  bundle of ops, and only `proposals.services.apply_ops` writes them. The
+  server decides per author (`classify`): owner / trusted editor / approval
+  off → applied at once (still recorded, revertable); editor in approval mode
+  → pending for the owner; viewer → field "suggestion" only; a member editing
+  their own claimed person → applied. Editors of approval-mode trees get 403
+  `approval_required` from the plain people/relationship/GEDCOM-import
+  endpoints (`approval_gated` on the view). Proposals store intended ops,
+  never shadow rows, so derived queries can't see pending data. New Person
+  fields must be added to `PERSON_FIELDS` (proposals), `TRACKED_FIELDS`
+  (changelog) and the frontend `lib/changes.ts` list.
+- **Review rights**: `Tree.can_review` (owner, or the backup admin while the
+  owner has been away 60+ days). Additive evidence (photos, events, sources,
+  heritage) is written directly by editors, not through proposals.
 
 ## API shape (DRF)
 
@@ -124,6 +139,11 @@ REST, scoped under a tree:
 GET/POST   /api/trees/
 GET/PATCH/DELETE /api/trees/{id}/
 POST       /api/trees/{id}/invite/            {email, role}
+POST       /api/trees/{id}/takeover/          # backup admin handover
+GET/POST   /api/trees/{id}/change-requests/   # every structural write
+POST       /api/trees/{id}/change-requests/{id}/approve|reject|withdraw|revert|comments|keep-alternative/
+POST/DELETE /api/trees/{id}/people/{id}/claim/  # "Ini saya"
+PATCH      /api/trees/{id}/people/{id}/contact/ # claimant only
 GET/POST   /api/trees/{id}/people/
 GET/PATCH  /api/trees/{id}/people/{id}/
 GET        /api/trees/{id}/people/{id}/siblings/   # derived, computed
