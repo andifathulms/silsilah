@@ -10,6 +10,39 @@ def _invite_token():
     return uuid.uuid4().hex
 
 
+# Invite codes: readable aloud, no 0/O, 1/I/L. "DARMO" + 6 → DARMO-7K4PQ9.
+CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+CODE_RANDOM_LEN = 6
+
+
+def normalize_code(raw):
+    """What people type → how codes are stored: upper case, letters and
+    digits only ("darmo-7k4p q9" → "DARMO7K4PQ9")."""
+    return "".join(ch for ch in (raw or "").upper() if ch.isascii() and ch.isalnum())
+
+
+def make_code(tree_name):
+    import secrets
+
+    letters = "".join(ch for ch in (tree_name or "").upper() if "A" <= ch <= "Z")
+    # Prefer the most distinctive word ("Keluarga Besar Darmo" → DARMO).
+    words = [w for w in "".join(c if c.isalpha() or c == " " else " " for c in (tree_name or "").upper()).split()]
+    skip = {"KELUARGA", "BESAR", "BANI", "TRAH", "FAMILY", "THE", "DAN", "AND", "DEMO"}
+    word = next((w for w in reversed(words) if w not in skip and w.isascii()), letters)
+    prefix = "".join(ch for ch in word if "A" <= ch <= "Z")[:5] or "SLSLH"
+    while True:
+        code = prefix + "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_RANDOM_LEN))
+        if not Invitation.objects.filter(code=code).exists():
+            return code
+
+
+def display_code(code):
+    """DARMO7K4PQ9 → DARMO-7K4PQ9 (random part is always the last 6)."""
+    if not code or len(code) <= CODE_RANDOM_LEN:
+        return code
+    return f"{code[:-CODE_RANDOM_LEN]}-{code[-CODE_RANDOM_LEN:]}"
+
+
 class Tree(models.Model):
     # How contributors' (editors') writes land. "contributors" = they become
     # proposals (Usulan) the owner approves; "off" = editors write directly.
@@ -179,6 +212,19 @@ class Invitation(models.Model):
     )
     accepted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Kode undangan: typed under "Punya kode undangan?" or carried by a link.
+    code = models.CharField(max_length=16, unique=True, null=True, blank=True)
+    max_uses = models.PositiveIntegerField(null=True, blank=True)  # null = unlimited
+    uses = models.PositiveIntegerField(default=0)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    # Joining waits for the admin (default for contributor codes).
+    needs_approval = models.BooleanField(default=False)
+    # "For whom": joining with this code links that person as their profile.
+    person = models.ForeignKey(
+        "people.Person", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    label = models.CharField(max_length=100, blank=True)  # "untuk keluarga Pakde"
+    revoked_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -189,3 +235,18 @@ class Invitation(models.Model):
     @property
     def is_accepted(self):
         return self.accepted_by_id is not None
+
+    def problem(self):
+        """Why this code can't be used right now, or None."""
+        if self.revoked_at:
+            return "revoked"
+        if self.expires_at and self.expires_at <= timezone.now():
+            return "expired"
+        if self.max_uses is not None and self.uses >= self.max_uses:
+            return "used_up"
+        return None
+
+    def save(self, *args, **kwargs):
+        if not self.code:
+            self.code = make_code(self.tree.name)
+        super().save(*args, **kwargs)

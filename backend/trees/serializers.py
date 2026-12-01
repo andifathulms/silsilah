@@ -4,11 +4,24 @@ from rest_framework import serializers
 from .models import Invitation, Tree, TreeMembership
 
 
+# Safe defaults per role: viewer codes go to the whole WhatsApp group;
+# contributor codes go to one person and wait for the admin.
+CODE_DEFAULTS = {
+    TreeMembership.ROLE_VIEWER: {"max_uses": None, "days": 30, "needs_approval": False},
+    TreeMembership.ROLE_EDITOR: {"max_uses": 1, "days": 7, "needs_approval": True},
+}
+
+
 class InvitationSerializer(serializers.ModelSerializer):
     invited_by_username = serializers.CharField(
         source="invited_by.username", read_only=True, default=None
     )
     tree_name = serializers.CharField(source="tree.name", read_only=True)
+    display_code = serializers.SerializerMethodField()
+    person_name = serializers.CharField(source="person.name", read_only=True, default=None)
+    problem = serializers.SerializerMethodField()
+    # Write-only convenience; 0 or null = never expires.
+    expires_in_days = serializers.IntegerField(write_only=True, required=False, allow_null=True, min_value=0, max_value=365)
 
     class Meta:
         model = Invitation
@@ -19,12 +32,56 @@ class InvitationSerializer(serializers.ModelSerializer):
             "email",
             "role",
             "token",
+            "code",
+            "display_code",
             "invited_by_username",
             "accepted_by",
             "accepted_at",
             "created_at",
+            "max_uses",
+            "uses",
+            "expires_at",
+            "expires_in_days",
+            "needs_approval",
+            "person",
+            "person_name",
+            "label",
+            "revoked_at",
+            "problem",
         ]
-        read_only_fields = ["id", "tree", "token", "accepted_by", "accepted_at", "created_at"]
+        read_only_fields = [
+            "id", "tree", "token", "code", "accepted_by", "accepted_at", "created_at",
+            "uses", "expires_at", "revoked_at",
+        ]
+        extra_kwargs = {"max_uses": {"required": False}, "needs_approval": {"required": False}}
+
+    def get_display_code(self, obj):
+        from .models import display_code
+
+        return display_code(obj.code)
+
+    def get_problem(self, obj):
+        return obj.problem()
+
+    def validate_person(self, value):
+        tree = self.context.get("tree")
+        if value is not None and tree is not None and value.tree_id != tree.id:
+            raise serializers.ValidationError("That person isn't in this tree.")
+        return value
+
+    def create(self, validated_data):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        role = validated_data.get("role", TreeMembership.ROLE_VIEWER)
+        defaults = CODE_DEFAULTS.get(role, CODE_DEFAULTS[TreeMembership.ROLE_VIEWER])
+        days = validated_data.pop("expires_in_days", defaults["days"])
+        validated_data.setdefault("max_uses", defaults["max_uses"])
+        validated_data.setdefault("needs_approval", defaults["needs_approval"])
+        if days:
+            validated_data["expires_at"] = timezone.now() + timedelta(days=days)
+        return super().create(validated_data)
 
 
 class TreeMembershipSerializer(serializers.ModelSerializer):

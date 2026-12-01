@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 from billing import entitlements
 
 from .models import Invitation, Tree, TreeMembership
-from . import services
+from . import joining, services
 from .permissions import IsBackupOwner, IsTreeOwner
 from .serializers import (
     InvitationSerializer,
@@ -129,7 +129,7 @@ class TreeViewSet(viewsets.ModelViewSet):
 
 
 class InvitationViewSet(viewsets.ModelViewSet):
-    """Owner-managed shareable invite links for a tree."""
+    """Owner-managed invite codes (and the links that carry them)."""
 
     serializer_class = InvitationSerializer
     permission_classes = [IsAuthenticated, IsTreeOwner]
@@ -140,50 +140,69 @@ class InvitationViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         return Invitation.objects.filter(tree_id=self.kwargs["tree_id"])
 
+    def get_serializer_context(self):
+        ctx = super().get_serializer_context()
+        ctx["tree"] = self.get_tree()
+        return ctx
+
     def perform_create(self, serializer):
         tree = self.get_tree()
         if serializer.validated_data.get("role") == TreeMembership.ROLE_EDITOR:
             entitlements.check_editor_slot(tree)
         serializer.save(tree=tree, invited_by=self.request.user)
 
+    @action(detail=True, methods=["post"])
+    def revoke(self, request, tree_id=None, pk=None):
+        inv = self.get_object()
+        if not inv.revoked_at:
+            inv.revoked_at = timezone.now()
+            inv.save(update_fields=["revoked_at"])
+        return Response(self.get_serializer(inv).data)
+
 
 class InvitationPreviewView(APIView):
-    """Public preview of an invite link (tree name, role, inviter)."""
+    """Preview of an invite code or link: only the tree's name, who invited,
+    and the role, never anything from inside the tree. Wrong guesses are
+    rate-limited."""
 
     permission_classes = [AllowAny]
 
     def get(self, request, token=None):
-        invite = get_object_or_404(Invitation, token=token)
+        from .models import display_code
+
+        invite = joining.find_invitation(request, token, usable=False)
         return Response(
             {
                 "tree": {"id": invite.tree_id, "name": invite.tree.name},
                 "role": invite.role,
+                "code": display_code(invite.code),
                 "invited_by": invite.invited_by.username if invite.invited_by else None,
                 "already_accepted": invite.is_accepted,
                 "already_member": bool(invite.tree.role_for(request.user)),
+                "my_role": invite.tree.role_for(request.user),
+                "problem": invite.problem(),
+                "needs_approval": invite.needs_approval,
+                "for_person": (
+                    {"id": invite.person_id, "name": invite.person.name} if invite.person_id else None
+                ),
             }
         )
 
 
 class InvitationAcceptView(APIView):
-    """Accept an invite (auth required). Creates/updates the membership."""
+    """Join with a code or link (auth required)."""
 
     permission_classes = [IsAuthenticated]
 
     def post(self, request, token=None):
-        invite = get_object_or_404(Invitation, token=token)
-        existing_role = invite.tree.role_for(request.user)
-        if invite.role == TreeMembership.ROLE_EDITOR and existing_role != TreeMembership.ROLE_OWNER:
-            entitlements.check_editor_slot(invite.tree, request.user)
-        if existing_role == TreeMembership.ROLE_OWNER:
-            return Response(
-                {"detail": "You already own this tree.", "tree": invite.tree_id}
-            )
-        membership, _ = TreeMembership.objects.update_or_create(
-            tree=invite.tree,
-            user=request.user,
-            defaults={"role": invite.role} if existing_role != TreeMembership.ROLE_OWNER else {},
-        )
+        invite = joining.find_invitation(request, token)
+        role = invite.tree.role_for(request.user)
+        if role == TreeMembership.ROLE_OWNER:
+            return Response({"detail": "You already own this tree.", "tree": invite.tree_id, "role": role})
+        if role and joining.ROLE_RANK[role] >= joining.ROLE_RANK[invite.role]:
+            return Response({"tree": invite.tree_id, "role": role})
+        invite = joining.consume(invite)
+        membership = joining.add_member(invite, request.user, invite.role)
         if not invite.is_accepted:
             invite.accepted_by = request.user
             invite.accepted_at = timezone.now()

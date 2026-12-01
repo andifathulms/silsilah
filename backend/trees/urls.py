@@ -13,6 +13,7 @@ router.register(r"trees", TreeViewSet, basename="tree")
 
 invitation_list = InvitationViewSet.as_view({"get": "list", "post": "create"})
 invitation_detail = InvitationViewSet.as_view({"delete": "destroy"})
+invitation_revoke = InvitationViewSet.as_view({"post": "revoke"})
 
 urlpatterns = router.urls + [
     path(
@@ -25,6 +26,14 @@ urlpatterns = router.urls + [
         invitation_detail,
         name="invitation-detail",
     ),
+    path(
+        "trees/<int:tree_id>/invitations/<int:pk>/revoke/",
+        invitation_revoke,
+        name="invitation-revoke",
+    ),
+    # A typed code or a link token; same views.
+    path("join/<str:token>/", InvitationPreviewView.as_view(), name="join-preview"),
+    path("join/<str:token>/accept/", InvitationAcceptView.as_view(), name="join-accept"),
     path("invitations/<str:token>/", InvitationPreviewView.as_view(), name="invitation-preview"),
     path(
         "invitations/<str:token>/accept/",
