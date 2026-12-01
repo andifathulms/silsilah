@@ -130,6 +130,11 @@ export function computeTreeLayout(
   };
   for (const [a, b] of spousePairs) if (gen.get(a) === gen.get(b)) uf.set(find(a), find(b));
 
+  const pairKey = (a: number, b: number) => (a < b ? `${a}:${b}` : `${b}:${a}`);
+  const marriedOn = new Map<string, string>();
+  for (const r of relationships)
+    if (r.type === "spouse" && r.start_date) marriedOn.set(pairKey(r.person_a, r.person_b), r.start_date);
+
   const blockMembersRaw = new Map<number, number[]>();
   for (const id of ids) {
     const b = find(id);
@@ -144,7 +149,12 @@ export function computeTreeLayout(
     const adj = new Map<number, number[]>();
     for (const m of members)
       adj.set(m, (spousesOf.get(m) ?? []).filter((s) => set.has(s)));
-    let start = members.find((m) => adj.get(m)!.length === 1) ?? members[0];
+    // Start from the end whose marriage began first, so with remarriages the
+    // first spouse sits on the left and the latest on the right.
+    const ends = members.filter((m) => adj.get(m)!.length === 1);
+    const married = (m: number) => marriedOn.get(pairKey(m, adj.get(m)![0])) ?? "~";
+    ends.sort((x, y) => (married(x) < married(y) ? -1 : married(x) > married(y) ? 1 : x - y));
+    let start = ends[0] ?? members[0];
     const out: number[] = [];
     const seen = new Set<number>();
     let cur: number | undefined = start;
@@ -195,6 +205,27 @@ export function computeTreeLayout(
       for (const m of blockMembers.get(b)!) if (parentBlockOf(m) === P) return byId.get(m)!;
       return byId.get(blockMembers.get(b)![0])!;
     };
+    // With remarriages, each marriage's children sit together under their own
+    // couple, left to right in the order the parents stand in the block;
+    // birth order applies within each marriage, counting the ones before it.
+    const parentMembers = blockMembers.get(P) ?? [];
+    const coupleKey = (b: number) => {
+      const idx = (parentsOf.get(sibling(b).id) ?? [])
+        .map((pp) => parentMembers.indexOf(pp))
+        .filter((i) => i >= 0);
+      return idx.length ? idx.reduce((a, c) => a + c, 0) / idx.length : 0;
+    };
+    const keys = [...new Set(blocks.map(coupleKey))].sort((a, b) => a - b);
+    if (keys.length > 1) {
+      const out: number[] = [];
+      for (const k of keys) out.push(...inMarriage(blocks.filter((b) => coupleKey(b) === k), sibling, out.length));
+      return out;
+    }
+    return inMarriage(blocks, sibling, 0);
+  };
+  /** Birth order among one couple's children; `before` = siblings already
+   * placed from earlier marriages (so a family-wide "anak ke-3" still works). */
+  const inMarriage = (blocks: number[], sibling: (b: number) => Person, before: number): number[] => {
     const numbered = blocks
       .filter((b) => sibling(b).birth_order != null)
       .sort((x, y) => sibling(x).birth_order! - sibling(y).birth_order!);
@@ -205,7 +236,8 @@ export function computeTreeLayout(
       .sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : x.id - y.id))
       .map((o) => o.b);
     const out = [...rest];
-    for (const b of numbered) out.splice(Math.min(Math.max(sibling(b).birth_order! - 1, 0), out.length), 0, b);
+    for (const b of numbered)
+      out.splice(Math.min(Math.max(sibling(b).birth_order! - 1 - before, 0), out.length), 0, b);
     return out;
   };
   const dfs = (b: number) => {
@@ -279,22 +311,61 @@ export function computeTreeLayout(
       x += w + BLOCK_GAP;
     }
   }
+  // Where a person stands inside their block (a couple, or a remarriage
+  // chain), so children aim at their own parents rather than the block's
+  // middle.
+  const memberX = (id: number) => {
+    const b = blockOf.get(id)!;
+    const mem = blockMembers.get(b)!;
+    return center.get(b)! - blockWidth(b) / 2 + mem.indexOf(id) * (NODE_W + COUPLE_GAP) + NODE_W / 2;
+  };
+  const parentsMid = (b: number): number | null => {
+    const xs: number[] = [];
+    for (const m of blockMembers.get(b)!)
+      for (const pp of parentsOf.get(m) ?? []) if (blockOf.has(pp)) xs.push(memberX(pp));
+    return xs.length ? xs.reduce((a, c) => a + c, 0) / xs.length : null;
+  };
   for (let iter = 0; iter < 70; iter++) {
     const desired = new Map<number, number>();
     for (const b of blockMembers.keys()) {
       const ns: number[] = [];
-      for (const n of blockParents.get(b) ?? []) ns.push(center.get(n)!);
+      const up = parentsMid(b);
+      if (up != null) ns.push(up);
       for (const n of blockChildren.get(b) ?? []) ns.push(center.get(n)!);
-      desired.set(b, ns.length ? ns.reduce((a, c) => a + c, 0) / ns.length : center.get(b)!);
+      const target = ns.length ? ns.reduce((a, c) => a + c, 0) / ns.length : center.get(b)!;
+      // Move halfway: parents chase children and children chase parents in
+      // the same step, so a full move makes them trade places forever.
+      desired.set(b, (center.get(b)! + target) / 2);
     }
+    // Resolve overlaps without a rightward bias: blocks that would collide
+    // merge into a cluster placed at the average of where its members want
+    // to be, so a crowded row spreads evenly to both sides of its parents.
     for (let g = 0; g <= maxGen; g++) {
-      let prevRight = -Infinity;
+      type Cluster = { items: { b: number; w: number }[]; sum: number; n: number; width: number };
+      const clusters: Cluster[] = [];
+      const start = (c: Cluster) => c.sum / c.n;
       for (const b of rows[g]) {
         const w = blockWidth(b);
-        let c = desired.get(b)!;
-        if (c - w / 2 < prevRight + BLOCK_GAP) c = prevRight + BLOCK_GAP + w / 2;
-        center.set(b, c);
-        prevRight = c + w / 2;
+        clusters.push({ items: [{ b, w }], sum: desired.get(b)! - w / 2, n: 1, width: w });
+        while (clusters.length > 1) {
+          const cur = clusters[clusters.length - 1];
+          const prev = clusters[clusters.length - 2];
+          if (start(prev) + prev.width + BLOCK_GAP <= start(cur)) break;
+          const shift = prev.width + BLOCK_GAP;
+          clusters.splice(clusters.length - 2, 2, {
+            items: [...prev.items, ...cur.items],
+            sum: prev.sum + cur.sum - cur.n * shift,
+            n: prev.n + cur.n,
+            width: prev.width + BLOCK_GAP + cur.width,
+          });
+        }
+      }
+      for (const c of clusters) {
+        let x = start(c);
+        for (const { b, w } of c.items) {
+          center.set(b, x + w / 2);
+          x += w + BLOCK_GAP;
+        }
       }
     }
   }
