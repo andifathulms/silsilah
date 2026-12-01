@@ -10,10 +10,11 @@ from rest_framework.views import APIView
 
 from billing import entitlements
 
-from .models import Invitation, Tree, TreeMembership
+from .models import Invitation, JoinRequest, Tree, TreeMembership
 from . import joining, services
-from .permissions import IsBackupOwner, IsTreeOwner
+from .permissions import CanReviewProposals, IsBackupOwner, IsTreeMemberAnyRole, IsTreeOwner
 from .serializers import (
+    JoinRequestSerializer,
     InvitationSerializer,
     InviteSerializer,
     TreeMembershipSerializer,
@@ -196,15 +197,64 @@ class InvitationAcceptView(APIView):
 
     def post(self, request, token=None):
         invite = joining.find_invitation(request, token)
-        role = invite.tree.role_for(request.user)
-        if role == TreeMembership.ROLE_OWNER:
-            return Response({"detail": "You already own this tree.", "tree": invite.tree_id, "role": role})
-        if role and joining.ROLE_RANK[role] >= joining.ROLE_RANK[invite.role]:
-            return Response({"tree": invite.tree_id, "role": role})
-        invite = joining.consume(invite)
-        membership = joining.add_member(invite, request.user, invite.role)
-        if not invite.is_accepted:
+        result = joining.join(invite, request.user, request.data.get("person"))
+        if result["status"] != "member" and not invite.is_accepted:
             invite.accepted_by = request.user
             invite.accepted_at = timezone.now()
             invite.save(update_fields=["accepted_by", "accepted_at"])
-        return Response({"tree": invite.tree_id, "role": membership.role})
+        return Response(result)
+
+
+class JoinPeopleView(APIView):
+    """'Yang mana Anda?': names in the tree matching ?q=, for a code holder."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, token=None):
+        invite = joining.find_invitation(request, token)
+        return Response(joining.people_matching(invite, request.query_params.get("q")))
+
+
+class JoinRequestViewSet(viewsets.GenericViewSet):
+    """The admin's list of people waiting to join (or for a higher role)."""
+
+    serializer_class = JoinRequestSerializer
+    permission_classes = [IsAuthenticated, IsTreeMemberAnyRole, CanReviewProposals]
+    pagination_class = None
+
+    def get_queryset(self):
+        qs = JoinRequest.objects.filter(tree_id=self.kwargs["tree_id"]).select_related(
+            "user", "invitation", "person", "decided_by"
+        )
+        status_param = self.request.query_params.get("status")
+        if status_param:
+            qs = qs.filter(status__in=status_param.split(","))
+        return qs
+
+    def list(self, request, tree_id=None):
+        return Response(self.get_serializer(self.get_queryset()[:200], many=True).data)
+
+    @action(detail=True, methods=["post"])
+    def approve(self, request, tree_id=None, pk=None):
+        req, info = joining.approve(self.get_object(), request.user, request.data.get("role"))
+        return Response({**self.get_serializer(req).data, **info})
+
+    @action(detail=True, methods=["post"])
+    def decline(self, request, tree_id=None, pk=None):
+        req = joining.decide(self.get_object(), request.user, JoinRequest.STATUS_DECLINED, request.data.get("note", ""))
+        return Response(self.get_serializer(req).data)
+
+
+class MyJoinRequestsView(APIView):
+    """'Menunggu admin' on My trees: the requester's own requests."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        qs = JoinRequest.objects.filter(user=request.user).select_related("tree", "invitation", "person")[:20]
+        return Response(JoinRequestSerializer(qs, many=True).data)
+
+    def post(self, request, pk=None):
+        req = get_object_or_404(JoinRequest, pk=pk, user=request.user)
+        req = joining.decide(req, request.user, JoinRequest.STATUS_WITHDRAWN)
+        return Response(JoinRequestSerializer(req).data)

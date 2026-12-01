@@ -90,7 +90,10 @@ class PlanLimitTests(APITestCase):
         newcomer = User.objects.create_user("new", "new@example.com", "pass12345")
         self.client.force_authenticate(newcomer)
         res = self.client.post(f"/api/invitations/{invite.token}/accept/")
-        self.assertEqual(res.status_code, 402)
+        # No editor slot on Gratis: they join as a viewer instead of failing.
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.data["downgraded"])
+        self.assertEqual(self.tree.role_for(newcomer), "viewer")
 
     def test_tree_serializer_exposes_plan_and_entitlements(self):
         res = self.client.get(f"/api/trees/{self.tree.id}/")

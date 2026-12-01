@@ -2,6 +2,9 @@ from django.urls import path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
+    JoinPeopleView,
+    JoinRequestViewSet,
+    MyJoinRequestsView,
     InvitationAcceptView,
     InvitationPreviewView,
     InvitationViewSet,
@@ -34,6 +37,24 @@ urlpatterns = router.urls + [
     # A typed code or a link token; same views.
     path("join/<str:token>/", InvitationPreviewView.as_view(), name="join-preview"),
     path("join/<str:token>/accept/", InvitationAcceptView.as_view(), name="join-accept"),
+    path("join/<str:token>/people/", JoinPeopleView.as_view(), name="join-people"),
+    path(
+        "trees/<int:tree_id>/join-requests/",
+        JoinRequestViewSet.as_view({"get": "list"}),
+        name="joinrequest-list",
+    ),
+    path(
+        "trees/<int:tree_id>/join-requests/<int:pk>/approve/",
+        JoinRequestViewSet.as_view({"post": "approve"}),
+        name="joinrequest-approve",
+    ),
+    path(
+        "trees/<int:tree_id>/join-requests/<int:pk>/decline/",
+        JoinRequestViewSet.as_view({"post": "decline"}),
+        name="joinrequest-decline",
+    ),
+    path("me/join-requests/", MyJoinRequestsView.as_view(), name="my-join-requests"),
+    path("me/join-requests/<int:pk>/withdraw/", MyJoinRequestsView.as_view(), name="my-join-request-withdraw"),
     path("invitations/<str:token>/", InvitationPreviewView.as_view(), name="invitation-preview"),
     path(
         "invitations/<str:token>/accept/",

@@ -175,6 +175,11 @@ class TreeMembership(models.Model):
     # A trusted editor's additions and edits skip the approval queue (they are
     # still recorded and revertable). Archiving and unlinking still need approval.
     is_trusted = models.BooleanField(default=False)
+    # The invite code they joined with (shown to the admin in Members).
+    joined_via = models.ForeignKey(
+        "trees.Invitation", on_delete=models.SET_NULL, null=True, blank=True, related_name="memberships"
+    )
+    joined_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         unique_together = ("tree", "user")
@@ -250,3 +255,49 @@ class Invitation(models.Model):
         if not self.code:
             self.code = make_code(self.tree.name)
         super().save(*args, **kwargs)
+
+
+class JoinRequest(models.Model):
+    """Someone used a code that needs the admin, or asked for a higher role.
+    The admin approves (optionally changing the role) or declines. "person"
+    is who they said they are in the tree; approving links that profile."""
+
+    STATUS_PENDING = "pending"
+    STATUS_APPROVED = "approved"
+    STATUS_DECLINED = "declined"
+    STATUS_WITHDRAWN = "withdrawn"
+    STATUS_CHOICES = [
+        (STATUS_PENDING, "Pending"),
+        (STATUS_APPROVED, "Approved"),
+        (STATUS_DECLINED, "Declined"),
+        (STATUS_WITHDRAWN, "Withdrawn"),
+    ]
+
+    tree = models.ForeignKey(Tree, on_delete=models.CASCADE, related_name="join_requests")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="join_requests")
+    invitation = models.ForeignKey(Invitation, on_delete=models.SET_NULL, null=True, blank=True, related_name="join_requests")
+    role = models.CharField(
+        max_length=10,
+        choices=[(TreeMembership.ROLE_EDITOR, "Editor"), (TreeMembership.ROLE_VIEWER, "Viewer")],
+    )
+    person = models.ForeignKey(
+        "people.Person", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tree", "user"],
+                condition=models.Q(status="pending"),
+                name="one_pending_join_request_per_user_per_tree",
+            ),
+        ]
+
+    def __str__(self):
+        return f"JoinRequest({self.user} → {self.tree}, {self.status})"

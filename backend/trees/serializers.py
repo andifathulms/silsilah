@@ -1,7 +1,7 @@
 from django.contrib.auth.models import User
 from rest_framework import serializers
 
-from .models import Invitation, Tree, TreeMembership
+from .models import Invitation, JoinRequest, Tree, TreeMembership, display_code
 
 
 # Safe defaults per role: viewer codes go to the whole WhatsApp group;
@@ -87,11 +87,40 @@ class InvitationSerializer(serializers.ModelSerializer):
 class TreeMembershipSerializer(serializers.ModelSerializer):
     username = serializers.CharField(source="user.username", read_only=True)
     email = serializers.EmailField(source="user.email", read_only=True)
+    joined_via_code = serializers.SerializerMethodField()
 
     class Meta:
         model = TreeMembership
-        fields = ["id", "user", "username", "email", "role", "is_trusted"]
-        read_only_fields = ["id", "user"]
+        fields = ["id", "user", "username", "email", "role", "is_trusted", "joined_via_code", "joined_at"]
+        read_only_fields = ["id", "user", "joined_at"]
+
+    def get_joined_via_code(self, obj):
+        return display_code(obj.joined_via.code) if obj.joined_via_id else None
+
+
+class JoinRequestSerializer(serializers.ModelSerializer):
+    username = serializers.CharField(source="user.username", read_only=True)
+    tree_name = serializers.CharField(source="tree.name", read_only=True)
+    person_name = serializers.CharField(source="person.name", read_only=True, default=None)
+    person_claimed_by_other = serializers.SerializerMethodField()
+    code = serializers.SerializerMethodField()
+    current_role = serializers.SerializerMethodField()
+
+    class Meta:
+        model = JoinRequest
+        fields = [
+            "id", "tree", "tree_name", "user", "username", "role", "current_role", "person", "person_name",
+            "person_claimed_by_other", "code", "status", "created_at", "decided_at", "note",
+        ]
+
+    def get_code(self, obj):
+        return display_code(obj.invitation.code) if obj.invitation_id else None
+
+    def get_current_role(self, obj):
+        return obj.tree.role_for(obj.user)
+
+    def get_person_claimed_by_other(self, obj):
+        return bool(obj.person_id and obj.person.claimed_by_id and obj.person.claimed_by_id != obj.user_id)
 
 
 PREVIEW_PEOPLE = 4
@@ -124,6 +153,7 @@ class TreeSerializer(serializers.ModelSerializer):
     takeover_state = serializers.SerializerMethodField()
     takeover_requested_at = serializers.DateTimeField(read_only=True)
     # "Ini saya": the requester's claimed person, and a claim waiting for the owner.
+    join_request_count = serializers.SerializerMethodField()
     my_person = serializers.SerializerMethodField()
     my_claim_pending = serializers.SerializerMethodField()
 
@@ -155,6 +185,7 @@ class TreeSerializer(serializers.ModelSerializer):
             "takeover_requested_at",
             "my_person",
             "my_claim_pending",
+            "join_request_count",
         ]
         read_only_fields = ["id", "owner", "created_at", "plan_expires_at"]
 
@@ -188,6 +219,12 @@ class TreeSerializer(serializers.ModelSerializer):
     def get_takeover_state(self, obj):
         user = self._user()
         return obj.takeover_state(user) if user else None
+
+    def get_join_request_count(self, obj):
+        user = self._user()
+        if not user or not obj.can_review(user):
+            return 0
+        return obj.join_requests.filter(status=JoinRequest.STATUS_PENDING).count()
 
     def get_my_person(self, obj):
         user = self._user()

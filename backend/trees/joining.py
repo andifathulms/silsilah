@@ -98,9 +98,8 @@ def consume(inv):
     return inv
 
 
-def add_member(inv, user, role):
+def add_member(tree, user, role):
     """Create or raise a membership (never lowers a role, never the owner)."""
-    tree = inv.tree
     existing = tree.memberships.filter(user=user).first()
     if existing and ROLE_RANK[existing.role] >= ROLE_RANK[role]:
         return existing
@@ -108,3 +107,153 @@ def add_member(inv, user, role):
         entitlements.check_editor_slot(tree, user)
     membership, _ = TreeMembership.objects.update_or_create(tree=tree, user=user, defaults={"role": role})
     return membership
+
+
+# --- Joining, with or without the admin -------------------------------------
+
+def _usable_person(tree, user, person_id):
+    """The person someone says they are, if it's free to link to them.
+    Returns (person or None, warning or None)."""
+    from people.models import Person
+
+    if not person_id:
+        return None, None
+    person = Person.objects.filter(pk=person_id, tree=tree, is_archived=False).first()
+    if person is None:
+        return None, None
+    if person.claimed_by_id and person.claimed_by_id != user.id:
+        return None, "already_claimed"
+    if Person.objects.filter(tree=tree, claimed_by=user).exclude(pk=person.pk).exists():
+        return None, "has_profile"
+    return person, None
+
+
+@transaction.atomic
+def join(inv, user, person_id=None):
+    """Use a code. Returns a dict the client shows:
+    {"status": "member" | "joined" | "pending", "tree", "role", ...}."""
+    from .models import JoinRequest
+
+    tree = inv.tree
+    role = tree.role_for(user)
+    if role == TreeMembership.ROLE_OWNER or (role and ROLE_RANK[role] >= ROLE_RANK[inv.role]):
+        return {"status": "member", "tree": tree.id, "role": role}
+
+    person, warning = _usable_person(tree, user, person_id or inv.person_id)
+    # Asking for a higher role always goes to the admin.
+    if inv.needs_approval or role is not None:
+        inv = consume(inv)
+        req, _ = JoinRequest.objects.update_or_create(
+            tree=tree,
+            user=user,
+            status=JoinRequest.STATUS_PENDING,
+            defaults={"invitation": inv, "role": inv.role, "person": person},
+        )
+        return {"status": "pending", "tree": tree.id, "role": role, "request": req.id, "warning": warning}
+
+    inv = consume(inv)
+    granted, downgraded = _grant(tree, inv, user, inv.role)
+    claim_pending = False
+    if person is not None:
+        # Without an admin in the loop, a profile claim still needs one.
+        from proposals import services as proposals
+
+        try:
+            cr, _ = proposals.submit(tree, user, [{"action": "claim_person", "target_person": person.id}])
+            claim_pending = cr.status == "pending"
+        except Exception:  # noqa: BLE001 — a failed claim must not undo joining
+            warning = warning or "claim_failed"
+    return {
+        "status": "joined",
+        "tree": tree.id,
+        "role": granted.role,
+        "downgraded": downgraded,
+        "claim_pending": claim_pending,
+        "warning": warning,
+    }
+
+
+def _grant(tree, inv, user, role):
+    """Add the membership. A contributor role the plan can't cover becomes
+    viewer (they can still suggest), rather than failing."""
+    downgraded = False
+    if role == TreeMembership.ROLE_EDITOR:
+        try:
+            entitlements.check_editor_slot(tree, user)
+        except entitlements.PlanLimitExceeded:
+            role, downgraded = TreeMembership.ROLE_VIEWER, True
+    membership = add_member(tree, user, role)
+    if membership.joined_via_id is None and inv is not None:
+        from django.utils import timezone
+
+        membership.joined_via = inv
+        membership.joined_at = timezone.now()
+        membership.save(update_fields=["joined_via", "joined_at"])
+    return membership, downgraded
+
+
+@transaction.atomic
+def approve(req, reviewer, role=None):
+    from django.utils import timezone
+    from rest_framework.exceptions import ValidationError
+
+    from .models import JoinRequest
+
+    req = JoinRequest.objects.select_for_update().select_related("tree", "invitation").get(pk=req.pk)
+    if req.status != JoinRequest.STATUS_PENDING:
+        raise ValidationError({"detail": f"This request is already {req.status}."})
+    role = role or req.role
+    if role not in (TreeMembership.ROLE_EDITOR, TreeMembership.ROLE_VIEWER):
+        raise ValidationError({"role": "Choose viewer or editor."})
+
+    membership, downgraded = _grant(req.tree, req.invitation, req.user, role)
+
+    # The admin approving is the identity check: link the profile directly.
+    person, warning = _usable_person(req.tree, req.user, req.person_id)
+    if person is not None and person.claimed_by_id != req.user.id:
+        person.claimed_by = req.user
+        person.save(update_fields=["claimed_by"])
+
+    req.status = JoinRequest.STATUS_APPROVED
+    req.role = membership.role
+    req.decided_by = reviewer
+    req.decided_at = timezone.now()
+    req.save()
+    return req, {"downgraded": downgraded, "warning": warning}
+
+
+def decide(req, user, status_to, note=""):
+    from django.utils import timezone
+    from rest_framework.exceptions import ValidationError
+
+    from .models import JoinRequest
+
+    if req.status != JoinRequest.STATUS_PENDING:
+        raise ValidationError({"detail": f"This request is already {req.status}."})
+    req.status = status_to
+    req.decided_by = user
+    req.decided_at = timezone.now()
+    req.note = (note or "")[:300]
+    req.save()
+    return req
+
+
+def people_matching(inv, query):
+    """'Yang mana Anda?': a few people in the tree whose name matches, for a
+    code holder. Names only (plus years for those who have died)."""
+    from people.models import Person
+
+    q = (query or "").strip()
+    if len(q) < 3:
+        return []
+    out = []
+    for p in Person.objects.filter(tree=inv.tree, is_archived=False, name__icontains=q).order_by("name")[:6]:
+        out.append({
+            "id": p.id,
+            "name": p.name,
+            "years": None if p.is_living else (
+                f"{p.birth_date.year if p.birth_date else '?'}–{p.death_date.year if p.death_date else '?'}"
+            ),
+            "claimed": bool(p.claimed_by_id),
+        })
+    return out
