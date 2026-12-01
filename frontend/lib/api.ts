@@ -6,6 +6,9 @@ import type {
   ChangeOpInput,
   ChangeRequest,
   PersonFact,
+  JoinRequest,
+  JoinResult,
+  JoinMatch,
   HeritageItem,
   Comment,
   Invitation,
@@ -208,11 +211,59 @@ export const api = {
   listInvitations: (treeId: number) =>
     request<Invitation[]>(`/trees/${treeId}/invitations/`),
 
-  createInvitation: (treeId: number, role: "editor" | "viewer") =>
+  createInvitation: (
+    treeId: number,
+    body: {
+      role: "editor" | "viewer";
+      max_uses?: number | null;
+      expires_in_days?: number | null;
+      needs_approval?: boolean;
+      person?: number | null;
+      label?: string;
+    }
+  ) =>
     request<Invitation>(`/trees/${treeId}/invitations/`, {
       method: "POST",
-      body: JSON.stringify({ role }),
+      body: JSON.stringify(body),
     }),
+
+  revokeInvitation: (treeId: number, id: number) =>
+    request<Invitation>(`/trees/${treeId}/invitations/${id}/revoke/`, { method: "POST" }),
+
+  // --- Joining with a code --------------------------------------------------
+  previewJoin: (code: string) => request<InvitePreview>(`/join/${encodeURIComponent(code)}/`),
+
+  joinWithCode: (code: string, person?: number | null) =>
+    request<JoinResult>(`/join/${encodeURIComponent(code)}/accept/`, {
+      method: "POST",
+      body: JSON.stringify(person ? { person } : {}),
+    }),
+
+  joinPeople: (code: string, q: string) =>
+    request<JoinMatch[]>(`/join/${encodeURIComponent(code)}/people/?q=${encodeURIComponent(q)}`),
+
+  listJoinRequests: (treeId: number, status = "pending") =>
+    request<JoinRequest[]>(`/trees/${treeId}/join-requests/?status=${status}`),
+
+  approveJoinRequest: (treeId: number, id: number, role?: "editor" | "viewer") =>
+    request<JoinRequest & { downgraded?: boolean; warning?: string | null }>(
+      `/trees/${treeId}/join-requests/${id}/approve/`,
+      { method: "POST", body: JSON.stringify(role ? { role } : {}) }
+    ),
+
+  declineJoinRequest: (treeId: number, id: number, note = "") =>
+    request<JoinRequest>(`/trees/${treeId}/join-requests/${id}/decline/`, {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    }),
+
+  myJoinRequests: () => request<JoinRequest[]>(`/me/join-requests/`),
+
+  withdrawJoinRequest: (id: number) =>
+    request<JoinRequest>(`/me/join-requests/${id}/withdraw/`, { method: "POST" }),
+
+  removeMember: (treeId: number, memberId: number) =>
+    request<void>(`/trees/${treeId}/members/${memberId}/`, { method: "DELETE" }),
 
   deleteInvitation: (treeId: number, id: number) =>
     request<void>(`/trees/${treeId}/invitations/${id}/`, { method: "DELETE" }),

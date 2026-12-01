@@ -2367,3 +2367,24 @@ table.history tr:last-child td { border-bottom: none; }
   width: min(420px, calc(100vw - 32px)); padding: 1.1rem 1.2rem; border-radius: var(--r-lg);
   background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
 }
+
+
+/* Invite codes and join requests */
+.codes, .joinreqs { display: grid; gap: 0.7rem; }
+.joinreqs { margin-bottom: 1rem; padding: 0.8rem 0.9rem; border: 1px solid var(--pending-border); background: var(--pending-tint); border-radius: var(--r-sm); }
+.codes-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; flex-wrap: wrap; }
+.codes-title { font-size: var(--t-md); font-weight: 600; margin: 0; display: flex; align-items: center; gap: 0.4rem; }
+.settings-title { margin-bottom: 0.6rem; }
+.codes-form { border: 1px solid var(--border); border-radius: var(--r-sm); padding: 0.8rem 0.9rem; background: var(--surface-2); }
+.code-list { display: grid; gap: 0.5rem; }
+.code-row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); }
+.code-row.dead { opacity: 0.65; }
+.code-row-top { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.code-text { font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-weight: 650; letter-spacing: 0.06em; color: var(--forest-700); }
+.code-row-actions { display: flex; gap: 0.3rem; }
+.joinreq { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; padding-top: 0.6rem; border-top: 1px dashed var(--pending-border); }
+.joinreq:first-of-type { border-top: 0; padding-top: 0; }
+.big-code { display: grid; justify-items: center; gap: 0.75rem; text-align: center; }
+.big-code-text { font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-size: clamp(1.8rem, 7vw, 2.6rem); font-weight: 700; letter-spacing: 0.08em; color: var(--forest-700); background: var(--forest-tint); border-radius: var(--r); padding: 0.4rem 1rem; user-select: all; }
+.big-code-qr { width: 220px; height: 220px; max-width: 100%; border-radius: var(--r-sm); background: #fff; padding: 6px; }
+.member-role { min-height: 32px; }

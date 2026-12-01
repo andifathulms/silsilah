@@ -41,6 +41,8 @@ export interface Tree {
   /** Backup admin handover: null | "request" | "waiting" | "confirm". */
   takeover_state?: "request" | "waiting" | "confirm" | null;
   takeover_requested_at?: string | null;
+  /** Pending join requests (reviewers only). */
+  join_request_count?: number;
   /** The requester's own (claimed) person in this tree. */
   my_person?: number | null;
   /** Person the requester's pending claim is for. */
@@ -140,6 +142,45 @@ export interface Membership {
   email: string;
   role: Role;
   is_trusted?: boolean;
+  /** The invite code they joined with, e.g. "DARMO-7K4PQ9". */
+  joined_via_code?: string | null;
+  joined_at?: string | null;
+}
+
+export interface JoinRequest {
+  id: number;
+  tree: number;
+  tree_name: string;
+  user: number;
+  username: string;
+  role: "editor" | "viewer";
+  /** Their role now, when asking for a higher one. */
+  current_role: Role;
+  person: number | null;
+  person_name: string | null;
+  person_claimed_by_other: boolean;
+  code: string | null;
+  status: "pending" | "approved" | "declined" | "withdrawn";
+  created_at: string;
+  decided_at: string | null;
+  note: string;
+}
+
+export interface JoinResult {
+  status: "member" | "joined" | "pending";
+  tree: number;
+  role: Role;
+  request?: number;
+  downgraded?: boolean;
+  claim_pending?: boolean;
+  warning?: "already_claimed" | "has_profile" | "claim_failed" | null;
+}
+
+export interface JoinMatch {
+  id: number;
+  name: string;
+  years: string | null;
+  claimed: boolean;
 }
 
 export interface Invitation {
@@ -153,14 +194,30 @@ export interface Invitation {
   accepted_by: number | null;
   accepted_at: string | null;
   created_at: string;
+  code: string;
+  display_code: string;
+  max_uses: number | null;
+  uses: number;
+  expires_at: string | null;
+  needs_approval: boolean;
+  person: number | null;
+  person_name: string | null;
+  label: string;
+  revoked_at: string | null;
+  problem: "revoked" | "expired" | "used_up" | null;
 }
 
 export interface InvitePreview {
   tree: { id: number; name: string };
   role: "editor" | "viewer";
+  code: string;
   invited_by: string | null;
   already_accepted: boolean;
   already_member: boolean;
+  my_role: Role;
+  problem: "revoked" | "expired" | "used_up" | null;
+  needs_approval: boolean;
+  for_person: { id: number; name: string } | null;
 }
 
 export interface MediaItem {

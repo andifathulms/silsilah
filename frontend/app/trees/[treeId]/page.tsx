@@ -593,6 +593,18 @@ export default function TreePage() {
           )}
         </div>
       )}
+      {isOwner && (tree?.join_request_count ?? 0) > 0 && (
+        <div className="cr-banner" role="status">
+          <span>
+            <b>
+              {tree!.join_request_count === 1
+                ? t("joinreq.bannerOne")
+                : t("joinreq.banner", { n: tree!.join_request_count ?? 0 })}
+            </b>
+          </span>
+          <button className="primary sm" onClick={() => setDialog("members")}>{t("joinreq.review")}</button>
+        </div>
+      )}
       {canReview && pending.length > 0 && (
         <div className="cr-banner" role="status">
           <span>
@@ -869,7 +881,7 @@ export default function TreePage() {
 
       {dialog === "members" && tree && (
         <Modal title={t("tree.members")} subtitle={t("tree.membersSub")} onClose={closeDialog} size="lg">
-          <MembersPanel treeId={treeId} tree={tree} onTreeChanged={reload} />
+          <MembersPanel treeId={treeId} tree={tree} people={people} onTreeChanged={reload} />
         </Modal>
       )}
 

@@ -2,25 +2,28 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import type { Invitation, Membership, Tree } from "@/lib/types";
+import type { Membership, Person, Tree } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
-import { Check, Copy, Link2, Send } from "lucide-react";
+import { formatDate } from "@/lib/people";
+import { Send, UserMinus } from "lucide-react";
 import LockedFeature from "@/components/billing/LockedFeature";
-
-function inviteUrl(token: string): string {
-  if (typeof window === "undefined") return `/join/${token}`;
-  return `${window.location.origin}/join/${token}`;
-}
+import { useFeedback } from "@/components/ui/Feedback";
+import InviteCodes from "./InviteCodes";
+import JoinRequests from "./JoinRequests";
 
 export default function MembersPanel({
   treeId,
   tree,
+  people = [],
   onTreeChanged,
 }: {
   treeId: number;
   tree?: Tree;
+  people?: Person[];
   onTreeChanged?: () => void;
 }) {
+  const { confirm } = useFeedback();
+  const { locale } = useI18n();
   const { t } = useI18n();
   const [approval, setApproval] = useState(tree?.approval_mode !== "off");
   const [backup, setBackup] = useState<number | "">(tree?.backup_owner ?? "");
@@ -28,22 +31,14 @@ export default function MembersPanel({
   // Gratis has no editors: offer the role as a paid option instead of an error.
   const editorsLocked = tree?.entitlements?.max_editors === 0;
   const [members, setMembers] = useState<Membership[]>([]);
-  const [invites, setInvites] = useState<Invitation[]>([]);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"editor" | "viewer">("viewer");
-  const [linkRole, setLinkRole] = useState<"editor" | "viewer">("viewer");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState<number | null>(null);
 
   async function load() {
     try {
-      const [m, i] = await Promise.all([
-        api.listMembers(treeId),
-        api.listInvitations(treeId).catch(() => []),
-      ]);
-      setMembers(m);
-      setInvites(i.filter((x) => !x.accepted_by));
+      setMembers(await api.listMembers(treeId));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load members");
     }
@@ -69,24 +64,31 @@ export default function MembersPanel({
     }
   }
 
-  async function makeLink() {
+  async function changeRole(m: Membership, next: "editor" | "viewer") {
     setError(null);
     try {
-      await api.createInvitation(treeId, linkRole);
-      await load();
+      const updated = await api.updateMember(treeId, m.id, { role: next });
+      setMembers((list) => list.map((x) => (x.id === m.id ? { ...x, ...updated } : x)));
+      onTreeChanged?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create link");
+      setError(err instanceof Error ? err.message : t("feedback.failed"));
     }
   }
 
-  async function copyLink(inv: Invitation) {
-    const url = inviteUrl(inv.token);
+  async function remove(m: Membership) {
+    const ok = await confirm({
+      title: t("members.removeTitle", { name: m.username }),
+      body: t("members.removeBody"),
+      confirmLabel: t("members.remove"),
+      danger: true,
+    });
+    if (!ok) return;
     try {
-      await navigator.clipboard.writeText(url);
-      setCopied(inv.id);
-      setTimeout(() => setCopied(null), 1500);
-    } catch {
-      window.prompt("Copy this link:", url);
+      await api.removeMember(treeId, m.id);
+      await load();
+      onTreeChanged?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("feedback.failed"));
     }
   }
 
@@ -137,13 +139,9 @@ export default function MembersPanel({
     }
   }
 
-  async function revokeLink(id: number) {
-    await api.deleteInvitation(treeId, id);
-    await load();
-  }
-
-  return (
-    <div>
+  const settings = (
+    <>
+      <h3 className="codes-title settings-title">{t("members.settings")}</h3>
       {tree && (
         <section className="approval-setting">
           <label className="check" htmlFor="approval-mode">
@@ -194,6 +192,12 @@ export default function MembersPanel({
           <p className="hint mb-0">{t("kin.settingHint")}</p>
         </section>
       )}
+    </>
+  );
+
+  return (
+    <div>
+      {tree && <JoinRequests treeId={treeId} tree={tree} onChanged={() => { load(); onTreeChanged?.(); }} />}
 
       {editorsLocked && <LockedFeature what={t("members.editorsLocked")} limit="editors" />}
 
@@ -205,7 +209,15 @@ export default function MembersPanel({
             </div>
             <div className="grow">
               <div className="truncate strong">{m.username}</div>
-              <div className="muted text-xs truncate">{m.email}</div>
+              <div className="muted text-xs truncate">
+                {[
+                  m.email,
+                  m.joined_via_code && t("members.joinedVia", { code: m.joined_via_code }),
+                  m.joined_at && formatDate(m.joined_at.slice(0, 10), locale),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </div>
             </div>
             {tree && approval && m.role === "editor" && (
               <label className="check text-sm trusted-check" htmlFor={`trusted-${m.id}`}>
@@ -218,49 +230,39 @@ export default function MembersPanel({
                 {t("approval.trusted")}
               </label>
             )}
-            <span className={`badge ${m.role === "owner" ? "owner" : "forest"}`}>{t(`role.${m.role}`)}</span>
+            {m.role === "owner" ? (
+              <span className="badge owner">{t("role.owner")}</span>
+            ) : (
+              <>
+                <select
+                  className="auto-w member-role"
+                  aria-label={t("members.roleOf", { name: m.username })}
+                  value={m.role ?? "viewer"}
+                  onChange={(e) => changeRole(m, e.target.value as "editor" | "viewer")}
+                >
+                  <option value="viewer">{t("role.viewer")}</option>
+                  <option value="editor" disabled={editorsLocked && m.role !== "editor"}>
+                    {t("role.editor")}{editorsLocked && m.role !== "editor" ? ` · ${t("upgrade.paid")}` : ""}
+                  </option>
+                </select>
+                <button
+                  type="button"
+                  className="icon-btn sm ghost"
+                  onClick={() => remove(m)}
+                  aria-label={t("members.removeTitle", { name: m.username })}
+                  title={t("members.remove")}
+                >
+                  <UserMinus size={15} />
+                </button>
+              </>
+            )}
           </div>
         ))}
       </div>
 
       <div className="divider" />
 
-      {/* Invite by shareable link — no account needed up front */}
-      <label>{t("members.inviteLink")}</label>
-      <div className={`row ${invites.length ? "field" : ""}`}>
-        <select
-          className="auto-w"
-          value={linkRole}
-          onChange={(e) => setLinkRole(e.target.value as "editor" | "viewer")}
-          aria-label={t("members.inviteLink")}
-        >
-          <option value="viewer">{t("members.viewer")}</option>
-          <option value="editor" disabled={editorsLocked}>
-            {t("members.editor")}{editorsLocked ? ` · ${t("upgrade.paid")}` : ""}
-          </option>
-        </select>
-        <button className="primary" type="button" onClick={makeLink}>
-          <Link2 size={16} /> {t("members.generateLink")}
-        </button>
-      </div>
-
-      {invites.map((inv) => (
-        <div key={inv.id} className="share-link-row">
-          <div className="row spread wrap gap-sm">
-            <span className={`badge ${inv.role === "editor" ? "forest" : ""}`}>
-              {t("members.roleInvite", { role: inv.role === "editor" ? t("members.editor") : t("members.viewer") })}
-            </span>
-            <span className="row gap-xs">
-              <button className="sm" onClick={() => copyLink(inv)}>
-                {copied === inv.id ? <Check size={14} /> : <Copy size={14} />}
-                {copied === inv.id ? t("members.copied") : t("members.copyLink")}
-              </button>
-              <button className="danger sm" onClick={() => revokeLink(inv.id)}>{t("members.revoke")}</button>
-            </span>
-          </div>
-          <code className="share-link-url">{inviteUrl(inv.token)}</code>
-        </div>
-      ))}
+      {tree && <InviteCodes treeId={treeId} tree={tree} people={people} />}
 
       <div className="divider" />
 
@@ -291,6 +293,9 @@ export default function MembersPanel({
         </div>
         {error && <div className="error">{error}</div>}
       </form>
+
+      <div className="divider" />
+      {settings}
     </div>
   );
 }
