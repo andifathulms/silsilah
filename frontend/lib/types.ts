@@ -108,6 +108,8 @@ export interface Relationship {
   person_b: number;
   start_date: string | null;
   end_date: string | null;
+  /** spouse only: why the marriage ended. */
+  end_reason?: "" | "divorce" | "death";
   is_biological: boolean;
   /** Client-only: id of the pending proposal that would create this link. */
   _pending?: number;
@@ -387,6 +389,7 @@ export type ChangeAction =
   | "restore_person"
   | "create_relationship"
   | "delete_relationship"
+  | "update_relationship"
   | "claim_person";
 
 /** A person reference inside a proposal: an existing id or "new:1". */

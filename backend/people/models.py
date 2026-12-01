@@ -219,6 +219,9 @@ class Relationship(models.Model):
     start_date = models.DateField(null=True, blank=True)  # marriage date, etc.
     end_date = models.DateField(null=True, blank=True)  # divorce/death
     is_biological = models.BooleanField(default=True)  # parent_child only
+    # spouse only: why the marriage ended (with end_date), for "cerai"/"wafat".
+    END_REASONS = [("", "—"), ("divorce", "Divorce"), ("death", "Death")]
+    end_reason = models.CharField(max_length=8, choices=END_REASONS, blank=True)
 
     class Meta:
         constraints = [
@@ -267,8 +270,9 @@ class Relationship(models.Model):
             visited.add(current)
             if current == proposed_child:
                 raise ValidationError(
-                    "This relationship would create a cycle "
-                    "(a person cannot be their own ancestor)."
+                    f"{self.person_a.name} can't be a parent of {self.person_b.name}, "
+                    f"because {self.person_b.name} is already {self.person_a.name}'s "
+                    "parent or ancestor (this would create a cycle)."
                 )
             parent_ids = Relationship.objects.filter(
                 type=self.TYPE_PARENT_CHILD, person_b_id=current

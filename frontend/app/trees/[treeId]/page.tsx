@@ -56,6 +56,9 @@ import ShareLinksPanel from "@/components/share/ShareLinksPanel";
 import ProposalsPanel from "@/components/proposals/ProposalsPanel";
 import ProposalCard from "@/components/proposals/ProposalCard";
 import ClaimStrip from "@/components/proposals/ClaimStrip";
+import ChangeParentsForm from "@/components/relationship-form/ChangeParentsForm";
+import MarriageForm from "@/components/relationship-form/MarriageForm";
+import GuidedStart from "@/components/onboarding/GuidedStart";
 
 const PANEL_W = 340;
 const PANEL_GAP = 12;
@@ -72,6 +75,8 @@ type Dialog =
   | "archived"
   | "rename"
   | "proposals"
+  | "editPerson"
+  | "changeParents"
   | null;
 
 export default function TreePage() {
@@ -91,6 +96,10 @@ export default function TreePage() {
   const [pending, setPending] = useState<ChangeRequest[]>([]);
   // Person filter for the proposals dialog (null = all).
   const [proposalsPerson, setProposalsPerson] = useState<number | null>(null);
+  // Spouse link being edited (marriage date / cerai / wafat).
+  const [marriageRelId, setMarriageRelId] = useState<number | null>(null);
+  // The guided first-tree questions, shown over the canvas so the tree grows behind.
+  const [guided, setGuided] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [mainId, setMainId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -462,6 +471,9 @@ export default function TreePage() {
       onAddRelative={(kind) => requestAdd(selected.id, kind)}
       onRecenter={focusPerson}
       onSelectPerson={focusPerson}
+      onEdit={canEdit ? () => setDialog("editPerson") : undefined}
+      onChangeParents={canEdit ? () => setDialog("changeParents") : undefined}
+      onEditMarriage={canEdit ? (relId) => setMarriageRelId(relId) : undefined}
     />
     </>
   ) : (
@@ -616,9 +628,10 @@ export default function TreePage() {
               {canEdit && (
                 <>
                   <p className="muted onboarding-text">{t("tree.onboardText")}</p>
-                  <button className="primary" onClick={() => setDialog("addPerson")}>
-                    <UserPlus size={16} /> {t("tree.startSelf")}
+                  <button className="primary" onClick={() => setGuided(true)}>
+                    <UserPlus size={16} /> {t("guided.start")}
                   </button>
+                  <button className="ghost" onClick={() => setDialog("addPerson")}>{t("tree.startSelf")}</button>
                   <ol className="onboarding-steps">
                     <li>{t("tree.step1")}</li>
                     <li>{t("tree.step2")}</li>
@@ -723,6 +736,76 @@ export default function TreePage() {
           />
         </Modal>
       )}
+
+      {guided && (
+        <div className="guided-float" role="dialog" aria-label={t("guided.start")}>
+          <GuidedStart
+            treeId={treeId}
+            onSaved={async (id) => {
+              await reload();
+              if (id) focusPerson(id);
+            }}
+            onFinish={() => setGuided(false)}
+          />
+        </div>
+      )}
+
+      {dialog === "editPerson" && selected && (
+        <Modal title={t("panel.editDetails")} subtitle={selected.name} onClose={closeDialog}>
+          <PersonForm
+            initial={selected}
+            submitLabel={t("person.saveChanges")}
+            proposing={proposing}
+            onCancel={closeDialog}
+            onSubmit={async (values, note) => {
+              const result = await commit(treeId, new ChangeSet().updatePerson(selected, { ...values }), note);
+              closeDialog();
+              await reload();
+              if (!announceProposal(result) && result) toast({ tone: "success", message: t("feedback.saved") });
+            }}
+          />
+        </Modal>
+      )}
+
+      {dialog === "changeParents" && selected && (
+        <Modal title={t("changeParents.title")} subtitle={selected.name} onClose={closeDialog}>
+          <ChangeParentsForm
+            treeId={treeId}
+            child={selected}
+            people={people}
+            relationships={relationships}
+            proposing={proposing}
+            onCancel={closeDialog}
+            onDone={async (result) => {
+              closeDialog();
+              await reload();
+              if (!announceProposal(result) && result) toast({ tone: "success", message: t("changeParents.done") });
+            }}
+          />
+        </Modal>
+      )}
+
+      {marriageRelId != null && (() => {
+        const rel = relationships.find((r) => r.id === marriageRelId);
+        if (!rel) return null;
+        const names = [rel.person_a, rel.person_b].map((id) => people.find((p) => p.id === id)?.name ?? "?").join(" & ");
+        return (
+          <Modal title={t("marriage.title")} onClose={() => setMarriageRelId(null)}>
+            <MarriageForm
+              treeId={treeId}
+              rel={rel}
+              names={names}
+              proposing={proposing}
+              onCancel={() => setMarriageRelId(null)}
+              onDone={async (result) => {
+                setMarriageRelId(null);
+                await reload();
+                if (!announceProposal(result) && result) toast({ tone: "success", message: t("feedback.saved") });
+              }}
+            />
+          </Modal>
+        );
+      })()}
 
       {dialog === "connect" && (
         <Modal title={t("tree.connect")} subtitle={t("tree.connectSub")} onClose={closeDialog}>

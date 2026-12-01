@@ -79,6 +79,7 @@ class ChangeOp(models.Model):
     RESTORE_PERSON = "restore_person"
     CREATE_RELATIONSHIP = "create_relationship"
     DELETE_RELATIONSHIP = "delete_relationship"
+    UPDATE_RELATIONSHIP = "update_relationship"
     CLAIM_PERSON = "claim_person"
     ACTION_CHOICES = [
         (CREATE_PERSON, "Create person"),
@@ -87,6 +88,7 @@ class ChangeOp(models.Model):
         (RESTORE_PERSON, "Restore person"),
         (CREATE_RELATIONSHIP, "Create relationship"),
         (DELETE_RELATIONSHIP, "Delete relationship"),
+        (UPDATE_RELATIONSHIP, "Update relationship"),
         (CLAIM_PERSON, "Claim profile"),
     ]
     # Ops that remove something from the tree always need the owner.

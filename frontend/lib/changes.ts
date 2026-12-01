@@ -120,6 +120,23 @@ export class ChangeSet {
     });
   }
 
+  /** Marriage dates and status, or adoption, of an existing link. Only
+   * changed fields are sent. */
+  updateRelationship(
+    rel: Relationship,
+    values: Partial<Pick<Relationship, "start_date" | "end_date" | "end_reason" | "is_biological">>
+  ): this {
+    const changed: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(values)) {
+      const cur = (rel as unknown as Record<string, unknown>)[k];
+      const next = v === "" && k !== "end_reason" ? null : v;
+      if ((cur ?? null) !== (next ?? null) && !(k === "end_reason" && !cur && !next)) changed[k] = next;
+    }
+    if (Object.keys(changed).length)
+      this.ops.push({ action: "update_relationship", payload: { relationship: rel.id, ...changed } });
+    return this;
+  }
+
   unlink(relationshipId: number): this {
     this.ops.push({ action: "delete_relationship", payload: { relationship: relationshipId } });
     return this;

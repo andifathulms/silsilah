@@ -78,7 +78,7 @@ export function buildGhosts(requests: ChangeRequest[], treeId: number): Ghosts {
         if (b > 0) touched.add(b);
       } else if (op.target_person) {
         touched.add(op.target_person);
-      } else if (op.action === "delete_relationship") {
+      } else if (op.action === "delete_relationship" || op.action === "update_relationship") {
         if (typeof op.base.person_a === "number") touched.add(op.base.person_a);
         if (typeof op.base.person_b === "number") touched.add(op.base.person_b);
       }
@@ -149,6 +149,11 @@ export function proposalTitle(cr: ChangeRequest, t: T, people?: Person[]): strin
       return t("cr.titleLink", {
         a: refName(cr, first.payload.person_a, people),
         b: refName(cr, first.payload.person_b, people),
+      });
+    case "update_relationship":
+      return t("cr.titleMarriage", {
+        a: refName(cr, first.base.person_a, people),
+        b: refName(cr, first.base.person_b, people),
       });
     case "claim_person":
       return t("cr.titleClaim", { user: cr.author_username ?? "?", name: target });

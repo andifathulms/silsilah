@@ -2357,3 +2357,13 @@ table.history tr:last-child td { border-bottom: none; }
 .chip-btn.on { background: var(--accent-fill); color: var(--on-accent); border-color: var(--accent-fill); }
 .lookalikes { display: grid; gap: 0.35rem; margin: -0.25rem 0 0.8rem; }
 .lookalike { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.6rem; border-radius: var(--r-xs); background: var(--pending-tint); border: 1px solid var(--pending-border); font-size: var(--t-sm); }
+
+
+/* Guided first tree */
+.guided { display: grid; gap: 0.6rem; }
+.guided .onboarding-title { margin: 0; }
+.guided-float {
+  position: fixed; z-index: 40; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  width: min(420px, calc(100vw - 32px)); padding: 1.1rem 1.2rem; border-radius: var(--r-lg);
+  background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
+}

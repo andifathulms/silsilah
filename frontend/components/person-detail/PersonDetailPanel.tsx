@@ -14,6 +14,7 @@ import {
   Plus,
   Sparkles,
   X,
+  Users,
 } from "lucide-react";
 import { api, mediaUrl } from "@/lib/api";
 import type { Person, Relationship, Relatives } from "@/lib/types";
@@ -45,6 +46,12 @@ interface Props {
   onAddRelative?: (kind: Kind) => void;
   /** Select a relative (chips in the panel). */
   onSelectPerson?: (personId: number) => void;
+  /** Edit details over the tree instead of going to the profile page. */
+  onEdit?: () => void;
+  /** "Ganti orang tua": move this person to the right parents. */
+  onChangeParents?: () => void;
+  /** Marriage date and status (cerai / wafat). */
+  onEditMarriage?: (relId: number) => void;
 }
 
 /** One-line life summary: "Born 2 Nov 1965 · age 61" / "1940 – 2015 · aged 75". */
@@ -84,6 +91,9 @@ export default function PersonDetailPanel({
   onRecenter,
   onAddRelative,
   onSelectPerson,
+  onEdit,
+  onChangeParents,
+  onEditMarriage,
 }: Props) {
   const { t, locale } = useI18n();
   const [relatives, setRelatives] = useState<Relatives | null>(null);
@@ -118,9 +128,20 @@ export default function PersonDetailPanel({
     ? relatives.parents.length + relatives.spouses.length + relatives.children.length
     : 0;
 
-  const spouseYears = (r: Relationship | null) => {
-    if (!r || (!r.start_date && !r.end_date)) return "";
-    return `${year(r.start_date) || "?"}–${year(r.end_date)}`;
+  // Spouses in marriage order, so a remarriage reads "ke-1", "ke-2".
+  const spouseOrder = relatives
+    ? [...relatives.spouses]
+        .map((p) => ({ id: p.id, start: spouseRel(p.id)?.start_date ?? "9999" }))
+        .sort((x, y) => x.start.localeCompare(y.start))
+        .map((x) => x.id)
+    : [];
+  const spouseYears = (id: number) => {
+    const r = spouseRel(id);
+    const parts: string[] = [];
+    if (spouseOrder.length > 1) parts.push(t("panel.spouseNth", { n: spouseOrder.indexOf(id) + 1 }));
+    if (r && (r.start_date || r.end_date)) parts.push(`${year(r.start_date) || "?"}–${year(r.end_date)}`);
+    if (r?.end_reason) parts.push(t(`marriage.reason.${r.end_reason}`));
+    return parts.join(" · ");
   };
 
   return (
@@ -157,9 +178,20 @@ export default function PersonDetailPanel({
         )}
         {canEdit && (onToggleLiving || onRemove) && (
           <Menu label={t("panel.moreActions")} triggerClassName="icon-btn" trigger={<MoreHorizontal size={18} />}>
-            <MenuItem icon={<Pencil size={16} />} href={`/trees/${treeId}/person/${person.id}?edit=1`}>
-              {t("panel.editDetails")}
-            </MenuItem>
+            {onEdit ? (
+              <MenuItem icon={<Pencil size={16} />} onSelect={onEdit}>
+                {t("panel.editDetails")}
+              </MenuItem>
+            ) : (
+              <MenuItem icon={<Pencil size={16} />} href={`/trees/${treeId}/person/${person.id}?edit=1`}>
+                {t("panel.editDetails")}
+              </MenuItem>
+            )}
+            {onChangeParents && (
+              <MenuItem icon={<Users size={16} />} onSelect={onChangeParents}>
+                {t("changeParents.title")}
+              </MenuItem>
+            )}
             {onToggleLiving && (
               <MenuItem
                 icon={person.is_living ? <Flower2 size={16} /> : <HeartPulse size={16} />}
@@ -234,10 +266,12 @@ export default function PersonDetailPanel({
               people={relatives.spouses}
               editing={editing}
               relOf={(id) => spouseRel(id)?.id ?? null}
-              note={(id) => spouseYears(spouseRel(id))}
+              note={(id) => spouseYears(id)}
               onSelect={onSelectPerson}
               onDisconnect={onDisconnect}
               disconnectLabel={t("panel.disconnect")}
+              onEditRel={onEditMarriage}
+              editRelLabel={t("marriage.edit")}
             />
             <RelRow
               label={t("panel.children")}
@@ -300,6 +334,8 @@ function RelRow({
   onSelect,
   onDisconnect,
   disconnectLabel,
+  onEditRel,
+  editRelLabel,
 }: {
   label: string;
   people: Person[];
@@ -309,6 +345,8 @@ function RelRow({
   onSelect?: (id: number) => void;
   onDisconnect?: (relId: number, otherName: string) => void;
   disconnectLabel?: string;
+  onEditRel?: (relId: number) => void;
+  editRelLabel?: string;
 }) {
   if (!people.length) return null;
   return (
@@ -330,6 +368,16 @@ function RelRow({
                 <span className="truncate">{p.name}</span>
                 {n && <small className="num">{n}</small>}
               </button>
+              {relId != null && onEditRel && (
+                <button
+                  className="person-chip-x"
+                  onClick={() => onEditRel(relId)}
+                  title={`${editRelLabel}: ${p.name}`}
+                  aria-label={`${editRelLabel}: ${p.name}`}
+                >
+                  <Pencil size={12} />
+                </button>
+              )}
               {relId != null && (
                 <button
                   className="person-chip-x"

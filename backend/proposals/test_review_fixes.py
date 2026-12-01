@@ -113,3 +113,40 @@ class ReviewFixTests(APITestCase):
         self.client.force_authenticate(None)
         data = self.client.get(f"/api/trees/{self.tree.id}/people/{self.rina.id}/").data
         self.assertNotIn("claimed_by_username", data)
+
+
+class RelationshipEditTests(APITestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user("owner", "o@example.com", "pass12345")
+        self.tree = Tree.objects.create(name="T", owner=self.owner, plan="keluarga")
+        TreeMembership.objects.create(tree=self.tree, user=self.owner, role="owner")
+        self.a = Person.objects.create(tree=self.tree, name="Ahmad")
+        self.b = Person.objects.create(tree=self.tree, name="Nadia")
+        self.rel = Relationship.objects.create(tree=self.tree, type="spouse", person_a=self.a, person_b=self.b)
+        self.url = f"/api/trees/{self.tree.id}/change-requests/"
+        self.client.force_authenticate(self.owner)
+
+    def test_mark_divorce_and_revert(self):
+        res = self.client.post(
+            self.url,
+            {"ops": [{"action": "update_relationship",
+                      "payload": {"relationship": self.rel.id, "end_date": "2001-03-15", "end_reason": "divorce"}}]},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201, res.data)
+        self.rel.refresh_from_db()
+        self.assertEqual((self.rel.end_date.isoformat(), self.rel.end_reason), ("2001-03-15", "divorce"))
+        self.client.post(f"{self.url}{res.data['id']}/revert/")
+        self.rel.refresh_from_db()
+        self.assertEqual((self.rel.end_date, self.rel.end_reason), (None, ""))
+
+    def test_cycle_error_names_the_people(self):
+        Relationship.objects.create(tree=self.tree, type="parent_child", person_a=self.a, person_b=self.b)
+        res = self.client.post(
+            self.url,
+            {"ops": [{"action": "create_relationship",
+                      "payload": {"type": "parent_child", "person_a": self.b.id, "person_b": self.a.id}}]},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("Nadia can't be a parent of Ahmad", res.data["detail"])

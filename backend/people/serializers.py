@@ -146,6 +146,7 @@ class RelationshipSerializer(serializers.ModelSerializer):
             "person_b",
             "start_date",
             "end_date",
+            "end_reason",
             "is_biological",
         ]
         read_only_fields = ["id", "tree"]

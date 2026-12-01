@@ -71,6 +71,8 @@ export default function ProposalCard({ treeId, cr, people, canReview, treeName, 
     if (field === "is_living") return value ? t("cr.yes") : t("cr.no");
     if (field === "gender") return t(`gender.${value}`);
     if (field.endsWith("_precision")) return t(`pf.precision.${value}`);
+    if (field === "end_reason") return t(`marriage.reason.${value}`);
+    if (field === "is_biological") return value ? t("cr.biological") : t("cr.adopted");
     if (Array.isArray(value)) return value.length ? value.join(", ") : t("cr.empty");
     if (field.endsWith("_date")) {
       const d = new Date(String(value));
@@ -366,6 +368,32 @@ function OpRow({
           </div>
         ))}
       </dl>
+    );
+  } else if (op.action === "update_relationship") {
+    const fields = ["start_date", "end_date", "end_reason", "is_biological"].filter((f) => f in op.payload);
+    body = (
+      <>
+        <p className="cr-rel">
+          <span className="strong">{refName(cr, op.base.person_a, people)}</span>{" "}
+          <span className="muted">{op.base.type === "spouse" ? t("cr.spouseOf") : t("cr.parentOf")}</span>{" "}
+          <span className="strong">{refName(cr, op.base.person_b, people)}</span>
+        </p>
+        <dl className="cr-fields">
+          {fields.map((f) => (
+            <div key={f} className="cr-field">
+              <dt>{t(`cr.field.${f}`)}</dt>
+              <dd>
+                {f in op.base && (
+                  <>
+                    <span className="cr-old">{fmt(f, op.base[f])}</span> →{" "}
+                  </>
+                )}
+                <span className="cr-new">{fmt(f, op.payload[f])}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </>
     );
   } else if (op.action === "create_relationship" || op.action === "delete_relationship") {
     const src = op.action === "create_relationship" ? op.payload : op.base;

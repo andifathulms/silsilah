@@ -50,7 +50,9 @@ PERSON_FIELDS = [
     "religion",
     "ethnicity",
 ]
-RELATIONSHIP_FIELDS = ["type", "person_a", "person_b", "start_date", "end_date", "is_biological"]
+RELATIONSHIP_FIELDS = ["type", "person_a", "person_b", "start_date", "end_date", "end_reason", "is_biological"]
+# What update_relationship may change (marriage dates and status, adoption).
+RELATIONSHIP_EDIT_FIELDS = ["start_date", "end_date", "end_reason", "is_biological"]
 
 MODE_DIRECT = "direct"  # applied on submit
 MODE_TRUSTED = "trusted"  # applied on submit unless it removes something
@@ -68,6 +70,12 @@ class StaleProposal(APIException):
 
 class _DryRun(Exception):
     pass
+
+
+class RelationshipEditSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Relationship
+        fields = ["start_date", "end_date", "end_reason", "is_biological"]
 
 
 class PersonWriteSerializer(serializers.ModelSerializer):
@@ -241,6 +249,16 @@ def normalize_ops(tree, raw_ops):
             op["payload"] = {"relationship": rel.id}
             op["base"] = _relationship_snapshot(rel)
 
+        elif action == ChangeOp.UPDATE_RELATIONSHIP:
+            rel = Relationship.objects.filter(pk=payload.get("relationship"), tree=tree).first()
+            if rel is None:
+                raise serializers.ValidationError({"ops": f"Change {i + 1}: relationship not found."})
+            fields = {k: v for k, v in payload.items() if k in RELATIONSHIP_EDIT_FIELDS}
+            if not fields:
+                raise serializers.ValidationError({"ops": f"Change {i + 1}: nothing to change."})
+            op["payload"] = {"relationship": rel.id, **fields}
+            op["base"] = _relationship_snapshot(rel)
+
         out.append(op)
     return out
 
@@ -340,6 +358,18 @@ def apply_ops(tree, ops, actor, *, check_limits=True):
                 person.claimed_by = actor
                 person.save(update_fields=["claimed_by"])
                 op.result_id = person.id
+
+            elif op.action == ChangeOp.UPDATE_RELATIONSHIP:
+                rel = Relationship.objects.filter(pk=op.payload.get("relationship"), tree=tree).first()
+                if rel is None:
+                    raise StaleProposal()
+                op.base = _relationship_snapshot(rel)
+                ser = RelationshipEditSerializer(rel, data=op.payload, partial=True)
+                ser.is_valid(raise_exception=True)
+                for k, v in ser.validated_data.items():
+                    setattr(rel, k, v)
+                rel.save()
+                op.result_id = rel.id
 
             elif op.action == ChangeOp.DELETE_RELATIONSHIP:
                 rel = Relationship.objects.filter(pk=op.payload.get("relationship"), tree=tree).first()
@@ -473,6 +503,10 @@ def stale_reason(cr):
                 return "A person in this proposal was deleted."
         if op.action == ChangeOp.CLAIM_PERSON and cr.author_id is None:
             return "The member who made this claim has left."
+        if op.action == ChangeOp.UPDATE_RELATIONSHIP and not Relationship.objects.filter(
+            pk=op.payload.get("relationship")
+        ).exists():
+            return "The relationship to change no longer exists."
         if op.action == ChangeOp.DELETE_RELATIONSHIP and not Relationship.objects.filter(
             pk=op.payload.get("relationship")
         ).exists():
@@ -642,6 +676,23 @@ def revert(cr, user):
 
         elif op.action == ChangeOp.CREATE_RELATIONSHIP:
             Relationship.objects.filter(pk=op.result_id, tree=cr.tree).delete()
+
+        elif op.action == ChangeOp.UPDATE_RELATIONSHIP:
+            rel = Relationship.objects.filter(pk=op.result_id, tree=cr.tree).first()
+            if rel is None:
+                skipped.append(op.id)
+                continue
+            fields = [f for f in RELATIONSHIP_EDIT_FIELDS if f in op.payload]
+            current = {f: _json_value(getattr(rel, f)) for f in fields}
+            restore = {f: op.base.get(f) for f in fields if current[f] == _json_value(op.payload[f])}
+            if len(restore) < len(fields):
+                skipped.append(op.id)
+            if restore:
+                ser = RelationshipEditSerializer(rel, data=restore, partial=True)
+                ser.is_valid(raise_exception=True)
+                for k, v in ser.validated_data.items():
+                    setattr(rel, k, v)
+                rel.save()
 
         elif op.action == ChangeOp.CLAIM_PERSON:
             Person.objects.filter(pk=op.result_id, tree=cr.tree, claimed_by=cr.author).update(claimed_by=None)
