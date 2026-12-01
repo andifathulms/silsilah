@@ -2332,3 +2332,28 @@ table.history tr:last-child td { border-bottom: none; }
   position: absolute; right: 8px; bottom: 8px; width: 34px; height: 34px; min-height: 0; padding: 0; border-radius: 50%;
   display: grid; place-items: center; background: var(--surface); color: var(--ink); border: 1px solid var(--border-strong); box-shadow: var(--shadow-sm);
 }
+
+/* "+" handles on the selected card */
+.tree-add {
+  position: absolute; z-index: 3; min-height: 0; height: 24px; padding: 0 0.55rem 0 0.4rem;
+  display: inline-flex; align-items: center; gap: 0.2rem; border-radius: var(--r-full);
+  background: var(--accent-fill); color: var(--on-accent); border: 2px solid var(--surface);
+  font-size: var(--t-2xs); font-weight: 650; box-shadow: var(--shadow-sm); white-space: nowrap; cursor: pointer;
+}
+.tree-add:hover { background: var(--accent-fill-hover); }
+.tree-add:focus-visible { outline: 2px solid var(--forest-500); outline-offset: 2px; }
+.tree-add-label { text-transform: capitalize; }
+.tree-add-parent { top: -30px; left: 50%; transform: translateX(-50%); }
+.tree-add-child { bottom: -32px; left: 18%; }
+.tree-add-spouse { top: 50%; left: calc(100% + 6px); transform: translateY(-50%); }
+.tree-add.locked { background: var(--gold-100); color: var(--gold-600); border-color: var(--gold-border); }
+.tree-add.locked:hover { background: var(--gold-100); border-color: var(--gold-500); }
+@media (pointer: coarse) { .tree-add { height: 32px; font-size: var(--t-xs); } .tree-add-parent { top: -38px; } .tree-add-child { bottom: -40px; } }
+
+
+/* Quick add */
+.chips-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.9rem; }
+.chip-btn { min-height: 30px; padding: 0.2rem 0.75rem; border-radius: var(--r-full); font-size: var(--t-sm); font-weight: 500; background: var(--surface); }
+.chip-btn.on { background: var(--accent-fill); color: var(--on-accent); border-color: var(--accent-fill); }
+.lookalikes { display: grid; gap: 0.35rem; margin: -0.25rem 0 0.8rem; }
+.lookalike { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.6rem; border-radius: var(--r-xs); background: var(--pending-tint); border: 1px solid var(--pending-border); font-size: var(--t-sm); }

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { ChangeSet, commit, type CommitResult } from "@/lib/changes";
+import { lifespan } from "@/lib/people";
 import type { Person, PersonRef, Relatives } from "@/lib/types";
 import PersonForm from "@/components/person-form/PersonForm";
 import { useI18n } from "@/lib/i18n";
@@ -21,20 +22,43 @@ interface Props {
   onCancel: () => void;
 }
 
+type Gender = "" | "male" | "female";
+
+/** Lower-case, no titles or punctuation: "H. Siti Aminah" ~ "siti aminah". */
+function norm(s: string) {
+  return s
+    .toLowerCase()
+    .replace(/\b(h|hj|dr|ir|raden|rd|r)\.?\s+/g, "")
+    .replace(/[^a-z0-9\s]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /**
- * Add a relative in one flow — either creating a NEW person or LINKING an
- * existing one — always with correct edges:
- *  - child   → linked to the anchor and (optionally) the anchor's spouse(s)
- *  - sibling → linked to the anchor's parents (shared couple)
- *  - parent/spouse → single edge
+ * Add relatives in one short step. Names first; details can come later.
+ *  - child / sibling: one name per line adds several at once, in birth order
+ *  - parent: father and mother together, married to each other
+ *  - spouse: one name
+ * While typing, people already in the tree with a similar name are offered,
+ * so the same grandmother isn't added twice. "Tambah detail" opens the full
+ * form for a single person, and "Orang yang sudah ada" links someone.
  */
 export default function AddRelativeForm({ treeId, anchor, kind, people, proposing, onDone, onCancel }: Props) {
   const { t } = useI18n();
+  const uid = useId();
   const kindLabel = t(`kind.${kind}`);
-  const [mode, setMode] = useState<"new" | "existing">("new");
+  const [mode, setMode] = useState<"quick" | "full" | "existing">("quick");
   const [relatives, setRelatives] = useState<Relatives | null>(null);
   const [coParentIds, setCoParentIds] = useState<Set<number>>(new Set());
   const [existingId, setExistingId] = useState<number | "">("");
+  const [names, setNames] = useState("");
+  const [father, setFather] = useState("");
+  const [mother, setMother] = useState("");
+  const [gender, setGender] = useState<Gender>(
+    kind === "spouse" ? (anchor.gender === "male" ? "female" : anchor.gender === "female" ? "male" : "") : ""
+  );
+  const [deceased, setDeceased] = useState(false);
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,10 +69,9 @@ export default function AddRelativeForm({ treeId, anchor, kind, people, proposin
         setRelatives(r);
         setCoParentIds(new Set(r.spouses.map((s) => s.id)));
       })
-      .catch(() => setRelatives({
-        parents: [], children: [], spouses: [],
-        siblings_full: [], siblings_half: [], grandparents: [],
-      }));
+      .catch(() =>
+        setRelatives({ parents: [], children: [], spouses: [], siblings_full: [], siblings_half: [], grandparents: [] })
+      );
   }, [treeId, anchor.id]);
 
   // People already in this relation — hide from the "existing" picker.
@@ -72,6 +95,29 @@ export default function AddRelativeForm({ treeId, anchor, kind, people, proposin
     [people, excluded]
   );
 
+  const lines = useMemo(
+    () => names.split("\n").map((s) => s.trim()).filter(Boolean),
+    [names]
+  );
+  const multi = kind === "child" || kind === "sibling";
+  const typed = kind === "parent" ? [father.trim(), mother.trim()].filter(Boolean) : lines;
+
+  /** Existing people whose name looks like something being typed. */
+  const lookalikes = useMemo(() => {
+    const out: { typed: string; person: Person }[] = [];
+    for (const name of typed) {
+      const n = norm(name);
+      if (n.length < 3) continue;
+      for (const p of candidates) {
+        const pn = norm(p.name);
+        if (pn === n || pn.includes(n) || n.includes(pn)) {
+          if (!out.some((o) => o.person.id === p.id)) out.push({ typed: name, person: p });
+        }
+      }
+    }
+    return out.slice(0, 3);
+  }, [typed, candidates]);
+
   function toggleCoParent(id: number) {
     setCoParentIds((prev) => {
       const next = new Set(prev);
@@ -94,32 +140,88 @@ export default function AddRelativeForm({ treeId, anchor, kind, people, proposin
     }
   }
 
-  async function handleNew(values: Record<string, unknown>, note: string) {
-    const changes = new ChangeSet();
-    const ref = changes.createPerson(values);
-    addLinks(changes, ref);
-    const result = await commit(treeId, changes, note);
-    onDone(result, result?.applied ? result.refs[ref] ?? null : null);
-  }
-
-  async function handleExisting(e: React.FormEvent) {
-    e.preventDefault();
-    if (existingId === "") {
-      setError(t("addrel.pickToLink"));
-      return;
-    }
+  async function run(build: (c: ChangeSet) => string | null, noteText = note) {
     setBusy(true);
     setError(null);
     try {
       const changes = new ChangeSet();
-      addLinks(changes, Number(existingId));
-      const result = await commit(treeId, changes);
-      onDone(result, Number(existingId));
+      const ref = build(changes);
+      const result = await commit(treeId, changes, noteText.trim());
+      const id = result?.applied && ref ? result.refs[ref] ?? null : null;
+      onDone(result, id);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("addrel.linkError"));
       setBusy(false);
     }
   }
+
+  function quickSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!typed.length) {
+      setError(t("quick.needName"));
+      return;
+    }
+    run((changes) => {
+      const base = { is_living: !deceased };
+      if (kind === "parent") {
+        const refs: string[] = [];
+        if (father.trim()) refs.push(changes.createPerson({ ...base, name: father.trim(), gender: "male" }));
+        if (mother.trim()) refs.push(changes.createPerson({ ...base, name: mother.trim(), gender: "female" }));
+        refs.forEach((r) => addLinks(changes, r));
+        if (refs.length === 2) changes.link("spouse", refs[0], refs[1]);
+        return refs[0] ?? null;
+      }
+      if (multi && lines.length > 1) {
+        // Order typed = birth order, continuing after existing siblings.
+        const siblings = kind === "child" ? relatives?.children ?? [] : [anchor, ...(relatives?.siblings_full ?? [])];
+        const start = Math.max(0, ...siblings.map((p) => p.birth_order ?? 0));
+        let first: string | null = null;
+        lines.forEach((name, i) => {
+          const ref = changes.createPerson({ ...base, name, birth_order: start + i + 1 });
+          addLinks(changes, ref);
+          first = first ?? ref;
+        });
+        return first;
+      }
+      const ref = changes.createPerson({ ...base, name: lines[0], gender });
+      addLinks(changes, ref);
+      return ref;
+    });
+  }
+
+  function linkExisting(id: number) {
+    run((changes) => {
+      addLinks(changes, id);
+      return null;
+    }).then(() => undefined);
+  }
+
+  const coParents =
+    kind === "child" && (relatives?.spouses.length ?? 0) > 0 ? (
+      <div className="coparent-box">
+        <div className="label coparent-title">{t("addrel.alsoChildOf")}</div>
+        {relatives!.spouses.map((s) => (
+          <label key={s.id} className="check coparent-check">
+            <input type="checkbox" checked={coParentIds.has(s.id)} onChange={() => toggleCoParent(s.id)} />
+            {s.name}
+          </label>
+        ))}
+      </div>
+    ) : null;
+
+  const siblingNote =
+    kind === "sibling" && relatives ? (
+      <div className="coparent-box">
+        {relatives.parents.length > 0 ? (
+          <span className="muted text-sm">
+            {relatives.parents.length > 1 ? t("addrel.willShare") : t("addrel.willShareOne")}{" "}
+            <strong>{relatives.parents.map((p) => p.name).join(" & ")}</strong>.
+          </span>
+        ) : (
+          <span className="muted text-sm">{t("addrel.noParents", { name: anchor.name })}</span>
+        )}
+      </div>
+    ) : null;
 
   return (
     <div>
@@ -128,7 +230,7 @@ export default function AddRelativeForm({ treeId, anchor, kind, people, proposin
       </p>
 
       <div className="segmented segmented-tight">
-        <button type="button" className={mode === "new" ? "active" : ""} onClick={() => setMode("new")}>
+        <button type="button" className={mode !== "existing" ? "active" : ""} onClick={() => setMode("quick")}>
           {t("addrel.newPerson")}
         </button>
         <button type="button" className={mode === "existing" ? "active" : ""} onClick={() => setMode("existing")}>
@@ -136,53 +238,135 @@ export default function AddRelativeForm({ treeId, anchor, kind, people, proposin
         </button>
       </div>
 
-      {kind === "child" && (relatives?.spouses.length ?? 0) > 0 && (
-        <div className="coparent-box">
-          <div className="label coparent-title">{t("addrel.alsoChildOf")}</div>
-          {relatives!.spouses.map((s) => (
-            <label key={s.id} className="check coparent-check">
-              <input type="checkbox" checked={coParentIds.has(s.id)} onChange={() => toggleCoParent(s.id)} />
-              {s.name}
-            </label>
-          ))}
-        </div>
-      )}
+      {coParents}
+      {siblingNote}
 
-      {kind === "sibling" && relatives && (
-        <div className="coparent-box">
-          {relatives.parents.length > 0 ? (
-            <span className="muted text-sm">
-              {relatives.parents.length > 1 ? t("addrel.willShare") : t("addrel.willShareOne")}{" "}
-              <strong>{relatives.parents.map((p) => p.name).join(" & ")}</strong>.
-            </span>
+      {mode === "quick" && (
+        <form onSubmit={quickSubmit}>
+          {kind === "parent" ? (
+            <div className="field-row">
+              <div className="field">
+                <label htmlFor={`${uid}-father`}>{t("quick.father")}</label>
+                <input id={`${uid}-father`} value={father} onChange={(e) => setFather(e.target.value)} autoFocus autoComplete="off" />
+              </div>
+              <div className="field">
+                <label htmlFor={`${uid}-mother`}>{t("quick.mother")}</label>
+                <input id={`${uid}-mother`} value={mother} onChange={(e) => setMother(e.target.value)} autoComplete="off" />
+              </div>
+            </div>
+          ) : multi ? (
+            <div className="field">
+              <label htmlFor={`${uid}-names`}>{t("quick.names")}</label>
+              <textarea
+                id={`${uid}-names`}
+                rows={lines.length > 1 ? Math.min(8, lines.length + 1) : 2}
+                value={names}
+                onChange={(e) => setNames(e.target.value)}
+                autoFocus
+                placeholder={t("quick.namesHint")}
+              />
+              {lines.length > 1 && <p className="hint">{t("quick.orderHint", { n: lines.length })}</p>}
+            </div>
           ) : (
-            <span className="muted text-sm">
-              {t("addrel.noParents", { name: anchor.name })}
-            </span>
+            <div className="field">
+              <label htmlFor={`${uid}-name`}>{t("form.name")}</label>
+              <input id={`${uid}-name`} value={names} onChange={(e) => setNames(e.target.value)} autoFocus autoComplete="off" />
+            </div>
           )}
-        </div>
+
+          {lookalikes.length > 0 && (
+            <div className="lookalikes" role="status">
+              {lookalikes.map(({ person }) => (
+                <div key={person.id} className="lookalike">
+                  <span className="grow">
+                    {t("quick.exists")} <strong>{person.name}</strong>
+                    {lifespan(person) && <span className="muted"> ({lifespan(person)})</span>}
+                  </span>
+                  <button type="button" className="sm" disabled={busy} onClick={() => linkExisting(person.id)}>
+                    {t("quick.linkThis")}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="chips-row">
+            {kind !== "parent" && !(multi && lines.length > 1) && (
+              <>
+                <button type="button" className={`chip-btn${gender === "male" ? " on" : ""}`} onClick={() => setGender(gender === "male" ? "" : "male")}>
+                  {t("gender.male")}
+                </button>
+                <button type="button" className={`chip-btn${gender === "female" ? " on" : ""}`} onClick={() => setGender(gender === "female" ? "" : "female")}>
+                  {t("gender.female")}
+                </button>
+              </>
+            )}
+            <button type="button" className={`chip-btn${deceased ? " on" : ""}`} onClick={() => setDeceased(!deceased)}>
+              {t("quick.deceased")}
+            </button>
+          </div>
+
+          {proposing && (
+            <div className="field">
+              <label htmlFor={`${uid}-note`}>{t("proposals.noteLabel")}</label>
+              <input id={`${uid}-note`} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("proposals.notePlaceholder")} />
+            </div>
+          )}
+          {error && <div className="error">{error}</div>}
+          <div className="form-actions">
+            {!(multi && lines.length > 1) && kind !== "parent" && (
+              <button type="button" className="ghost" onClick={() => setMode("full")}>{t("quick.details")}</button>
+            )}
+            <button type="button" onClick={onCancel}>{t("common.cancel")}</button>
+            <button className="primary" type="submit" disabled={busy || !typed.length}>
+              {busy
+                ? t("common.saving")
+                : proposing
+                  ? t("proposals.sendProposal")
+                  : typed.length > 1
+                    ? t("quick.addN", { n: typed.length })
+                    : t("addrel.addKind", { kind: kindLabel })}
+            </button>
+          </div>
+        </form>
       )}
 
-      {mode === "new" ? (
+      {mode === "full" && (
         <PersonForm
+          initial={{ name: lines[0] ?? "", gender, is_living: !deceased }}
           submitLabel={t("addrel.addKind", { kind: kindLabel })}
           proposing={proposing}
-          onSubmit={(values, note) => handleNew({ ...values }, note)}
+          onSubmit={(values, n) =>
+            run((changes) => {
+              const ref = changes.createPerson({ ...values });
+              addLinks(changes, ref);
+              return ref;
+            }, n)
+          }
           onCancel={onCancel}
         />
-      ) : (
-        <form onSubmit={handleExisting}>
+      )}
+
+      {mode === "existing" && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (existingId === "") {
+              setError(t("addrel.pickToLink"));
+              return;
+            }
+            linkExisting(Number(existingId));
+          }}
+        >
           <div className="field">
-            <label>{t("addrel.chooseExisting")}</label>
-            <select value={existingId} onChange={(e) => setExistingId(e.target.value ? Number(e.target.value) : "")}>
+            <label htmlFor={`${uid}-existing`}>{t("addrel.chooseExisting")}</label>
+            <select id={`${uid}-existing`} value={existingId} onChange={(e) => setExistingId(e.target.value ? Number(e.target.value) : "")}>
               <option value="">{t("addrel.selectPerson")}</option>
               {candidates.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
             </select>
-            {candidates.length === 0 && (
-              <p className="hint">{t("addrel.noEligible")}</p>
-            )}
+            {candidates.length === 0 && <p className="hint">{t("addrel.noEligible")}</p>}
           </div>
           {error && <div className="error">{error}</div>}
           <div className="form-actions">

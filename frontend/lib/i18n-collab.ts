@@ -308,6 +308,18 @@ export const collabEn: Dict = {
   "photo.change": "Change photo",
   "photo.saved": "Photo saved",
   "photo.tooBig": "Photos can be up to 5 MB.",
+  // Quick add
+  "quick.father": "Father",
+  "quick.mother": "Mother",
+  "quick.names": "Name",
+  "quick.namesHint": "One name per line to add several at once",
+  "quick.orderHint": "{n} people, added in this order as their birth order.",
+  "quick.exists": "Already in the tree:",
+  "quick.linkThis": "Link this person",
+  "quick.deceased": "Passed away",
+  "quick.details": "Add details",
+  "quick.addN": "Add {n} people",
+  "quick.needName": "Type at least one name.",
 };
 
 export const collabId: Dict = {
@@ -603,4 +615,15 @@ export const collabId: Dict = {
   "photo.change": "Ganti foto",
   "photo.saved": "Foto tersimpan",
   "photo.tooBig": "Ukuran foto maksimal 5 MB.",
+  "quick.father": "Ayah",
+  "quick.mother": "Ibu",
+  "quick.names": "Nama",
+  "quick.namesHint": "Satu nama per baris untuk menambah beberapa sekaligus",
+  "quick.orderHint": "{n} orang, ditambahkan sesuai urutan ini sebagai urutan lahir.",
+  "quick.exists": "Sudah ada di pohon:",
+  "quick.linkThis": "Hubungkan orang ini",
+  "quick.deceased": "Sudah wafat",
+  "quick.details": "Tambah detail",
+  "quick.addN": "Tambah {n} orang",
+  "quick.needName": "Tulis setidaknya satu nama.",
 };

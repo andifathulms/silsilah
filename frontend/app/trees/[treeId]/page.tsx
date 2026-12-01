@@ -30,7 +30,8 @@ import { api, isPlanLimit } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
 import { ChangeSet, commit, type CommitResult } from "@/lib/changes";
 import { buildGhosts, relativeTime, touchesPerson } from "@/lib/proposals";
-import { generationIndex } from "@/lib/generations";
+import { depthAfterAdding, generationIndex } from "@/lib/generations";
+import { openUpgradeSheet } from "@/components/billing/UpgradeSheet";
 import PlanMeter from "@/components/billing/PlanMeter";
 import { useI18n } from "@/lib/i18n";
 import { genderClass, initials } from "@/lib/people";
@@ -210,6 +211,30 @@ export default function TreePage() {
     setPanelOpen(true);
   }
 
+  /** Would adding a NEW person as `kind` of `personId` pass the plan? */
+  function addBlockedBy(personId: number, kind: RelativeKind): "people" | "generations" | null {
+    const ent = tree?.entitlements;
+    if (!ent) return null;
+    if (ent.max_people != null && people.length >= ent.max_people) return "people";
+    if (ent.max_generations != null && kind !== "spouse" && kind !== "sibling") {
+      if (depthAfterAdding(gens, personId, kind) > ent.max_generations) return "generations";
+    }
+    return null;
+  }
+
+  /** Start adding a relative: the locked case explains itself instead of
+   * opening a form that would fail on save. */
+  function requestAdd(personId: number, kind: RelativeKind) {
+    const blocked = addBlockedBy(personId, kind);
+    if (blocked) {
+      const ent = tree!.entitlements!;
+      openUpgradeSheet({ limit: blocked, allowed: blocked === "people" ? ent.max_people : ent.max_generations });
+      return;
+    }
+    setSelectedId(personId);
+    setAddRelative(kind);
+  }
+
   function openProposals(personId: number | null = null) {
     setProposalsPerson(personId);
     setDialog("proposals");
@@ -377,7 +402,7 @@ export default function TreePage() {
             id: `rel-${k}`,
             label: t("palette.addRelTo", { kind: t(`kind.${k}`), name: selected.name }),
             icon: <Plus size={16} />,
-            run: () => setAddRelative(k),
+            run: () => requestAdd(selected.id, k),
             keywords: t(`panel.${k}`),
           })
         );
@@ -434,7 +459,7 @@ export default function TreePage() {
       onToggleLiving={toggleLiving}
       onRemove={removePerson}
       onDisconnect={disconnectRel}
-      onAddRelative={(kind) => setAddRelative(kind)}
+      onAddRelative={(kind) => requestAdd(selected.id, kind)}
       onRecenter={focusPerson}
       onSelectPerson={focusPerson}
     />
@@ -615,6 +640,8 @@ export default function TreePage() {
               onOpen={(id) => id > 0 && router.push(`/trees/${treeId}/person/${id}`)}
               insetRight={docked ? PANEL_W + PANEL_GAP * 2 : 0}
               insetBottom={isPhone ? SHEET_PEEK : 0}
+              onAddRelative={canEdit ? (id, kind) => requestAdd(id, kind) : undefined}
+              addLocked={(id, kind) => addBlockedBy(id, kind) !== null}
             />
           )}
         </div>

@@ -1,14 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ChevronsDownUp,
-  ChevronsUpDown,
-  Keyboard,
-  Maximize2,
-  Minus,
-  Plus,
-} from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, Keyboard, Maximize2, Minus, Plus, Lock } from "lucide-react";
 import type { Person, Relationship } from "@/lib/types";
 import { mediaUrl } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
@@ -36,7 +29,13 @@ interface Props {
   insetRight?: number;
   /** Extra space reserved at the bottom for a bottom sheet (px). */
   insetBottom?: number;
+  /** "+" handles on the selected person: add a parent, spouse or child. */
+  onAddRelative?: (personId: number, kind: AddKind) => void;
+  /** Whether adding that relation would pass the plan's limits (shows a lock). */
+  addLocked?: (personId: number, kind: AddKind) => boolean;
 }
+
+export type AddKind = "parent" | "child" | "spouse";
 
 interface Transform {
   x: number;
@@ -67,6 +66,8 @@ export default function TreeView({
   chrome = true,
   insetRight = 0,
   insetBottom = 0,
+  onAddRelative,
+  addLocked,
 }: Props) {
   const { t } = useI18n();
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -603,6 +604,13 @@ export default function TreeView({
                 expandLabel={t("tree.expand")}
                 collapseLabel={t("tree.collapse")}
               />
+              {chrome && onAddRelative && n.id === active && n.id > 0 && (
+                <AddHandles
+                  locked={(k) => !!addLocked?.(n.id, k)}
+                  onAdd={(k) => onAddRelative(n.id, k)}
+                  label={(k) => t(`kind.${k}`)}
+                />
+              )}
             </div>
           ))}
         </div>
@@ -726,6 +734,44 @@ export default function TreeView({
         </div>
       )}
     </div>
+  );
+}
+
+/** The three "+" handles around the selected card. Locked handles stay
+ * visible (with a lock) so the limit is explained where it's met. */
+function AddHandles({
+  locked,
+  onAdd,
+  label,
+}: {
+  locked: (k: AddKind) => boolean;
+  onAdd: (k: AddKind) => void;
+  label: (k: AddKind) => string;
+}) {
+  return (
+    <>
+      {(["parent", "spouse", "child"] as AddKind[]).map((k) => {
+        const isLocked = locked(k);
+        return (
+          <button
+            key={k}
+            type="button"
+            className={`tree-add tree-add-${k}${isLocked ? " locked" : ""}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onAdd(k);
+            }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+            aria-label={`+ ${label(k)}`}
+            title={`+ ${label(k)}`}
+          >
+            {isLocked ? <Lock size={11} strokeWidth={2.5} /> : <Plus size={13} strokeWidth={2.75} />}
+            <span className="tree-add-label">{label(k)}</span>
+          </button>
+        );
+      })}
+    </>
   );
 }
 
