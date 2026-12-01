@@ -1,0 +1,84 @@
+# Production stack on the VPS shared with dearguest (deploy/SHARED-VPS.md).
+#
+# Rules this file follows (they protect dearguest's traffic):
+# - images come from GHCR, built in CI — no `build:` here, never `--build`;
+# - every container has a memory limit and a high oom_score_adj, so the
+#   kernel kills ours before dearguest's;
+# - no host ports: dearguest's nginx is the only way in, over the external
+#   `dearguest_default` network;
+# - every name is prefixed fl- so nothing collides with dearguest.
+#
+# Deploy with scripts/deploy.sh; it pulls, backs up, migrates, then switches.
+
+name: familylineage
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-api-env: &api-env
+  DJANGO_DEBUG: "false"
+  POSTGRES_HOST: fl-db
+  POSTGRES_PORT: "5432"
+  RELEASE: ${RELEASE:-dev}
+
+services:
+  fl-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *logging
+    command: postgres -c shared_buffers=96MB -c max_connections=30
+    mem_limit: 384m
+    oom_score_adj: 500
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-silsilah}
+      POSTGRES_USER: ${POSTGRES_USER:-silsilah}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - fl_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [default]  # never on dearguest's network
+
+  fl-api:
+    image: ${IMAGE_PREFIX:-ghcr.io/andifathulms/silsilah}-api:${RELEASE:?Set RELEASE (scripts/deploy.sh does)}
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 512m
+    oom_score_adj: 500
+    env_file: .env
+    environment: *api-env
+    volumes:
+      # Only used when USE_S3 is off; R2 is the production default.
+      - fl_media:/app/media
+    depends_on:
+      fl-db:
+        condition: service_healthy
+    networks: [default, dearguest]
+
+  fl-web:
+    image: ${IMAGE_PREFIX:-ghcr.io/andifathulms/silsilah}-web:${RELEASE:?Set RELEASE (scripts/deploy.sh does)}
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 512m
+    cpus: 1.0
+    oom_score_adj: 500
+    environment:
+      NODE_OPTIONS: --max-old-space-size=384
+    depends_on:
+      - fl-api
+    networks: [default, dearguest]
+
+volumes:
+  fl_pgdata:
+  fl_media:
+
+networks:
+  dearguest:
+    external: true
+    name: dearguest_default
