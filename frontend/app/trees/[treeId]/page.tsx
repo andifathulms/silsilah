@@ -244,6 +244,16 @@ export default function TreePage() {
     setAddRelative(kind);
   }
 
+  /** Owner: the tree opens on this person's family line for everyone. */
+  async function pinMainLine(p: Person) {
+    const unpin = tree?.main_root === p.id;
+    await attempt(async () => {
+      await api.updateTree(treeId, { main_root: unpin ? null : p.id });
+      await reload();
+      toast({ tone: "success", message: unpin ? t("lineage.unpinned") : t("lineage.pinned", { name: p.name }) });
+    });
+  }
+
   function openProposals(personId: number | null = null) {
     setProposalsPerson(personId);
     setDialog("proposals");
@@ -474,6 +484,8 @@ export default function TreePage() {
       onEdit={canEdit ? () => setDialog("editPerson") : undefined}
       onChangeParents={canEdit ? () => setDialog("changeParents") : undefined}
       onEditMarriage={canEdit ? (relId) => setMarriageRelId(relId) : undefined}
+      onSetMainLine={isOwner ? () => pinMainLine(selected) : undefined}
+      isMainLine={tree?.main_root === selected.id}
     />
     </>
   ) : (
@@ -667,6 +679,7 @@ export default function TreePage() {
               insetBottom={isPhone ? SHEET_PEEK : 0}
               onAddRelative={canEdit ? (id, kind) => requestAdd(id, kind) : undefined}
               rootStorageKey={`silsilah_line_${treeId}`}
+              mainRootId={tree?.main_root ?? null}
               addLocked={(id, kind) => addBlockedBy(id, kind) !== null}
             />
           )}

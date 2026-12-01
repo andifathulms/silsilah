@@ -15,6 +15,7 @@ import {
   Sparkles,
   X,
   Users,
+  Crown,
 } from "lucide-react";
 import { api, mediaUrl } from "@/lib/api";
 import type { Person, Relationship, Relatives } from "@/lib/types";
@@ -52,6 +53,9 @@ interface Props {
   onChangeParents?: () => void;
   /** Marriage date and status (cerai / wafat). */
   onEditMarriage?: (relId: number) => void;
+  /** Owner: make this person's line the one the tree opens on. */
+  onSetMainLine?: () => void;
+  isMainLine?: boolean;
 }
 
 /** One-line life summary: "Born 2 Nov 1965 · age 61" / "1940 – 2015 · aged 75". */
@@ -94,6 +98,8 @@ export default function PersonDetailPanel({
   onEdit,
   onChangeParents,
   onEditMarriage,
+  onSetMainLine,
+  isMainLine,
 }: Props) {
   const { t, locale } = useI18n();
   const [relatives, setRelatives] = useState<Relatives | null>(null);
@@ -190,6 +196,11 @@ export default function PersonDetailPanel({
             {onChangeParents && (
               <MenuItem icon={<Users size={16} />} onSelect={onChangeParents}>
                 {t("changeParents.title")}
+              </MenuItem>
+            )}
+            {onSetMainLine && (
+              <MenuItem icon={<Crown size={16} />} onSelect={onSetMainLine}>
+                {isMainLine ? t("lineage.unpin") : t("lineage.pin")}
               </MenuItem>
             )}
             {onToggleLiving && (

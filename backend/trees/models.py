@@ -92,6 +92,11 @@ class Tree(models.Model):
         ("bugis", "Bugis"),
     ]
     kinship_style = models.CharField(max_length=10, choices=KINSHIP_CHOICES, default="umum")
+    # Garis keturunan utama: the founder whose line the tree opens on. Empty
+    # = the founder heading the most descendants (decided on the client).
+    main_root = models.ForeignKey(
+        "people.Person", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
 
     def __str__(self):
         return self.name

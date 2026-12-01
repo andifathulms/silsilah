@@ -25,6 +25,8 @@ export interface Tree {
   entitlements?: Entitlements;
   /** Regional kinship terms shown beside the formal label. */
   kinship_style?: "umum" | "jawa" | "sunda" | "batak" | "minang" | "bugis";
+  /** Founder of the main family line the tree opens on (null = automatic). */
+  main_root?: number | null;
   /** "contributors" = editors' changes wait for the owner's approval. */
   approval_mode?: ApprovalMode;
   /** How the requester's writes land in this tree. */

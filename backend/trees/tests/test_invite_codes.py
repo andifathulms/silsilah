@@ -137,3 +137,34 @@ class EmailInviteTests(APITestCase):
         self.assertEqual(res.data["result"], "added")
         self.assertEqual(self.tree.role_for(rina), "editor")
         self.assertIn("ditambahkan", mail.outbox[0].subject)
+
+
+class MainLineTests(APITestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user("owner", "o@example.com", "pass12345")
+        self.tree = Tree.objects.create(name="T", owner=self.owner, plan="keluarga")
+        TreeMembership.objects.create(tree=self.tree, user=self.owner, role="owner")
+
+    def test_owner_pins_the_main_line_founder(self):
+        from people.models import Person
+
+        mahmud = Person.objects.create(tree=self.tree, name="Andi Mahmud Gaffar")
+        self.client.force_authenticate(self.owner)
+        res = self.client.patch(f"/api/trees/{self.tree.id}/", {"main_root": mahmud.id}, format="json")
+        self.assertEqual(res.data["main_root"], mahmud.id)
+        other_tree = Tree.objects.create(name="X", owner=self.owner)
+        stranger = Person.objects.create(tree=other_tree, name="S")
+        res = self.client.patch(f"/api/trees/{self.tree.id}/", {"main_root": stranger.id}, format="json")
+        self.assertEqual(res.status_code, 400)
+        res = self.client.patch(f"/api/trees/{self.tree.id}/", {"main_root": None}, format="json")
+        self.assertIsNone(res.data["main_root"])
+
+    def test_only_owner_pins(self):
+        from people.models import Person
+
+        editor = User.objects.create_user("ed", "ed@example.com", "pass12345")
+        TreeMembership.objects.create(tree=self.tree, user=editor, role="editor")
+        p = Person.objects.create(tree=self.tree, name="P")
+        self.client.force_authenticate(editor)
+        res = self.client.patch(f"/api/trees/{self.tree.id}/", {"main_root": p.id}, format="json")
+        self.assertEqual(res.status_code, 403)

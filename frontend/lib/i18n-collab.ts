@@ -470,6 +470,10 @@ export const collabEn: Dict = {
   "lineage.back": "Back to {name}",
   "lineage.showFamily": "Show {name}'s own family",
   "lineage.unconnected": "{n} not connected · show all",
+  "lineage.pin": "Make this the main family line",
+  "lineage.unpin": "Stop using this as the main line",
+  "lineage.pinned": "The tree now opens on the line of {name}",
+  "lineage.unpinned": "The tree opens on its biggest family line again",
 };
 
 export const collabId: Dict = {
@@ -921,4 +925,8 @@ export const collabId: Dict = {
   "lineage.back": "Kembali ke {name}",
   "lineage.showFamily": "Lihat keluarga {name}",
   "lineage.unconnected": "{n} belum terhubung · lihat semua",
+  "lineage.pin": "Jadikan garis keturunan utama",
+  "lineage.unpin": "Lepaskan sebagai garis utama",
+  "lineage.pinned": "Pohon sekarang dibuka pada garis keturunan {name}",
+  "lineage.unpinned": "Pohon kembali dibuka pada garis keturunan terbesar",
 };

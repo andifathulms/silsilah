@@ -188,6 +188,7 @@ class TreeSerializer(serializers.ModelSerializer):
             "entitlements",
             "approval_mode",
             "kinship_style",
+            "main_root",
             "my_write_mode",
             "pending_count",
             "backup_owner",
@@ -209,6 +210,11 @@ class TreeSerializer(serializers.ModelSerializer):
     def _user(self):
         request = self.context.get("request")
         return request.user if request else None
+
+    def validate_main_root(self, value):
+        if value is not None and self.instance is not None and value.tree_id != self.instance.id:
+            raise serializers.ValidationError("That person isn't in this tree.")
+        return value
 
     def validate_backup_owner(self, value):
         tree = self.instance

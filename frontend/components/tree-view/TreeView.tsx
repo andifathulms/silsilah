@@ -36,6 +36,8 @@ interface Props {
   addLocked?: (personId: number, kind: AddKind) => boolean;
   /** localStorage key for the family line this viewer last looked at. */
   rootStorageKey?: string;
+  /** The owner's pinned main line (founder id); otherwise the biggest line. */
+  mainRootId?: number | null;
 }
 
 export type AddKind = "parent" | "child" | "spouse";
@@ -84,6 +86,7 @@ export default function TreeView({
   onAddRelative,
   addLocked,
   rootStorageKey,
+  mainRootId,
 }: Props) {
   const { t } = useI18n();
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -173,7 +176,23 @@ export default function TreeView({
   // Focus mode: restrict to a person's ancestors or descendants (+ spouses,
   // so couples still render). null = whole tree.
   const graph = useMemo(() => familyGraph(people, relationships), [people, relationships]);
-  const mainRoot = useMemo(() => defaultRoot(graph), [graph]);
+  const mainRoot = useMemo(
+    () => (mainRootId != null && graph.byId.has(mainRootId) ? mainRootId : defaultRoot(graph)),
+    [graph, mainRootId]
+  );
+  // When the owner pins a different main line, everyone starts from it again.
+  const pinned = useRef(mainRootId);
+  useEffect(() => {
+    if (pinned.current === mainRootId) return;
+    pinned.current = mainRootId;
+    setRootTrail([]);
+    setLineageRoot(null);
+    try {
+      if (rootStorageKey) window.localStorage.removeItem(rootStorageKey);
+    } catch {
+      /* per-viewer convenience only */
+    }
+  }, [mainRootId, rootStorageKey]);
   const root = lineageRoot != null && graph.byId.has(lineageRoot) ? lineageRoot : mainRoot;
   const lineage = useMemo(
     () => (focusMode === "lineage" && root != null ? lineageSet(graph, root) : null),
