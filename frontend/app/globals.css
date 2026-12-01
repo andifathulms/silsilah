@@ -2388,3 +2388,21 @@ table.history tr:last-child td { border-bottom: none; }
 .big-code-text { font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-size: clamp(1.8rem, 7vw, 2.6rem); font-weight: 700; letter-spacing: 0.08em; color: var(--forest-700); background: var(--forest-tint); border-radius: var(--r); padding: 0.4rem 1rem; user-select: all; }
 .big-code-qr { width: 220px; height: 220px; max-width: 100%; border-radius: var(--r-sm); background: #fff; padding: 6px; }
 .member-role { min-height: 32px; }
+
+
+/* Joining with a code */
+.code-entry { display: grid; gap: 0.4rem; text-align: left; width: 100%; }
+.code-entry-label { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; }
+.code-entry-input { font-family: var(--font-mono, ui-monospace, Menlo, monospace); letter-spacing: 0.06em; text-transform: uppercase; flex: 1; min-width: 0; }
+.home-code { margin-top: 1.5rem; max-width: 440px; }
+.start-choices { display: grid; justify-items: center; gap: 0.75rem; width: 100%; max-width: 380px; margin: 0 auto; }
+.my-joinreqs { display: grid; gap: 0.5rem; margin-bottom: 1.25rem; }
+.my-joinreq { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.7rem 0.9rem; border-radius: var(--r-sm); background: var(--pending-tint); border: 1px solid var(--pending-border); }
+.my-joinreq .lucide { color: var(--pending); flex-shrink: 0; }
+.my-joinreq.declined { background: var(--surface-2); border-color: var(--border); }
+.join-who { display: grid; gap: 0.45rem; text-align: left; margin: 0.25rem 0 0.75rem; }
+.join-matches { display: grid; gap: 0.3rem; }
+.join-match { display: flex; align-items: center; gap: 0.5rem; width: 100%; text-align: left; min-height: 40px; }
+.join-match.on { border-color: var(--accent-fill); background: var(--forest-tint); }
+.join-for { display: flex; align-items: center; gap: 0.4rem; margin: 0; color: var(--forest-700); font-weight: 600; }
+.join-state { display: grid; place-items: center; width: 48px; height: 48px; margin: 0 auto; border-radius: 50%; background: var(--pending-tint); color: var(--pending); }

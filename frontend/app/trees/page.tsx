@@ -8,6 +8,8 @@ import { api } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
 import type { Tree, User } from "@/lib/types";
 import TopBar from "@/components/TopBar";
+import CodeEntry from "@/components/join/CodeEntry";
+import MyJoinRequests from "@/components/join/MyJoinRequests";
 import Modal from "@/components/Modal";
 import { useI18n } from "@/lib/i18n";
 import { genderClass, initials } from "@/lib/people";
@@ -52,6 +54,8 @@ export default function HomePage() {
 
         {error && <div className="error">{error}</div>}
 
+        <MyJoinRequests />
+
         {trees === null ? (
           <div className="tree-grid" aria-busy="true">
             {[0, 1, 2].map((i) => (
@@ -63,9 +67,13 @@ export default function HomePage() {
             <div className="empty-icon"><Sprout size={26} /></div>
             <h2 className="empty-title">{t("home.emptyTitle")}</h2>
             <p className="muted">{t("home.emptyText")}</p>
-            <button className="primary" onClick={() => setCreating(true)}>
-              <Plus size={16} /> {t("home.createTree")}
-            </button>
+            <div className="start-choices">
+              <button className="primary" onClick={() => setCreating(true)}>
+                <Plus size={16} /> {t("home.createTree")}
+              </button>
+              <span className="muted text-sm">{t("joincode.or")}</span>
+              <CodeEntry />
+            </div>
           </div>
         ) : (
           <div className="tree-grid">
@@ -76,6 +84,11 @@ export default function HomePage() {
               <span className="empty-icon"><Plus size={22} /></span>
               <span>{t("home.plantNew")}</span>
             </button>
+          </div>
+        )}
+        {trees && trees.length > 0 && (
+          <div className="home-code">
+            <CodeEntry compact />
           </div>
         )}
       </div>

@@ -189,6 +189,12 @@ export default function LoginPage() {
           </form>
 
           <div className="demo-hint">
+            <span className="muted">{t("joincode.loginHint")}</span>
+            <a href="/join" className="btn ghost sm">
+              {t("joincode.title")} <ArrowRight size={14} />
+            </a>
+          </div>
+          <div className="demo-hint">
             <span className="muted">{t("login.demoHint")}</span>
             <button type="button" className="ghost sm" onClick={useDemo}>
               {t("login.demoBtn")} <ArrowRight size={14} />
