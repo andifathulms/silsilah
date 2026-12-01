@@ -17,6 +17,7 @@ import { api, mediaUrl } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
 import { ChangeSet, commit } from "@/lib/changes";
 import ProposalsPanel from "@/components/proposals/ProposalsPanel";
+import ClaimStrip from "@/components/proposals/ClaimStrip";
 import type { ChangeLogEntry, Person, Relationship, Relatives, Tree } from "@/lib/types";
 import TopBar from "@/components/TopBar";
 import PersonForm from "@/components/person-form/PersonForm";
@@ -92,7 +93,12 @@ export default function PersonDetailPage() {
   const [tab, setTabState] = useState<TabId>("overview");
 
   const canEdit = tree?.my_role === "owner" || tree?.my_role === "editor";
-  const proposing = tree?.my_write_mode === "propose";
+  // Editing your own claimed profile always applies directly.
+  const isSelf = tree?.my_person != null && tree.my_person === personId;
+  // Viewers can't edit, but can suggest corrections for the admin.
+  const canSuggest = !!tree && tree.my_role === "viewer" && !isSelf;
+  const canEditThis = canEdit || isSelf || canSuggest;
+  const proposing = !isSelf && (tree?.my_write_mode === "propose" || canSuggest);
 
   /** A change that went to the admin instead of the tree: say so. */
   function sentForApproval(applied: boolean | undefined) {
@@ -141,11 +147,11 @@ export default function PersonDetailPage() {
 
   // "Edit details" from the tree panel deep-links here with ?edit=1.
   useEffect(() => {
-    if (canEdit && search.get("edit") === "1") {
+    if (canEditThis && search.get("edit") === "1") {
       setEditing(true);
       setTabState("overview");
     }
-  }, [canEdit, search]);
+  }, [canEditThis, search]);
 
   // Archiving is reversible: do it, return to the tree, offer Undo.
   async function archive() {
@@ -224,7 +230,7 @@ export default function PersonDetailPage() {
     { id: "timeline", label: t("person.tabTimeline") },
     { id: "photos", label: t("person.tabPhotos") },
     { id: "stories", label: t("person.tabStories") },
-    ...(canEdit ? [{ id: "history", label: t("person.tabHistory") }] : []),
+    ...(canEditThis ? [{ id: "history", label: t("person.tabHistory") }] : []),
   ];
 
   const context = (
@@ -258,6 +264,7 @@ export default function PersonDetailPage() {
           {person._private_redacted && (
             <p className="notice mb-0"><Lock size={15} /> {t("person.privacyHidden")}</p>
           )}
+          {tree && <ClaimStrip treeId={treeId} tree={tree} person={person} onChanged={load} />}
           <dl className="pd-facts profile-facts">
             <dt>{t("form.gender")}</dt>
             <dd>{person.gender ? genderLabel(t, person.gender) : "—"}</dd>
@@ -273,19 +280,19 @@ export default function PersonDetailPage() {
             <dd>{person.is_living ? t("person.living") : t("person.deceased")}</dd>
           </dl>
           <div className="profile-actions">
-            {canEdit && !editing && (
+            {canEditThis && !editing && (
               <button
-                className="primary grow"
+                className={`${canSuggest ? "" : "primary "}grow`}
                 onClick={() => {
                   setEditing(true);
                   setTab("overview");
                 }}
               >
-                <Pencil size={15} /> {t("person.editDetails")}
+                <Pencil size={15} /> {canSuggest ? t("suggest.button") : t("person.editDetails")}
               </button>
             )}
-            <Link href={`/trees/${treeId}`} className={`btn ${canEdit && !editing ? "" : "grow"}`} title={t("person.viewInTree")}>
-              <Network size={15} /> <span className={canEdit && !editing ? "sr-only" : ""}>{t("person.viewInTree")}</span>
+            <Link href={`/trees/${treeId}`} className={`btn ${canEditThis && !editing ? "" : "grow"}`} title={t("person.viewInTree")}>
+              <Network size={15} /> <span className={canEditThis && !editing ? "sr-only" : ""}>{t("person.viewInTree")}</span>
             </Link>
             {canEdit && (
               <Menu label={t("panel.moreActions")} triggerClassName="icon-btn" trigger={<MoreHorizontal size={18} />}>
@@ -308,7 +315,8 @@ export default function PersonDetailPage() {
           <TabPanel id="overview" active={tab} idPrefix="profile">
             {editing ? (
               <section className="card">
-                <h2 className="card-title">{t("person.editDetails")}</h2>
+                <h2 className="card-title">{canSuggest ? t("suggest.title") : t("person.editDetails")}</h2>
+                {canSuggest && <p className="hint mt-0">{t("suggest.hint")}</p>}
                 <PersonForm
                   initial={person}
                   submitLabel={t("person.saveChanges")}
@@ -332,7 +340,7 @@ export default function PersonDetailPage() {
                   ) : (
                     <p className="muted mb-0">
                       {t("person.noNotes")}{" "}
-                      {canEdit && (
+                      {canEditThis && (
                         <button className="link-btn" onClick={() => setEditing(true)}>{t("person.addNotes")}</button>
                       )}
                     </p>
@@ -398,22 +406,25 @@ export default function PersonDetailPage() {
             </section>
           </TabPanel>
 
-          {canEdit && (
+          {canEditThis && (
             <TabPanel id="history" active={tab} idPrefix="profile">
               <section className="card">
                 <h2 className="card-title">{t("proposals.personHistory")}</h2>
                 <ProposalsPanel
                   treeId={treeId}
                   people={[person]}
-                  canReview={tree?.my_role === "owner"}
+                  canReview={!!tree?.my_can_review}
+                  treeName={tree?.name}
                   personId={personId}
                   onChanged={load}
                 />
               </section>
-              <section className="card">
-                <h2 className="card-title">{t("person.changeHistory")}</h2>
-                {changelog ? <ChangeLog entries={changelog} /> : <p className="muted">{t("common.loading")}</p>}
-              </section>
+              {canEdit && (
+                <section className="card">
+                  <h2 className="card-title">{t("person.changeHistory")}</h2>
+                  {changelog ? <ChangeLog entries={changelog} /> : <p className="muted">{t("common.loading")}</p>}
+                </section>
+              )}
             </TabPanel>
           )}
         </main>

@@ -2241,3 +2241,19 @@ table.history tr:last-child td { border-bottom: none; }
   border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2);
 }
 .trusted-check { margin: 0; white-space: nowrap; }
+
+/* "Ini saya" claim strip */
+.claim-strip {
+  display: flex; align-items: center; gap: 0.5rem; width: 100%;
+  margin: 0 0 0.75rem; padding: 0.45rem 0.7rem; border-radius: var(--r-sm);
+  font-size: var(--t-sm); text-align: left; color: var(--ink-soft);
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.claim-strip .lucide { flex-shrink: 0; color: var(--muted); }
+.claim-strip.mine { background: var(--forest-tint); border-color: transparent; color: var(--forest-700); }
+.claim-strip.mine .lucide { color: var(--forest-600); }
+.claim-strip.waiting { background: var(--pending-tint); border-color: var(--pending-border); color: var(--ink); }
+.claim-strip.waiting .lucide { color: var(--pending); }
+.claim-offer { cursor: pointer; border-style: dashed; min-height: 0; justify-content: flex-start; }
+.claim-offer:hover { border-color: var(--forest-500); color: var(--forest-700); background: var(--forest-tint); }
+.profile-id .claim-strip { margin: 0; }

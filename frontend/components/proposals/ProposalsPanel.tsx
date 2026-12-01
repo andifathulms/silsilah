@@ -11,6 +11,7 @@ interface Props {
   treeId: number;
   people: Person[];
   canReview: boolean;
+  treeName?: string;
   /** Only show proposals that touch this person. */
   personId?: number | null;
   initialTab?: "pending" | "history";
@@ -18,7 +19,15 @@ interface Props {
   onChanged?: () => void;
 }
 
-export default function ProposalsPanel({ treeId, people, canReview, personId, initialTab = "pending", onChanged }: Props) {
+export default function ProposalsPanel({
+  treeId,
+  people,
+  canReview,
+  treeName,
+  personId,
+  initialTab = "pending",
+  onChanged,
+}: Props) {
   const { t } = useI18n();
   const [tab, setTab] = useState<"pending" | "history">(initialTab);
   const [items, setItems] = useState<ChangeRequest[] | null>(null);
@@ -72,7 +81,15 @@ export default function ProposalsPanel({ treeId, people, canReview, personId, in
       )}
       <div className="cr-list">
         {shown?.map((cr) => (
-          <ProposalCard key={cr.id} treeId={treeId} cr={cr} people={people} canReview={canReview} onChanged={changed} />
+          <ProposalCard
+            key={cr.id}
+            treeId={treeId}
+            cr={cr}
+            people={people}
+            canReview={canReview}
+            treeName={treeName}
+            onChanged={changed}
+          />
         ))}
       </div>
     </div>

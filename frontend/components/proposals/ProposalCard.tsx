@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { AlertTriangle, Check, MessageCircle, Pencil, RotateCcw, Undo2, X } from "lucide-react";
+import { AlertTriangle, Check, MessageCircle, Pencil, RotateCcw, Send, Undo2, X } from "lucide-react";
 import { api, isPlanLimit } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { editableOp, proposalTitle, refName, relativeTime } from "@/lib/proposals";
@@ -14,12 +14,14 @@ interface Props {
   people?: Person[];
   /** The viewer is the tree's admin (approve, reject, revert). */
   canReview: boolean;
+  /** For the WhatsApp reminder text. */
+  treeName?: string;
   onChanged: (cr: ChangeRequest) => void;
 }
 
 const FIELD_ORDER = ["name", "gender", "birth_date", "death_date", "is_living", "notes"];
 
-export default function ProposalCard({ treeId, cr, people, canReview, onChanged }: Props) {
+export default function ProposalCard({ treeId, cr, people, canReview, treeName, onChanged }: Props) {
   const { t, locale } = useI18n();
   const { toast, confirm } = useFeedback();
   const uid = useId();
@@ -242,6 +244,14 @@ export default function ProposalCard({ treeId, cr, people, canReview, onChanged 
               <MessageCircle size={14} /> {t("cr.ask")}
             </button>
           )}
+          <a
+            className="btn sm"
+            href={whatsappLink(t("cr.whatsappText", { tree: treeName ?? "", title, link: treeLink(treeId) }))}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Send size={14} /> {t("cr.whatsapp")}
+          </a>
         </footer>
       )}
 
@@ -371,4 +381,13 @@ function FieldInput({
   if (field === "notes")
     return <textarea id={id} rows={2} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} />;
   return <input id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} />;
+}
+
+function treeLink(treeId: number) {
+  return typeof window === "undefined" ? `/trees/${treeId}` : `${window.location.origin}/trees/${treeId}`;
+}
+
+/** A wa.me share link: opens WhatsApp with the message ready to send to anyone. */
+function whatsappLink(text: string) {
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }

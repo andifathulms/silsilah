@@ -328,6 +328,15 @@ export const api = {
   revertChangeRequest: (treeId: number, id: number) =>
     request<ChangeRequest>(`/trees/${treeId}/change-requests/${id}/revert/`, { method: "POST" }),
 
+  claimPerson: (treeId: number, personId: number) =>
+    request<ChangeRequest>(`/trees/${treeId}/people/${personId}/claim/`, { method: "POST" }),
+
+  unclaimPerson: (treeId: number, personId: number) =>
+    request<void>(`/trees/${treeId}/people/${personId}/claim/`, { method: "DELETE" }),
+
+  /** Backup admin: ask to take over, or complete it after the notice period. */
+  takeover: (treeId: number) => request<Tree>(`/trees/${treeId}/takeover/`, { method: "POST" }),
+
   commentOnChangeRequest: (treeId: number, id: number, body: string) =>
     request<ChangeRequest>(`/trees/${treeId}/change-requests/${id}/comments/`, {
       method: "POST",

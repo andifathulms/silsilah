@@ -52,6 +52,7 @@ import MembersPanel from "@/components/members/MembersPanel";
 import ShareLinksPanel from "@/components/share/ShareLinksPanel";
 import ProposalsPanel from "@/components/proposals/ProposalsPanel";
 import ProposalCard from "@/components/proposals/ProposalCard";
+import ClaimStrip from "@/components/proposals/ClaimStrip";
 
 const PANEL_W = 340;
 const PANEL_GAP = 12;
@@ -102,6 +103,8 @@ export default function TreePage() {
   const isOwner = tree?.my_role === "owner";
   // This user's ordinary edits become proposals for the owner.
   const proposing = tree?.my_write_mode === "propose";
+  // Owner, or the backup admin while the owner is away.
+  const canReview = !!tree?.my_can_review;
 
   const reload = useCallback(async () => {
     try {
@@ -261,6 +264,23 @@ export default function TreePage() {
     });
   }
 
+  // Backup admin handover: ask first (owner is emailed), confirm after notice.
+  async function takeover() {
+    if (!tree?.takeover_state) return;
+    const confirming = tree.takeover_state === "confirm";
+    const ok = await confirm({
+      title: t(confirming ? "backup.confirmTitle" : "backup.requestTitle"),
+      body: t(confirming ? "backup.confirmBody" : "backup.requestBody"),
+      confirmLabel: t(confirming ? "backup.confirm" : "backup.request"),
+    });
+    if (!ok) return;
+    await attempt(async () => {
+      await api.takeover(treeId);
+      await reload();
+      toast({ tone: "success", message: t(confirming ? "backup.done" : "backup.requested") });
+    });
+  }
+
   // Permanent: in-app dialog stating what will be lost; type the name.
   async function handleDeleteTree() {
     if (!tree) return;
@@ -381,12 +401,14 @@ export default function TreePage() {
         treeId={treeId}
         cr={selectedGhostRequest}
         people={people}
-        canReview={isOwner}
+        canReview={canReview}
+        treeName={tree?.name}
         onChanged={() => reload()}
       />
     </div>
   ) : selected ? (
     <>
+      {tree && <ClaimStrip treeId={treeId} tree={tree} person={selected} onChanged={reload} />}
       {selectedPendingCount > 0 && (
         <button type="button" className="panel-pending" onClick={() => openProposals(selected.id)}>
           <span className="panel-pending-dot" aria-hidden>{selectedPendingCount}</span>
@@ -452,7 +474,7 @@ export default function TreePage() {
         <kbd className="hide-md">⌘K</kbd>
       </button>
       <OnThisDay treeId={treeId} />
-      {(isOwner || (canEdit && pending.length > 0)) && (
+      {(canReview || pending.length > 0) && (
         <button
           className={`ws-proposals${pending.length ? " has-pending" : ""}`}
           onClick={() => openProposals(null)}
@@ -522,7 +544,28 @@ export default function TreePage() {
 
       {error && <div className="error ws-error">{error}</div>}
 
-      {isOwner && pending.length > 0 && (
+      {canReview && !isOwner && (
+        <div className="cr-banner" role="status">
+          <span>{t("backup.reviewing", { n: tree?.owner_inactive_days ?? 0 })}</span>
+        </div>
+      )}
+      {tree?.takeover_state && (
+        <div className="cr-banner" role="status">
+          <span>
+            {tree.takeover_state === "request"
+              ? t("backup.canRequest", { n: tree.owner_inactive_days ?? 0 })
+              : tree.takeover_state === "waiting"
+                ? t("backup.waiting")
+                : t("backup.canConfirm")}
+          </span>
+          {tree.takeover_state !== "waiting" && (
+            <button className="sm" onClick={takeover}>
+              {tree.takeover_state === "request" ? t("backup.request") : t("backup.confirm")}
+            </button>
+          )}
+        </div>
+      )}
+      {canReview && pending.length > 0 && (
         <div className="cr-banner" role="status">
           <span>
             <b>
@@ -537,7 +580,7 @@ export default function TreePage() {
           <button className="primary sm" onClick={() => openProposals(null)}>{t("proposals.review")}</button>
         </div>
       )}
-      {!isOwner && minePending.length > 0 && (
+      {!canReview && minePending.length > 0 && (
         <div className="cr-banner" role="status">
           <span>
             {minePending.length === 1
@@ -734,7 +777,8 @@ export default function TreePage() {
           <ProposalsPanel
             treeId={treeId}
             people={people}
-            canReview={isOwner}
+            canReview={canReview}
+            treeName={tree.name}
             personId={proposalsPerson}
             onChanged={reload}
           />

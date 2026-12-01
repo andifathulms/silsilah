@@ -29,6 +29,20 @@ export interface Tree {
   my_write_mode?: WriteMode;
   /** Pending proposals the requester can see. */
   pending_count?: number;
+  /** Backup admin (Admin cadangan). */
+  backup_owner?: number | null;
+  backup_owner_username?: string | null;
+  /** Can the requester approve proposals (owner, or backup while owner is away)? */
+  my_can_review?: boolean;
+  /** Days since the owner opened the tree (owner and backup only). */
+  owner_inactive_days?: number | null;
+  /** Backup admin handover: null | "request" | "waiting" | "confirm". */
+  takeover_state?: "request" | "waiting" | "confirm" | null;
+  takeover_requested_at?: string | null;
+  /** The requester's own (claimed) person in this tree. */
+  my_person?: number | null;
+  /** Person the requester's pending claim is for. */
+  my_claim_pending?: number | null;
 }
 
 export type ApprovalMode = "off" | "contributors";
@@ -47,6 +61,9 @@ export interface Person {
   is_archived: boolean;
   created_at: string;
   _private_redacted?: boolean;
+  /** "Ini saya": the member who claimed this person as their profile. */
+  claimed_by?: number | null;
+  claimed_by_username?: string | null;
   /** Client-only: id of the pending proposal that would create this person. */
   _pending?: number;
   /** Client-only: number of pending proposals that change this person. */
@@ -337,7 +354,8 @@ export type ChangeAction =
   | "archive_person"
   | "restore_person"
   | "create_relationship"
-  | "delete_relationship";
+  | "delete_relationship"
+  | "claim_person";
 
 /** A person reference inside a proposal: an existing id or "new:1". */
 export type PersonRef = number | string;

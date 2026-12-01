@@ -105,6 +105,46 @@ export const collabEn: Dict = {
   "approval.trusted": "Trusted",
   "approval.trustedHint": "A trusted editor's additions and edits skip the queue. Removing people or links still needs you.",
   "approval.saved": "Saved",
+  // Claimed profiles ("Ini saya")
+  "cr.titleClaim": "{user} says they are {name}",
+  "cr.op.claim_person": "Profile claim",
+  "claim.button": "This is me",
+  "claim.sent": "Claim sent. The admin will confirm it's you.",
+  "claim.done": "This profile is now linked to your account",
+  "claim.pending": "Your claim is waiting for the admin",
+  "claim.linked": "Account: {name}",
+  "claim.you": "This is you",
+  "claim.unlink": "Unlink",
+  "claim.unlinked": "Profile unlinked from the account",
+  "claim.hint": "Link this person to your account so you can keep your own details up to date.",
+
+  // Suggestions (viewers)
+  "suggest.button": "Suggest a correction",
+  "suggest.title": "Suggest a correction",
+  "suggest.hint": "The admin reviews your suggestion before anything changes.",
+
+  // WhatsApp nudge
+  "cr.whatsapp": "Remind the admin on WhatsApp",
+  "cr.whatsappText": "Hi, I sent a change to our family tree \"{tree}\" on Silsilah: {title}. Could you review it? {link}",
+
+  // Backup admin
+  "backup.title": "Backup admin",
+  "backup.hint":
+    "If you stop opening this tree, your backup can review proposals after 60 days and ask to take over after 180 days. You get an email and 7 days to come back first.",
+  "backup.none": "No backup",
+  "backup.saved": "Backup admin saved",
+  "backup.reviewing": "The admin hasn't opened this tree for {n} days. As backup admin, you can review proposals.",
+  "backup.canRequest": "The admin has been away for {n} days. You can ask to take over this tree.",
+  "backup.request": "Ask to take over",
+  "backup.requestTitle": "Ask to take over this tree?",
+  "backup.requestBody": "We'll email the admin. If they don't open the tree within 7 days, you can become the admin. Nobody loses access and nothing is deleted.",
+  "backup.requested": "Request sent. The admin has 7 days to respond.",
+  "backup.waiting": "Takeover requested. You can confirm it after the 7-day notice ends.",
+  "backup.canConfirm": "The notice period has ended without a response from the admin.",
+  "backup.confirm": "Become the admin",
+  "backup.confirmTitle": "Become this tree's admin?",
+  "backup.confirmBody": "You'll be the owner. The current admin stays a member of the tree.",
+  "backup.done": "You're now the admin of this tree",
 };
 
 export const collabId: Dict = {
@@ -206,4 +246,40 @@ export const collabId: Dict = {
   "approval.trusted": "Tepercaya",
   "approval.trustedHint": "Tambahan dan perubahan dari editor tepercaya langsung diterapkan. Menghapus orang atau hubungan tetap perlu Anda.",
   "approval.saved": "Tersimpan",
+  "cr.titleClaim": "{user} mengaku sebagai {name}",
+  "cr.op.claim_person": "Klaim profil",
+  "claim.button": "Ini saya",
+  "claim.sent": "Klaim terkirim. Admin akan memastikan ini memang Anda.",
+  "claim.done": "Profil ini sekarang terhubung ke akun Anda",
+  "claim.pending": "Klaim Anda menunggu admin",
+  "claim.linked": "Akun: {name}",
+  "claim.you": "Ini Anda",
+  "claim.unlink": "Lepaskan",
+  "claim.unlinked": "Profil dilepas dari akun",
+  "claim.hint": "Hubungkan orang ini ke akun Anda supaya Anda bisa memperbarui data Anda sendiri.",
+
+  "suggest.button": "Sarankan koreksi",
+  "suggest.title": "Sarankan koreksi",
+  "suggest.hint": "Admin akan meninjau saran Anda sebelum ada yang berubah.",
+
+  "cr.whatsapp": "Ingatkan admin via WhatsApp",
+  "cr.whatsappText": "Halo, saya mengirim usulan di pohon keluarga \"{tree}\" di Silsilah: {title}. Mohon ditinjau ya. {link}",
+
+  "backup.title": "Admin cadangan",
+  "backup.hint":
+    "Jika Anda tidak membuka pohon ini, admin cadangan bisa meninjau usulan setelah 60 hari dan meminta mengambil alih setelah 180 hari. Anda akan mendapat email dan 7 hari untuk kembali.",
+  "backup.none": "Tidak ada",
+  "backup.saved": "Admin cadangan tersimpan",
+  "backup.reviewing": "Admin belum membuka pohon ini selama {n} hari. Sebagai admin cadangan, Anda bisa meninjau usulan.",
+  "backup.canRequest": "Admin sudah tidak aktif selama {n} hari. Anda bisa meminta mengambil alih pohon ini.",
+  "backup.request": "Minta ambil alih",
+  "backup.requestTitle": "Minta mengambil alih pohon ini?",
+  "backup.requestBody": "Kami akan mengirim email ke admin. Jika admin tidak membuka pohon dalam 7 hari, Anda bisa menjadi admin. Tidak ada yang kehilangan akses dan tidak ada data yang dihapus.",
+  "backup.requested": "Permintaan terkirim. Admin punya 7 hari untuk menanggapi.",
+  "backup.waiting": "Permintaan ambil alih terkirim. Anda bisa mengonfirmasi setelah 7 hari.",
+  "backup.canConfirm": "Masa pemberitahuan sudah lewat tanpa tanggapan dari admin.",
+  "backup.confirm": "Jadi admin",
+  "backup.confirmTitle": "Jadi admin pohon ini?",
+  "backup.confirmBody": "Anda akan menjadi pemilik. Admin saat ini tetap menjadi anggota pohon.",
+  "backup.done": "Anda sekarang admin pohon ini",
 };

@@ -22,6 +22,7 @@ export default function MembersPanel({
 }) {
   const { t } = useI18n();
   const [approval, setApproval] = useState(tree?.approval_mode !== "off");
+  const [backup, setBackup] = useState<number | "">(tree?.backup_owner ?? "");
   const [members, setMembers] = useState<Membership[]>([]);
   const [invites, setInvites] = useState<Invitation[]>([]);
   const [email, setEmail] = useState("");
@@ -97,6 +98,19 @@ export default function MembersPanel({
     }
   }
 
+  async function changeBackup(value: number | "") {
+    const prev = backup;
+    setBackup(value);
+    setError(null);
+    try {
+      await api.updateTree(treeId, { backup_owner: value === "" ? null : value });
+      onTreeChanged?.();
+    } catch (err) {
+      setBackup(prev);
+      setError(err instanceof Error ? err.message : t("feedback.failed"));
+    }
+  }
+
   async function toggleTrusted(m: Membership) {
     setError(null);
     try {
@@ -127,6 +141,25 @@ export default function MembersPanel({
           </label>
           <p className="hint mb-0">{approval ? t("approval.onHint") : t("approval.offHint")}</p>
           {approval && <p className="hint mb-0">{t("approval.trustedHint")}</p>}
+        </section>
+      )}
+
+      {tree && (
+        <section className="approval-setting">
+          <label htmlFor="backup-owner" className="strong">{t("backup.title")}</label>
+          <select
+            id="backup-owner"
+            value={backup}
+            onChange={(e) => changeBackup(e.target.value ? Number(e.target.value) : "")}
+          >
+            <option value="">{t("backup.none")}</option>
+            {members
+              .filter((m) => m.role !== "owner")
+              .map((m) => (
+                <option key={m.user} value={m.user}>{m.username}</option>
+              ))}
+          </select>
+          <p className="hint mb-0">{t("backup.hint")}</p>
         </section>
       )}
 

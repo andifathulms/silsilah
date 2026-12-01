@@ -150,6 +150,8 @@ export function proposalTitle(cr: ChangeRequest, t: T, people?: Person[]): strin
         a: refName(cr, first.payload.person_a, people),
         b: refName(cr, first.payload.person_b, people),
       });
+    case "claim_person":
+      return t("cr.titleClaim", { user: cr.author_username ?? "?", name: target });
     case "delete_relationship":
       return t("cr.titleUnlink", {
         a: refName(cr, first.base.person_a, people),

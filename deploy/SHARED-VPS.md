@@ -61,6 +61,10 @@ The next step then is the 4 vCPU / 8 GB plan, not shrinking dearguest's limits.
    45 2 * * * cd /srv/familylineage && sh scripts/backup.sh >> .deploy/backup.log 2>&1
    ```
    Backups are local only for now. Copy them off the box, for example with rclone to R2.
+9. **Proposal digest.** Emails each tree's admin a daily summary of proposals waiting for them (needs the `EMAIL_*` values in `.env`). Add with `crontab -e`:
+   ```
+   0 7 * * * cd /srv/familylineage && RELEASE=$(cat .deploy/current) docker compose -f docker-compose.prod.yml exec -T fl-api python manage.py send_proposal_digest >> .deploy/digest.log 2>&1
+   ```
 
 ## Day to day
 
