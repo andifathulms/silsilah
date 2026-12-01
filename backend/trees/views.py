@@ -87,13 +87,21 @@ class TreeViewSet(viewsets.ModelViewSet):
         if request.method == "DELETE":
             membership.delete()
             return Response(status=status.HTTP_204_NO_CONTENT)
-        new_role = request.data.get("role")
-        if new_role not in (TreeMembership.ROLE_EDITOR, TreeMembership.ROLE_VIEWER):
-            raise ValidationError("role must be 'editor' or 'viewer'.")
-        if new_role == TreeMembership.ROLE_EDITOR:
-            entitlements.check_editor_slot(tree, membership.user)
-        membership.role = new_role
-        membership.save(update_fields=["role"])
+        fields = []
+        if "role" in request.data:
+            new_role = request.data.get("role")
+            if new_role not in (TreeMembership.ROLE_EDITOR, TreeMembership.ROLE_VIEWER):
+                raise ValidationError("role must be 'editor' or 'viewer'.")
+            if new_role == TreeMembership.ROLE_EDITOR:
+                entitlements.check_editor_slot(tree, membership.user)
+            membership.role = new_role
+            fields.append("role")
+        if "is_trusted" in request.data:
+            membership.is_trusted = request.data.get("is_trusted") in (True, "true", "1", 1)
+            fields.append("is_trusted")
+        if not fields:
+            raise ValidationError("Send role and/or is_trusted.")
+        membership.save(update_fields=fields)
         return Response(TreeMembershipSerializer(membership).data)
 
 

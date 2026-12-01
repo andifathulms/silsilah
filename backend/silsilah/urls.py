@@ -22,6 +22,7 @@ urlpatterns = [
     path("api/", include("people.urls")),
     path("api/", include("billing.urls")),
     path("api/", include("reunions.urls")),
+    path("api/", include("proposals.urls")),
 ]
 
 if settings.DEBUG and not getattr(settings, "USE_S3", False):

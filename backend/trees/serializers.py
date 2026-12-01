@@ -33,7 +33,7 @@ class TreeMembershipSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = TreeMembership
-        fields = ["id", "user", "username", "email", "role"]
+        fields = ["id", "user", "username", "email", "role", "is_trusted"]
         read_only_fields = ["id", "user"]
 
 
@@ -51,6 +51,10 @@ class TreeSerializer(serializers.ModelSerializer):
     plan = serializers.SerializerMethodField()
     plan_expires_at = serializers.DateTimeField(read_only=True)
     entitlements = serializers.SerializerMethodField()
+    # How the requester's writes land: "direct", "trusted", "propose", or null.
+    my_write_mode = serializers.SerializerMethodField()
+    # Pending proposals the requester can see (badge on the tree header).
+    pending_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Tree
@@ -68,12 +72,35 @@ class TreeSerializer(serializers.ModelSerializer):
             "plan",
             "plan_expires_at",
             "entitlements",
+            "approval_mode",
+            "my_write_mode",
+            "pending_count",
         ]
         read_only_fields = ["id", "owner", "created_at", "plan_expires_at"]
 
     def get_my_role(self, obj):
         request = self.context.get("request")
         return obj.role_for(request.user) if request else None
+
+    def get_my_write_mode(self, obj):
+        from proposals.services import write_mode
+
+        request = self.context.get("request")
+        return write_mode(obj, request.user) if request else None
+
+    def get_pending_count(self, obj):
+        from proposals.models import ChangeRequest
+
+        request = self.context.get("request")
+        if not request:
+            return 0
+        role = obj.role_for(request.user)
+        qs = obj.change_requests.filter(status=ChangeRequest.STATUS_PENDING)
+        if role in ("owner", "editor"):
+            return qs.count()
+        if role:
+            return qs.filter(author=request.user).count()
+        return 0
 
     def get_member_count(self, obj):
         return obj.memberships.count()

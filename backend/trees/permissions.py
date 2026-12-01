@@ -4,12 +4,29 @@ All tree-scoped views (people, relationships, the tree itself) resolve the
 requesting user's TreeMembership role and gate on it here, rather than
 scattering role checks inline in each view.
 """
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 from .models import Tree, TreeMembership
 
 EDITOR_ROLES = {TreeMembership.ROLE_OWNER, TreeMembership.ROLE_EDITOR}
 OWNER_ROLES = {TreeMembership.ROLE_OWNER}
+
+
+class ApprovalRequired(PermissionDenied):
+    """An editor in an approval-mode tree tried a direct write; the client
+    should send the same change as a proposal instead."""
+
+    default_code = "approval_required"
+
+    def __init__(self):
+        super().__init__(
+            {
+                "code": "approval_required",
+                "detail": "Changes to this tree need the owner's approval. "
+                "Send them as a proposal.",
+            }
+        )
 
 
 def get_tree_from_view(view):
@@ -40,6 +57,10 @@ class IsTreeMember(BasePermission):
 
         if request.method in SAFE_METHODS:
             return role is not None or tree.is_public_link_enabled
+        # Views that write the tree's structure set ``approval_gated``; editors
+        # of an approval-mode tree must go through /change-requests/ instead.
+        if getattr(view, "approval_gated", False) and tree.requires_proposals(request.user):
+            raise ApprovalRequired()
         return role in EDITOR_ROLES
 
     def has_object_permission(self, request, view, obj):
@@ -68,3 +89,26 @@ class IsTreeOwner(BasePermission):
             role = tree.role_for(request.user)
             return role is not None or tree.is_public_link_enabled
         return tree.role_for(request.user) in OWNER_ROLES
+
+
+class IsTreeMemberAnyRole(BasePermission):
+    """Any member of the tree, read or write. Used where the view itself
+    decides what each role may do (proposals: a viewer may suggest)."""
+
+    def has_permission(self, request, view):
+        tree = get_tree_from_view(view)
+        if tree is None:
+            return False
+        return tree.role_for(request.user) is not None
+
+
+class CanReviewProposals(BasePermission):
+    """Approve, reject or revert proposals: the tree owner."""
+
+    message = "Only the tree's admin can review proposals."
+
+    def has_permission(self, request, view):
+        tree = get_tree_from_view(view)
+        if tree is None:
+            return False
+        return tree.can_review(request.user)

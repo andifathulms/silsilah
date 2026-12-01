@@ -50,6 +50,8 @@ class TreeScopedMixin:
 
 class PersonViewSet(TreeScopedMixin, viewsets.ModelViewSet):
     serializer_class = PersonSerializer
+    # Editors of an approval-mode tree write people through proposals.
+    approval_gated = True
 
     def get_queryset(self):
         qs = Person.objects.filter(tree_id=self.kwargs["tree_id"])
@@ -161,6 +163,7 @@ class PersonViewSet(TreeScopedMixin, viewsets.ModelViewSet):
 
 class RelationshipViewSet(TreeScopedMixin, viewsets.ModelViewSet):
     serializer_class = RelationshipSerializer
+    approval_gated = True
 
     def get_queryset(self):
         qs = Relationship.objects.filter(tree_id=self.kwargs["tree_id"])
@@ -317,6 +320,8 @@ class GedcomView(APIView):
     """
 
     permission_classes = [IsAuthenticated, IsTreeMember]
+    # Import writes many people at once: owner-only in approval-mode trees.
+    approval_gated = True
 
     def get(self, request, tree_id=None):
         from django.http import HttpResponse

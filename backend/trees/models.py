@@ -9,6 +9,15 @@ def _invite_token():
 
 
 class Tree(models.Model):
+    # How contributors' (editors') writes land. "contributors" = they become
+    # proposals (Usulan) the owner approves; "off" = editors write directly.
+    APPROVAL_OFF = "off"
+    APPROVAL_CONTRIBUTORS = "contributors"
+    APPROVAL_CHOICES = [
+        (APPROVAL_OFF, "Editors write directly"),
+        (APPROVAL_CONTRIBUTORS, "Editors' changes need approval"),
+    ]
+
     name = models.CharField(max_length=200)
     owner = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name="owned_trees"
@@ -20,6 +29,11 @@ class Tree(models.Model):
     plan = models.CharField(max_length=32, default="gratis")
     # Null with a paid plan = lifetime (Warisan). Ignored for Gratis.
     plan_expires_at = models.DateTimeField(null=True, blank=True)
+    # New trees require approval; trees that existed before this setting keep
+    # direct editing (the migration backfills "off").
+    approval_mode = models.CharField(
+        max_length=16, choices=APPROVAL_CHOICES, default=APPROVAL_CONTRIBUTORS
+    )
 
     def __str__(self):
         return self.name
@@ -37,6 +51,17 @@ class Tree(models.Model):
         membership = self.memberships.filter(user=user).first()
         return membership.role if membership else None
 
+    def requires_proposals(self, user):
+        """Editors of an approval-mode tree can't write directly."""
+        return (
+            self.approval_mode == self.APPROVAL_CONTRIBUTORS
+            and self.role_for(user) == TreeMembership.ROLE_EDITOR
+        )
+
+    def can_review(self, user):
+        """Who approves, rejects and reverts proposals."""
+        return self.role_for(user) == TreeMembership.ROLE_OWNER
+
 
 class TreeMembership(models.Model):
     ROLE_OWNER = "owner"
@@ -52,6 +77,9 @@ class TreeMembership(models.Model):
     )
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="memberships")
     role = models.CharField(max_length=10, choices=ROLE_CHOICES)
+    # A trusted editor's additions and edits skip the approval queue (they are
+    # still recorded and revertable). Archiving and unlinking still need approval.
+    is_trusted = models.BooleanField(default=False)
 
     class Meta:
         unique_together = ("tree", "user")

@@ -1,0 +1,547 @@
+"""The one place that turns ChangeOps into tree writes.
+
+``apply_ops`` is used for auto-applied writes, for approvals, and (inside a
+rolled-back transaction) to validate a proposal when it is submitted, so the
+rules — cycle prevention, same-tree checks, plan limits — live in one path.
+"""
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
+from django.utils import timezone
+from rest_framework import serializers, status
+from rest_framework.exceptions import APIException, PermissionDenied
+
+from billing import entitlements
+from people.models import Person, Relationship
+from trees.models import Tree, TreeMembership
+
+from .models import ChangeOp, ChangeRequest
+
+# Person fields a proposal may set. Kept in one list so the write serializer,
+# conflict detection and revert agree.
+PERSON_FIELDS = ["name", "gender", "birth_date", "death_date", "is_living", "notes"]
+RELATIONSHIP_FIELDS = ["type", "person_a", "person_b", "start_date", "end_date", "is_biological"]
+
+MODE_DIRECT = "direct"  # applied on submit
+MODE_TRUSTED = "trusted"  # applied on submit unless it removes something
+MODE_PROPOSE = "propose"  # waits for the owner
+
+# Roles that see every request in a tree (and the live values behind them).
+REVIEW_VISIBLE_ROLES = {TreeMembership.ROLE_OWNER, TreeMembership.ROLE_EDITOR}
+
+
+class StaleProposal(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "stale"
+    default_detail = "Something this proposal changes no longer exists."
+
+
+class _DryRun(Exception):
+    pass
+
+
+class PersonWriteSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Person
+        fields = PERSON_FIELDS
+
+
+# --- Who writes how ---------------------------------------------------------
+
+def write_mode(tree, user):
+    """How this user's writes land in this tree, or None if they can't write."""
+    role = tree.role_for(user)
+    if role == TreeMembership.ROLE_OWNER:
+        return MODE_DIRECT
+    if role == TreeMembership.ROLE_EDITOR:
+        if tree.approval_mode == Tree.APPROVAL_OFF:
+            return MODE_DIRECT
+        membership = tree.memberships.filter(user=user).only("is_trusted").first()
+        return MODE_TRUSTED if membership and membership.is_trusted else MODE_PROPOSE
+    return None
+
+
+def needs_approval(tree, user, ops):
+    mode = write_mode(tree, user)
+    if mode is None:
+        raise PermissionDenied("You can't change this tree.")
+    if mode == MODE_DIRECT:
+        return False
+    if mode == MODE_TRUSTED:
+        return any(op["action"] in ChangeOp.DESTRUCTIVE for op in ops)
+    return True
+
+
+# --- Normalising incoming ops ----------------------------------------------
+
+def _json_value(value):
+    if value is None:
+        return None
+    if hasattr(value, "isoformat"):
+        return value.isoformat()
+    if hasattr(value, "pk"):
+        return value.pk
+    return value
+
+
+def _person_snapshot(person, fields):
+    return {f: _json_value(getattr(person, f)) for f in fields}
+
+
+def _relationship_snapshot(rel):
+    return {f: _json_value(getattr(rel, f)) for f in RELATIONSHIP_FIELDS} | {"id": rel.id}
+
+
+def normalize_ops(tree, raw_ops):
+    """Check the shape of incoming ops and capture the ``base`` values they
+    were made against. Returns a list of dicts ready to become ChangeOps."""
+    if not isinstance(raw_ops, list) or not raw_ops:
+        raise serializers.ValidationError({"ops": "Send at least one change."})
+    if len(raw_ops) > 50:
+        raise serializers.ValidationError({"ops": "Too many changes in one proposal."})
+
+    actions = {a for a, _ in ChangeOp.ACTION_CHOICES}
+    seen_refs = set()
+    out = []
+    for i, raw in enumerate(raw_ops):
+        if not isinstance(raw, dict):
+            raise serializers.ValidationError({"ops": f"Change {i + 1} is malformed."})
+        action = raw.get("action")
+        if action not in actions:
+            raise serializers.ValidationError({"ops": f"Change {i + 1}: unknown action."})
+        payload = raw.get("payload") or {}
+        if not isinstance(payload, dict):
+            raise serializers.ValidationError({"ops": f"Change {i + 1}: payload must be an object."})
+        op = {
+            "action": action,
+            "payload": payload,
+            "temp_ref": "",
+            "target_person": None,
+            "base": {},
+        }
+
+        if action == ChangeOp.CREATE_PERSON:
+            ref = str(raw.get("temp_ref") or f"new:{i + 1}")
+            if not ref.startswith("new:") or ref in seen_refs or len(ref) > 40:
+                raise serializers.ValidationError({"ops": f"Change {i + 1}: bad temp_ref."})
+            seen_refs.add(ref)
+            op["temp_ref"] = ref
+            op["payload"] = {k: v for k, v in payload.items() if k in PERSON_FIELDS}
+
+        elif action in (ChangeOp.UPDATE_PERSON, ChangeOp.ARCHIVE_PERSON, ChangeOp.RESTORE_PERSON):
+            person = Person.objects.filter(pk=raw.get("target_person"), tree=tree).first()
+            if person is None:
+                raise serializers.ValidationError({"ops": f"Change {i + 1}: person not found."})
+            op["target_person"] = person
+            if action == ChangeOp.UPDATE_PERSON:
+                fields = {k: v for k, v in payload.items() if k in PERSON_FIELDS}
+                if not fields:
+                    raise serializers.ValidationError({"ops": f"Change {i + 1}: nothing to change."})
+                op["payload"] = fields
+                op["base"] = _person_snapshot(person, fields.keys())
+            else:
+                op["payload"] = {}
+
+        elif action == ChangeOp.CREATE_RELATIONSHIP:
+            op["payload"] = {k: v for k, v in payload.items() if k in RELATIONSHIP_FIELDS}
+            for side in ("person_a", "person_b"):
+                ref = op["payload"].get(side)
+                if isinstance(ref, str) and ref.startswith("new:"):
+                    if ref not in seen_refs:
+                        raise serializers.ValidationError(
+                            {"ops": f"Change {i + 1}: {ref} must be created earlier in the same proposal."}
+                        )
+                elif not Person.objects.filter(pk=ref, tree=tree).exists():
+                    raise serializers.ValidationError({"ops": f"Change {i + 1}: person not found."})
+
+        elif action == ChangeOp.DELETE_RELATIONSHIP:
+            rel = Relationship.objects.filter(pk=payload.get("relationship"), tree=tree).first()
+            if rel is None:
+                raise serializers.ValidationError({"ops": f"Change {i + 1}: relationship not found."})
+            op["payload"] = {"relationship": rel.id}
+            op["base"] = _relationship_snapshot(rel)
+
+        out.append(op)
+    return out
+
+
+# --- Applying ---------------------------------------------------------------
+
+def _raise_op_error(index, exc):
+    if isinstance(exc, DjangoValidationError):
+        msg = " ".join(exc.messages)
+    elif isinstance(exc, serializers.ValidationError):
+        detail = exc.detail
+        if isinstance(detail, dict):
+            msg = " ".join(f"{k}: {' '.join(map(str, v)) if isinstance(v, list) else v}" for k, v in detail.items())
+        else:
+            msg = " ".join(map(str, detail)) if isinstance(detail, list) else str(detail)
+    else:
+        msg = str(exc)
+    raise serializers.ValidationError({"detail": f"Change {index + 1}: {msg}", "op": index})
+
+
+def apply_ops(tree, ops, actor, *, check_limits=True):
+    """Apply ChangeOps (saved or unsaved) in order inside the caller's
+    transaction. Sets ``result_id`` on each op. Returns {temp_ref: person_id}."""
+    refs = {}
+
+    if check_limits:
+        adding = sum(1 for op in ops if op.action in (ChangeOp.CREATE_PERSON, ChangeOp.RESTORE_PERSON))
+        if adding:
+            entitlements.check_people(tree, adding=adding)
+
+    def resolve(ref):
+        if isinstance(ref, str) and ref.startswith("new:"):
+            return refs[ref]
+        person = Person.objects.filter(pk=ref, tree=tree).first()
+        if person is None:
+            raise StaleProposal()
+        return person
+
+    for i, op in enumerate(ops):
+        try:
+            if op.action == ChangeOp.CREATE_PERSON:
+                ser = PersonWriteSerializer(data=op.payload)
+                ser.is_valid(raise_exception=True)
+                person = Person(tree=tree, **ser.validated_data)
+                person._changed_by = actor
+                person.save()
+                refs[op.temp_ref] = person
+                op.result_id = person.id
+
+            elif op.action == ChangeOp.UPDATE_PERSON:
+                person = _live_target(op)
+                ser = PersonWriteSerializer(person, data=op.payload, partial=True)
+                ser.is_valid(raise_exception=True)
+                for k, v in ser.validated_data.items():
+                    setattr(person, k, v)
+                person._changed_by = actor
+                person.save()
+                op.result_id = person.id
+
+            elif op.action in (ChangeOp.ARCHIVE_PERSON, ChangeOp.RESTORE_PERSON):
+                person = _live_target(op)
+                person.is_archived = op.action == ChangeOp.ARCHIVE_PERSON
+                person._changed_by = actor
+                person.save()
+                op.result_id = person.id
+
+            elif op.action == ChangeOp.CREATE_RELATIONSHIP:
+                p = op.payload
+                rel = Relationship(
+                    tree=tree,
+                    type=p.get("type"),
+                    person_a=resolve(p.get("person_a")),
+                    person_b=resolve(p.get("person_b")),
+                    start_date=p.get("start_date") or None,
+                    end_date=p.get("end_date") or None,
+                    is_biological=p.get("is_biological", True),
+                )
+                if Relationship.objects.filter(
+                    tree=tree, type=rel.type, person_a=rel.person_a, person_b=rel.person_b
+                ).exists():
+                    raise serializers.ValidationError("These two people are already connected this way.")
+                rel.save()  # runs full_clean → cycle prevention
+                op.result_id = rel.id
+
+            elif op.action == ChangeOp.DELETE_RELATIONSHIP:
+                rel = Relationship.objects.filter(pk=op.payload.get("relationship"), tree=tree).first()
+                if rel is None:
+                    raise StaleProposal()
+                op.result_id = rel.id
+                rel.delete()
+        except StaleProposal:
+            raise
+        except (DjangoValidationError, serializers.ValidationError) as exc:
+            _raise_op_error(i, exc)
+
+    return {ref: person.id for ref, person in refs.items()}
+
+
+def _live_target(op):
+    person = op.target_person
+    if person is None:
+        raise StaleProposal()
+    person.refresh_from_db()
+    return person
+
+
+def dry_run(tree, ops, actor):
+    """Validate ops by applying them and rolling back."""
+    try:
+        with transaction.atomic():
+            apply_ops(tree, ops, actor, check_limits=False)
+            raise _DryRun()
+    except _DryRun:
+        pass
+    finally:
+        for op in ops:
+            op.result_id = None
+
+
+def _build_ops(request, normalized):
+    return [
+        ChangeOp(
+            request=request,
+            order=i,
+            action=op["action"],
+            target_person=op["target_person"],
+            temp_ref=op["temp_ref"],
+            payload=op["payload"],
+            base=op["base"],
+        )
+        for i, op in enumerate(normalized)
+    ]
+
+
+# --- Lifecycle --------------------------------------------------------------
+
+@transaction.atomic
+def submit(tree, author, raw_ops, note=""):
+    """Create a ChangeRequest. Applied at once when the author doesn't need
+    approval; otherwise validated and left pending.
+
+    Returns (change_request, refs) — refs maps temp_ref → new person id for
+    applied requests, and is empty for pending ones."""
+    normalized = normalize_ops(tree, raw_ops)
+    pending = needs_approval(tree, author, normalized)
+
+    cr = ChangeRequest(tree=tree, author=author, note=(note or "").strip()[:2000])
+    ops = _build_ops(cr, normalized)
+
+    if not pending:
+        refs = apply_ops(tree, ops, author)
+        cr.status = ChangeRequest.STATUS_APPROVED
+        cr.auto_applied = True
+        cr.reviewed_at = timezone.now()
+        cr.save()
+        for op in ops:
+            op.request = cr
+        ChangeOp.objects.bulk_create(ops)
+        return cr, refs
+
+    dry_run(tree, ops, author)
+    merged = _merge_into_open_edit(tree, author, normalized)
+    if merged is not None:
+        return merged, {}
+    cr.save()
+    for op in ops:
+        op.request = cr
+    ChangeOp.objects.bulk_create(ops)
+    return cr, {}
+
+
+def _merge_into_open_edit(tree, author, normalized):
+    """A contributor's repeated edits to the same person stack into their open
+    proposal instead of spawning duplicates. Only for pure field edits."""
+    if len(normalized) != 1 or normalized[0]["action"] != ChangeOp.UPDATE_PERSON:
+        return None
+    op = normalized[0]
+    existing = (
+        ChangeOp.objects.select_related("request")
+        .filter(
+            request__tree=tree,
+            request__author=author,
+            request__status=ChangeRequest.STATUS_PENDING,
+            action=ChangeOp.UPDATE_PERSON,
+            target_person=op["target_person"],
+        )
+        .first()
+    )
+    if existing is None:
+        return None
+    existing.payload = {**existing.payload, **op["payload"]}
+    existing.base = {**op["base"], **existing.base}
+    existing.save(update_fields=["payload", "base"])
+    existing.request.save(update_fields=["updated_at"])
+    return existing.request
+
+
+def _lock_pending(cr):
+    cr = ChangeRequest.objects.select_for_update().get(pk=cr.pk)
+    if cr.status != ChangeRequest.STATUS_PENDING:
+        raise serializers.ValidationError({"detail": f"This proposal is already {cr.status}."})
+    return cr
+
+
+def stale_reason(cr):
+    for op in cr.ops.all():
+        if op.action in (ChangeOp.UPDATE_PERSON, ChangeOp.ARCHIVE_PERSON, ChangeOp.RESTORE_PERSON):
+            if op.target_person_id is None:
+                return "A person in this proposal was deleted."
+        if op.action == ChangeOp.DELETE_RELATIONSHIP and not Relationship.objects.filter(
+            pk=op.payload.get("relationship")
+        ).exists():
+            return "The relationship to remove no longer exists."
+        if op.action == ChangeOp.CREATE_RELATIONSHIP:
+            for side in ("person_a", "person_b"):
+                ref = op.payload.get(side)
+                if not (isinstance(ref, str) and ref.startswith("new:")) and not Person.objects.filter(
+                    pk=ref, tree_id=cr.tree_id
+                ).exists():
+                    return "A person in this proposal was deleted."
+    return None
+
+
+def approve(cr, reviewer, edits=None):
+    """Apply a pending proposal. ``edits`` = {op_id: payload} lets the reviewer
+    fix values first ("Ubah lalu setujui"); the author's version is kept."""
+    reason = stale_reason(cr)
+    if reason:
+        # Committed on its own: the stale status must survive the error.
+        with transaction.atomic():
+            cr = _lock_pending(cr)
+            cr.status = ChangeRequest.STATUS_STALE
+            cr.review_note = reason
+            cr.reviewed_by = reviewer
+            cr.reviewed_at = timezone.now()
+            cr.save()
+        raise StaleProposal(reason)
+    return _approve(cr, reviewer, edits)
+
+
+@transaction.atomic
+def _approve(cr, reviewer, edits):
+    cr = _lock_pending(cr)
+    ops = list(cr.ops.select_related("target_person"))
+    for op in ops:
+        new_payload = (edits or {}).get(op.id) or (edits or {}).get(str(op.id))
+        if new_payload is not None and op.action in (ChangeOp.CREATE_PERSON, ChangeOp.UPDATE_PERSON):
+            allowed = {k: v for k, v in new_payload.items() if k in PERSON_FIELDS}
+            if allowed != op.payload:
+                op.original_payload = op.payload
+                op.payload = allowed
+
+    apply_ops(cr.tree, ops, cr.author or reviewer)
+    for op in ops:
+        op.save(update_fields=["payload", "original_payload", "result_id"])
+    cr.status = ChangeRequest.STATUS_APPROVED
+    cr.reviewed_by = reviewer
+    cr.reviewed_at = timezone.now()
+    cr.save()
+    return cr
+
+
+@transaction.atomic
+def reject(cr, reviewer, reason):
+    reason = (reason or "").strip()
+    if not reason:
+        raise serializers.ValidationError({"reason": "Tell the contributor why."})
+    cr = _lock_pending(cr)
+    cr.status = ChangeRequest.STATUS_REJECTED
+    cr.reviewed_by = reviewer
+    cr.reviewed_at = timezone.now()
+    cr.review_note = reason[:2000]
+    cr.save()
+    return cr
+
+
+@transaction.atomic
+def withdraw(cr, user):
+    if cr.author_id != user.id:
+        raise PermissionDenied("Only the author can withdraw a proposal.")
+    cr = _lock_pending(cr)
+    cr.status = ChangeRequest.STATUS_WITHDRAWN
+    cr.save()
+    return cr
+
+
+@transaction.atomic
+def replace_ops(cr, user, raw_ops, note=None):
+    """The author edits their own pending proposal."""
+    if cr.author_id != user.id:
+        raise PermissionDenied("Only the author can edit a proposal.")
+    cr = _lock_pending(cr)
+    if raw_ops is not None:
+        normalized = normalize_ops(cr.tree, raw_ops)
+        ops = _build_ops(cr, normalized)
+        dry_run(cr.tree, ops, user)
+        cr.ops.all().delete()
+        ChangeOp.objects.bulk_create(ops)
+    if note is not None:
+        cr.note = note.strip()[:2000]
+    cr.save()
+    return cr
+
+
+@transaction.atomic
+def revert(cr, user):
+    """Undo an applied request. Field edits only roll back where nobody has
+    changed the value since; everything skipped is reported back."""
+    cr = ChangeRequest.objects.select_for_update().get(pk=cr.pk)
+    if cr.status != ChangeRequest.STATUS_APPROVED:
+        raise serializers.ValidationError({"detail": "Only applied changes can be reverted."})
+
+    skipped = []
+    for op in reversed(list(cr.ops.all())):
+        if op.action == ChangeOp.CREATE_PERSON:
+            person = Person.objects.filter(pk=op.result_id, tree=cr.tree).first()
+            if person and not person.is_archived:
+                person.is_archived = True
+                person._changed_by = user
+                person.save()
+
+        elif op.action == ChangeOp.UPDATE_PERSON:
+            person = Person.objects.filter(pk=op.result_id or op.target_person_id, tree=cr.tree).first()
+            if person is None:
+                skipped.append(op.id)
+                continue
+            current = _person_snapshot(person, op.payload.keys())
+            # Only roll back fields still holding the value this request set.
+            restore = {
+                f: old for f, old in op.base.items()
+                if f in op.payload and current.get(f) == _json_value(op.payload[f])
+            }
+            if len(restore) < len(op.payload):
+                skipped.append(op.id)
+            if restore:
+                ser = PersonWriteSerializer(person, data=restore, partial=True)
+                ser.is_valid(raise_exception=True)
+                for k, v in ser.validated_data.items():
+                    setattr(person, k, v)
+                person._changed_by = user
+                person.save()
+
+        elif op.action in (ChangeOp.ARCHIVE_PERSON, ChangeOp.RESTORE_PERSON):
+            person = Person.objects.filter(pk=op.result_id, tree=cr.tree).first()
+            if person:
+                person.is_archived = op.action == ChangeOp.RESTORE_PERSON
+                person._changed_by = user
+                person.save()
+
+        elif op.action == ChangeOp.CREATE_RELATIONSHIP:
+            Relationship.objects.filter(pk=op.result_id, tree=cr.tree).delete()
+
+        elif op.action == ChangeOp.DELETE_RELATIONSHIP:
+            snap = op.base
+            a = Person.objects.filter(pk=snap.get("person_a"), tree=cr.tree).first()
+            b = Person.objects.filter(pk=snap.get("person_b"), tree=cr.tree).first()
+            if a is None or b is None:
+                skipped.append(op.id)
+                continue
+            try:
+                Relationship.objects.create(
+                    tree=cr.tree,
+                    type=snap["type"],
+                    person_a=a,
+                    person_b=b,
+                    start_date=snap.get("start_date"),
+                    end_date=snap.get("end_date"),
+                    is_biological=snap.get("is_biological", True),
+                )
+            except DjangoValidationError:
+                skipped.append(op.id)
+
+    cr.status = ChangeRequest.STATUS_REVERTED
+    cr.reverted_by = user
+    cr.reverted_at = timezone.now()
+    cr.save()
+    return cr, sorted(set(skipped))
+
+
+def conflicts(op):
+    """Fields of an update whose live value changed after it was proposed."""
+    if op.action != ChangeOp.UPDATE_PERSON or op.target_person is None:
+        return []
+    live = _person_snapshot(op.target_person, op.base.keys())
+    return [f for f, v in op.base.items() if live.get(f) != v]

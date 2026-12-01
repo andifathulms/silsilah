@@ -1,0 +1,127 @@
+from django.db.models import Prefetch, Q
+from django.shortcuts import get_object_or_404
+from rest_framework import mixins, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+
+from trees.models import Tree
+from trees.permissions import CanReviewProposals, IsTreeMemberAnyRole
+
+from . import services
+from .models import ChangeOp, ChangeRequest, ChangeRequestComment
+from .serializers import ChangeRequestCommentSerializer, ChangeRequestSerializer
+
+
+class ChangeRequestViewSet(
+    mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet
+):
+    """Usulan: every structural change to a tree goes through here.
+
+    POST applies at once when the author doesn't need approval (201,
+    status "approved") and otherwise leaves a pending proposal (202).
+    """
+
+    serializer_class = ChangeRequestSerializer
+    permission_classes = [IsAuthenticated, IsTreeMemberAnyRole]
+    pagination_class = None
+
+    def get_permissions(self):
+        if self.action in ("approve", "reject", "revert"):
+            return [IsAuthenticated(), IsTreeMemberAnyRole(), CanReviewProposals()]
+        return super().get_permissions()
+
+    def get_tree(self):
+        if not hasattr(self, "_tree"):
+            self._tree = get_object_or_404(Tree, pk=self.kwargs["tree_id"])
+        return self._tree
+
+    def get_serializer_context(self):
+        ctx = super().get_serializer_context()
+        ctx["role"] = self.get_tree().role_for(self.request.user)
+        return ctx
+
+    def get_queryset(self):
+        tree = self.get_tree()
+        qs = (
+            ChangeRequest.objects.filter(tree=tree)
+            .select_related("author", "reviewed_by", "reverted_by")
+            .prefetch_related(
+                Prefetch("ops", queryset=ChangeOp.objects.select_related("target_person", "request")),
+                Prefetch("comments", queryset=ChangeRequestComment.objects.select_related("author")),
+            )
+        )
+        if tree.role_for(self.request.user) not in services.REVIEW_VISIBLE_ROLES:
+            qs = qs.filter(author=self.request.user)
+
+        params = self.request.query_params
+        if params.get("status"):
+            qs = qs.filter(status__in=params["status"].split(","))
+        if params.get("person"):
+            pid = params["person"]
+            qs = qs.filter(Q(ops__target_person_id=pid) | Q(ops__result_id=pid)).distinct()
+        if params.get("mine") in ("1", "true"):
+            qs = qs.filter(author=self.request.user)
+        return qs
+
+    def list(self, request, tree_id=None):
+        qs = self.get_queryset()
+        limit = request.query_params.get("limit", "")
+        qs = qs[: min(int(limit), 200)] if limit.isdigit() else qs[:200]
+        return Response(self.get_serializer(qs, many=True).data)
+
+    def _respond(self, cr, code=status.HTTP_200_OK, **extra):
+        cr = ChangeRequest.objects.prefetch_related(
+            "ops__target_person", "ops__request", "comments__author"
+        ).get(pk=cr.pk)
+        data = self.get_serializer(cr).data
+        data.update(extra)
+        return Response(data, status=code)
+
+    def create(self, request, tree_id=None):
+        cr, refs = services.submit(
+            self.get_tree(), request.user, request.data.get("ops"), request.data.get("note", "")
+        )
+        code = status.HTTP_201_CREATED if cr.status == ChangeRequest.STATUS_APPROVED else status.HTTP_202_ACCEPTED
+        return self._respond(cr, code, refs=refs)
+
+    def partial_update(self, request, tree_id=None, pk=None):
+        cr = services.replace_ops(
+            self.get_object(), request.user, request.data.get("ops"), request.data.get("note")
+        )
+        return self._respond(cr)
+
+    @action(detail=True, methods=["post"])
+    def approve(self, request, tree_id=None, pk=None):
+        edits = request.data.get("edits") or {}
+        cr = services.approve(self.get_object(), request.user, edits=edits)
+        return self._respond(cr)
+
+    @action(detail=True, methods=["post"])
+    def reject(self, request, tree_id=None, pk=None):
+        cr = services.reject(self.get_object(), request.user, request.data.get("reason", ""))
+        return self._respond(cr)
+
+    @action(detail=True, methods=["post"])
+    def withdraw(self, request, tree_id=None, pk=None):
+        cr = services.withdraw(self.get_object(), request.user)
+        return self._respond(cr)
+
+    @action(detail=True, methods=["post"])
+    def revert(self, request, tree_id=None, pk=None):
+        cr, skipped = services.revert(self.get_object(), request.user)
+        return self._respond(cr, skipped_ops=skipped)
+
+    @action(detail=True, methods=["post"])
+    def comments(self, request, tree_id=None, pk=None):
+        cr = self.get_object()
+        if not (cr.author_id == request.user.id or self.get_tree().can_review(request.user)):
+            return Response(
+                {"detail": "Only the author and the admin can discuss a proposal."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        ser = ChangeRequestCommentSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        ser.save(request=cr, author=request.user)
+        cr.save(update_fields=["updated_at"])
+        return self._respond(cr, status.HTTP_201_CREATED)

@@ -1,0 +1,117 @@
+from rest_framework import serializers
+
+from people.models import Person
+from trees.models import TreeMembership
+
+from . import services
+from .models import ChangeOp, ChangeRequest, ChangeRequestComment
+
+
+class ChangeOpSerializer(serializers.ModelSerializer):
+    target_name = serializers.CharField(source="target_person.name", read_only=True, default=None)
+    conflicts = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ChangeOp
+        fields = [
+            "id",
+            "order",
+            "action",
+            "target_person",
+            "target_name",
+            "temp_ref",
+            "payload",
+            "base",
+            "original_payload",
+            "result_id",
+            "conflicts",
+        ]
+
+    def get_conflicts(self, obj):
+        if obj.request.status != ChangeRequest.STATUS_PENDING:
+            return []
+        return services.conflicts(obj)
+
+
+class ChangeRequestCommentSerializer(serializers.ModelSerializer):
+    author_username = serializers.CharField(source="author.username", read_only=True, default=None)
+
+    class Meta:
+        model = ChangeRequestComment
+        fields = ["id", "author", "author_username", "body", "created_at"]
+        read_only_fields = ["id", "author", "created_at"]
+
+
+class ChangeRequestSerializer(serializers.ModelSerializer):
+    author_username = serializers.CharField(source="author.username", read_only=True, default=None)
+    author_role = serializers.SerializerMethodField()
+    reviewed_by_username = serializers.CharField(
+        source="reviewed_by.username", read_only=True, default=None
+    )
+    reverted_by_username = serializers.CharField(
+        source="reverted_by.username", read_only=True, default=None
+    )
+    ops = ChangeOpSerializer(many=True, read_only=True)
+    comments = ChangeRequestCommentSerializer(many=True, read_only=True)
+    # Names of every existing person the ops mention, so the client can
+    # describe "Rina → parent of Kirana" without another request.
+    names = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ChangeRequest
+        fields = [
+            "id",
+            "tree",
+            "author",
+            "author_username",
+            "author_role",
+            "kind",
+            "status",
+            "note",
+            "auto_applied",
+            "created_at",
+            "updated_at",
+            "reviewed_by_username",
+            "reviewed_at",
+            "review_note",
+            "reverted_by_username",
+            "reverted_at",
+            "ops",
+            "comments",
+            "names",
+        ]
+
+    def get_author_role(self, obj):
+        roles = self.context.get("roles")
+        if roles is None:
+            roles = dict(
+                TreeMembership.objects.filter(tree_id=obj.tree_id).values_list("user_id", "role")
+            )
+            self.context["roles"] = roles
+        return roles.get(obj.author_id)
+
+    def get_names(self, obj):
+        ids = set()
+        for op in obj.ops.all():
+            if op.target_person_id:
+                ids.add(op.target_person_id)
+            for side in ("person_a", "person_b"):
+                ref = op.payload.get(side) if isinstance(op.payload, dict) else None
+                if isinstance(ref, int):
+                    ids.add(ref)
+                if op.base.get(side) and isinstance(op.base.get(side), int):
+                    ids.add(op.base[side])
+        return {
+            str(pid): name
+            for pid, name in Person.objects.filter(pk__in=ids, tree_id=obj.tree_id).values_list("id", "name")
+        }
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # Viewers only ever see their own suggestions, and never the live
+        # values they were made against (living people's details are private).
+        if self.context.get("role") not in services.REVIEW_VISIBLE_ROLES:
+            for op in data["ops"]:
+                op["base"] = {}
+                op["conflicts"] = []
+        return data
