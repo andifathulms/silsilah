@@ -2,13 +2,14 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from billing import entitlements
 from trees.models import Tree
-from trees.permissions import IsTreeMember, IsTreeOwner
+from trees.permissions import IsTreeMember, IsTreeMemberAnyRole, IsTreeOwner
 
 from .models import Comment, LifeEvent, MediaItem, Person, PersonFact, Relationship, ShareLink
 from .serializers import (
@@ -16,6 +17,7 @@ from .serializers import (
     LifeEventSerializer,
     MediaItemSerializer,
     PersonChangeLogSerializer,
+    PersonContactSerializer,
     PersonFactSerializer,
     PersonSerializer,
     PublicPersonSerializer,
@@ -240,6 +242,13 @@ class CommentViewSet(TreeScopedMixin, viewsets.ModelViewSet):
 
     serializer_class = CommentSerializer
 
+    def get_permissions(self):
+        # Kenangan: any member may share a memory of a relative who has died;
+        # comments on living people stay with editors.
+        if self.action == "create":
+            return [IsAuthenticated(), IsTreeMemberAnyRole()]
+        return super().get_permissions()
+
     def get_queryset(self):
         return Comment.objects.filter(
             person_id=self.kwargs["person_id"],
@@ -250,6 +259,8 @@ class CommentViewSet(TreeScopedMixin, viewsets.ModelViewSet):
         person = get_object_or_404(
             Person, pk=self.kwargs["person_id"], tree_id=self.kwargs["tree_id"]
         )
+        if self.get_role() not in EDITOR_ROLES and person.is_living:
+            raise PermissionDenied("Viewers can share memories of relatives who have passed away.")
         serializer.save(person=person, author=self.request.user)
 
     def destroy(self, request, *args, **kwargs):
@@ -307,6 +318,25 @@ class ShareLinkViewSet(viewsets.ModelViewSet):
         serializer.save(tree=self.get_tree(), created_by=self.request.user)
 
 
+class PersonContactView(APIView):
+    """A member's own contact details (WhatsApp, email) and who may see them.
+    Only the member who claimed the profile can set them."""
+
+    permission_classes = [IsAuthenticated, IsTreeMemberAnyRole]
+
+    def patch(self, request, tree_id=None, pk=None):
+        person = get_object_or_404(Person, pk=pk, tree_id=tree_id)
+        if person.claimed_by_id != request.user.id:
+            return Response(
+                {"detail": "Only the member whose profile this is can set contact details."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        ser = PersonContactSerializer(person, data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        ser.save()
+        return Response(ser.data)
+
+
 class PlacesView(APIView):
     """Aggregate the family's places from life events — a roots/migration map.
 
@@ -326,16 +356,32 @@ class PlacesView(APIView):
             events = events.exclude(person__is_living=True)
 
         places = {}
-        for e in events:
-            key = e.place.strip()
+
+        def add(place, person, kind, date):
+            key = (place or "").strip()
+            if not key:
+                return
             bucket = places.setdefault(key, {"place": key, "count": 0, "entries": []})
             bucket["count"] += 1
             bucket["entries"].append({
-                "person": e.person_id,
-                "name": e.person.name,
-                "kind": e.get_type_display(),
-                "date": e.date.isoformat() if e.date else None,
+                "person": person.id,
+                "name": person.name,
+                "kind": kind,
+                "date": date.isoformat() if date else None,
             })
+
+        for e in events:
+            add(e.place, e.person, e.get_type_display(), e.date)
+
+        # Places recorded on the people themselves. A living person's
+        # birthplace and domicile are private, like their birth date.
+        for p in tree.people.filter(is_archived=False):
+            private_ok = is_editor or not p.is_living
+            if private_ok:
+                add(p.birth_place, p, "Birth", p.birth_date)
+            add(p.origin_place, p, "Home village", None)
+            add(p.death_place, p, "Death", p.death_date)
+            add(p.burial_place, p, "Grave", None)
 
         result = sorted(places.values(), key=lambda p: -p["count"])
         return Response({"places": result})

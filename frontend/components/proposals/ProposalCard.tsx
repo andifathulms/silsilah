@@ -36,6 +36,14 @@ const FIELD_ORDER = [
   "death_date_precision",
   "birth_order",
   "is_living",
+  "birth_place",
+  "origin_place",
+  "domicile",
+  "death_place",
+  "burial_place",
+  "burial_plot",
+  "burial_lat",
+  "burial_lng",
   "notes",
 ];
 
@@ -423,6 +431,15 @@ function FieldInput({
         id={id}
         value={Array.isArray(value) ? value.join(", ") : String(value ?? "")}
         onChange={(e) => onChange(e.target.value.split(",").map((x) => x.trim()).filter(Boolean))}
+      />
+    );
+  if (field === "burial_lat" || field === "burial_lng")
+    return (
+      <input
+        id={id}
+        inputMode="decimal"
+        value={value == null ? "" : String(value)}
+        onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
       />
     );
   if (field === "birth_order")

@@ -6,6 +6,7 @@ from .views import (
     LifeEventViewSet,
     MediaItemViewSet,
     OnThisDayView,
+    PersonContactView,
     PersonFactViewSet,
     PersonViewSet,
     PlacesView,
@@ -101,6 +102,11 @@ urlpatterns = [
         "trees/<int:tree_id>/people/<int:person_id>/events/<int:pk>/",
         event_detail,
         name="event-detail",
+    ),
+    path(
+        "trees/<int:tree_id>/people/<int:pk>/contact/",
+        PersonContactView.as_view(),
+        name="person-contact",
     ),
     # Sources and alternative versions of facts
     path(

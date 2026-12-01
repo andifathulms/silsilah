@@ -5,6 +5,8 @@ Kept deliberately dumb (field diff only) — no approval/revert in v1. The actin
 user is stashed on the instance as ``_changed_by`` by the view/serializer,
 since signals have no request context.
 """
+from decimal import Decimal
+
 from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
@@ -28,6 +30,14 @@ TRACKED_FIELDS = [
     "birth_date_precision",
     "death_date_precision",
     "birth_order",
+    "birth_place",
+    "death_place",
+    "origin_place",
+    "domicile",
+    "burial_place",
+    "burial_plot",
+    "burial_lat",
+    "burial_lng",
 ]
 
 # Transient store keyed by instance id() to pass the computed diff from
@@ -40,6 +50,8 @@ def _serialize(value):
     """Make a field value JSON-safe for the diff blob."""
     if value is None:
         return None
+    if isinstance(value, Decimal):
+        return str(value)
     if hasattr(value, "isoformat"):
         return value.isoformat()
     # ImageField / FieldFile → store its name (path), or None.

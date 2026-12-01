@@ -49,6 +49,21 @@ class Person(models.Model):
     title_suffix = models.CharField(max_length=60, blank=True)  # S.Pd., M.Sc.
     marga = models.CharField(max_length=100, blank=True)  # marga / fam
     other_names = models.JSONField(default=list, blank=True, validators=[validate_name_list])
+    # Places. Domicile and a living person's birthplace are private.
+    birth_place = models.CharField(max_length=200, blank=True)
+    death_place = models.CharField(max_length=200, blank=True)
+    origin_place = models.CharField(max_length=200, blank=True)  # kampung asal
+    domicile = models.CharField(max_length=200, blank=True)  # current city (living)
+    # The grave, for ziarah.
+    burial_place = models.CharField(max_length=200, blank=True)  # cemetery name
+    burial_plot = models.CharField(max_length=100, blank=True)  # block / row
+    burial_lat = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    burial_lng = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    # Contact details, set only by the member who claimed this profile.
+    CONTACT_VISIBILITY = [("admin", "Admin only"), ("members", "Tree members"), ("nobody", "Nobody")]
+    phone = models.CharField(max_length=30, blank=True)  # WhatsApp
+    contact_email = models.EmailField(blank=True)
+    contact_visibility = models.CharField(max_length=8, choices=CONTACT_VISIBILITY, default="members")
     is_archived = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     # "Ini saya": the member's own account, linked once the owner confirms the

@@ -125,3 +125,78 @@ class PersonFactTests(APITestCase):
         self.client.force_authenticate(self.owner)
         res = self.client.post(f"/api/trees/{self.tree.id}/change-requests/{cr['id']}/keep-alternative/")
         self.assertEqual(res.status_code, 400)
+
+
+class PlacesContactMemoryTests(APITestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user("owner", "o@example.com", "pass12345")
+        self.viewer = User.objects.create_user("viewer", "v@example.com", "pass12345")
+        self.tree = Tree.objects.create(name="T", owner=self.owner)
+        TreeMembership.objects.create(tree=self.tree, user=self.owner, role="owner")
+        TreeMembership.objects.create(tree=self.tree, user=self.viewer, role="viewer")
+        self.darmo = Person.objects.create(tree=self.tree, name="Darmo", is_living=False)
+        self.rina = Person.objects.create(
+            tree=self.tree, name="Rina", birth_place="Surabaya", domicile="Bandung", claimed_by=self.viewer
+        )
+
+    def get(self, user, person):
+        self.client.force_authenticate(user)
+        return self.client.get(f"/api/trees/{self.tree.id}/people/{person.id}/").data
+
+    def test_grave_coordinates_through_a_proposal(self):
+        self.client.force_authenticate(self.owner)
+        res = self.client.post(
+            f"/api/trees/{self.tree.id}/change-requests/",
+            {"ops": [{"action": "update_person", "target_person": self.darmo.id,
+                      "payload": {"burial_place": "TPU Ngagel", "burial_lat": -7.2891, "burial_lng": 112.7589}}]},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201, res.data)
+        data = self.get(self.owner, self.darmo)
+        self.assertEqual(data["burial_place"], "TPU Ngagel")
+        self.assertEqual(float(data["burial_lat"]), -7.2891)
+        # …and it can be reverted (Decimal values round-trip through JSON).
+        res = self.client.post(f"/api/trees/{self.tree.id}/change-requests/{res.data['id']}/revert/")
+        self.assertEqual(res.data["skipped_ops"], [])
+        self.darmo.refresh_from_db()
+        self.assertIsNone(self.darmo.burial_lat)
+
+    def test_living_places_private_for_viewers(self):
+        other = User.objects.create_user("v2", "v2@example.com", "pass12345")
+        TreeMembership.objects.create(tree=self.tree, user=other, role="viewer")
+        data = self.get(other, self.rina)
+        self.assertIsNone(data["birth_place"])
+        self.assertIsNone(data["domicile"])
+        # The person themselves still sees their own.
+        self.assertEqual(self.get(self.viewer, self.rina)["domicile"], "Bandung")
+
+    def test_contact_only_set_by_claimant_and_follows_visibility(self):
+        url = f"/api/trees/{self.tree.id}/people/{self.rina.id}/contact/"
+        self.client.force_authenticate(self.owner)
+        self.assertEqual(self.client.patch(url, {"phone": "0812"}).status_code, 403)
+        self.client.force_authenticate(self.viewer)
+        res = self.client.patch(url, {"phone": "081234567890", "contact_visibility": "admin"})
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(self.get(self.owner, self.rina)["phone"], "081234567890")
+        other = User.objects.create_user("v2", "v2@example.com", "pass12345")
+        TreeMembership.objects.create(tree=self.tree, user=other, role="viewer")
+        self.assertEqual(self.get(other, self.rina)["phone"], "")
+        self.assertNotIn("contact_visibility", self.get(other, self.rina))
+        self.client.force_authenticate(self.viewer)
+        self.client.patch(url, {"contact_visibility": "nobody"})
+        self.assertEqual(self.get(self.owner, self.rina)["phone"], "")
+
+    def test_viewers_share_memories_of_the_deceased_only(self):
+        self.client.force_authenticate(self.viewer)
+        res = self.client.post(f"/api/trees/{self.tree.id}/people/{self.darmo.id}/comments/", {"body": "Mbah suka cerita"})
+        self.assertEqual(res.status_code, 201)
+        res = self.client.post(f"/api/trees/{self.tree.id}/people/{self.rina.id}/comments/", {"body": "x"})
+        self.assertEqual(res.status_code, 403)
+
+    def test_places_include_people_fields(self):
+        self.darmo.burial_place = "TPU Ngagel"
+        self.darmo.save()
+        self.client.force_authenticate(self.viewer)
+        places = {p["place"] for p in self.client.get(f"/api/trees/{self.tree.id}/places/").data["places"]}
+        self.assertIn("TPU Ngagel", places)
+        self.assertNotIn("Surabaya", places)  # a living person's birthplace

@@ -15,7 +15,8 @@ from .models import (
 
 # Fields hidden from Viewers / anonymous public-link visitors when the person
 # is still living (PRD #20).
-PRIVATE_LIVING_FIELDS = ["birth_date", "photo", "notes"]
+PRIVATE_LIVING_FIELDS = ["birth_date", "photo", "notes", "birth_place", "domicile"]
+CONTACT_FIELDS = ["phone", "contact_email"]
 
 EDITOR_ROLES = {TreeMembership.ROLE_OWNER, TreeMembership.ROLE_EDITOR}
 
@@ -56,8 +57,21 @@ class PersonSerializer(serializers.ModelSerializer):
             "birth_date_precision",
             "death_date_precision",
             "birth_order",
+            "birth_place",
+            "death_place",
+            "origin_place",
+            "domicile",
+            "burial_place",
+            "burial_plot",
+            "burial_lat",
+            "burial_lng",
+            "phone",
+            "contact_email",
+            "contact_visibility",
         ]
-        read_only_fields = ["id", "tree", "created_at", "claimed_by"]
+        read_only_fields = [
+            "id", "tree", "created_at", "claimed_by", "phone", "contact_email", "contact_visibility",
+        ]
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -67,11 +81,29 @@ class PersonSerializer(serializers.ModelSerializer):
         is_self = bool(
             request and instance.claimed_by_id and instance.claimed_by_id == getattr(request.user, "id", None)
         )
+        if not is_self and not self._contact_visible(instance, role):
+            for field in CONTACT_FIELDS:
+                data[field] = ""
+        if not is_self:
+            data.pop("contact_visibility", None)
         if instance.is_living and not is_editor and not is_self:
             for field in PRIVATE_LIVING_FIELDS:
                 data[field] = None
             data["_private_redacted"] = True
         return data
+
+    def _contact_visible(self, instance, role):
+        """Contact details follow the claimant's choice: members, admin only,
+        or nobody. Unclaimed people have none."""
+        if not instance.claimed_by_id or role is None:
+            return False
+        if instance.contact_visibility == "members":
+            return True
+        if instance.contact_visibility == "admin":
+            tree = self.context.get("tree")
+            request = self.context.get("request")
+            return bool(tree and request and tree.can_review(request.user))
+        return False
 
     def create(self, validated_data):
         request = self.context.get("request")
@@ -234,6 +266,13 @@ class PublicPersonSerializer(serializers.ModelSerializer):
             "birth_date_precision",
             "death_date_precision",
             "birth_order",
+            "birth_place",
+            "death_place",
+            "origin_place",
+            "burial_place",
+            "burial_plot",
+            "burial_lat",
+            "burial_lng",
         ]
 
     def to_representation(self, instance):
@@ -282,3 +321,9 @@ class PersonFactSerializer(serializers.ModelSerializer):
         if not (attrs.get("source") or "").strip() and not attrs.get("attachment"):
             raise serializers.ValidationError({"source": "Say where this comes from, or attach a document."})
         return attrs
+
+
+class PersonContactSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Person
+        fields = ["phone", "contact_email", "contact_visibility"]

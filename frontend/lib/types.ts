@@ -72,6 +72,19 @@ export interface Person {
   birth_date_precision?: DatePrecision;
   death_date_precision?: DatePrecision;
   birth_order?: number | null;
+  birth_place?: string | null;
+  death_place?: string;
+  origin_place?: string;
+  domicile?: string | null;
+  burial_place?: string;
+  burial_plot?: string;
+  burial_lat?: string | number | null;
+  burial_lng?: string | number | null;
+  /** Contact details: only present when the claimant lets the requester see them. */
+  phone?: string;
+  contact_email?: string;
+  /** Only sent to the claimant themselves. */
+  contact_visibility?: "admin" | "members" | "nobody";
   /** Client-only: id of the pending proposal that would create this person. */
   _pending?: number;
   /** Client-only: number of pending proposals that change this person. */

@@ -21,6 +21,15 @@ export interface PersonFormValues {
   birth_date_precision: DatePrecision;
   death_date_precision: DatePrecision;
   birth_order: number | null;
+  // Places and the grave
+  birth_place: string;
+  death_place: string;
+  origin_place: string;
+  domicile: string;
+  burial_place: string;
+  burial_plot: string;
+  burial_lat: number | null;
+  burial_lng: number | null;
 }
 
 interface Props {
@@ -53,13 +62,26 @@ export default function PersonForm({ initial, submitLabel, proposing, onSubmit, 
     birth_date_precision: initial?.birth_date_precision ?? "exact",
     death_date_precision: initial?.death_date_precision ?? "exact",
     birth_order: initial?.birth_order ?? null,
+    birth_place: initial?.birth_place ?? "",
+    death_place: initial?.death_place ?? "",
+    origin_place: initial?.origin_place ?? "",
+    domicile: initial?.domicile ?? "",
+    burial_place: initial?.burial_place ?? "",
+    burial_plot: initial?.burial_plot ?? "",
+    burial_lat: initial?.burial_lat != null ? Number(initial.burial_lat) : null,
+    burial_lng: initial?.burial_lng != null ? Number(initial.burial_lng) : null,
   });
+  const [coords, setCoords] = useState(
+    initial?.burial_lat != null && initial?.burial_lng != null ? `${initial.burial_lat}, ${initial.burial_lng}` : ""
+  );
+  const coordsValid = !coords.trim() || parseCoords(coords) !== null;
   const [otherNames, setOtherNames] = useState((initial?.other_names ?? []).join(", "));
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Open the extra sections straight away when they already hold something.
   const hasNames = !!(initial?.nickname || initial?.title_prefix || initial?.title_suffix || initial?.marga || initial?.other_names?.length);
+  const hasPlaces = !!(initial?.birth_place || initial?.death_place || initial?.origin_place || initial?.domicile || initial?.burial_place);
 
   function set<K extends keyof PersonFormValues>(key: K, val: PersonFormValues[K]) {
     setValues((v) => ({ ...v, [key]: val }));
@@ -74,7 +96,11 @@ export default function PersonForm({ initial, submitLabel, proposing, onSubmit, 
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean);
-      await onSubmit({ ...values, other_names: names }, note.trim());
+      const ll = parseCoords(coords);
+      await onSubmit(
+        { ...values, other_names: names, burial_lat: ll?.[0] ?? null, burial_lng: ll?.[1] ?? null },
+        note.trim()
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save");
     } finally {
@@ -174,6 +200,58 @@ export default function PersonForm({ initial, submitLabel, proposing, onSubmit, 
         </div>
       </details>
 
+      <details className="form-more" open={hasPlaces}>
+        <summary>{t("pf.placesSection")}</summary>
+        <div className="field-row">
+          <div className="field">
+            <label htmlFor={id("bplace")}>{t("pf.birthPlace")}</label>
+            <input id={id("bplace")} value={values.birth_place} onChange={(e) => set("birth_place", e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor={id("origin")}>{t("pf.originPlace")}</label>
+            <input id={id("origin")} value={values.origin_place} onChange={(e) => set("origin_place", e.target.value)} placeholder={t("pf.originHint")} />
+          </div>
+        </div>
+        {values.is_living ? (
+          <div className="field">
+            <label htmlFor={id("dom")}>{t("pf.domicile")}</label>
+            <input id={id("dom")} value={values.domicile} onChange={(e) => set("domicile", e.target.value)} />
+            <p className="hint">{t("pf.domicileHint")}</p>
+          </div>
+        ) : (
+          <>
+            <div className="field">
+              <label htmlFor={id("dplace")}>{t("pf.deathPlace")}</label>
+              <input id={id("dplace")} value={values.death_place} onChange={(e) => set("death_place", e.target.value)} />
+            </div>
+            <div className="field-row">
+              <div className="field">
+                <label htmlFor={id("burial")}>{t("pf.burialPlace")}</label>
+                <input id={id("burial")} value={values.burial_place} onChange={(e) => set("burial_place", e.target.value)} placeholder={t("pf.burialHint")} />
+              </div>
+              <div className="field">
+                <label htmlFor={id("plot")}>{t("pf.burialPlot")}</label>
+                <input id={id("plot")} value={values.burial_plot} onChange={(e) => set("burial_plot", e.target.value)} placeholder="Blok C-14" />
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor={id("coords")}>{t("pf.burialCoords")}</label>
+              <input
+                id={id("coords")}
+                value={coords}
+                onChange={(e) => setCoords(e.target.value)}
+                placeholder="-7.2891, 112.7589"
+                inputMode="decimal"
+                aria-invalid={!coordsValid}
+              />
+              <p className={coordsValid ? "hint" : "hint error-text"}>
+                {coordsValid ? t("pf.coordsHint") : t("pf.coordsInvalid")}
+              </p>
+            </div>
+          </>
+        )}
+      </details>
+
       <div className="field">
         <label htmlFor={id("notes")}>{t("form.notes")}</label>
         <textarea id={id("notes")} rows={4} value={values.notes} onChange={(e) => set("notes", e.target.value)} />
@@ -197,7 +275,7 @@ export default function PersonForm({ initial, submitLabel, proposing, onSubmit, 
             {t("common.cancel")}
           </button>
         )}
-        <button className="primary" type="submit" disabled={busy}>
+        <button className="primary" type="submit" disabled={busy || !coordsValid}>
           {busy ? t("common.saving") : proposing ? t("proposals.sendProposal") : submitLabel ?? t("common.save")}
         </button>
       </div>
@@ -272,4 +350,14 @@ function PreciseDate({
       </div>
     </div>
   );
+}
+
+/** "-7.2891, 112.7589" (also pasted from a maps link's "@lat,lng") → [lat, lng]. */
+function parseCoords(text: string): [number, number] | null {
+  const m = text.match(/(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)/);
+  if (!m) return null;
+  const lat = Number(m[1]);
+  const lng = Number(m[2]);
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return [Math.round(lat * 1e6) / 1e6, Math.round(lng * 1e6) / 1e6];
 }

@@ -351,6 +351,17 @@ export const api = {
   deleteFact: (treeId: number, personId: number, factId: number) =>
     request<void>(`/trees/${treeId}/people/${personId}/facts/${factId}/`, { method: "DELETE" }),
 
+  /** The claimant's own WhatsApp/email and who may see them. */
+  updateContact: (
+    treeId: number,
+    personId: number,
+    body: { phone?: string; contact_email?: string; contact_visibility?: "admin" | "members" | "nobody" }
+  ) =>
+    request<Pick<Person, "phone" | "contact_email" | "contact_visibility">>(
+      `/trees/${treeId}/people/${personId}/contact/`,
+      { method: "PATCH", body: JSON.stringify(body) }
+    ),
+
   claimPerson: (treeId: number, personId: number) =>
     request<ChangeRequest>(`/trees/${treeId}/people/${personId}/claim/`, { method: "POST" }),
 

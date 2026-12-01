@@ -2283,3 +2283,16 @@ table.history tr:last-child td { border-bottom: none; }
 .conf-sure { color: var(--forest-700); background: var(--forest-tint); }
 .conf-likely { color: var(--gold-600); background: var(--gold-100); }
 .conf-unsure { color: var(--pending); background: var(--pending-tint); }
+
+
+/* Grave, remembrance, contact */
+.error-text { color: var(--danger); }
+.grave-line { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0 0 0.75rem; }
+.grave-line .lucide { flex-shrink: 0; margin-top: 2px; color: var(--gold-600); }
+.remember-haul { margin: 0 0 0.75rem; }
+.remember-days { list-style: none; margin: 0 0 0.6rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.4rem; }
+.remember-days li { display: grid; gap: 0.1rem; padding: 0.45rem 0.6rem; border-radius: var(--r-xs); background: var(--surface-2); font-size: var(--t-sm); }
+.remember-days li.past { opacity: 0.6; }
+.remember-n { font-size: var(--t-xs); font-weight: 650; color: var(--gold-600); }
+.contact-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.selectable { user-select: all; }

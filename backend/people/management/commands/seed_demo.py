@@ -96,7 +96,10 @@ class Command(BaseCommand):
         # --- Generation 1: grandparents -----------------------------------
         grandpa = person("Bapak Rahman", gender="male", is_living=False,
                          birth_date="1940-03-12", death_date="2015-06-01",
-                         nickname="Mbah Kakung", title_prefix="H.")
+                         nickname="Mbah Kakung", title_prefix="H.",
+                         birth_place="Klaten", origin_place="Klaten", death_place="Jakarta",
+                         burial_place="TPU Karet Bivak", burial_plot="Blok AA1 No. 14",
+                         burial_lat="-6.207900", burial_lng="106.809800")
         # An uncertain date, as with most pre-independence births.
         grandma = person("Ibu Siti", gender="female", is_living=False,
                         birth_date="1943-01-01", birth_date_precision="about",

@@ -27,6 +27,14 @@ export const PERSON_FIELDS = [
   "birth_date_precision",
   "death_date_precision",
   "birth_order",
+  "birth_place",
+  "death_place",
+  "origin_place",
+  "domicile",
+  "burial_place",
+  "burial_plot",
+  "burial_lat",
+  "burial_lng",
 ] as const;
 export type PersonField = (typeof PERSON_FIELDS)[number];
 export type PersonValues = Partial<Record<PersonField, unknown>>;
@@ -36,7 +44,11 @@ function clean(values: PersonValues): PersonValues {
   for (const f of PERSON_FIELDS) {
     if (!(f in values)) continue;
     let v = values[f];
-    if ((f === "birth_date" || f === "death_date" || f === "birth_order") && (v === "" || v === undefined)) v = null;
+    if (
+      (f === "birth_date" || f === "death_date" || f === "birth_order" || f === "burial_lat" || f === "burial_lng") &&
+      (v === "" || v === undefined)
+    )
+      v = null;
     out[f] = v;
   }
   return out;
@@ -64,9 +76,12 @@ export class ChangeSet {
     const changed: PersonValues = {};
     for (const [k, v] of Object.entries(next)) {
       const cur = (person as unknown as Record<string, unknown>)[k];
-      const same = Array.isArray(v) || Array.isArray(cur)
-        ? JSON.stringify(cur ?? []) === JSON.stringify(v ?? [])
-        : (cur ?? null) === (v ?? null) || (cur == null && v === "");
+      const same =
+        Array.isArray(v) || Array.isArray(cur)
+          ? JSON.stringify(cur ?? []) === JSON.stringify(v ?? [])
+          : k === "burial_lat" || k === "burial_lng"
+            ? (cur == null ? null : Number(cur)) === (v == null ? null : Number(v))
+            : (cur ?? null) === (v ?? null) || (cur == null && v === "");
       if (!same) changed[k as PersonField] = v;
     }
     if (Object.keys(changed).length)

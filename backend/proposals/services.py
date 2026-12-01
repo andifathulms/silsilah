@@ -4,6 +4,8 @@
 rolled-back transaction) to validate a proposal when it is submitted, so the
 rules — cycle prevention, same-tree checks, plan limits — live in one path.
 """
+from decimal import Decimal
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -35,6 +37,15 @@ PERSON_FIELDS = [
     "birth_date_precision",
     "death_date_precision",
     "birth_order",
+    # Places and the grave
+    "birth_place",
+    "death_place",
+    "origin_place",
+    "domicile",
+    "burial_place",
+    "burial_plot",
+    "burial_lat",
+    "burial_lng",
 ]
 RELATIONSHIP_FIELDS = ["type", "person_a", "person_b", "start_date", "end_date", "is_biological"]
 
@@ -134,6 +145,8 @@ def _validate_claim(tree, user, person):
 def _json_value(value):
     if value is None:
         return None
+    if isinstance(value, Decimal):
+        return float(value)
     if hasattr(value, "isoformat"):
         return value.isoformat()
     if hasattr(value, "pk"):

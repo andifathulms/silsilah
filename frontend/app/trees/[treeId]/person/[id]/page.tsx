@@ -20,6 +20,7 @@ import ProposalsPanel from "@/components/proposals/ProposalsPanel";
 import ClaimStrip from "@/components/proposals/ClaimStrip";
 import type { ChangeLogEntry, Person, PersonFact, Relationship, Relatives, Tree } from "@/lib/types";
 import FactsPanel, { ConfidenceTag, confidenceFor } from "@/components/facts/FactsPanel";
+import { ContactCard, GraveCard, RemembranceCard } from "@/components/person-detail/ProfileCards";
 import TopBar from "@/components/TopBar";
 import PersonForm from "@/components/person-form/PersonForm";
 import MediaGallery from "@/components/media/MediaGallery";
@@ -292,6 +293,30 @@ export default function PersonDetailPage() {
                 <dd className="num">{person.birth_order}</dd>
               </>
             )}
+            {person.birth_place && (
+              <>
+                <dt>{t("pf.birthPlace")}</dt>
+                <dd>{person.birth_place}</dd>
+              </>
+            )}
+            {person.origin_place && (
+              <>
+                <dt>{t("pf.originPlace")}</dt>
+                <dd>{person.origin_place}</dd>
+              </>
+            )}
+            {person.is_living && person.domicile && (
+              <>
+                <dt>{t("pf.domicile")}</dt>
+                <dd>{person.domicile}</dd>
+              </>
+            )}
+            {!person.is_living && person.death_place && (
+              <>
+                <dt>{t("pf.deathPlace")}</dt>
+                <dd>{person.death_place}</dd>
+              </>
+            )}
             {person.marga && (
               <>
                 <dt>{t("pf.marga")}</dt>
@@ -374,6 +399,9 @@ export default function PersonDetailPage() {
                     </p>
                   )}
                 </section>
+                <ContactCard treeId={treeId} person={person} isSelf={isSelf} onChanged={load} />
+                <GraveCard person={person} />
+                <RemembranceCard person={person} />
                 {(facts.length > 0 || canEdit) && (
                   <section className="card">
                     <h2 className="card-title">{t("facts.title")}</h2>
@@ -442,7 +470,12 @@ export default function PersonDetailPage() {
           <TabPanel id="stories" active={tab} idPrefix="profile">
             <section className="card">
               <h2 className="card-title">{t("person.stories")}</h2>
-              <Comments treeId={treeId} personId={personId} personName={person.name} canPost={canEdit} />
+              <Comments
+                treeId={treeId}
+                personId={personId}
+                personName={person.name}
+                canPost={canEdit || (!person.is_living && !!tree?.my_role)}
+              />
             </section>
           </TabPanel>
 
