@@ -233,10 +233,14 @@ export const api = {
   // --- Joining with a code --------------------------------------------------
   previewJoin: (code: string) => request<InvitePreview>(`/join/${encodeURIComponent(code)}/`),
 
-  joinWithCode: (code: string, person?: number | null) =>
+  joinWithCode: (
+    code: string,
+    person?: number | null,
+    newPerson?: { name: string; gender: string; parents: number[] } | null
+  ) =>
     request<JoinResult>(`/join/${encodeURIComponent(code)}/accept/`, {
       method: "POST",
-      body: JSON.stringify(person ? { person } : {}),
+      body: JSON.stringify(person ? { person } : newPerson ? { new_person: newPerson } : {}),
     }),
 
   joinPeople: (code: string, q: string) =>

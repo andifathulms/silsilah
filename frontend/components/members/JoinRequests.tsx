@@ -58,6 +58,14 @@ export default function JoinRequests({ treeId, tree, onChanged }: { treeId: numb
             <div className="strong truncate">
               {req.username}
               {req.person_name ? <span className="muted"> · {t("joinreq.says", { name: req.person_name })}</span> : null}
+              {req.new_person_label ? (
+                <span className="muted">
+                  {" · "}
+                  {req.new_person_label.parents.length
+                    ? t("joinreq.addMeUnder", { name: req.new_person_label.name, parents: req.new_person_label.parents.join(" & ") })
+                    : t("joinreq.addMe", { name: req.new_person_label.name })}
+                </span>
+              ) : null}
             </div>
             <div className="muted text-xs">
               {[

@@ -159,6 +159,9 @@ export interface JoinRequest {
   person: number | null;
   person_name: string | null;
   person_claimed_by_other: boolean;
+  /** "I'm not in the tree yet": who to add, under which parents. */
+  new_person: { name: string; gender: string; parents: number[] } | null;
+  new_person_label: { name: string; parents: string[] } | null;
   code: string | null;
   status: "pending" | "approved" | "declined" | "withdrawn";
   created_at: string;

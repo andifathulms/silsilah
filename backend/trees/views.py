@@ -197,7 +197,9 @@ class InvitationAcceptView(APIView):
 
     def post(self, request, token=None):
         invite = joining.find_invitation(request, token)
-        result = joining.join(invite, request.user, request.data.get("person"))
+        result = joining.join(
+            invite, request.user, request.data.get("person"), request.data.get("new_person")
+        )
         if result["status"] != "member" and not invite.is_accepted:
             invite.accepted_by = request.user
             invite.accepted_at = timezone.now()

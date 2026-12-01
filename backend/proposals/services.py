@@ -307,6 +307,12 @@ def apply_ops(tree, ops, actor, *, check_limits=True):
                 ser.is_valid(raise_exception=True)
                 person = Person(tree=tree, **ser.validated_data)
                 person._changed_by = actor
+                # "Add me to the tree" from joining: the new person is the
+                # author's own profile (set only by submit_for_author).
+                if op.base.get("claim_for_author") and actor and not Person.objects.filter(
+                    tree=tree, claimed_by=actor
+                ).exists():
+                    person.claimed_by = actor
                 person.save()
                 refs[op.temp_ref] = person
                 op.result_id = person.id
@@ -459,6 +465,35 @@ def submit(tree, author, raw_ops, note=""):
         op.request = cr
     ChangeOp.objects.bulk_create(ops)
     return cr, {}
+
+
+@transaction.atomic
+def submit_for_author(tree, author, raw_ops, note="", *, approved_by=None, claim_ref=None):
+    """A bundle made by the system on someone's behalf (joining a tree and
+    adding yourself). Skips the role check, since the author may be a brand-new
+    viewer: it's applied now when ``approved_by`` (the reviewer approving the
+    join) is given, and otherwise waits for the admin like any proposal.
+    ``claim_ref`` names the created person who becomes the author's profile."""
+    normalized = normalize_ops(tree, raw_ops)
+    for op in normalized:
+        if claim_ref and op["temp_ref"] == claim_ref:
+            op["base"] = {"claim_for_author": True}
+    cr = ChangeRequest(tree=tree, author=author, kind=ChangeRequest.KIND_PROPOSAL, note=(note or "").strip()[:2000])
+    ops = _build_ops(cr, normalized)
+    if approved_by is not None:
+        refs = apply_ops(tree, ops, author)
+        cr.status = ChangeRequest.STATUS_APPROVED
+        cr.reviewed_by = approved_by
+        cr.reviewed_at = timezone.now()
+        cr.save()
+    else:
+        dry_run(tree, ops, author)
+        refs = {}
+        cr.save()
+    for op in ops:
+        op.request = cr
+    ChangeOp.objects.bulk_create(ops)
+    return cr, refs
 
 
 def _merge_into_open_edit(tree, author, normalized):
@@ -639,6 +674,7 @@ def revert(cr, user):
         if op.action == ChangeOp.CREATE_PERSON:
             person = Person.objects.filter(pk=op.result_id, tree=cr.tree).first()
             if person and not person.is_archived:
+                person.claimed_by = None
                 person.is_archived = True
                 person._changed_by = user
                 person.save()

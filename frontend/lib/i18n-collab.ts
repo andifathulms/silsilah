@@ -449,6 +449,15 @@ export const collabEn: Dict = {
   "joincode.problem.revoked": "This code was cancelled by the tree's admin. Ask them for a new one.",
   "joincode.problem.expired": "This code has expired. Ask the admin for a new one.",
   "joincode.problem.used_up": "This code has already been used. Ask the admin for a new one.",
+  "joincode.notInTree": "I'm not in the tree yet",
+  "joincode.addMeTitle": "Add me to the tree",
+  "joincode.myName": "Your full name",
+  "joincode.parentsSearch": "Your father or mother's name",
+  "joincode.parentsHint": "Pick your parents if they're in the tree (up to two). The admin checks before you're added.",
+  "joincode.childOf": "You'll be added as the child of {parents}. The admin checks first.",
+  "joincode.backToPick": "I'm already in the tree",
+  "joinreq.addMe": "add as {name}",
+  "joinreq.addMeUnder": "add as {name}, child of {parents}",
 };
 
 export const collabId: Dict = {
@@ -880,4 +889,13 @@ export const collabId: Dict = {
   "joincode.problem.revoked": "Kode ini sudah dibatalkan admin. Minta kode baru ke admin.",
   "joincode.problem.expired": "Kode ini sudah kedaluwarsa. Minta kode baru ke admin.",
   "joincode.problem.used_up": "Kode ini sudah terpakai. Minta kode baru ke admin.",
+  "joincode.notInTree": "Saya belum ada di pohon",
+  "joincode.addMeTitle": "Tambahkan saya ke pohon",
+  "joincode.myName": "Nama lengkap Anda",
+  "joincode.parentsSearch": "Nama ayah atau ibu Anda",
+  "joincode.parentsHint": "Pilih orang tua Anda jika sudah ada di pohon (maksimal dua). Admin memeriksa sebelum Anda ditambahkan.",
+  "joincode.childOf": "Anda akan ditambahkan sebagai anak {parents}. Admin memeriksa dulu.",
+  "joincode.backToPick": "Saya sudah ada di pohon",
+  "joinreq.addMe": "tambahkan sebagai {name}",
+  "joinreq.addMeUnder": "tambahkan sebagai {name}, anak {parents}",
 };

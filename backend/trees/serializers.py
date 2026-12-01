@@ -103,6 +103,7 @@ class JoinRequestSerializer(serializers.ModelSerializer):
     tree_name = serializers.CharField(source="tree.name", read_only=True)
     person_name = serializers.CharField(source="person.name", read_only=True, default=None)
     person_claimed_by_other = serializers.SerializerMethodField()
+    new_person_label = serializers.SerializerMethodField()
     code = serializers.SerializerMethodField()
     current_role = serializers.SerializerMethodField()
 
@@ -110,11 +111,23 @@ class JoinRequestSerializer(serializers.ModelSerializer):
         model = JoinRequest
         fields = [
             "id", "tree", "tree_name", "user", "username", "role", "current_role", "person", "person_name",
-            "person_claimed_by_other", "code", "status", "created_at", "decided_at", "note",
+            "person_claimed_by_other", "new_person", "new_person_label", "code", "status",
+            "created_at", "decided_at", "note",
         ]
 
     def get_code(self, obj):
         return display_code(obj.invitation.code) if obj.invitation_id else None
+
+    def get_new_person_label(self, obj):
+        """'Kirana, child of Rina & Budi' for the admin's list."""
+        if not obj.new_person:
+            return None
+        from people.models import Person
+
+        names = list(
+            Person.objects.filter(tree_id=obj.tree_id, pk__in=obj.new_person.get("parents") or []).values_list("name", flat=True)
+        )
+        return {"name": obj.new_person.get("name"), "parents": names}
 
     def get_current_role(self, obj):
         return obj.tree.role_for(obj.user)

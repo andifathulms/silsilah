@@ -128,13 +128,54 @@ def _usable_person(tree, user, person_id):
     return person, None
 
 
+def clean_new_person(tree, raw):
+    """Validate "add me to the tree": a name, an optional gender, and up to
+    two parents already in this tree."""
+    from rest_framework.exceptions import ValidationError
+
+    from people.models import Person
+
+    if not raw:
+        return None
+    if not isinstance(raw, dict):
+        raise ValidationError({"new_person": "Send your name and parents."})
+    name = str(raw.get("name") or "").strip()[:200]
+    if not name:
+        raise ValidationError({"new_person": "Type your name."})
+    gender = raw.get("gender") or ""
+    if gender not in ("", "male", "female", "other"):
+        gender = ""
+    parent_ids = [p for p in (raw.get("parents") or []) if isinstance(p, int)][:2]
+    parents = list(Person.objects.filter(tree=tree, pk__in=parent_ids, is_archived=False).values_list("id", flat=True))
+    return {"name": name, "gender": gender, "parents": parents}
+
+
+def new_person_ops(new_person):
+    ops = [{"action": "create_person", "temp_ref": "new:1", "payload": {"name": new_person["name"], "gender": new_person["gender"]}}]
+    for pid in new_person["parents"]:
+        ops.append({"action": "create_relationship", "payload": {"type": "parent_child", "person_a": pid, "person_b": "new:1"}})
+    return ops
+
+
+def _add_me(tree, user, new_person, inv, approved_by=None):
+    """Put the joiner into the tree as their own profile. Applied now when the
+    admin is approving their join; otherwise a proposal for the admin."""
+    from proposals import services as proposals
+
+    note = f"Bergabung lewat kode {inv.code}" if inv is not None else ""
+    return proposals.submit_for_author(
+        tree, user, new_person_ops(new_person), note, approved_by=approved_by, claim_ref="new:1"
+    )
+
+
 @transaction.atomic
-def join(inv, user, person_id=None):
+def join(inv, user, person_id=None, new_person=None):
     """Use a code. Returns a dict the client shows:
     {"status": "member" | "joined" | "pending", "tree", "role", ...}."""
     from .models import JoinRequest
 
     tree = inv.tree
+    new_person = None if person_id else clean_new_person(tree, new_person)
     role = tree.role_for(user)
     if role == TreeMembership.ROLE_OWNER or (role and ROLE_RANK[role] >= ROLE_RANK[inv.role]):
         return {"status": "member", "tree": tree.id, "role": role}
@@ -147,14 +188,18 @@ def join(inv, user, person_id=None):
             tree=tree,
             user=user,
             status=JoinRequest.STATUS_PENDING,
-            defaults={"invitation": inv, "role": inv.role, "person": person},
+            defaults={"invitation": inv, "role": inv.role, "person": person, "new_person": new_person},
         )
         return {"status": "pending", "tree": tree.id, "role": role, "request": req.id, "warning": warning}
 
     inv = consume(inv)
     granted, downgraded = _grant(tree, inv, user, inv.role)
     claim_pending = False
-    if person is not None:
+    if new_person is not None:
+        # Adding a person always goes past the admin.
+        _add_me(tree, user, new_person, inv)
+        claim_pending = True
+    elif person is not None:
         # Without an admin in the loop, a profile claim still needs one.
         from proposals import services as proposals
 
@@ -213,6 +258,16 @@ def approve(req, reviewer, role=None):
     if person is not None and person.claimed_by_id != req.user.id:
         person.claimed_by = req.user
         person.save(update_fields=["claimed_by"])
+    elif req.new_person:
+        new_person = clean_new_person(req.tree, req.new_person)
+        try:
+            with transaction.atomic():
+                _add_me(req.tree, req.user, new_person, req.invitation, approved_by=reviewer)
+        except entitlements.PlanLimitExceeded:
+            # Over the plan's people/generations: they still join; adding
+            # them waits in Usulan until the tree is upgraded.
+            _add_me(req.tree, req.user, new_person, req.invitation)
+            warning = "person_waiting"
 
     req.status = JoinRequest.STATUS_APPROVED
     req.role = membership.role

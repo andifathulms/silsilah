@@ -123,3 +123,63 @@ class JoinRequestTests(APITestCase):
         self.client.force_authenticate(self.rina)
         res = self.client.post(f"/api/me/join-requests/{req.id}/withdraw/")
         self.assertEqual(res.data["status"], "withdrawn")
+
+
+class AddMeTests(APITestCase):
+    """'Saya belum ada di pohon': joining and adding yourself under your parents."""
+
+    def setUp(self):
+        cache.clear()
+        self.owner = User.objects.create_user("owner", "o@example.com", "pass12345")
+        self.tree = Tree.objects.create(name="Keluarga Besar Darmo", owner=self.owner, plan="keluarga")
+        TreeMembership.objects.create(tree=self.tree, user=self.owner, role="owner")
+        self.rina = Person.objects.create(tree=self.tree, name="Rina")
+        self.budi = Person.objects.create(tree=self.tree, name="Budi")
+        self.kirana = User.objects.create_user("kirana", "k@example.com", "pass12345")
+
+    def code(self, **body):
+        self.client.force_authenticate(self.owner)
+        return self.client.post(f"/api/trees/{self.tree.id}/invitations/", body, format="json").data["code"]
+
+    def join(self, code, new_person):
+        self.client.force_authenticate(self.kirana)
+        return self.client.post(f"/api/join/{code}/accept/", {"new_person": new_person}, format="json")
+
+    def me(self):
+        return Person.objects.filter(tree=self.tree, name="Kirana").first()
+
+    def test_approving_the_join_adds_me_as_my_own_profile(self):
+        res = self.join(self.code(role="editor"), {"name": "Kirana", "gender": "female", "parents": [self.rina.id, self.budi.id]})
+        self.assertEqual(res.data["status"], "pending")
+        self.assertIsNone(self.me())
+        self.client.force_authenticate(self.owner)
+        req = self.client.get(f"/api/trees/{self.tree.id}/join-requests/").data[0]
+        self.assertEqual(req["new_person_label"]["name"], "Kirana")
+        self.assertEqual(sorted(req["new_person_label"]["parents"]), ["Budi", "Rina"])
+        self.client.post(f"/api/trees/{self.tree.id}/join-requests/{req['id']}/approve/")
+        me = self.me()
+        self.assertEqual(me.claimed_by, self.kirana)
+        self.assertEqual(set(me.parents()), {self.rina, self.budi})
+
+    def test_viewer_code_joins_now_and_adding_me_is_a_proposal(self):
+        res = self.join(self.code(role="viewer"), {"name": "Kirana", "parents": [self.rina.id]})
+        self.assertEqual((res.data["status"], res.data["claim_pending"]), ("joined", True))
+        self.assertIsNone(self.me())
+        from proposals.models import ChangeRequest
+
+        cr = ChangeRequest.objects.get(tree=self.tree, status="pending")
+        self.assertEqual(cr.author, self.kirana)
+        self.client.force_authenticate(self.owner)
+        self.client.post(f"/api/trees/{self.tree.id}/change-requests/{cr.id}/approve/")
+        self.assertEqual(self.me().claimed_by, self.kirana)
+
+    def test_parents_from_another_tree_are_ignored(self):
+        other = Tree.objects.create(name="X", owner=self.owner)
+        stranger = Person.objects.create(tree=other, name="Stranger")
+        self.join(self.code(role="editor"), {"name": "Kirana", "parents": [stranger.id]})
+        from trees.models import JoinRequest
+
+        self.assertEqual(JoinRequest.objects.get().new_person["parents"], [])
+
+    def test_name_is_required(self):
+        self.assertEqual(self.join(self.code(role="editor"), {"name": "  "}).status_code, 400)

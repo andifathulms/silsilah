@@ -28,6 +28,13 @@ export default function JoinPage() {
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<JoinMatch[]>([]);
   const [person, setPerson] = useState<number | null>(null);
+  // "Saya belum ada di pohon": add me, as a child of up to two people.
+  const [addMe, setAddMe] = useState(false);
+  const [myName, setMyName] = useState("");
+  const [myGender, setMyGender] = useState("");
+  const [parentQuery, setParentQuery] = useState("");
+  const [parentMatches, setParentMatches] = useState<JoinMatch[]>([]);
+  const [parents, setParents] = useState<JoinMatch[]>([]);
   const [result, setResult] = useState<JoinResult | null>(null);
   const authed = typeof window !== "undefined" && isAuthenticated();
 
@@ -54,6 +61,23 @@ export default function JoinPage() {
     return () => clearTimeout(h);
   }, [query, token, authed, preview]);
 
+  useEffect(() => {
+    if (!addMe || parentQuery.trim().length < 3) {
+      setParentMatches([]);
+      return;
+    }
+    const h = setTimeout(() => {
+      api.joinPeople(token, parentQuery.trim()).then(setParentMatches).catch(() => setParentMatches([]));
+    }, 250);
+    return () => clearTimeout(h);
+  }, [parentQuery, token, addMe]);
+
+  function toggleParent(m: JoinMatch) {
+    setParents((list) =>
+      list.some((p) => p.id === m.id) ? list.filter((p) => p.id !== m.id) : list.length >= 2 ? list : [...list, m]
+    );
+  }
+
   function signIn() {
     window.localStorage.setItem("silsilah_pending_invite", token);
     router.push("/login?mode=register");
@@ -63,7 +87,11 @@ export default function JoinPage() {
     setBusy(true);
     setError(null);
     try {
-      const res = await api.joinWithCode(token, person);
+      const res = await api.joinWithCode(
+        token,
+        addMe ? null : person,
+        addMe && myName.trim() ? { name: myName.trim(), gender: myGender, parents: parents.map((p) => p.id) } : null
+      );
       if (res.status === "pending") {
         setResult(res);
         setBusy(false);
@@ -168,11 +196,62 @@ export default function JoinPage() {
                     </div>
                   )}
                   <p className="hint">{t("joincode.whoHint")}</p>
+                  {!addMe ? (
+                    <button type="button" className="link-btn text-sm" onClick={() => { setAddMe(true); setPerson(null); }}>
+                      {t("joincode.notInTree")}
+                    </button>
+                  ) : (
+                    <div className="join-addme">
+                      <div className="label">{t("joincode.addMeTitle")}</div>
+                      <input
+                        value={myName}
+                        onChange={(e) => setMyName(e.target.value)}
+                        placeholder={t("joincode.myName")}
+                        aria-label={t("joincode.myName")}
+                        autoComplete="name"
+                      />
+                      <div className="chips-row">
+                        {["male", "female"].map((g) => (
+                          <button key={g} type="button" className={`chip-btn${myGender === g ? " on" : ""}`} onClick={() => setMyGender(myGender === g ? "" : g)}>
+                            {t(`gender.${g}`)}
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        value={parentQuery}
+                        onChange={(e) => setParentQuery(e.target.value)}
+                        placeholder={t("joincode.parentsSearch")}
+                        aria-label={t("joincode.parentsSearch")}
+                        autoComplete="off"
+                      />
+                      {parentMatches.length > 0 && (
+                        <div className="join-matches">
+                          {parentMatches.map((m) => {
+                            const on = parents.some((p) => p.id === m.id);
+                            return (
+                              <button key={m.id} type="button" aria-pressed={on} className={`join-match${on ? " on" : ""}`} onClick={() => toggleParent(m)}>
+                                <span className="grow">{m.name}{m.years ? <span className="muted"> ({m.years})</span> : null}</span>
+                                {on && <Check size={15} />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                      <p className="hint mb-0">
+                        {parents.length
+                          ? t("joincode.childOf", { parents: parents.map((p) => p.name).join(" & ") })
+                          : t("joincode.parentsHint")}
+                      </p>
+                      <button type="button" className="link-btn text-sm" onClick={() => setAddMe(false)}>
+                        {t("joincode.backToPick")}
+                      </button>
+                    </div>
+                  )}
                 </>
               )}
             </div>
             {error && <div className="error">{error}</div>}
-            <button className="primary full" onClick={join} disabled={busy}>
+            <button className="primary full" onClick={join} disabled={busy || (addMe && !myName.trim())}>
               {busy ? t("join.joining") : preview.needs_approval || preview.my_role ? t("joincode.request") : t("join.acceptJoin")}
             </button>
           </>
