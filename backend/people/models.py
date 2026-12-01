@@ -340,6 +340,51 @@ class LifeEvent(models.Model):
         return f"{self.get_type_display()} of {self.person}"
 
 
+class PersonFact(models.Model):
+    """Evidence and disputed versions for one of a person's facts.
+
+    - kind "source": where the current value comes from (akta kelahiran,
+      Kartu Keluarga, a relative's account), with how sure it is.
+    - kind "alternative": another version of the value that the family
+      keeps alongside the main one ("1929, from Bu Wati's story").
+
+    Like media and events, a living person's facts are hidden from Viewers
+    and public visitors.
+    """
+
+    FIELD_CHOICES = [
+        ("name", "Name"),
+        ("birth_date", "Birth date"),
+        ("death_date", "Death date"),
+        ("birth_place", "Birth place"),
+        ("death_place", "Death place"),
+        ("burial_place", "Burial place"),
+        ("parents", "Parents"),
+        ("other", "Other"),
+    ]
+    KIND_SOURCE = "source"
+    KIND_ALTERNATIVE = "alternative"
+    KIND_CHOICES = [(KIND_SOURCE, "Source"), (KIND_ALTERNATIVE, "Alternative version")]
+    CONFIDENCE_CHOICES = [("sure", "Sure"), ("likely", "Likely"), ("unsure", "Unsure")]
+
+    person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="facts")
+    field = models.CharField(max_length=20, choices=FIELD_CHOICES)
+    kind = models.CharField(max_length=12, choices=KIND_CHOICES, default=KIND_SOURCE)
+    value = models.CharField(max_length=300, blank=True)  # alternatives only
+    source = models.CharField(max_length=300, blank=True)
+    confidence = models.CharField(max_length=8, choices=CONFIDENCE_CHOICES, default="likely")
+    attachment = models.ImageField(upload_to="sources/", null=True, blank=True)
+    size_bytes = models.PositiveBigIntegerField(default=0)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["field", "kind", "-created_at"]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} for {self.person}.{self.field}"
+
+
 class Comment(models.Model):
     """A collaborative memory/story left on a Person by a tree member.
 

@@ -2267,3 +2267,19 @@ table.history tr:last-child td { border-bottom: none; }
 .precise-date select { flex: 0 0 auto; width: auto; max-width: 48%; }
 .precise-date input { flex: 1; min-width: 0; }
 .pd-nick, .profile-nick { color: var(--muted); font-size: var(--t-sm); font-style: italic; margin: 0.1rem 0 0; }
+
+
+/* Sources and other versions */
+.facts { display: grid; gap: 0.75rem; }
+.facts-group { display: grid; gap: 0.35rem; }
+.facts-field { font-size: var(--t-xs); font-weight: 650; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.facts-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.fact { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.45rem 0.6rem; border-radius: var(--r-xs); background: var(--surface-2); font-size: var(--t-sm); }
+.fact-alternative { border-left: 3px solid var(--gold-500); }
+.fact-source { color: var(--ink-soft); }
+.fact-doc { display: inline-flex; align-items: center; gap: 0.2rem; margin-left: 0.4rem; font-size: var(--t-xs); }
+.facts-form { border-top: 1px solid var(--border); padding-top: 0.75rem; }
+.conf { display: inline-block; font-size: var(--t-2xs); font-weight: 650; border-radius: 4px; padding: 0 0.35rem; vertical-align: 1px; }
+.conf-sure { color: var(--forest-700); background: var(--forest-tint); }
+.conf-likely { color: var(--gold-600); background: var(--gold-100); }
+.conf-unsure { color: var(--pending); background: var(--pending-tint); }

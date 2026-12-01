@@ -5,6 +5,7 @@ import type {
   ChangeLogEntry,
   ChangeOpInput,
   ChangeRequest,
+  PersonFact,
   Comment,
   Invitation,
   InvitePreview,
@@ -327,6 +328,28 @@ export const api = {
 
   revertChangeRequest: (treeId: number, id: number) =>
     request<ChangeRequest>(`/trees/${treeId}/change-requests/${id}/revert/`, { method: "POST" }),
+
+  keepAsAlternative: (treeId: number, id: number) =>
+    request<ChangeRequest>(`/trees/${treeId}/change-requests/${id}/keep-alternative/`, { method: "POST" }),
+
+  // --- Sources and alternative versions of facts ----------------------------
+  listFacts: (treeId: number, personId: number) =>
+    request<Paginated<PersonFact> | PersonFact[]>(`/trees/${treeId}/people/${personId}/facts/`).then(unwrap),
+
+  createFact: (
+    treeId: number,
+    personId: number,
+    body: { field: string; kind: string; value?: string; source?: string; confidence: string },
+    attachment?: File | null
+  ) => {
+    const form = new FormData();
+    Object.entries(body).forEach(([k, v]) => v != null && form.append(k, String(v)));
+    if (attachment) form.append("attachment", attachment);
+    return request<PersonFact>(`/trees/${treeId}/people/${personId}/facts/`, { method: "POST", body: form });
+  },
+
+  deleteFact: (treeId: number, personId: number, factId: number) =>
+    request<void>(`/trees/${treeId}/people/${personId}/facts/${factId}/`, { method: "DELETE" }),
 
   claimPerson: (treeId: number, personId: number) =>
     request<ChangeRequest>(`/trees/${treeId}/people/${personId}/claim/`, { method: "POST" }),

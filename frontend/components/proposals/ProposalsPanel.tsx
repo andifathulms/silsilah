@@ -38,7 +38,7 @@ export default function ProposalsPanel({
     setError(null);
     try {
       const list = await api.listChangeRequests(treeId, {
-        status: tab === "pending" ? "pending" : "approved,rejected,withdrawn,stale,reverted",
+        status: tab === "pending" ? "pending" : "approved,rejected,withdrawn,stale,reverted,alternative",
         limit: 100,
       });
       setItems(list);

@@ -24,6 +24,8 @@ class ChangeRequest(models.Model):
     STATUS_WITHDRAWN = "withdrawn"
     STATUS_STALE = "stale"
     STATUS_REVERTED = "reverted"
+    # Not applied: the values were kept as alternative versions of the facts.
+    STATUS_ALTERNATIVE = "alternative"
     STATUS_CHOICES = [
         (STATUS_PENDING, "Pending"),
         (STATUS_APPROVED, "Approved"),
@@ -31,6 +33,7 @@ class ChangeRequest(models.Model):
         (STATUS_WITHDRAWN, "Withdrawn"),
         (STATUS_STALE, "Stale"),
         (STATUS_REVERTED, "Reverted"),
+        (STATUS_ALTERNATIVE, "Kept as another version"),
     ]
 
     # proposal = from an editor; suggestion = a viewer's correction.

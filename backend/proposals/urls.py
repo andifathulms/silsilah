@@ -21,4 +21,10 @@ urlpatterns = [
         name=f"changerequest-{name}",
     )
     for name in ("approve", "reject", "withdraw", "revert", "comments")
+] + [
+    path(
+        "trees/<int:tree_id>/change-requests/<int:pk>/keep-alternative/",
+        ChangeRequestViewSet.as_view({"post": "keep_alternative"}),
+        name="changerequest-keep-alternative",
+    ),
 ]

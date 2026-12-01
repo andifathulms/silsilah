@@ -29,7 +29,7 @@ class ChangeRequestViewSet(
     pagination_class = None
 
     def get_permissions(self):
-        if self.action in ("approve", "reject", "revert"):
+        if self.action in ("approve", "reject", "revert", "keep_alternative"):
             return [IsAuthenticated(), IsTreeMemberAnyRole(), CanReviewProposals()]
         return super().get_permissions()
 
@@ -97,6 +97,11 @@ class ChangeRequestViewSet(
     def approve(self, request, tree_id=None, pk=None):
         edits = request.data.get("edits") or {}
         cr = services.approve(self.get_object(), request.user, edits=edits)
+        return self._respond(cr)
+
+    @action(detail=True, methods=["post"], url_path="keep-alternative")
+    def keep_alternative(self, request, tree_id=None, pk=None):
+        cr = services.keep_as_alternative(self.get_object(), request.user)
         return self._respond(cr)
 
     @action(detail=True, methods=["post"])

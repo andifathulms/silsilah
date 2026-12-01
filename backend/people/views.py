@@ -10,12 +10,13 @@ from billing import entitlements
 from trees.models import Tree
 from trees.permissions import IsTreeMember, IsTreeOwner
 
-from .models import Comment, LifeEvent, MediaItem, Person, Relationship, ShareLink
+from .models import Comment, LifeEvent, MediaItem, Person, PersonFact, Relationship, ShareLink
 from .serializers import (
     CommentSerializer,
     LifeEventSerializer,
     MediaItemSerializer,
     PersonChangeLogSerializer,
+    PersonFactSerializer,
     PersonSerializer,
     PublicPersonSerializer,
     RelationshipSerializer,
@@ -201,6 +202,33 @@ class MediaItemViewSet(TreeScopedMixin, viewsets.ModelViewSet):
         size = getattr(upload, "size", 0) or 0
         entitlements.check_storage(person.tree, size)
         serializer.save(person=person, size_bytes=size)
+
+
+class PersonFactViewSet(TreeScopedMixin, viewsets.ModelViewSet):
+    """Sources and alternative versions of a person's facts.
+
+    Additive evidence, so Editors add them directly (like photos and
+    events); a living person's facts are hidden from Viewers.
+    """
+
+    serializer_class = PersonFactSerializer
+
+    def get_person(self):
+        return get_object_or_404(Person, pk=self.kwargs["person_id"], tree_id=self.kwargs["tree_id"])
+
+    def get_queryset(self):
+        person = self.get_person()
+        if person.is_living and self.get_role() not in EDITOR_ROLES:
+            return PersonFact.objects.none()
+        return person.facts.select_related("created_by")
+
+    def perform_create(self, serializer):
+        person = self.get_person()
+        upload = self.request.FILES.get("attachment")
+        size = getattr(upload, "size", 0) or 0
+        if size:
+            entitlements.check_storage(person.tree, size)
+        serializer.save(person=person, created_by=self.request.user, size_bytes=size)
 
 
 class CommentViewSet(TreeScopedMixin, viewsets.ModelViewSet):

@@ -391,7 +391,39 @@ export interface ChangeOp {
   conflicts: string[];
 }
 
-export type ChangeStatus = "pending" | "approved" | "rejected" | "withdrawn" | "stale" | "reverted";
+export type ChangeStatus =
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "withdrawn"
+  | "stale"
+  | "reverted"
+  | "alternative";
+
+export type FactField =
+  | "name"
+  | "birth_date"
+  | "death_date"
+  | "birth_place"
+  | "death_place"
+  | "burial_place"
+  | "parents"
+  | "other";
+
+/** Evidence ("source") or a disputed version ("alternative") of a fact. */
+export interface PersonFact {
+  id: number;
+  person: number;
+  field: FactField;
+  kind: "source" | "alternative";
+  value: string;
+  source: string;
+  confidence: "sure" | "likely" | "unsure";
+  attachment: string | null;
+  created_by: number | null;
+  created_by_username: string | null;
+  created_at: string;
+}
 
 export interface ChangeRequestComment {
   id: number;

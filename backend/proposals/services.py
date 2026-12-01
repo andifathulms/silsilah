@@ -11,7 +11,7 @@ from rest_framework import serializers, status
 from rest_framework.exceptions import APIException, PermissionDenied
 
 from billing import entitlements
-from people.models import Person, Relationship
+from people.models import Person, PersonFact, Relationship
 from trees.models import Tree, TreeMembership
 
 from .models import ChangeOp, ChangeRequest
@@ -617,6 +617,55 @@ def revert(cr, user):
     cr.reverted_at = timezone.now()
     cr.save()
     return cr, sorted(set(skipped))
+
+
+# Fields a proposal's value can be kept for as an alternative version.
+FACT_FIELDS = {f for f, _ in PersonFact.FIELD_CHOICES}
+_SHORT_MARK = {"about": "± ", "before": "< ", "after": "> "}
+
+
+def _fact_value(payload, field):
+    value = payload[field]
+    if field.endswith("_date") and value:
+        precision = payload.get(f"{field}_precision", "exact")
+        if precision != "exact":
+            return f"{_SHORT_MARK.get(precision, '')}{str(value)[:4]}"
+    return "" if value is None else str(value)
+
+
+@transaction.atomic
+def keep_as_alternative(cr, reviewer):
+    """'Simpan sebagai versi lain': don't change the person; keep the
+    proposed values beside the current ones, with the author's note as the
+    source. Only for proposals that edit facts."""
+    cr = _lock_pending(cr)
+    ops = list(cr.ops.select_related("target_person"))
+    if not ops or any(op.action != ChangeOp.UPDATE_PERSON for op in ops):
+        raise serializers.ValidationError({"detail": "Only edits to a person's details can be kept as another version."})
+    source = cr.note.strip() or f"Usulan dari {cr.author.username if cr.author else '?'}"
+    created = 0
+    for op in ops:
+        if op.target_person is None:
+            raise StaleProposal()
+        for field in op.payload:
+            if field in FACT_FIELDS:
+                PersonFact.objects.create(
+                    person=op.target_person,
+                    field=field,
+                    kind=PersonFact.KIND_ALTERNATIVE,
+                    value=_fact_value(op.payload, field)[:300],
+                    source=source[:300],
+                    confidence="unsure",
+                    created_by=cr.author,
+                )
+                created += 1
+    if not created:
+        raise serializers.ValidationError({"detail": "None of these details can be kept as another version."})
+    cr.status = ChangeRequest.STATUS_ALTERNATIVE
+    cr.reviewed_by = reviewer
+    cr.reviewed_at = timezone.now()
+    cr.save()
+    return cr
 
 
 def conflicts(op):

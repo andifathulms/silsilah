@@ -6,6 +6,7 @@ from .models import (
     MediaItem,
     Person,
     PersonChangeLog,
+    PersonFact,
     Relationship,
     ShareLink,
 )
@@ -53,3 +54,9 @@ class ShareLinkAdmin(admin.ModelAdmin):
     list_display = ("tree", "root_person", "include_ancestors", "token", "created_at")
     list_filter = ("tree",)
     readonly_fields = ("token",)
+
+
+@admin.register(PersonFact)
+class PersonFactAdmin(admin.ModelAdmin):
+    list_display = ("person", "field", "kind", "value", "confidence", "created_at")
+    list_filter = ("kind", "field", "person__tree")

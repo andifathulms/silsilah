@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { AlertTriangle, Check, MessageCircle, Pencil, RotateCcw, Send, Undo2, X } from "lucide-react";
+import { AlertTriangle, Check, Layers, MessageCircle, Pencil, RotateCcw, Send, Undo2, X } from "lucide-react";
 import { api, isPlanLimit } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { editableOp, proposalTitle, refName, relativeTime } from "@/lib/proposals";
@@ -18,6 +18,9 @@ interface Props {
   treeName?: string;
   onChanged: (cr: ChangeRequest) => void;
 }
+
+// Fields that can be kept as another version instead of replacing the value.
+const FACT_FIELDS = new Set(["name", "birth_date", "death_date", "birth_place", "death_place", "burial_place"]);
 
 const FIELD_ORDER = [
   "title_prefix",
@@ -115,6 +118,16 @@ export default function ProposalCard({ treeId, cr, people, canReview, treeName, 
         toast({ message: t("cr.rejectedToast") });
       }
     );
+
+  // Disputed details ("Bapak lahir 1929, bukan 1931") can be kept beside the
+  // current value rather than chosen between.
+  const canKeepAlternative =
+    cr.ops.length > 0 &&
+    cr.ops.every((op) => op.action === "update_person") &&
+    cr.ops.some((op) => Object.keys(op.payload).some((f) => FACT_FIELDS.has(f)));
+
+  const keepAlternative = () =>
+    run(() => api.keepAsAlternative(treeId, cr.id), () => toast({ tone: "success", message: t("cr.keptToast") }));
 
   const withdraw = () =>
     run(() => api.withdrawChangeRequest(treeId, cr.id), () => toast({ message: t("cr.withdrawnToast") }));
@@ -232,6 +245,11 @@ export default function ProposalCard({ treeId, cr, people, canReview, treeName, 
                 <Pencil size={14} /> {t("cr.editApprove")}
               </button>
             )
+          )}
+          {canKeepAlternative && !editing && (
+            <button type="button" className="sm" disabled={busy} onClick={keepAlternative} title={t("cr.keepHint")}>
+              <Layers size={14} /> {t("cr.keepAlternative")}
+            </button>
           )}
           {!cr.is_mine && (
             <button

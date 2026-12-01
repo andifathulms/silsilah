@@ -8,6 +8,7 @@ from .models import (
     MediaItem,
     Person,
     PersonChangeLog,
+    PersonFact,
     Relationship,
     ShareLink,
 )
@@ -251,3 +252,33 @@ class PublicPersonSerializer(serializers.ModelSerializer):
         return MediaItemSerializer(
             instance.media.all(), many=True, context={"request": request}
         ).data
+
+
+class PersonFactSerializer(serializers.ModelSerializer):
+    created_by_username = serializers.CharField(
+        source="created_by.username", read_only=True, default=None
+    )
+
+    class Meta:
+        model = PersonFact
+        fields = [
+            "id",
+            "person",
+            "field",
+            "kind",
+            "value",
+            "source",
+            "confidence",
+            "attachment",
+            "created_by",
+            "created_by_username",
+            "created_at",
+        ]
+        read_only_fields = ["id", "person", "created_by", "created_at"]
+
+    def validate(self, attrs):
+        if attrs.get("kind") == PersonFact.KIND_ALTERNATIVE and not (attrs.get("value") or "").strip():
+            raise serializers.ValidationError({"value": "Give the other version's value."})
+        if not (attrs.get("source") or "").strip() and not attrs.get("attachment"):
+            raise serializers.ValidationError({"source": "Say where this comes from, or attach a document."})
+        return attrs

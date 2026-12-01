@@ -18,7 +18,8 @@ import { isAuthenticated } from "@/lib/auth";
 import { ChangeSet, commit } from "@/lib/changes";
 import ProposalsPanel from "@/components/proposals/ProposalsPanel";
 import ClaimStrip from "@/components/proposals/ClaimStrip";
-import type { ChangeLogEntry, Person, Relationship, Relatives, Tree } from "@/lib/types";
+import type { ChangeLogEntry, Person, PersonFact, Relationship, Relatives, Tree } from "@/lib/types";
+import FactsPanel, { ConfidenceTag, confidenceFor } from "@/components/facts/FactsPanel";
 import TopBar from "@/components/TopBar";
 import PersonForm from "@/components/person-form/PersonForm";
 import MediaGallery from "@/components/media/MediaGallery";
@@ -88,6 +89,7 @@ export default function PersonDetailPage() {
   const [relatives, setRelatives] = useState<Relatives | null>(null);
   const [relationships, setRelationships] = useState<Relationship[]>([]);
   const [changelog, setChangelog] = useState<ChangeLogEntry[] | null>(null);
+  const [facts, setFacts] = useState<PersonFact[]>([]);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTabState] = useState<TabId>("overview");
@@ -132,6 +134,7 @@ export default function PersonDetailPage() {
       if (tr.my_role === "owner" || tr.my_role === "editor") {
         api.getChangelog(treeId, personId).then(setChangelog).catch(() => setChangelog([]));
       }
+      api.listFacts(treeId, personId).then(setFacts).catch(() => setFacts([]));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load person");
     }
@@ -270,11 +273,17 @@ export default function PersonDetailPage() {
             <dt>{t("form.gender")}</dt>
             <dd>{person.gender ? genderLabel(t, person.gender) : "—"}</dd>
             <dt>{t("person.born")}</dt>
-            <dd className="num">{formatPersonDate(person.birth_date, person.birth_date_precision, locale) || "—"}</dd>
+            <dd className="num">
+              {formatPersonDate(person.birth_date, person.birth_date_precision, locale) || "—"}{" "}
+              <ConfidenceTag value={confidenceFor(facts, "birth_date")} />
+            </dd>
             {!person.is_living && (
               <>
                 <dt>{t("person.died")}</dt>
-                <dd className="num">{formatPersonDate(person.death_date, person.death_date_precision, locale) || "—"}</dd>
+                <dd className="num">
+                  {formatPersonDate(person.death_date, person.death_date_precision, locale) || "—"}{" "}
+                  <ConfidenceTag value={confidenceFor(facts, "death_date")} />
+                </dd>
               </>
             )}
             {person.birth_order != null && (
@@ -365,6 +374,18 @@ export default function PersonDetailPage() {
                     </p>
                   )}
                 </section>
+                {(facts.length > 0 || canEdit) && (
+                  <section className="card">
+                    <h2 className="card-title">{t("facts.title")}</h2>
+                    <FactsPanel
+                      treeId={treeId}
+                      personId={personId}
+                      facts={facts}
+                      canAdd={canEdit}
+                      onChanged={() => api.listFacts(treeId, personId).then(setFacts).catch(() => {})}
+                    />
+                  </section>
+                )}
                 <section className="card">
                   <div className="card-head">
                     <h2 className="card-title">{t("person.family")}</h2>

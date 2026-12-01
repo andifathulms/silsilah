@@ -6,6 +6,7 @@ from .views import (
     LifeEventViewSet,
     MediaItemViewSet,
     OnThisDayView,
+    PersonFactViewSet,
     PersonViewSet,
     PlacesView,
     PublicShareView,
@@ -35,6 +36,9 @@ event_list = LifeEventViewSet.as_view({"get": "list", "post": "create"})
 event_detail = LifeEventViewSet.as_view(
     {"get": "retrieve", "patch": "partial_update", "delete": "destroy"}
 )
+
+fact_list = PersonFactViewSet.as_view({"get": "list", "post": "create"})
+fact_detail = PersonFactViewSet.as_view({"delete": "destroy"})
 
 comment_list = CommentViewSet.as_view({"get": "list", "post": "create"})
 comment_detail = CommentViewSet.as_view({"delete": "destroy"})
@@ -97,6 +101,17 @@ urlpatterns = [
         "trees/<int:tree_id>/people/<int:person_id>/events/<int:pk>/",
         event_detail,
         name="event-detail",
+    ),
+    # Sources and alternative versions of facts
+    path(
+        "trees/<int:tree_id>/people/<int:person_id>/facts/",
+        fact_list,
+        name="fact-list",
+    ),
+    path(
+        "trees/<int:tree_id>/people/<int:person_id>/facts/<int:pk>/",
+        fact_detail,
+        name="fact-detail",
     ),
     # Comments / stories
     path(
