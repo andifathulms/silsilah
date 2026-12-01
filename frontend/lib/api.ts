@@ -3,6 +3,8 @@
 import { getToken } from "./auth";
 import type {
   ChangeLogEntry,
+  ChangeOpInput,
+  ChangeRequest,
   Comment,
   Invitation,
   InvitePreview,
@@ -188,6 +190,12 @@ export const api = {
   listMembers: (treeId: number) =>
     request<Membership[]>(`/trees/${treeId}/members/`),
 
+  updateMember: (treeId: number, memberId: number, body: { role?: "editor" | "viewer"; is_trusted?: boolean }) =>
+    request<Membership>(`/trees/${treeId}/members/${memberId}/`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+
   invite: (treeId: number, email: string, role: "editor" | "viewer") =>
     request<Membership>(`/trees/${treeId}/invite/`, {
       method: "POST",
@@ -278,6 +286,52 @@ export const api = {
   deleteRelationship: (treeId: number, relId: number) =>
     request<void>(`/trees/${treeId}/relationships/${relId}/`, {
       method: "DELETE",
+    }),
+
+  // --- Proposals (Usulan) -------------------------------------------------
+  /** Every structural change goes here; the server applies it at once or
+   * keeps it pending for the owner, depending on the author's role. */
+  submitChanges: (treeId: number, ops: ChangeOpInput[], note = "") =>
+    request<ChangeRequest>(`/trees/${treeId}/change-requests/`, {
+      method: "POST",
+      body: JSON.stringify({ ops, note }),
+    }),
+
+  listChangeRequests: (
+    treeId: number,
+    params: { status?: string; person?: number; mine?: boolean; limit?: number } = {}
+  ) => {
+    const q = new URLSearchParams();
+    if (params.status) q.set("status", params.status);
+    if (params.person != null) q.set("person", String(params.person));
+    if (params.mine) q.set("mine", "1");
+    if (params.limit) q.set("limit", String(params.limit));
+    const qs = q.toString();
+    return request<ChangeRequest[]>(`/trees/${treeId}/change-requests/${qs ? `?${qs}` : ""}`);
+  },
+
+  approveChangeRequest: (treeId: number, id: number, edits?: Record<number, Record<string, unknown>>) =>
+    request<ChangeRequest>(`/trees/${treeId}/change-requests/${id}/approve/`, {
+      method: "POST",
+      body: JSON.stringify(edits ? { edits } : {}),
+    }),
+
+  rejectChangeRequest: (treeId: number, id: number, reason: string) =>
+    request<ChangeRequest>(`/trees/${treeId}/change-requests/${id}/reject/`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    }),
+
+  withdrawChangeRequest: (treeId: number, id: number) =>
+    request<ChangeRequest>(`/trees/${treeId}/change-requests/${id}/withdraw/`, { method: "POST" }),
+
+  revertChangeRequest: (treeId: number, id: number) =>
+    request<ChangeRequest>(`/trees/${treeId}/change-requests/${id}/revert/`, { method: "POST" }),
+
+  commentOnChangeRequest: (treeId: number, id: number, body: string) =>
+    request<ChangeRequest>(`/trees/${treeId}/change-requests/${id}/comments/`, {
+      method: "POST",
+      body: JSON.stringify({ body }),
     }),
 
   // --- Media (per-person / life-event photos) -----------------------------

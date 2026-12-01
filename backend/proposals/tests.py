@@ -320,3 +320,17 @@ class RevertTests(ProposalTestBase):
         cr_id = self.propose(self.editor, self.add_child_ops(self.rina.id)).data["id"]
         self.as_(self.owner)
         self.assertEqual(self.client.post(f"{self.url}{cr_id}/revert/").status_code, 400)
+
+
+class SeedDemoTests(APITestCase):
+    def test_seed_creates_pending_proposals(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        call_command("seed_demo", stdout=StringIO())
+        tree = Tree.objects.get(name="Demo Family")
+        pending = ChangeRequest.objects.filter(tree=tree, status="pending")
+        self.assertEqual(pending.count(), 2)
+        # Proposals don't touch the tree until approved.
+        self.assertFalse(Person.objects.filter(tree=tree, name="Kirana").exists())

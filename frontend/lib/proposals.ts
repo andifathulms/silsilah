@@ -1,0 +1,183 @@
+import type { ChangeOp, ChangeRequest, Person, Relationship } from "./types";
+
+/**
+ * Pending proposals drawn on the tree: people they would add become "ghost"
+ * nodes and links with negative ids (never confused with real rows), and
+ * people they would change get a pending-edit count.
+ */
+export interface Ghosts {
+  people: Person[];
+  relationships: Relationship[];
+  /** person id → number of pending proposals that change them */
+  editCounts: Map<number, number>;
+  /** ghost person id → proposal id */
+  ghostRequest: Map<number, number>;
+}
+
+const STRIDE = 1000;
+
+export function ghostId(requestId: number, opIndex: number) {
+  return -(requestId * STRIDE + opIndex + 1);
+}
+
+export function buildGhosts(requests: ChangeRequest[], treeId: number): Ghosts {
+  const people: Person[] = [];
+  const relationships: Relationship[] = [];
+  const editCounts = new Map<number, number>();
+  const ghostRequest = new Map<number, number>();
+  const bump = (id: unknown) => {
+    if (typeof id === "number") editCounts.set(id, (editCounts.get(id) ?? 0) + 1);
+  };
+
+  for (const cr of requests) {
+    if (cr.status !== "pending") continue;
+    const refs = new Map<string, number>();
+    const touched = new Set<number>();
+    cr.ops.forEach((op, i) => {
+      if (op.action === "create_person") {
+        const id = ghostId(cr.id, i);
+        refs.set(op.temp_ref, id);
+        ghostRequest.set(id, cr.id);
+        const p = op.payload as Partial<Person>;
+        people.push({
+          id,
+          tree: treeId,
+          name: String(p.name ?? "?"),
+          gender: String(p.gender ?? ""),
+          birth_date: (p.birth_date as string) ?? null,
+          death_date: (p.death_date as string) ?? null,
+          is_living: p.is_living ?? true,
+          photo: null,
+          notes: (p.notes as string) ?? "",
+          is_archived: false,
+          created_at: cr.created_at,
+          _pending: cr.id,
+        });
+      }
+    });
+    cr.ops.forEach((op, i) => {
+      const resolve = (ref: unknown) =>
+        typeof ref === "string" ? refs.get(ref) : typeof ref === "number" ? ref : undefined;
+      if (op.action === "create_relationship") {
+        const a = resolve(op.payload.person_a);
+        const b = resolve(op.payload.person_b);
+        if (a == null || b == null) return;
+        relationships.push({
+          id: ghostId(cr.id, i),
+          tree: treeId,
+          type: op.payload.type as Relationship["type"],
+          person_a: a,
+          person_b: b,
+          start_date: (op.payload.start_date as string) ?? null,
+          end_date: (op.payload.end_date as string) ?? null,
+          is_biological: (op.payload.is_biological as boolean) ?? true,
+          _pending: cr.id,
+        });
+        // Linking two existing people is a pending change to both.
+        if (a > 0) touched.add(a);
+        if (b > 0) touched.add(b);
+      } else if (op.target_person) {
+        touched.add(op.target_person);
+      } else if (op.action === "delete_relationship") {
+        if (typeof op.base.person_a === "number") touched.add(op.base.person_a);
+        if (typeof op.base.person_b === "number") touched.add(op.base.person_b);
+      }
+    });
+    touched.forEach(bump);
+  }
+  return { people, relationships, editCounts, ghostRequest };
+}
+
+/** Does this proposal change (or add a link to) this person? */
+export function touchesPerson(cr: ChangeRequest, personId: number): boolean {
+  return cr.ops.some(
+    (op) =>
+      op.target_person === personId ||
+      op.result_id === personId ||
+      op.payload.person_a === personId ||
+      op.payload.person_b === personId ||
+      op.base.person_a === personId ||
+      op.base.person_b === personId
+  );
+}
+
+/** Display name for a person reference inside a proposal. */
+export function refName(cr: ChangeRequest, ref: unknown, people?: Person[]): string {
+  if (typeof ref === "string") {
+    const op = cr.ops.find((o) => o.temp_ref === ref);
+    return String(op?.payload.name ?? "?");
+  }
+  if (typeof ref === "number") {
+    return cr.names[String(ref)] ?? people?.find((p) => p.id === ref)?.name ?? `#${ref}`;
+  }
+  return "?";
+}
+
+type T = (key: string, vars?: Record<string, string | number>) => string;
+
+/** One-line headline for a proposal ("Add Kirana as Rina's child"). */
+export function proposalTitle(cr: ChangeRequest, t: T, people?: Person[]): string {
+  const ops = cr.ops;
+  const created = ops.filter((o) => o.action === "create_person");
+  if (created.length === 1) {
+    const ref = created[0].temp_ref;
+    const name = String(created[0].payload.name ?? "?");
+    const rel = ops.find(
+      (o) => o.action === "create_relationship" && (o.payload.person_a === ref || o.payload.person_b === ref)
+    );
+    if (rel) {
+      const other = rel.payload.person_a === ref ? rel.payload.person_b : rel.payload.person_a;
+      const otherName = refName(cr, other, people);
+      if (rel.payload.type === "spouse") return t("cr.titleAddSpouse", { name, other: otherName });
+      if (rel.payload.person_b === ref) return t("cr.titleAddChild", { name, other: otherName });
+      return t("cr.titleAddParent", { name, other: otherName });
+    }
+    return t("cr.titleAdd", { name });
+  }
+  if (created.length > 1) return t("cr.titleAddMany", { n: created.length });
+  const first = ops[0];
+  if (!first) return t("cr.titleEmpty");
+  const target = first.target_name ?? refName(cr, first.target_person, people);
+  switch (first.action) {
+    case "update_person":
+      return t("cr.titleEdit", { name: target });
+    case "archive_person":
+      return t("cr.titleArchive", { name: target });
+    case "restore_person":
+      return t("cr.titleRestore", { name: target });
+    case "create_relationship":
+      return t("cr.titleLink", {
+        a: refName(cr, first.payload.person_a, people),
+        b: refName(cr, first.payload.person_b, people),
+      });
+    case "delete_relationship":
+      return t("cr.titleUnlink", {
+        a: refName(cr, first.base.person_a, people),
+        b: refName(cr, first.base.person_b, people),
+      });
+    default:
+      return t("cr.titleEmpty");
+  }
+}
+
+export function editableOp(op: ChangeOp) {
+  return op.action === "create_person" || op.action === "update_person";
+}
+
+/** "3 hours ago" / "3 jam lalu". */
+export function relativeTime(iso: string, locale: string): string {
+  const diff = (new Date(iso).getTime() - Date.now()) / 1000;
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  const steps: [Intl.RelativeTimeFormatUnit, number][] = [
+    ["year", 31536000],
+    ["month", 2592000],
+    ["week", 604800],
+    ["day", 86400],
+    ["hour", 3600],
+    ["minute", 60],
+  ];
+  for (const [unit, secs] of steps) {
+    if (Math.abs(diff) >= secs) return rtf.format(Math.round(diff / secs), unit);
+  }
+  return rtf.format(0, "minute");
+}

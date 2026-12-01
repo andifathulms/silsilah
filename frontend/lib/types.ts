@@ -23,7 +23,16 @@ export interface Tree {
   plan?: PlanRef;
   plan_expires_at?: string | null;
   entitlements?: Entitlements;
+  /** "contributors" = editors' changes wait for the owner's approval. */
+  approval_mode?: ApprovalMode;
+  /** How the requester's writes land in this tree. */
+  my_write_mode?: WriteMode;
+  /** Pending proposals the requester can see. */
+  pending_count?: number;
 }
+
+export type ApprovalMode = "off" | "contributors";
+export type WriteMode = "direct" | "trusted" | "propose" | null;
 
 export interface Person {
   id: number;
@@ -38,6 +47,10 @@ export interface Person {
   is_archived: boolean;
   created_at: string;
   _private_redacted?: boolean;
+  /** Client-only: id of the pending proposal that would create this person. */
+  _pending?: number;
+  /** Client-only: number of pending proposals that change this person. */
+  _pending_edits?: number;
 }
 
 export type RelationshipType = "parent_child" | "spouse";
@@ -51,6 +64,8 @@ export interface Relationship {
   start_date: string | null;
   end_date: string | null;
   is_biological: boolean;
+  /** Client-only: id of the pending proposal that would create this link. */
+  _pending?: number;
 }
 
 export interface Relatives {
@@ -77,6 +92,7 @@ export interface Membership {
   username: string;
   email: string;
   role: Role;
+  is_trusted?: boolean;
 }
 
 export interface Invitation {
@@ -312,4 +328,74 @@ export interface Reunion {
   counts: { yes: number; maybe: number; no: number; headcount: number };
   my_rsvp: { status: RsvpStatus; guests: number; note: string } | null;
   attendees: { name: string; status: RsvpStatus; guests: number }[];
+}
+
+// --- Proposals (Usulan) ----------------------------------------------------
+export type ChangeAction =
+  | "create_person"
+  | "update_person"
+  | "archive_person"
+  | "restore_person"
+  | "create_relationship"
+  | "delete_relationship";
+
+/** A person reference inside a proposal: an existing id or "new:1". */
+export type PersonRef = number | string;
+
+export interface ChangeOpInput {
+  action: ChangeAction;
+  target_person?: number;
+  temp_ref?: string;
+  payload?: Record<string, unknown>;
+}
+
+export interface ChangeOp {
+  id: number;
+  order: number;
+  action: ChangeAction;
+  target_person: number | null;
+  target_name: string | null;
+  temp_ref: string;
+  payload: Record<string, unknown>;
+  base: Record<string, unknown>;
+  original_payload: Record<string, unknown> | null;
+  result_id: number | null;
+  conflicts: string[];
+}
+
+export type ChangeStatus = "pending" | "approved" | "rejected" | "withdrawn" | "stale" | "reverted";
+
+export interface ChangeRequestComment {
+  id: number;
+  author: number | null;
+  author_username: string | null;
+  body: string;
+  created_at: string;
+}
+
+export interface ChangeRequest {
+  id: number;
+  tree: number;
+  author: number | null;
+  author_username: string | null;
+  author_role: Role;
+  kind: "proposal" | "suggestion";
+  status: ChangeStatus;
+  note: string;
+  auto_applied: boolean;
+  created_at: string;
+  updated_at: string;
+  reviewed_by_username: string | null;
+  reviewed_at: string | null;
+  review_note: string;
+  reverted_by_username: string | null;
+  reverted_at: string | null;
+  ops: ChangeOp[];
+  comments: ChangeRequestComment[];
+  names: Record<string, string>;
+  is_mine: boolean;
+  /** On submit: temp_ref → new person id, for applied requests. */
+  refs?: Record<string, number>;
+  /** On revert: ops that couldn't be fully undone. */
+  skipped_ops?: number[];
 }

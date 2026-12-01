@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { api, mediaUrl } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
+import { ChangeSet, commit } from "@/lib/changes";
+import ProposalsPanel from "@/components/proposals/ProposalsPanel";
 import type { ChangeLogEntry, Person, Relationship, Relatives, Tree } from "@/lib/types";
 import TopBar from "@/components/TopBar";
 import PersonForm from "@/components/person-form/PersonForm";
@@ -90,6 +92,14 @@ export default function PersonDetailPage() {
   const [tab, setTabState] = useState<TabId>("overview");
 
   const canEdit = tree?.my_role === "owner" || tree?.my_role === "editor";
+  const proposing = tree?.my_write_mode === "propose";
+
+  /** A change that went to the admin instead of the tree: say so. */
+  function sentForApproval(applied: boolean | undefined) {
+    if (applied !== false) return false;
+    toast({ tone: "success", message: t("proposals.sent") });
+    return true;
+  }
 
   // Tabs are bookmarkable via the URL hash (#family, #photos, …).
   useEffect(() => {
@@ -141,7 +151,8 @@ export default function PersonDetailPage() {
   async function archive() {
     const name = person?.name ?? "";
     try {
-      await api.archivePerson(treeId, personId);
+      const result = await commit(treeId, new ChangeSet().archive(personId));
+      if (sentForApproval(result?.applied)) return;
     } catch (err) {
       toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
       return;
@@ -151,7 +162,7 @@ export default function PersonDetailPage() {
       action: {
         label: t("common.undo"),
         onAction: async () => {
-          await api.updatePerson(treeId, personId, { is_archived: false });
+          await commit(treeId, new ChangeSet().restore(personId));
           router.push(`/trees/${treeId}/person/${personId}`);
         },
       },
@@ -162,8 +173,9 @@ export default function PersonDetailPage() {
   async function disconnect(relId: number, otherName: string) {
     const rel = relationships.find((r) => r.id === relId);
     try {
-      await api.deleteRelationship(treeId, relId);
+      const result = await commit(treeId, new ChangeSet().unlink(relId));
       await load();
+      if (sentForApproval(result?.applied)) return;
     } catch (err) {
       toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
       return;
@@ -174,14 +186,7 @@ export default function PersonDetailPage() {
         ? {
             label: t("common.undo"),
             onAction: async () => {
-              await api.createRelationship(treeId, {
-                type: rel.type,
-                person_a: rel.person_a,
-                person_b: rel.person_b,
-                start_date: rel.start_date,
-                end_date: rel.end_date,
-                is_biological: rel.is_biological,
-              });
+              await commit(treeId, new ChangeSet().relink(rel));
               await load();
             },
           }
@@ -307,15 +312,13 @@ export default function PersonDetailPage() {
                 <PersonForm
                   initial={person}
                   submitLabel={t("person.saveChanges")}
+                  proposing={proposing}
                   onCancel={() => setEditing(false)}
-                  onSubmit={async (values) => {
-                    await api.updatePerson(treeId, personId, {
-                      ...values,
-                      birth_date: values.birth_date || null,
-                      death_date: values.death_date || null,
-                    });
+                  onSubmit={async (values, note) => {
+                    const result = await commit(treeId, new ChangeSet().updatePerson(person, { ...values }), note);
                     setEditing(false);
                     await load();
+                    if (sentForApproval(result?.applied)) return;
                     toast({ tone: "success", message: t("feedback.saved") });
                   }}
                 />
@@ -397,6 +400,16 @@ export default function PersonDetailPage() {
 
           {canEdit && (
             <TabPanel id="history" active={tab} idPrefix="profile">
+              <section className="card">
+                <h2 className="card-title">{t("proposals.personHistory")}</h2>
+                <ProposalsPanel
+                  treeId={treeId}
+                  people={[person]}
+                  canReview={tree?.my_role === "owner"}
+                  personId={personId}
+                  onChanged={load}
+                />
+              </section>
               <section className="card">
                 <h2 className="card-title">{t("person.changeHistory")}</h2>
                 {changelog ? <ChangeLog entries={changelog} /> : <p className="muted">{t("common.loading")}</p>}

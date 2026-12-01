@@ -16,11 +16,13 @@ export interface PersonFormValues {
 interface Props {
   initial?: Partial<Person>;
   submitLabel?: string;
-  onSubmit: (values: PersonFormValues) => Promise<void>;
+  /** The change will be a proposal: ask for a note for the admin. */
+  proposing?: boolean;
+  onSubmit: (values: PersonFormValues, note: string) => Promise<void>;
   onCancel?: () => void;
 }
 
-export default function PersonForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
+export default function PersonForm({ initial, submitLabel, proposing, onSubmit, onCancel }: Props) {
   const { t } = useI18n();
   const uid = useId();
   const id = (k: string) => `${uid}-${k}`;
@@ -32,6 +34,7 @@ export default function PersonForm({ initial, submitLabel, onSubmit, onCancel }:
     is_living: initial?.is_living ?? true,
     notes: initial?.notes ?? "",
   });
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,7 +50,7 @@ export default function PersonForm({ initial, submitLabel, onSubmit, onCancel }:
     setBusy(true);
     setError(null);
     try {
-      await onSubmit(values);
+      await onSubmit(values, note.trim());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save");
     } finally {
@@ -123,6 +126,18 @@ export default function PersonForm({ initial, submitLabel, onSubmit, onCancel }:
           onChange={(e) => set("notes", e.target.value)}
         />
       </div>
+      {proposing && (
+        <div className="field">
+          <label htmlFor={id("note")}>{t("proposals.noteLabel")}</label>
+          <input
+            id={id("note")}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder={t("proposals.notePlaceholder")}
+          />
+          <p className="hint">{t("proposals.modeHint")}</p>
+        </div>
+      )}
       {error && <div className="error">{error}</div>}
       <div className="form-actions">
         {onCancel && (
@@ -131,7 +146,7 @@ export default function PersonForm({ initial, submitLabel, onSubmit, onCancel }:
           </button>
         )}
         <button className="primary" type="submit" disabled={busy}>
-          {busy ? t("common.saving") : submitLabel ?? t("common.save")}
+          {busy ? t("common.saving") : proposing ? t("proposals.sendProposal") : submitLabel ?? t("common.save")}
         </button>
       </div>
     </form>

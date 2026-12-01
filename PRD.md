@@ -44,8 +44,19 @@ with a different role in each.
 
 Edits from Editors to existing people/relationships should be visible as a change
 (who changed what, when) rather than a silent overwrite — family data is often
-contested ("I thought grandpa was born in 1955, not 1953"). v1 can keep this simple:
-a changelog per person is enough; a full approval workflow is v2.
+contested ("I thought grandpa was born in 1955, not 1953").
+
+**Approval workflow (Usulan, v1.1).** Every structural change is a proposal: a
+bundle of changes applied together or not at all. Per tree, the Owner chooses
+whether Editors' changes need approval (default for new trees) or apply directly
+(existing trees keep this). In approval mode:
+- Editors send proposals; the Owner approves, edits-then-approves, asks a
+  question, or rejects with a reason. Pending additions show on the tree as
+  dashed "ghost" nodes to the Owner and Editors, never to Viewers or share links.
+- A **trusted** Editor's additions and edits apply directly; archiving people and
+  removing links still need the Owner.
+- Every applied change (including the Owner's) is recorded and the Owner can
+  revert it. Plan limits apply when a proposal is approved, not when it is sent.
 
 ## 4. Core Concepts / Data Model
 
@@ -134,7 +145,6 @@ that's the merging problem, deferred).
 - Public search/discovery of trees or people
 - DNA matching or integration with DNA services
 - GEDCOM import/export
-- Approval workflow for edits (changelog only, no revert/approve UI)
 - Real-time collaborative editing (last-write-wins is acceptable for v1)
 
 ## 8. Success Metrics

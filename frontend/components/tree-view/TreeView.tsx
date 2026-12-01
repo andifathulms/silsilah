@@ -186,6 +186,18 @@ export default function TreeView({
     return m;
   }, [layout]);
 
+  // Links that a pending proposal would add are drawn dashed.
+  const { pendingCouples, pendingChildren } = useMemo(() => {
+    const couples = new Set<string>();
+    const children = new Set<number>();
+    for (const r of relationships) {
+      if (!r._pending) continue;
+      if (r.type === "spouse") couples.add(pairKey(r.person_a, r.person_b));
+      else children.add(r.person_b);
+    }
+    return { pendingCouples: couples, pendingChildren: children };
+  }, [relationships]);
+
   // On hover: the person + their immediate family (parents, spouses, children).
   const related = useMemo(() => {
     if (hoverId == null) return null;
@@ -522,10 +534,11 @@ export default function TreeView({
               const x2 = Math.max(a.x, b.x);
               const hi = c.a === hoverId || c.b === hoverId;
               const sel = !!selPath && (c.a === active || c.b === active);
+              const pend = pendingCouples.has(pairKey(c.a, c.b));
               return (
                 <line
                   key={`c${i}`}
-                  className={`link-couple${hi ? " hi" : ""}${sel ? " sel" : ""}`}
+                  className={`link-couple${hi ? " hi" : ""}${sel ? " sel" : ""}${pend ? " pending" : ""}`}
                   x1={x1}
                   y1={y}
                   x2={x2}
@@ -554,7 +567,7 @@ export default function TreeView({
               return (
                 <path
                   key={`l${cl.child}`}
-                  className={`link-parent${hi ? " hi" : ""}${sel ? " sel" : ""}`}
+                  className={`link-parent${hi ? " hi" : ""}${sel ? " sel" : ""}${pendingChildren.has(cl.child) ? " pending" : ""}`}
                   d={d}
                   fill="none"
                 />
@@ -716,6 +729,10 @@ export default function TreeView({
   );
 }
 
+function pairKey(a: number, b: number) {
+  return a < b ? `${a}:${b}` : `${b}:${a}`;
+}
+
 function TreeCard({
   node,
   refCb,
@@ -757,6 +774,7 @@ function TreeCard({
     selected ? "selected" : "",
     dimmed ? "dimmed" : "",
     photo ? "has-photo" : "",
+    p._pending ? "pending" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -787,6 +805,9 @@ function TreeCard({
         <div className="tree-node-name">{p.name}</div>
         {sublabel && <div className="tree-node-sub">{sublabel}</div>}
       </div>
+      {!!p._pending_edits && (
+        <span className="tree-node-pending" aria-hidden>{p._pending_edits}</span>
+      )}
       {showToggle && (
         <button
           className="tree-node-toggle"
@@ -809,6 +830,7 @@ function TreeCard({
 
 /** Compact node sublabel: "1965 –", "† 1940 – 2015", "† In memory". */
 function sublabel(p: Person, t: (k: string, v?: Record<string, string | number>) => string): string {
+  if (p._pending) return t("proposals.pendingNode");
   const span = lifespan(p);
   if (!p.is_living) return `† ${span || t("person.inMemory")}`;
   return span;

@@ -56,6 +56,7 @@ class ChangeRequestSerializer(serializers.ModelSerializer):
     # Names of every existing person the ops mention, so the client can
     # describe "Rina → parent of Kirana" without another request.
     names = serializers.SerializerMethodField()
+    is_mine = serializers.SerializerMethodField()
 
     class Meta:
         model = ChangeRequest
@@ -79,7 +80,12 @@ class ChangeRequestSerializer(serializers.ModelSerializer):
             "ops",
             "comments",
             "names",
+            "is_mine",
         ]
+
+    def get_is_mine(self, obj):
+        request = self.context.get("request")
+        return bool(request and obj.author_id == request.user.id)
 
     def get_author_role(self, obj):
         roles = self.context.get("roles")

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { collabEn, collabId } from "./i18n-collab";
 
 export type Locale = "en" | "id";
 
@@ -1216,7 +1217,10 @@ const id: Dict = {
   "pub.invalidLink": "Tautan berbagi ini tidak valid atau telah dicabut.",
 };
 
-const DICTS: Record<Locale, Dict> = { en, id };
+const DICTS: Record<Locale, Dict> = {
+  en: { ...en, ...collabEn },
+  id: { ...id, ...collabId },
+};
 
 export const LOCALE_LABELS: Record<Locale, string> = { en: "EN", id: "ID" };
 
@@ -1258,7 +1262,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   const t = useCallback(
     (key: string, vars?: Record<string, string | number>) =>
-      interpolate(DICTS[locale][key] ?? en[key] ?? key, vars),
+      interpolate(DICTS[locale][key] ?? DICTS.en[key] ?? key, vars),
     [locale]
   );
 
@@ -1272,7 +1276,7 @@ export function useI18n(): I18nValue {
     return {
       locale: "en",
       setLocale: () => {},
-      t: (key, vars) => interpolate(en[key] ?? key, vars),
+      t: (key, vars) => interpolate(DICTS.en[key] ?? key, vars),
     };
   }
   return ctx;

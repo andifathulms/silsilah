@@ -144,6 +144,29 @@ class Command(BaseCommand):
         parent_child(budi, hana)
         parent_child(gita, hana)
 
+        # Pending proposals from the editor, so the approval queue, ghost
+        # nodes and pending-edit badges are exercised in dev.
+        from proposals import services as proposals
+
+        proposals.submit(
+            tree,
+            editor,
+            [
+                {"action": "create_person", "temp_ref": "new:1",
+                 "payload": {"name": "Kirana", "gender": "female", "birth_date": "2021-03-14"}},
+                {"action": "create_relationship",
+                 "payload": {"type": "parent_child", "person_a": citra.id, "person_b": "new:1"}},
+            ],
+            note="Dari Kartu Keluarga Citra",
+        )
+        proposals.submit(
+            tree,
+            editor,
+            [{"action": "update_person", "target_person": grandpa.id,
+              "payload": {"birth_date": "1939-03-12"}}],
+            note="Menurut cerita Bu Dewi, Bapak lahir setahun lebih awal.",
+        )
+
         self.stdout.write(self.style.SUCCESS(
             f"Seeded '{tree.name}' (id={tree.id}) with "
             f"{tree.people.count()} people and {tree.relationships.count()} relationships."
@@ -153,5 +176,6 @@ class Command(BaseCommand):
             "  - Eka is a half-sibling of Budi/Citra\n"
             "  - Fajar is adopted (is_biological=False)\n"
             "  - Gita has unknown parents (married in)\n"
+            "  - 2 pending proposals from the editor (a new child, a disputed birth date)\n"
             "Owner login: demo / demopass123    Editor login: editor / editorpass123"
         )

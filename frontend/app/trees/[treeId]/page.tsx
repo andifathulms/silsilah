@@ -9,6 +9,7 @@ import {
   CalendarDays,
   CreditCard,
   FolderInput,
+  Inbox,
   Link2,
   MapPin,
   MoreHorizontal,
@@ -27,10 +28,12 @@ import {
 } from "lucide-react";
 import { api, isPlanLimit } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
+import { ChangeSet, commit, type CommitResult } from "@/lib/changes";
+import { buildGhosts, relativeTime, touchesPerson } from "@/lib/proposals";
 import { useI18n } from "@/lib/i18n";
 import { genderClass, initials } from "@/lib/people";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
-import type { Person, Relationship, Tree } from "@/lib/types";
+import type { ChangeRequest, Person, Relationship, Tree } from "@/lib/types";
 import TopBar from "@/components/TopBar";
 import TreeView from "@/components/tree-view/TreeView";
 import CommandPalette, { type PaletteAction } from "@/components/tree-view/CommandPalette";
@@ -47,6 +50,8 @@ import RelationshipForm from "@/components/relationship-form/RelationshipForm";
 import AddRelativeForm, { RelativeKind } from "@/components/relationship-form/AddRelativeForm";
 import MembersPanel from "@/components/members/MembersPanel";
 import ShareLinksPanel from "@/components/share/ShareLinksPanel";
+import ProposalsPanel from "@/components/proposals/ProposalsPanel";
+import ProposalCard from "@/components/proposals/ProposalCard";
 
 const PANEL_W = 340;
 const PANEL_GAP = 12;
@@ -62,12 +67,13 @@ type Dialog =
   | "places"
   | "archived"
   | "rename"
+  | "proposals"
   | null;
 
 export default function TreePage() {
   const params = useParams();
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { toast, confirm } = useFeedback();
   const treeId = Number(params.treeId);
   const isPhone = useMediaQuery(PHONE_QUERY);
@@ -77,6 +83,10 @@ export default function TreePage() {
   const [people, setPeople] = useState<Person[]>([]);
   const [relationships, setRelationships] = useState<Relationship[]>([]);
   const [archived, setArchived] = useState<Person[]>([]);
+  // Pending proposals the requester can see (drawn on the tree as ghosts).
+  const [pending, setPending] = useState<ChangeRequest[]>([]);
+  // Person filter for the proposals dialog (null = all).
+  const [proposalsPerson, setProposalsPerson] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [mainId, setMainId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -90,20 +100,28 @@ export default function TreePage() {
 
   const canEdit = tree?.my_role === "owner" || tree?.my_role === "editor";
   const isOwner = tree?.my_role === "owner";
+  // This user's ordinary edits become proposals for the owner.
+  const proposing = tree?.my_write_mode === "propose";
 
   const reload = useCallback(async () => {
     try {
-      const [tr, ppl, rels, all] = await Promise.all([
+      const [tr, ppl, rels, all, prs] = await Promise.all([
         api.getTree(treeId),
         api.listPeople(treeId),
         api.listRelationships(treeId),
         api.listPeople(treeId, true),
+        api.listChangeRequests(treeId, { status: "pending" }).catch(() => [] as ChangeRequest[]),
       ]);
       setTree(tr);
       setPeople(ppl);
       setRelationships(rels);
       setArchived(all.filter((p) => p.is_archived));
-      setSelectedId((cur) => (cur != null && ppl.some((p) => p.id === cur) ? cur : ppl[0]?.id ?? null));
+      setPending(prs);
+      // Ghost ids are negative; keep a ghost selected only while it's pending.
+      const ghostIds = new Set(buildGhosts(prs, treeId).people.map((g) => g.id));
+      setSelectedId((cur) =>
+        cur != null && (ppl.some((p) => p.id === cur) || ghostIds.has(cur)) ? cur : ppl[0]?.id ?? null
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load tree");
     } finally {
@@ -140,6 +158,26 @@ export default function TreePage() {
 
   const selected = people.find((p) => p.id === selectedId) || null;
 
+  // Pending proposals on the canvas: ghost people/links and edit badges.
+  const ghosts = useMemo(() => buildGhosts(pending, treeId), [pending, treeId]);
+  const displayPeople = useMemo(
+    () => [
+      ...people.map((p) => (ghosts.editCounts.has(p.id) ? { ...p, _pending_edits: ghosts.editCounts.get(p.id) } : p)),
+      ...ghosts.people,
+    ],
+    [people, ghosts]
+  );
+  const displayRels = useMemo(() => [...relationships, ...ghosts.relationships], [relationships, ghosts]);
+  const selectedGhostRequest =
+    selectedId != null && selectedId < 0
+      ? pending.find((cr) => cr.id === ghosts.ghostRequest.get(selectedId)) ?? null
+      : null;
+  const minePending = pending.filter((cr) => cr.is_mine);
+  const oldestPending = pending.reduce<string | null>(
+    (o, cr) => (o == null || cr.created_at < o ? cr.created_at : o),
+    null
+  );
+
   // A parent's spouse who isn't ALSO a parent of the selected person is a
   // likely missing co-parent (the exact "marriage ≠ parenthood" gap).
   const coParentSuggestions: Person[] = useMemo(() => {
@@ -165,14 +203,29 @@ export default function TreePage() {
     setPanelOpen(true);
   }
 
+  function openProposals(personId: number | null = null) {
+    setProposalsPerson(personId);
+    setDialog("proposals");
+  }
+
+  /** Toast for a change that went to the admin instead of the tree. */
+  function announceProposal(result: CommitResult | null) {
+    if (!result || result.applied) return false;
+    toast({
+      tone: "success",
+      message: t("proposals.sent"),
+      action: { label: t("proposals.view"), onAction: () => openProposals(null) },
+    });
+    return true;
+  }
+
   async function linkParent(parentId: number) {
     if (!selected) return;
-    await api.createRelationship(treeId, {
-      type: "parent_child",
-      person_a: parentId,
-      person_b: selected.id,
+    await attempt(async () => {
+      const result = await commit(treeId, new ChangeSet().link("parent_child", parentId, selected.id));
+      await reload();
+      announceProposal(result);
     });
-    await reload();
   }
 
   // Run an action; surface failures as an error toast instead of throwing.
@@ -191,15 +244,16 @@ export default function TreePage() {
     if (!selected) return;
     const p = selected;
     await attempt(async () => {
-      await api.updatePerson(treeId, p.id, { is_living: !p.is_living });
+      const result = await commit(treeId, new ChangeSet().updatePerson(p, { is_living: !p.is_living }));
       await reload();
+      if (announceProposal(result)) return;
       toast({
         message: t(p.is_living ? "feedback.markedDeceased" : "feedback.markedLiving", { name: p.name }),
         action: {
           label: t("common.undo"),
           onAction: () =>
             attempt(async () => {
-              await api.updatePerson(treeId, p.id, { is_living: p.is_living });
+              await commit(treeId, new ChangeSet().updatePerson({ ...p, is_living: !p.is_living }, { is_living: p.is_living }));
               await reload();
             }),
         },
@@ -229,9 +283,10 @@ export default function TreePage() {
     if (!selected) return;
     const p = selected;
     await attempt(async () => {
-      await api.archivePerson(treeId, p.id);
-      setSelectedId(null);
+      const result = await commit(treeId, new ChangeSet().archive(p.id));
       await reload();
+      if (announceProposal(result)) return;
+      setSelectedId(null);
       toast({
         message: t("feedback.archived", { name: p.name }),
         action: { label: t("common.undo"), onAction: () => restorePerson(p.id, true) },
@@ -244,8 +299,9 @@ export default function TreePage() {
     const rel = relationships.find((r) => r.id === relId);
     const name = selected.name;
     await attempt(async () => {
-      await api.deleteRelationship(treeId, relId);
+      const result = await commit(treeId, new ChangeSet().unlink(relId));
       await reload();
+      if (announceProposal(result)) return;
       toast({
         message: t("feedback.disconnected", { a: name, b: otherName }),
         action: rel
@@ -253,14 +309,7 @@ export default function TreePage() {
               label: t("common.undo"),
               onAction: () =>
                 attempt(async () => {
-                  await api.createRelationship(treeId, {
-                    type: rel.type,
-                    person_a: rel.person_a,
-                    person_b: rel.person_b,
-                    start_date: rel.start_date,
-                    end_date: rel.end_date,
-                    is_biological: rel.is_biological,
-                  });
+                  await commit(treeId, new ChangeSet().relink(rel));
                   await reload();
                 }),
             }
@@ -271,8 +320,9 @@ export default function TreePage() {
 
   async function restorePerson(id: number, reselect = false) {
     await attempt(async () => {
-      await api.updatePerson(treeId, id, { is_archived: false });
+      const result = await commit(treeId, new ChangeSet().restore(id));
       await reload();
+      if (announceProposal(result)) return;
       if (reselect) setSelectedId(id);
     });
   }
@@ -322,7 +372,32 @@ export default function TreePage() {
 
   const docked = !isPhone && panelOpen && people.length > 0;
 
-  const panelContent = selected ? (
+  const selectedPendingCount = selected ? pending.filter((cr) => touchesPerson(cr, selected.id)).length : 0;
+
+  const panelContent = selectedGhostRequest ? (
+    <div className="panel-proposal">
+      <div className="eyebrow">{t("proposals.ghostTitle")}</div>
+      <ProposalCard
+        treeId={treeId}
+        cr={selectedGhostRequest}
+        people={people}
+        canReview={isOwner}
+        onChanged={() => reload()}
+      />
+    </div>
+  ) : selected ? (
+    <>
+      {selectedPendingCount > 0 && (
+        <button type="button" className="panel-pending" onClick={() => openProposals(selected.id)}>
+          <span className="panel-pending-dot" aria-hidden>{selectedPendingCount}</span>
+          <span className="grow">
+            {selectedPendingCount === 1
+              ? t("proposals.personPendingOne")
+              : t("proposals.personPending", { n: selectedPendingCount })}
+          </span>
+          <span className="panel-pending-cta">{t("proposals.view")}</span>
+        </button>
+      )}
     <PersonDetailPanel
       treeId={treeId}
       person={selected}
@@ -337,6 +412,7 @@ export default function TreePage() {
       onRecenter={focusPerson}
       onSelectPerson={focusPerson}
     />
+    </>
   ) : (
     <div className="panel-empty">
       <div className="empty-icon"><MousePointerClick size={24} /></div>
@@ -376,6 +452,18 @@ export default function TreePage() {
         <kbd className="hide-md">⌘K</kbd>
       </button>
       <OnThisDay treeId={treeId} />
+      {(isOwner || (canEdit && pending.length > 0)) && (
+        <button
+          className={`ws-proposals${pending.length ? " has-pending" : ""}`}
+          onClick={() => openProposals(null)}
+          aria-label={`${t("proposals.title")}${pending.length ? ` (${pending.length})` : ""}`}
+          title={t("proposals.title")}
+        >
+          <Inbox size={16} />
+          <span className="hide-md">{t("proposals.title")}</span>
+          {pending.length > 0 && <span className="ws-proposals-count num">{pending.length}</span>}
+        </button>
+      )}
       {canEdit && (
         <>
           <button className="hide-sm" onClick={() => setDialog("connect")} disabled={people.length < 2}>
@@ -434,6 +522,32 @@ export default function TreePage() {
 
       {error && <div className="error ws-error">{error}</div>}
 
+      {isOwner && pending.length > 0 && (
+        <div className="cr-banner" role="status">
+          <span>
+            <b>
+              {pending.length === 1
+                ? t("proposals.bannerOwnerOne")
+                : t("proposals.bannerOwner", { n: pending.length })}
+            </b>
+            {oldestPending && (
+              <span className="muted hide-sm"> · {t("proposals.bannerOldest", { when: relativeTime(oldestPending, locale) })}</span>
+            )}
+          </span>
+          <button className="primary sm" onClick={() => openProposals(null)}>{t("proposals.review")}</button>
+        </div>
+      )}
+      {!isOwner && minePending.length > 0 && (
+        <div className="cr-banner" role="status">
+          <span>
+            {minePending.length === 1
+              ? t("proposals.bannerMineOne")
+              : t("proposals.bannerMine", { n: minePending.length })}
+          </span>
+          <button className="sm" onClick={() => openProposals(null)}>{t("proposals.view")}</button>
+        </div>
+      )}
+
       <main className="ws-body">
         <div className="ws-canvas">
           {loaded && people.length === 0 ? (
@@ -456,15 +570,15 @@ export default function TreePage() {
             </div>
           ) : (
             <TreeView
-              people={people}
-              relationships={relationships}
+              people={displayPeople}
+              relationships={displayRels}
               mainId={mainId}
               selectedId={selectedId}
               onSelect={(id) => {
                 setSelectedId(id);
                 setPanelOpen(true);
               }}
-              onOpen={(id) => router.push(`/trees/${treeId}/person/${id}`)}
+              onOpen={(id) => id > 0 && router.push(`/trees/${treeId}/person/${id}`)}
               insetRight={docked ? PANEL_W + PANEL_GAP * 2 : 0}
               insetBottom={isPhone ? SHEET_PEEK : 0}
             />
@@ -533,16 +647,17 @@ export default function TreePage() {
         <Modal title={t("tree.addPerson")} subtitle={t("tree.addPersonSub")} onClose={closeDialog}>
           <PersonForm
             submitLabel={t("tree.addPerson")}
+            proposing={proposing}
             onCancel={closeDialog}
-            onSubmit={async (values) => {
-              const created = await api.createPerson(treeId, {
-                ...values,
-                birth_date: values.birth_date || null,
-                death_date: values.death_date || null,
-              });
+            onSubmit={async (values, note) => {
+              const changes = new ChangeSet();
+              const ref = changes.createPerson({ ...values });
+              const result = await commit(treeId, changes, note);
               closeDialog();
               await reload();
-              focusPerson(created.id);
+              if (announceProposal(result)) return;
+              const id = result?.refs[ref];
+              if (id) focusPerson(id);
             }}
           />
         </Modal>
@@ -554,10 +669,11 @@ export default function TreePage() {
             people={people}
             anchorId={selectedId ?? undefined}
             onCancel={closeDialog}
-            onSubmit={async (body) => {
-              await api.createRelationship(treeId, body);
+            onSubmit={async ({ type, person_a, person_b, ...extra }) => {
+              const result = await commit(treeId, new ChangeSet().link(type, person_a, person_b, extra));
               closeDialog();
               await reload();
+              announceProposal(result);
             }}
           />
         </Modal>
@@ -609,7 +725,19 @@ export default function TreePage() {
 
       {dialog === "members" && tree && (
         <Modal title={t("tree.members")} subtitle={t("tree.membersSub")} onClose={closeDialog} size="lg">
-          <MembersPanel treeId={treeId} />
+          <MembersPanel treeId={treeId} tree={tree} onTreeChanged={reload} />
+        </Modal>
+      )}
+
+      {dialog === "proposals" && tree && (
+        <Modal title={t("proposals.title")} subtitle={t("proposals.sub")} onClose={closeDialog} size="lg">
+          <ProposalsPanel
+            treeId={treeId}
+            people={people}
+            canReview={isOwner}
+            personId={proposalsPerson}
+            onChanged={reload}
+          />
         </Modal>
       )}
 
@@ -642,11 +770,13 @@ export default function TreePage() {
             anchor={selected}
             kind={addRelative}
             people={people}
+            proposing={proposing}
             onCancel={() => setAddRelative(null)}
-            onDone={async (createdId) => {
+            onDone={async (result, personId) => {
               setAddRelative(null);
               await reload();
-              setSelectedId(createdId);
+              if (announceProposal(result)) return;
+              if (personId) setSelectedId(personId);
             }}
           />
         </Modal>

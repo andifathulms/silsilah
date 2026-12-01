@@ -1,0 +1,115 @@
+"use client";
+
+import { api } from "./api";
+import type {
+  ChangeOpInput,
+  ChangeRequest,
+  Person,
+  PersonRef,
+  Relationship,
+  RelationshipType,
+  WriteMode,
+} from "./types";
+
+/** Person fields a change may set (mirrors proposals.services.PERSON_FIELDS). */
+export const PERSON_FIELDS = ["name", "gender", "birth_date", "death_date", "is_living", "notes"] as const;
+export type PersonField = (typeof PERSON_FIELDS)[number];
+export type PersonValues = Partial<Record<PersonField, unknown>>;
+
+function clean(values: PersonValues): PersonValues {
+  const out: PersonValues = {};
+  for (const f of PERSON_FIELDS) {
+    if (!(f in values)) continue;
+    let v = values[f];
+    if ((f === "birth_date" || f === "death_date") && !v) v = null;
+    out[f] = v;
+  }
+  return out;
+}
+
+/**
+ * One user action's worth of tree changes, sent as a single bundle. The
+ * server decides whether it applies now (owner, trusted editor, approval
+ * off) or waits for the owner — the UI builds it the same way either way.
+ */
+export class ChangeSet {
+  ops: ChangeOpInput[] = [];
+  private n = 0;
+
+  /** Returns a reference ("new:1") later ops in this set can link to. */
+  createPerson(values: PersonValues): string {
+    const ref = `new:${++this.n}`;
+    this.ops.push({ action: "create_person", temp_ref: ref, payload: clean(values) });
+    return ref;
+  }
+
+  /** Only fields that actually differ from `person` are sent. */
+  updatePerson(person: Person, values: PersonValues): this {
+    const next = clean(values);
+    const changed: PersonValues = {};
+    for (const [k, v] of Object.entries(next)) {
+      const cur = (person as unknown as Record<string, unknown>)[k];
+      if ((cur ?? null) !== (v ?? null) && !(cur == null && v === "")) changed[k as PersonField] = v;
+    }
+    if (Object.keys(changed).length)
+      this.ops.push({ action: "update_person", target_person: person.id, payload: changed });
+    return this;
+  }
+
+  archive(personId: number): this {
+    this.ops.push({ action: "archive_person", target_person: personId });
+    return this;
+  }
+
+  restore(personId: number): this {
+    this.ops.push({ action: "restore_person", target_person: personId });
+    return this;
+  }
+
+  link(
+    type: RelationshipType,
+    a: PersonRef,
+    b: PersonRef,
+    extra: Partial<Pick<Relationship, "start_date" | "end_date" | "is_biological">> = {}
+  ): this {
+    this.ops.push({ action: "create_relationship", payload: { type, person_a: a, person_b: b, ...extra } });
+    return this;
+  }
+
+  /** Re-create a relationship exactly (used by Undo). */
+  relink(rel: Relationship): this {
+    return this.link(rel.type, rel.person_a, rel.person_b, {
+      start_date: rel.start_date,
+      end_date: rel.end_date,
+      is_biological: rel.is_biological,
+    });
+  }
+
+  unlink(relationshipId: number): this {
+    this.ops.push({ action: "delete_relationship", payload: { relationship: relationshipId } });
+    return this;
+  }
+
+  get empty() {
+    return this.ops.length === 0;
+  }
+}
+
+export interface CommitResult {
+  /** True when the change is already in the tree. */
+  applied: boolean;
+  request: ChangeRequest;
+  /** temp ref → created person id (applied changes only). */
+  refs: Record<string, number>;
+}
+
+export async function commit(treeId: number, changes: ChangeSet, note = ""): Promise<CommitResult | null> {
+  if (changes.empty) return null;
+  const request = await api.submitChanges(treeId, changes.ops, note);
+  return { applied: request.status === "approved", request, refs: request.refs ?? {} };
+}
+
+/** Whether this user's ordinary edits will wait for approval. */
+export function proposes(mode: WriteMode | undefined): boolean {
+  return mode === "propose";
+}

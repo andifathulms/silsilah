@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import type { Invitation, Membership } from "@/lib/types";
+import type { Invitation, Membership, Tree } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
 import { Check, Copy, Link2, Send } from "lucide-react";
 
@@ -11,8 +11,17 @@ function inviteUrl(token: string): string {
   return `${window.location.origin}/join/${token}`;
 }
 
-export default function MembersPanel({ treeId }: { treeId: number }) {
+export default function MembersPanel({
+  treeId,
+  tree,
+  onTreeChanged,
+}: {
+  treeId: number;
+  tree?: Tree;
+  onTreeChanged?: () => void;
+}) {
   const { t } = useI18n();
+  const [approval, setApproval] = useState(tree?.approval_mode !== "off");
   const [members, setMembers] = useState<Membership[]>([]);
   const [invites, setInvites] = useState<Invitation[]>([]);
   const [email, setEmail] = useState("");
@@ -76,6 +85,28 @@ export default function MembersPanel({ treeId }: { treeId: number }) {
     }
   }
 
+  async function toggleApproval(on: boolean) {
+    setApproval(on);
+    setError(null);
+    try {
+      await api.updateTree(treeId, { approval_mode: on ? "contributors" : "off" });
+      onTreeChanged?.();
+    } catch (err) {
+      setApproval(!on);
+      setError(err instanceof Error ? err.message : t("feedback.failed"));
+    }
+  }
+
+  async function toggleTrusted(m: Membership) {
+    setError(null);
+    try {
+      const updated = await api.updateMember(treeId, m.id, { is_trusted: !m.is_trusted });
+      setMembers((list) => list.map((x) => (x.id === m.id ? { ...x, ...updated } : x)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("feedback.failed"));
+    }
+  }
+
   async function revokeLink(id: number) {
     await api.deleteInvitation(treeId, id);
     await load();
@@ -83,6 +114,22 @@ export default function MembersPanel({ treeId }: { treeId: number }) {
 
   return (
     <div>
+      {tree && (
+        <section className="approval-setting">
+          <label className="check" htmlFor="approval-mode">
+            <input
+              id="approval-mode"
+              type="checkbox"
+              checked={approval}
+              onChange={(e) => toggleApproval(e.target.checked)}
+            />
+            <span className="strong">{t("approval.on")}</span>
+          </label>
+          <p className="hint mb-0">{approval ? t("approval.onHint") : t("approval.offHint")}</p>
+          {approval && <p className="hint mb-0">{t("approval.trustedHint")}</p>}
+        </section>
+      )}
+
       <div className="member-list">
         {members.map((m) => (
           <div key={m.id} className="member-row">
@@ -93,6 +140,17 @@ export default function MembersPanel({ treeId }: { treeId: number }) {
               <div className="truncate strong">{m.username}</div>
               <div className="muted text-xs truncate">{m.email}</div>
             </div>
+            {tree && approval && m.role === "editor" && (
+              <label className="check text-sm trusted-check" htmlFor={`trusted-${m.id}`}>
+                <input
+                  id={`trusted-${m.id}`}
+                  type="checkbox"
+                  checked={!!m.is_trusted}
+                  onChange={() => toggleTrusted(m)}
+                />
+                {t("approval.trusted")}
+              </label>
+            )}
             <span className={`badge ${m.role === "owner" ? "owner" : "forest"}`}>{t(`role.${m.role}`)}</span>
           </div>
         ))}

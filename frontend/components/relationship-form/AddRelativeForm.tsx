@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
-import type { Person, Relatives } from "@/lib/types";
+import { ChangeSet, commit, type CommitResult } from "@/lib/changes";
+import type { Person, PersonRef, Relatives } from "@/lib/types";
 import PersonForm from "@/components/person-form/PersonForm";
 import { useI18n } from "@/lib/i18n";
 
@@ -13,7 +14,10 @@ interface Props {
   anchor: Person;
   kind: RelativeKind;
   people: Person[];
-  onDone: (createdOrLinkedId: number) => void;
+  /** Changes go to the admin as a proposal. */
+  proposing?: boolean;
+  /** `personId` is the created/linked person once it is in the tree. */
+  onDone: (result: CommitResult | null, personId: number | null) => void;
   onCancel: () => void;
 }
 
@@ -24,7 +28,7 @@ interface Props {
  *  - sibling → linked to the anchor's parents (shared couple)
  *  - parent/spouse → single edge
  */
-export default function AddRelativeForm({ treeId, anchor, kind, people, onDone, onCancel }: Props) {
+export default function AddRelativeForm({ treeId, anchor, kind, people, proposing, onDone, onCancel }: Props) {
   const { t } = useI18n();
   const kindLabel = t(`kind.${kind}`);
   const [mode, setMode] = useState<"new" | "existing">("new");
@@ -76,34 +80,26 @@ export default function AddRelativeForm({ treeId, anchor, kind, people, onDone, 
     });
   }
 
-  async function link(type: "parent_child" | "spouse", a: number, b: number) {
-    await api.createRelationship(treeId, { type, person_a: a, person_b: b });
-  }
-
-  /** Apply the correct edges for `kind` to a target person id. */
-  async function applyLinks(targetId: number) {
+  /** Add the correct edges for `kind` to a target (existing id or new ref). */
+  function addLinks(changes: ChangeSet, target: PersonRef) {
     if (kind === "spouse") {
-      await link("spouse", anchor.id, targetId);
+      changes.link("spouse", anchor.id, target);
     } else if (kind === "parent") {
-      await link("parent_child", targetId, anchor.id);
+      changes.link("parent_child", target, anchor.id);
     } else if (kind === "child") {
-      await link("parent_child", anchor.id, targetId);
-      for (const spouseId of coParentIds) await link("parent_child", spouseId, targetId);
+      changes.link("parent_child", anchor.id, target);
+      for (const spouseId of coParentIds) changes.link("parent_child", spouseId, target);
     } else if (kind === "sibling") {
-      for (const parent of relatives?.parents ?? []) {
-        await link("parent_child", parent.id, targetId);
-      }
+      for (const parent of relatives?.parents ?? []) changes.link("parent_child", parent.id, target);
     }
   }
 
-  async function handleNew(values: Parameters<typeof api.createPerson>[1]) {
-    const created = await api.createPerson(treeId, {
-      ...values,
-      birth_date: (values.birth_date as string) || null,
-      death_date: (values.death_date as string) || null,
-    });
-    await applyLinks(created.id);
-    onDone(created.id);
+  async function handleNew(values: Record<string, unknown>, note: string) {
+    const changes = new ChangeSet();
+    const ref = changes.createPerson(values);
+    addLinks(changes, ref);
+    const result = await commit(treeId, changes, note);
+    onDone(result, result?.applied ? result.refs[ref] ?? null : null);
   }
 
   async function handleExisting(e: React.FormEvent) {
@@ -115,8 +111,10 @@ export default function AddRelativeForm({ treeId, anchor, kind, people, onDone, 
     setBusy(true);
     setError(null);
     try {
-      await applyLinks(Number(existingId));
-      onDone(Number(existingId));
+      const changes = new ChangeSet();
+      addLinks(changes, Number(existingId));
+      const result = await commit(treeId, changes);
+      onDone(result, Number(existingId));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("addrel.linkError"));
       setBusy(false);
@@ -166,7 +164,12 @@ export default function AddRelativeForm({ treeId, anchor, kind, people, onDone, 
       )}
 
       {mode === "new" ? (
-        <PersonForm submitLabel={t("addrel.addKind", { kind: kindLabel })} onSubmit={handleNew} onCancel={onCancel} />
+        <PersonForm
+          submitLabel={t("addrel.addKind", { kind: kindLabel })}
+          proposing={proposing}
+          onSubmit={(values, note) => handleNew({ ...values }, note)}
+          onCancel={onCancel}
+        />
       ) : (
         <form onSubmit={handleExisting}>
           <div className="field">
@@ -185,7 +188,7 @@ export default function AddRelativeForm({ treeId, anchor, kind, people, onDone, 
           <div className="form-actions">
             <button type="button" onClick={onCancel}>{t("common.cancel")}</button>
             <button className="primary" type="submit" disabled={busy || existingId === ""}>
-              {busy ? t("addrel.linking") : t("addrel.linkAs", { kind: kindLabel })}
+              {busy ? t("addrel.linking") : proposing ? t("proposals.sendProposal") : t("addrel.linkAs", { kind: kindLabel })}
             </button>
           </div>
         </form>

@@ -39,6 +39,10 @@
   --danger: #b0412a;
   --danger-soft: #f8e6e0;
   --danger-border: #ecc5b9;
+  /* Pending (proposals waiting for the admin) — amber, distinct from brass */
+  --pending: #9a5a00;
+  --pending-tint: #fff3dc;
+  --pending-border: #e9c37a;
 
   /* Surfaces */
   --bg: #f6f5f0;
@@ -139,6 +143,9 @@
   --danger: #ec8b72;
   --danger-soft: #3a221c;
   --danger-border: #5c3328;
+  --pending: #f0b45a;
+  --pending-tint: #33260f;
+  --pending-border: #6e5320;
 
   --bg: #0f1411;
   --surface: #171e1a;
@@ -2113,3 +2120,124 @@ table.history tr:last-child td { border-bottom: none; }
 .attendees li { display: flex; gap: 0.75rem; }
 .reunion-past ul { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
 .reunion-past li { display: flex; align-items: center; gap: 0.75rem; }
+
+
+/* ============================================================
+   Proposals (Usulan)
+   ============================================================ */
+.ws-proposals { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 36px; }
+.ws-proposals.has-pending { color: var(--pending); border-color: var(--pending-border); background: var(--pending-tint); }
+.ws-proposals-count {
+  min-width: 18px; padding: 0 5px; border-radius: var(--r-full);
+  background: var(--pending); color: var(--surface);
+  font-size: var(--t-2xs); font-weight: 700; line-height: 18px; text-align: center;
+}
+
+.cr-banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem;
+  padding: 0.5rem max(1rem, env(safe-area-inset-right, 0px)) 0.5rem max(1rem, env(safe-area-inset-left, 0px));
+  background: var(--pending-tint); border-bottom: 1px solid var(--pending-border);
+  font-size: var(--t-sm); color: var(--ink);
+}
+.cr-banner b { color: var(--pending); font-weight: 600; }
+
+/* Ghost people and links on the canvas */
+.tree-node.pending {
+  background: var(--pending-tint);
+  border: 1.5px dashed var(--pending);
+}
+.tree-node.pending .tree-node-sub { color: var(--pending); font-weight: 600; }
+.tree-node.pending .tree-node-avatar { opacity: 0.75; }
+.tree-node-pending {
+  position: absolute; top: -7px; right: -7px;
+  min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--r-full);
+  background: var(--pending); color: var(--surface);
+  font-size: var(--t-2xs); font-weight: 700; line-height: 20px; text-align: center;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.link-couple.pending, .link-parent.pending { stroke: var(--pending); stroke-dasharray: 5 4; }
+
+/* Detail panel */
+.panel-proposal { display: grid; gap: 0.6rem; }
+.panel-pending {
+  display: flex; align-items: center; gap: 0.6rem; width: 100%;
+  margin: 0 0 0.75rem; padding: 0.55rem 0.75rem; text-align: left;
+  background: var(--pending-tint); border: 1px solid var(--pending-border); border-radius: var(--r-sm);
+  color: var(--ink); font-size: var(--t-sm);
+}
+.panel-pending:hover { border-color: var(--pending); background: var(--pending-tint); }
+.panel-pending-dot {
+  min-width: 20px; height: 20px; border-radius: var(--r-full); background: var(--pending); color: var(--surface);
+  font-size: var(--t-2xs); font-weight: 700; display: grid; place-items: center; padding: 0 5px;
+}
+.panel-pending-cta { color: var(--pending); font-weight: 600; }
+
+/* Proposal card */
+.cr-panel { display: grid; gap: 0.75rem; }
+.cr-list { display: grid; gap: 0.75rem; }
+.cr-skeleton { height: 120px; }
+.cr-card {
+  border: 1px solid var(--border); border-radius: var(--r); background: var(--surface);
+  overflow: hidden; display: grid;
+}
+.cr-card.cr-pending { border-color: var(--pending-border); }
+.cr-head { padding: 0.75rem 0.9rem 0.6rem; display: grid; gap: 0.2rem; border-bottom: 1px solid var(--border); }
+.cr-eyebrow { display: flex; gap: 0.4rem; align-items: center; font-size: var(--t-xs); }
+.cr-status { font-weight: 650; letter-spacing: 0.02em; }
+.cr-status-pending { color: var(--pending); }
+.cr-status-approved, .cr-status-auto { color: var(--forest-600); }
+.cr-status-rejected, .cr-status-stale { color: var(--danger); }
+.cr-status-withdrawn, .cr-status-reverted { color: var(--muted); }
+.cr-title { font-size: var(--t-md); font-weight: 600; margin: 0; text-wrap: balance; }
+.cr-meta { font-size: var(--t-xs); color: var(--muted); }
+.cr-ops { padding: 0.2rem 0.9rem; display: grid; }
+.cr-op {
+  display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 0.25rem 0.75rem;
+  padding: 0.55rem 0; border-bottom: 1px dashed var(--border); font-size: var(--t-sm);
+}
+.cr-op:last-child { border-bottom: 0; }
+.cr-op-kind {
+  font-size: var(--t-2xs); font-weight: 650; text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--muted); padding-top: 0.15rem;
+}
+.cr-op-body { min-width: 0; }
+.cr-rel { margin: 0; }
+.cr-fields { margin: 0; display: grid; gap: 0.3rem; }
+.cr-field { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.5rem; }
+.cr-field dt { color: var(--muted); font-size: var(--t-xs); padding-top: 0.1rem; }
+.cr-field dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.cr-field dd input, .cr-field dd select, .cr-field dd textarea { margin: 0; }
+.cr-old { text-decoration: line-through; color: var(--danger); background: var(--danger-soft); padding: 0 0.25rem; border-radius: 3px; }
+.cr-new { color: var(--forest-700); background: var(--forest-tint); padding: 0 0.25rem; border-radius: 3px; font-weight: 600; }
+.cr-edited, .cr-conflict { display: flex; gap: 0.3rem; align-items: flex-start; font-size: var(--t-xs); margin-top: 0.2rem; }
+.cr-edited { color: var(--muted); }
+.cr-conflict { color: var(--pending); }
+.cr-conflict .lucide { flex-shrink: 0; margin-top: 1px; }
+.cr-note {
+  margin: 0 0.9rem 0.6rem; padding: 0.5rem 0.7rem; border-left: 3px solid var(--gold-500);
+  background: var(--surface-2); border-radius: 0 var(--r-xs) var(--r-xs) 0; font-size: var(--t-sm);
+  white-space: pre-wrap;
+}
+.cr-note-label { display: block; font-size: var(--t-xs); color: var(--muted); margin-bottom: 0.15rem; }
+.cr-review-note { margin: 0 0.9rem 0.6rem; font-size: var(--t-sm); color: var(--danger); }
+.cr-foot { margin: 0 0.9rem 0.6rem; font-size: var(--t-xs); }
+.cr-thread { margin: 0 0.9rem 0.7rem; display: grid; gap: 0.5rem; }
+.cr-comment { font-size: var(--t-sm); padding: 0.4rem 0.6rem; background: var(--surface-2); border-radius: var(--r-xs); }
+.cr-comment-form { display: flex; gap: 0.4rem; }
+.cr-comment-form input { flex: 1; min-width: 0; margin: 0; }
+.cr-reject { margin: 0 0.9rem 0.7rem; display: grid; gap: 0.35rem; }
+.cr-reject .form-actions { margin-top: 0; }
+.cr-actions {
+  display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.6rem 0.9rem;
+  border-top: 1px solid var(--border); background: var(--surface-2);
+}
+@media (max-width: 520px) {
+  .cr-op, .cr-field { grid-template-columns: 1fr; }
+}
+
+/* Members: approval setting */
+.approval-setting {
+  display: grid; gap: 0.3rem; margin-bottom: 1rem; padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2);
+}
+.trusted-check { margin: 0; white-space: nowrap; }
