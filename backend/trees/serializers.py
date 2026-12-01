@@ -55,6 +55,20 @@ class TreeSerializer(serializers.ModelSerializer):
     my_write_mode = serializers.SerializerMethodField()
     # Pending proposals the requester can see (badge on the tree header).
     pending_count = serializers.SerializerMethodField()
+    # Backup admin: writable by the owner (must be another member).
+    backup_owner = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.all(), allow_null=True, required=False
+    )
+    backup_owner_username = serializers.CharField(
+        source="backup_owner.username", read_only=True, default=None
+    )
+    my_can_review = serializers.SerializerMethodField()
+    owner_inactive_days = serializers.SerializerMethodField()
+    takeover_state = serializers.SerializerMethodField()
+    takeover_requested_at = serializers.DateTimeField(read_only=True)
+    # "Ini saya": the requester's claimed person, and a claim waiting for the owner.
+    my_person = serializers.SerializerMethodField()
+    my_claim_pending = serializers.SerializerMethodField()
 
     class Meta:
         model = Tree
@@ -75,12 +89,75 @@ class TreeSerializer(serializers.ModelSerializer):
             "approval_mode",
             "my_write_mode",
             "pending_count",
+            "backup_owner",
+            "backup_owner_username",
+            "my_can_review",
+            "owner_inactive_days",
+            "takeover_state",
+            "takeover_requested_at",
+            "my_person",
+            "my_claim_pending",
         ]
         read_only_fields = ["id", "owner", "created_at", "plan_expires_at"]
 
     def get_my_role(self, obj):
         request = self.context.get("request")
         return obj.role_for(request.user) if request else None
+
+    def _user(self):
+        request = self.context.get("request")
+        return request.user if request else None
+
+    def validate_backup_owner(self, value):
+        tree = self.instance
+        if value is None or tree is None:
+            return value
+        role = tree.role_for(value)
+        if role is None:
+            raise serializers.ValidationError("The backup admin must be a member of the tree.")
+        if role == TreeMembership.ROLE_OWNER:
+            raise serializers.ValidationError("Choose someone other than the owner.")
+        return value
+
+    def get_my_can_review(self, obj):
+        user = self._user()
+        return bool(user and obj.can_review(user))
+
+    def get_owner_inactive_days(self, obj):
+        # Only the owner and the backup see how long the owner has been away.
+        user = self._user()
+        if user and (obj.role_for(user) == TreeMembership.ROLE_OWNER or obj.is_backup(user)):
+            return obj.owner_inactive_days()
+        return None
+
+    def get_takeover_state(self, obj):
+        user = self._user()
+        return obj.takeover_state(user) if user else None
+
+    def get_my_person(self, obj):
+        user = self._user()
+        if not user or not user.is_authenticated:
+            return None
+        from people.models import Person
+
+        return Person.objects.filter(tree=obj, claimed_by=user).values_list("id", flat=True).first()
+
+    def get_my_claim_pending(self, obj):
+        user = self._user()
+        if not user or not user.is_authenticated:
+            return None
+        from proposals.models import ChangeOp, ChangeRequest
+
+        return (
+            ChangeOp.objects.filter(
+                request__tree=obj,
+                request__author=user,
+                request__status=ChangeRequest.STATUS_PENDING,
+                action=ChangeOp.CLAIM_PERSON,
+            )
+            .values_list("target_person_id", flat=True)
+            .first()
+        )
 
     def get_my_write_mode(self, obj):
         from proposals.services import write_mode

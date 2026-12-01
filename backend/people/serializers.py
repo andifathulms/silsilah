@@ -27,6 +27,10 @@ class PersonSerializer(serializers.ModelSerializer):
     already sent. The requester's role is passed in via ``context['role']``.
     """
 
+    claimed_by_username = serializers.CharField(
+        source="claimed_by.username", read_only=True, default=None
+    )
+
     class Meta:
         model = Person
         fields = [
@@ -41,14 +45,20 @@ class PersonSerializer(serializers.ModelSerializer):
             "notes",
             "is_archived",
             "created_at",
+            "claimed_by",
+            "claimed_by_username",
         ]
-        read_only_fields = ["id", "tree", "created_at"]
+        read_only_fields = ["id", "tree", "created_at", "claimed_by"]
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
         role = self.context.get("role")
         is_editor = role in EDITOR_ROLES
-        if instance.is_living and not is_editor:
+        request = self.context.get("request")
+        is_self = bool(
+            request and instance.claimed_by_id and instance.claimed_by_id == getattr(request.user, "id", None)
+        )
+        if instance.is_living and not is_editor and not is_self:
             for field in PRIVATE_LIVING_FIELDS:
                 data[field] = None
             data["_private_redacted"] = True

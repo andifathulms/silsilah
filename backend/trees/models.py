@@ -1,7 +1,9 @@
 import uuid
+from datetime import timedelta
 
 from django.contrib.auth.models import User
 from django.db import models
+from django.utils import timezone
 
 
 def _invite_token():
@@ -17,6 +19,12 @@ class Tree(models.Model):
         (APPROVAL_OFF, "Editors write directly"),
         (APPROVAL_CONTRIBUTORS, "Editors' changes need approval"),
     ]
+
+    # Backup admin (Admin cadangan): reviews proposals once the owner has been
+    # away this long, and can take over the tree after the longer period.
+    BACKUP_REVIEW_AFTER_DAYS = 60
+    TAKEOVER_AFTER_DAYS = 180
+    TAKEOVER_NOTICE_DAYS = 7
 
     name = models.CharField(max_length=200)
     owner = models.ForeignKey(
@@ -34,6 +42,13 @@ class Tree(models.Model):
     approval_mode = models.CharField(
         max_length=16, choices=APPROVAL_CHOICES, default=APPROVAL_CONTRIBUTORS
     )
+    backup_owner = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="backup_for_trees"
+    )
+    # Last time the owner opened the tree; drives the backup admin's rights.
+    owner_last_seen_at = models.DateTimeField(default=timezone.now)
+    # Set when the backup asks to take over; cleared if the owner comes back.
+    takeover_requested_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return self.name
@@ -59,8 +74,45 @@ class Tree(models.Model):
         )
 
     def can_review(self, user):
-        """Who approves, rejects and reverts proposals."""
-        return self.role_for(user) == TreeMembership.ROLE_OWNER
+        """Who approves, rejects and reverts proposals: the owner, or the
+        backup admin while the owner has been away long enough."""
+        if self.role_for(user) == TreeMembership.ROLE_OWNER:
+            return True
+        return (
+            self.is_backup(user)
+            and self.owner_inactive_days() >= self.BACKUP_REVIEW_AFTER_DAYS
+        )
+
+    def is_backup(self, user):
+        return bool(
+            user
+            and user.is_authenticated
+            and self.backup_owner_id == user.id
+            and self.role_for(user) is not None
+        )
+
+    def owner_inactive_days(self):
+        return max(0, (timezone.now() - self.owner_last_seen_at).days)
+
+    def mark_owner_seen(self):
+        """Called when the owner opens the tree. Throttled to one write an
+        hour; coming back also cancels a pending takeover request."""
+        now = timezone.now()
+        if now - self.owner_last_seen_at < timedelta(hours=1) and not self.takeover_requested_at:
+            return
+        self.owner_last_seen_at = now
+        self.takeover_requested_at = None
+        self.save(update_fields=["owner_last_seen_at", "takeover_requested_at"])
+
+    def takeover_state(self, user):
+        """For the backup admin: None, "request", "waiting" or "confirm"."""
+        if not self.is_backup(user) or self.owner_inactive_days() < self.TAKEOVER_AFTER_DAYS:
+            return None
+        if self.takeover_requested_at is None:
+            return "request"
+        if timezone.now() - self.takeover_requested_at < timedelta(days=self.TAKEOVER_NOTICE_DAYS):
+            return "waiting"
+        return "confirm"
 
 
 class TreeMembership(models.Model):

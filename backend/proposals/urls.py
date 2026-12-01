@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import ChangeRequestViewSet
+from .views import ChangeRequestViewSet, ClaimView
 
 cr_list = ChangeRequestViewSet.as_view({"get": "list", "post": "create"})
 cr_detail = ChangeRequestViewSet.as_view({"get": "retrieve", "patch": "partial_update"})
@@ -11,6 +11,7 @@ def _action(name):
 
 
 urlpatterns = [
+    path("trees/<int:tree_id>/people/<int:pk>/claim/", ClaimView.as_view(), name="person-claim"),
     path("trees/<int:tree_id>/change-requests/", cr_list, name="changerequest-list"),
     path("trees/<int:tree_id>/change-requests/<int:pk>/", cr_detail, name="changerequest-detail"),
 ] + [

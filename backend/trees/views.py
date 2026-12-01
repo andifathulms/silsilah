@@ -11,7 +11,8 @@ from rest_framework.views import APIView
 from billing import entitlements
 
 from .models import Invitation, Tree, TreeMembership
-from .permissions import IsTreeOwner
+from . import services
+from .permissions import IsBackupOwner, IsTreeOwner
 from .serializers import (
     InvitationSerializer,
     InviteSerializer,
@@ -37,6 +38,28 @@ class TreeViewSet(viewsets.ModelViewSet):
             .distinct()
             .order_by("-created_at")
         )
+
+    def get_permissions(self):
+        if self.action == "takeover":
+            return [IsAuthenticated(), IsBackupOwner()]
+        return super().get_permissions()
+
+    def retrieve(self, request, *args, **kwargs):
+        tree = self.get_object()
+        if tree.role_for(request.user) == TreeMembership.ROLE_OWNER:
+            tree.mark_owner_seen()
+        return Response(self.get_serializer(tree).data)
+
+    @action(detail=True, methods=["post"])
+    def takeover(self, request, pk=None):
+        """Backup admin: first call asks (owner is emailed); after the notice
+        period a second call completes the handover."""
+        tree = self.get_object()
+        if tree.takeover_state(request.user) == "confirm":
+            tree = services.complete_takeover(tree, request.user)
+        else:
+            tree = services.request_takeover(tree, request.user)
+        return Response(self.get_serializer(tree).data)
 
     def perform_create(self, serializer):
         with transaction.atomic():

@@ -112,3 +112,13 @@ class CanReviewProposals(BasePermission):
         if tree is None:
             return False
         return tree.can_review(request.user)
+
+
+class IsBackupOwner(BasePermission):
+    """The tree's named backup admin (takeover flow)."""
+
+    message = "Only the tree's backup admin can do this."
+
+    def has_permission(self, request, view):
+        tree = get_tree_from_view(view)
+        return bool(tree and tree.is_backup(request.user))

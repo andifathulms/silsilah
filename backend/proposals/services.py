@@ -60,15 +60,56 @@ def write_mode(tree, user):
     return None
 
 
-def needs_approval(tree, user, ops):
+def classify(tree, user, ops):
+    """Decide how a bundle lands: returns (needs_approval, kind).
+
+    - A member editing only their own claimed profile applies directly.
+    - A claim ("Ini saya") always waits for the owner, unless the owner makes it.
+    - A viewer may only suggest field corrections (kind "suggestion").
+    - Otherwise the role's write mode decides.
+    """
+    role = tree.role_for(user)
+    if role is None:
+        raise PermissionDenied("You aren't a member of this tree.")
+    actions = {op["action"] for op in ops}
+
+    if ChangeOp.CLAIM_PERSON in actions:
+        if len(ops) != 1:
+            raise serializers.ValidationError({"ops": "Send a profile claim on its own."})
+        _validate_claim(tree, user, ops[0]["target_person"])
+        return role != TreeMembership.ROLE_OWNER, ChangeRequest.KIND_PROPOSAL
+
+    if actions == {ChangeOp.UPDATE_PERSON} and all(
+        op["target_person"].claimed_by_id == user.id for op in ops
+    ):
+        return False, ChangeRequest.KIND_PROPOSAL
+
     mode = write_mode(tree, user)
     if mode is None:
-        raise PermissionDenied("You can't change this tree.")
+        if actions == {ChangeOp.UPDATE_PERSON}:
+            return True, ChangeRequest.KIND_SUGGESTION
+        raise PermissionDenied("Viewers can suggest corrections to a person's details.")
     if mode == MODE_DIRECT:
-        return False
+        return False, ChangeRequest.KIND_PROPOSAL
     if mode == MODE_TRUSTED:
-        return any(op["action"] in ChangeOp.DESTRUCTIVE for op in ops)
-    return True
+        return any(op["action"] in ChangeOp.DESTRUCTIVE for op in ops), ChangeRequest.KIND_PROPOSAL
+    return True, ChangeRequest.KIND_PROPOSAL
+
+
+def _validate_claim(tree, user, person):
+    if person.claimed_by_id and person.claimed_by_id != user.id:
+        raise serializers.ValidationError({"detail": "Someone has already claimed this profile."})
+    if person.claimed_by_id == user.id:
+        raise serializers.ValidationError({"detail": "This is already your profile."})
+    if Person.objects.filter(tree=tree, claimed_by=user).exists():
+        raise serializers.ValidationError({"detail": "You've already claimed a profile in this tree."})
+    if ChangeOp.objects.filter(
+        request__tree=tree,
+        request__author=user,
+        request__status=ChangeRequest.STATUS_PENDING,
+        action=ChangeOp.CLAIM_PERSON,
+    ).exists():
+        raise serializers.ValidationError({"detail": "Your profile claim is already waiting for the admin."})
 
 
 # --- Normalising incoming ops ----------------------------------------------
@@ -127,7 +168,12 @@ def normalize_ops(tree, raw_ops):
             op["temp_ref"] = ref
             op["payload"] = {k: v for k, v in payload.items() if k in PERSON_FIELDS}
 
-        elif action in (ChangeOp.UPDATE_PERSON, ChangeOp.ARCHIVE_PERSON, ChangeOp.RESTORE_PERSON):
+        elif action in (
+            ChangeOp.UPDATE_PERSON,
+            ChangeOp.ARCHIVE_PERSON,
+            ChangeOp.RESTORE_PERSON,
+            ChangeOp.CLAIM_PERSON,
+        ):
             person = Person.objects.filter(pk=raw.get("target_person"), tree=tree).first()
             if person is None:
                 raise serializers.ValidationError({"ops": f"Change {i + 1}: person not found."})
@@ -244,6 +290,16 @@ def apply_ops(tree, ops, actor, *, check_limits=True):
                 rel.save()  # runs full_clean → cycle prevention
                 op.result_id = rel.id
 
+            elif op.action == ChangeOp.CLAIM_PERSON:
+                person = _live_target(op)
+                if person.claimed_by_id and person.claimed_by_id != actor.id:
+                    raise serializers.ValidationError("Someone has already claimed this profile.")
+                if Person.objects.filter(tree=tree, claimed_by=actor).exclude(pk=person.pk).exists():
+                    raise serializers.ValidationError("This member already has a profile in this tree.")
+                person.claimed_by = actor
+                person.save(update_fields=["claimed_by"])
+                op.result_id = person.id
+
             elif op.action == ChangeOp.DELETE_RELATIONSHIP:
                 rel = Relationship.objects.filter(pk=op.payload.get("relationship"), tree=tree).first()
                 if rel is None:
@@ -304,9 +360,9 @@ def submit(tree, author, raw_ops, note=""):
     Returns (change_request, refs) — refs maps temp_ref → new person id for
     applied requests, and is empty for pending ones."""
     normalized = normalize_ops(tree, raw_ops)
-    pending = needs_approval(tree, author, normalized)
+    pending, kind = classify(tree, author, normalized)
 
-    cr = ChangeRequest(tree=tree, author=author, note=(note or "").strip()[:2000])
+    cr = ChangeRequest(tree=tree, author=author, kind=kind, note=(note or "").strip()[:2000])
     ops = _build_ops(cr, normalized)
 
     if not pending:
@@ -366,9 +422,13 @@ def _lock_pending(cr):
 
 def stale_reason(cr):
     for op in cr.ops.all():
-        if op.action in (ChangeOp.UPDATE_PERSON, ChangeOp.ARCHIVE_PERSON, ChangeOp.RESTORE_PERSON):
+        if op.action in (
+            ChangeOp.UPDATE_PERSON, ChangeOp.ARCHIVE_PERSON, ChangeOp.RESTORE_PERSON, ChangeOp.CLAIM_PERSON
+        ):
             if op.target_person_id is None:
                 return "A person in this proposal was deleted."
+        if op.action == ChangeOp.CLAIM_PERSON and cr.author_id is None:
+            return "The member who made this claim has left."
         if op.action == ChangeOp.DELETE_RELATIONSHIP and not Relationship.objects.filter(
             pk=op.payload.get("relationship")
         ).exists():
@@ -511,6 +571,9 @@ def revert(cr, user):
 
         elif op.action == ChangeOp.CREATE_RELATIONSHIP:
             Relationship.objects.filter(pk=op.result_id, tree=cr.tree).delete()
+
+        elif op.action == ChangeOp.CLAIM_PERSON:
+            Person.objects.filter(pk=op.result_id, tree=cr.tree, claimed_by=cr.author).update(claimed_by=None)
 
         elif op.action == ChangeOp.DELETE_RELATIONSHIP:
             snap = op.base

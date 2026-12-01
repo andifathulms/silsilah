@@ -22,9 +22,21 @@ class Person(models.Model):
     notes = models.TextField(blank=True)
     is_archived = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+    # "Ini saya": the member's own account, linked once the owner confirms the
+    # claim. The claimant edits their own facts without approval.
+    claimed_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="claimed_people"
+    )
 
     class Meta:
         ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tree", "claimed_by"],
+                condition=models.Q(claimed_by__isnull=False),
+                name="one_claimed_person_per_user_per_tree",
+            ),
+        ]
 
     def __str__(self):
         return self.name

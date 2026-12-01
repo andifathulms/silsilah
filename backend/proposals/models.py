@@ -76,6 +76,7 @@ class ChangeOp(models.Model):
     RESTORE_PERSON = "restore_person"
     CREATE_RELATIONSHIP = "create_relationship"
     DELETE_RELATIONSHIP = "delete_relationship"
+    CLAIM_PERSON = "claim_person"
     ACTION_CHOICES = [
         (CREATE_PERSON, "Create person"),
         (UPDATE_PERSON, "Update person"),
@@ -83,6 +84,7 @@ class ChangeOp(models.Model):
         (RESTORE_PERSON, "Restore person"),
         (CREATE_RELATIONSHIP, "Create relationship"),
         (DELETE_RELATIONSHIP, "Delete relationship"),
+        (CLAIM_PERSON, "Claim profile"),
     ]
     # Ops that remove something from the tree always need the owner.
     DESTRUCTIVE = {ARCHIVE_PERSON, DELETE_RELATIONSHIP}
@@ -90,7 +92,7 @@ class ChangeOp(models.Model):
     request = models.ForeignKey(ChangeRequest, on_delete=models.CASCADE, related_name="ops")
     order = models.PositiveSmallIntegerField(default=0)
     action = models.CharField(max_length=24, choices=ACTION_CHOICES)
-    # The existing person this op acts on (update/archive/restore).
+    # The existing person this op acts on (update/archive/restore/claim).
     target_person = models.ForeignKey(
         Person, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )

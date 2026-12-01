@@ -334,3 +334,182 @@ class SeedDemoTests(APITestCase):
         self.assertEqual(pending.count(), 2)
         # Proposals don't touch the tree until approved.
         self.assertFalse(Person.objects.filter(tree=tree, name="Kirana").exists())
+
+
+class ClaimTests(ProposalTestBase):
+    def claim(self, user, person):
+        self.as_(user)
+        return self.client.post(f"/api/trees/{self.tree.id}/people/{person.id}/claim/")
+
+    def test_claim_waits_for_owner_then_self_edits_apply(self):
+        res = self.claim(self.viewer, self.rina)
+        self.assertEqual(res.status_code, 202)
+        self.as_(self.viewer)
+        self.assertEqual(self.client.get(f"/api/trees/{self.tree.id}/").data["my_claim_pending"], self.rina.id)
+        self.as_(self.owner)
+        self.client.post(f"{self.url}{res.data['id']}/approve/")
+        self.rina.refresh_from_db()
+        self.assertEqual(self.rina.claimed_by, self.viewer)
+
+        # A viewer edits their own profile directly…
+        res = self.propose(
+            self.viewer,
+            [{"action": "update_person", "target_person": self.rina.id, "payload": {"notes": "Saya sendiri"}}],
+        )
+        self.assertEqual(res.status_code, 201)
+        self.rina.refresh_from_db()
+        self.assertEqual(self.rina.notes, "Saya sendiri")
+        # …but relationships still go through the owner.
+        res = self.propose(
+            self.viewer,
+            [{"action": "create_relationship",
+              "payload": {"type": "spouse", "person_a": self.rina.id, "person_b": self.darmo.id}}],
+        )
+        self.assertEqual(res.status_code, 403)
+
+    def test_claimant_sees_own_private_fields(self):
+        self.rina.claimed_by = self.viewer
+        self.rina.save()
+        self.as_(self.viewer)
+        data = self.client.get(f"/api/trees/{self.tree.id}/people/{self.rina.id}/").data
+        self.assertEqual(data["birth_date"], "1962-01-01")
+        self.assertEqual(data["claimed_by_username"], "viewer")
+
+    def test_owner_claims_directly(self):
+        res = self.claim(self.owner, self.darmo)
+        self.assertEqual(res.status_code, 201)
+        self.darmo.refresh_from_db()
+        self.assertEqual(self.darmo.claimed_by, self.owner)
+
+    def test_one_profile_per_member_and_per_person(self):
+        self.rina.claimed_by = self.editor
+        self.rina.save()
+        self.assertEqual(self.claim(self.viewer, self.rina).status_code, 400)
+        self.assertEqual(self.claim(self.editor, self.darmo).status_code, 400)
+        self.assertEqual(self.claim(self.viewer, self.darmo).status_code, 202)
+        self.assertEqual(self.claim(self.viewer, self.darmo).status_code, 400)  # already waiting
+
+    def test_unclaim(self):
+        self.rina.claimed_by = self.viewer
+        self.rina.save()
+        self.as_(self.editor)
+        self.assertEqual(self.client.delete(f"/api/trees/{self.tree.id}/people/{self.rina.id}/claim/").status_code, 403)
+        self.as_(self.viewer)
+        self.assertEqual(self.client.delete(f"/api/trees/{self.tree.id}/people/{self.rina.id}/claim/").status_code, 204)
+        self.rina.refresh_from_db()
+        self.assertIsNone(self.rina.claimed_by)
+
+    def test_revert_claim(self):
+        cr_id = self.claim(self.viewer, self.rina).data["id"]
+        self.as_(self.owner)
+        self.client.post(f"{self.url}{cr_id}/approve/")
+        self.client.post(f"{self.url}{cr_id}/revert/")
+        self.rina.refresh_from_db()
+        self.assertIsNone(self.rina.claimed_by)
+
+
+class SuggestionTests(ProposalTestBase):
+    def test_viewer_suggests_a_correction(self):
+        res = self.propose(
+            self.viewer,
+            [{"action": "update_person", "target_person": self.darmo.id, "payload": {"birth_date": "1929-01-01"}}],
+            note="Cerita Ibu",
+        )
+        self.assertEqual(res.status_code, 202)
+        self.assertEqual(res.data["kind"], "suggestion")
+        # Viewers never see the live values behind their suggestion.
+        self.assertEqual(res.data["ops"][0]["base"], {})
+        self.as_(self.owner)
+        res = self.client.post(f"{self.url}{res.data['id']}/approve/")
+        self.darmo.refresh_from_db()
+        self.assertEqual(self.darmo.birth_date.isoformat(), "1929-01-01")
+
+    def test_viewer_cannot_add_people(self):
+        res = self.propose(self.viewer, self.add_child_ops(self.rina.id))
+        self.assertEqual(res.status_code, 403)
+
+
+class BackupAdminTests(ProposalTestBase):
+    def setUp(self):
+        super().setUp()
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        self.timedelta, self.now = timedelta, timezone.now
+        self.as_(self.owner)
+        res = self.client.patch(f"/api/trees/{self.tree.id}/", {"backup_owner": self.editor.id}, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.tree.refresh_from_db()
+
+    def away(self, days):
+        Tree.objects.filter(pk=self.tree.pk).update(owner_last_seen_at=self.now() - self.timedelta(days=days))
+        self.tree.refresh_from_db()
+
+    def test_backup_must_be_another_member(self):
+        stranger = User.objects.create_user("x", "x@example.com", "pass12345")
+        self.as_(self.owner)
+        for uid in (stranger.id, self.owner.id):
+            res = self.client.patch(f"/api/trees/{self.tree.id}/", {"backup_owner": uid}, format="json")
+            self.assertEqual(res.status_code, 400)
+
+    def test_backup_reviews_only_after_owner_is_away(self):
+        cr_id = self.propose(self.viewer, [{"action": "update_person", "target_person": self.darmo.id, "payload": {"notes": "n"}}]).data["id"]
+        self.as_(self.editor)
+        self.assertEqual(self.client.post(f"{self.url}{cr_id}/approve/").status_code, 403)
+        self.away(61)
+        self.assertTrue(self.client.get(f"/api/trees/{self.tree.id}/").data["my_can_review"])
+        self.assertEqual(self.client.post(f"{self.url}{cr_id}/approve/").status_code, 200)
+
+    def test_owner_visit_marks_seen(self):
+        self.away(90)
+        self.as_(self.owner)
+        data = self.client.get(f"/api/trees/{self.tree.id}/").data
+        self.assertEqual(data["owner_inactive_days"], 0)
+
+    def test_takeover_needs_notice_and_owner_can_cancel(self):
+        from django.core import mail
+
+        self.as_(self.editor)
+        self.assertEqual(self.client.post(f"/api/trees/{self.tree.id}/takeover/").status_code, 400)
+        self.away(181)
+        with self.captureOnCommitCallbacks(execute=True):
+            res = self.client.post(f"/api/trees/{self.tree.id}/takeover/")
+        self.assertEqual(res.data["takeover_state"], "waiting")
+        self.assertEqual(len(mail.outbox), 1)
+        # The owner comes back: the request is cancelled.
+        self.as_(self.owner)
+        self.client.get(f"/api/trees/{self.tree.id}/")
+        self.tree.refresh_from_db()
+        self.assertIsNone(self.tree.takeover_requested_at)
+
+    def test_takeover_completes_after_notice(self):
+        self.away(200)
+        Tree.objects.filter(pk=self.tree.pk).update(takeover_requested_at=self.now() - self.timedelta(days=8))
+        self.as_(self.editor)
+        res = self.client.post(f"/api/trees/{self.tree.id}/takeover/")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.tree.refresh_from_db()
+        self.assertEqual(self.tree.owner, self.editor)
+        self.assertEqual(self.tree.role_for(self.editor), "owner")
+        self.assertEqual(self.tree.role_for(self.owner), "editor")
+        self.assertIsNone(self.tree.backup_owner)
+
+    def test_non_backup_cannot_take_over(self):
+        self.away(200)
+        self.as_(self.viewer)
+        self.assertEqual(self.client.post(f"/api/trees/{self.tree.id}/takeover/").status_code, 403)
+
+
+class DigestTests(ProposalTestBase):
+    def test_digest_emails_owner(self):
+        from io import StringIO
+
+        from django.core import mail
+        from django.core.management import call_command
+
+        self.propose(self.editor, self.add_child_ops(self.rina.id))
+        call_command("send_proposal_digest", stdout=StringIO())
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["o@example.com"])
+        self.assertIn("1 usulan", mail.outbox[0].subject)

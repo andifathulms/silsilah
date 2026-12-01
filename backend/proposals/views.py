@@ -4,7 +4,9 @@ from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
+from people.models import Person
 from trees.models import Tree
 from trees.permissions import CanReviewProposals, IsTreeMemberAnyRole
 
@@ -125,3 +127,32 @@ class ChangeRequestViewSet(
         ser.save(request=cr, author=request.user)
         cr.save(update_fields=["updated_at"])
         return self._respond(cr, status.HTTP_201_CREATED)
+
+
+class ClaimView(APIView):
+    """"Ini saya": POST claims a person as your own profile (the owner
+    confirms it like any proposal); DELETE removes the link (the claimant or
+    the admin)."""
+
+    permission_classes = [IsAuthenticated, IsTreeMemberAnyRole]
+
+    def post(self, request, tree_id=None, pk=None):
+        tree = get_object_or_404(Tree, pk=tree_id)
+        cr, _ = services.submit(tree, request.user, [{"action": "claim_person", "target_person": pk}])
+        data = ChangeRequestSerializer(
+            cr, context={"request": request, "role": tree.role_for(request.user)}
+        ).data
+        code = status.HTTP_201_CREATED if cr.status == ChangeRequest.STATUS_APPROVED else status.HTTP_202_ACCEPTED
+        return Response(data, status=code)
+
+    def delete(self, request, tree_id=None, pk=None):
+        tree = get_object_or_404(Tree, pk=tree_id)
+        person = get_object_or_404(Person, pk=pk, tree=tree)
+        if person.claimed_by_id != request.user.id and not tree.can_review(request.user):
+            return Response(
+                {"detail": "Only the person who claimed this profile or the admin can unlink it."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        person.claimed_by = None
+        person.save(update_fields=["claimed_by"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
