@@ -11,3 +11,6 @@ RELEASE=$(cat .deploy/current) docker compose -f docker-compose.prod.yml exec -T
 mv "$out.tmp" "$out"
 find .deploy/backups -name 'fl-*.dump' -mtime +"$KEEP_DAYS" -delete
 echo "backup: $out ($(du -h "$out" | cut -f1))"
+# Tell the backoffice (/staf/sistem); a failure here never fails the backup.
+RELEASE=$(cat .deploy/current) docker compose -f docker-compose.prod.yml exec -T fl-api \
+  python manage.py note_backup --file "$(basename "$out")" --bytes "$(wc -c < "$out" | tr -d ' ')" >/dev/null 2>&1 || true

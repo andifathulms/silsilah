@@ -14,3 +14,11 @@ class GoogleIdentity(models.Model):
 
     def __str__(self):
         return f"{self.user} ↔ google:{self.sub}"
+
+
+class UserActivity(models.Model):
+    """When a user last used the app. Token auth never updates Django's
+    last_login, so accounts.auth touches this at most every few minutes."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="activity")
+    last_seen_at = models.DateTimeField(db_index=True)

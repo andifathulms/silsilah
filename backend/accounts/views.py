@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import google
+from .auth import touch
 from .models import GoogleIdentity
 from .serializers import LoginSerializer, RegisterSerializer, UserSerializer
 
@@ -22,6 +23,7 @@ class RegisterView(APIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
         token, _ = Token.objects.get_or_create(user=user)
+        touch(user)
         return Response(
             {"token": token.key, "user": UserSerializer(user).data},
             status=status.HTTP_201_CREATED,
@@ -36,6 +38,7 @@ class LoginView(APIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.validated_data["user"]
         token, _ = Token.objects.get_or_create(user=user)
+        touch(user)
         return Response({"token": token.key, "user": UserSerializer(user).data})
 
 
@@ -112,6 +115,7 @@ class GoogleLoginView(APIView):
                 GoogleIdentity.objects.create(user=user, sub=claims["sub"])
             created = True
         token, _ = Token.objects.get_or_create(user=user)
+        touch(user)
         return Response(
             {"token": token.key, "user": UserSerializer(user).data, "created": created},
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,

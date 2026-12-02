@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "reunions",
     "proposals",
     "blog",
+    "backoffice",
 ]
 
 MIDDLEWARE = [
@@ -170,7 +171,7 @@ LOGGING = {
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework.authentication.TokenAuthentication",
+        "accounts.auth.TrackingTokenAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
