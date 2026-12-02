@@ -244,7 +244,9 @@ def approve(req, reviewer, role=None):
 
     from .models import JoinRequest
 
-    req = JoinRequest.objects.select_for_update().select_related("tree", "invitation").get(pk=req.pk)
+    # Lock only the request row: invitation is nullable (outer join), and
+    # Postgres refuses FOR UPDATE on the nullable side of an outer join.
+    req = JoinRequest.objects.select_for_update(of=("self",)).select_related("tree", "invitation").get(pk=req.pk)
     if req.status != JoinRequest.STATUS_PENDING:
         raise ValidationError({"detail": f"This request is already {req.status}."})
     role = role or req.role
