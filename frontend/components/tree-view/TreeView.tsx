@@ -713,33 +713,54 @@ export default function TreeView({
                 />
               );
             })}
-            {layout.childLinks.map((cl) => {
-              const child = nodeById.get(cl.child);
-              const parents = cl.parents.map((p) => nodeById.get(p)!).filter(Boolean);
-              if (!child || parents.length === 0) return null;
-              const px = parents.reduce((s, p) => s + p.x + NODE_W / 2, 0) / parents.length;
-              const py = Math.max(...parents.map((p) => p.y)) + NODE_H;
-              const cx = child.x + NODE_W / 2;
-              const cy = child.y;
-              const midY = py + (cy - py) / 2;
-              const hi = cl.child === hoverId || cl.parents.includes(hoverId ?? -1);
-              const sel = !!selPath && (cl.child === active || cl.parents.includes(active ?? -1));
-              // Rounded elbows read calmer than hard right angles.
-              const r = Math.min(10, Math.abs(cx - px) / 2, (cy - py) / 4);
-              const dir = cx > px ? 1 : -1;
-              const d =
-                Math.abs(cx - px) < 1
-                  ? `M ${px} ${py} V ${cy}`
-                  : `M ${px} ${py} V ${midY - r} Q ${px} ${midY} ${px + dir * r} ${midY} H ${cx - dir * r} Q ${cx} ${midY} ${cx} ${midY + r} V ${cy}`;
+            {layout.families.map((f) => {
+              // One family = a stem from the parents, a bar over these
+              // children only, and a drop to each child (tree-layout.ts).
+              const members = [...f.parents, ...f.children];
+              const famHi = hoverId != null && members.includes(hoverId);
+              const famSel = !!selPath && active != null && members.includes(active);
+              const row = isShare ? (rowOfY.get(Math.round(nodeById.get(f.children[0])?.y ?? -1)) ?? 0) : 0;
+              const rowStyle = isShare ? ({ "--row": row } as React.CSSProperties) : undefined;
+              const r = 8;
+              const lo = f.barLo;
+              const hi = f.barHi;
+              // The bar is drawn between the outer drops' rounded corners; the
+              // stem joins it straight down.
+              const outer = (x: number) => (Math.abs(x - lo) < 0.5 && hi - lo > 2 * r ? -1 : Math.abs(x - hi) < 0.5 && hi - lo > 2 * r ? 1 : 0);
+              const barStart = Math.abs(f.stemX - lo) < 0.5 ? lo : lo + r;
+              const barEnd = Math.abs(f.stemX - hi) < 0.5 ? hi : hi - r;
+              const stemD = `M ${f.stemX} ${f.stemY} V ${f.barY}`;
+              const barD = hi - lo > 0.5 ? `M ${barStart} ${f.barY} H ${barEnd}` : "";
+              const pend = f.children.some((c) => pendingChildren.has(c));
+              const famCls = `link-parent${famHi ? " hi" : ""}${famSel ? " sel" : ""}${pend && f.children.every((c) => pendingChildren.has(c)) ? " pending" : ""}`;
               return (
-                <path
-                  key={`l${cl.child}`}
-                  pathLength={isShare ? 1 : undefined}
-                  style={isShare ? ({ "--row": rowOfY.get(Math.round(child.y)) ?? 0 } as React.CSSProperties) : undefined}
-                  className={`link-parent${hi ? " hi" : ""}${sel ? " sel" : ""}${pendingChildren.has(cl.child) ? " pending" : ""}`}
-                  d={d}
-                  fill="none"
-                />
+                <g key={`f${f.key}`}>
+                  <path pathLength={isShare ? 1 : undefined} style={rowStyle} className={famCls} d={`${stemD} ${barD}`} fill="none" />
+                  {f.children.map((cid) => {
+                    const child = nodeById.get(cid);
+                    if (!child) return null;
+                    const x = child.x + NODE_W / 2;
+                    const cy = child.y;
+                    const side = Math.abs(x - f.stemX) < 0.5 ? 0 : outer(x);
+                    // Outer drops turn off the bar with a rounded corner.
+                    const d =
+                      side === 0
+                        ? `M ${x} ${f.barY} V ${cy}`
+                        : `M ${x - side * r} ${f.barY} Q ${x} ${f.barY} ${x} ${f.barY + r} V ${cy}`;
+                    const hiDrop = hoverId != null && (hoverId === cid || f.parents.includes(hoverId));
+                    const selDrop = !!selPath && active != null && (active === cid || f.parents.includes(active));
+                    return (
+                      <path
+                        key={`d${cid}`}
+                        pathLength={isShare ? 1 : undefined}
+                        style={rowStyle}
+                        className={`link-parent${hiDrop || famHi ? " hi" : ""}${selDrop ? " sel" : ""}${pendingChildren.has(cid) ? " pending" : ""}${f.adopted.includes(cid) ? " adopted" : ""}`}
+                        d={d}
+                        fill="none"
+                      />
+                    );
+                  })}
+                </g>
               );
             })}
           </svg>

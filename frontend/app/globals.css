@@ -2180,6 +2180,8 @@ table.history tr:last-child td { border-bottom: none; }
   box-shadow: 0 0 0 2px var(--surface);
 }
 .link-couple.pending, .link-parent.pending { stroke: var(--pending); stroke-dasharray: 5 4; }
+/* A child taken in (is_biological = false): a dashed drop from the family bar. */
+.link-parent.adopted { stroke-dasharray: 4 4; }
 
 /* Detail panel */
 .panel-proposal { display: grid; gap: 0.6rem; }
