@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "billing",
     "reunions",
     "proposals",
+    "blog",
 ]
 
 MIDDLEWARE = [
