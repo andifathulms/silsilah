@@ -162,3 +162,77 @@ export function treeStats(g: ShareGraph): TreeStats {
     since,
   };
 }
+
+export interface KinStruct {
+  kind: string;
+  up: number;
+  down: number;
+  gender: string;
+}
+
+function genderCode(g: string | null | undefined): string {
+  const v = (g ?? "").toLowerCase();
+  if (v.startsWith("m")) return "M";
+  if (v.startsWith("f") || v.startsWith("w")) return "F";
+  return "";
+}
+
+function ancestorDepths(g: ShareGraph, start: number): Map<number, number> {
+  const depths = new Map<number, number>([[start, 0]]);
+  let frontier = [start];
+  let d = 0;
+  while (frontier.length) {
+    d += 1;
+    const next: number[] = [];
+    for (const id of frontier)
+      for (const par of g.parents.get(id) ?? [])
+        if (!depths.has(par)) {
+          depths.set(par, d);
+          next.push(par);
+        }
+    frontier = next;
+  }
+  return depths;
+}
+
+/**
+ * How `other` relates to `person`, in the same shape as the members'
+ * calculator (people/relationship_utils.py), so kinLabel can name it.
+ * Walks only the edges inside this share.
+ */
+export function kinStruct(g: ShareGraph, person: number, other: number): KinStruct {
+  const gender = genderCode(g.byId.get(other)?.gender);
+  if (person === other) return { kind: "self", up: 0, down: 0, gender };
+  if ((g.spouses.get(person) ?? []).includes(other)) return { kind: "spouse", up: 0, down: 0, gender };
+  const da = ancestorDepths(g, person);
+  const db = ancestorDepths(g, other);
+  let best: number | null = null;
+  for (const [id, a] of da) {
+    const b = db.get(id);
+    if (b == null) continue;
+    if (best == null) {
+      best = id;
+      continue;
+    }
+    const ba = da.get(best)!;
+    const bb = db.get(best)!;
+    if (a + b < ba + bb || (a + b === ba + bb && Math.max(a, b) < Math.max(ba, bb))) best = id;
+  }
+  if (best == null) return { kind: "unrelated", up: 0, down: 0, gender };
+  const up = da.get(best)!;
+  const down = db.get(best)!;
+  const kind =
+    up === 0
+      ? "descendant"
+      : down === 0
+        ? "ancestor"
+        : up === 1 && down === 1
+          ? "sibling"
+          : down === 1
+            ? "pibling"
+            : up === 1
+              ? "nibling"
+              : "cousin";
+  return { kind, up, down, gender };
+}
+

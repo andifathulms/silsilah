@@ -24,7 +24,7 @@ export interface Tree {
   plan_expires_at?: string | null;
   entitlements?: Entitlements;
   /** Regional kinship terms shown beside the formal label. */
-  kinship_style?: "umum" | "jawa" | "sunda" | "batak" | "minang" | "bugis";
+  kinship_style?: KinshipStyleCode;
   /** Founder of the main family line the tree opens on (null = automatic). */
   main_root?: number | null;
   /** "contributors" = editors' changes wait for the owner's approval. */
@@ -300,7 +300,7 @@ export interface PlaceGroup {
 }
 
 export interface PublicShare {
-  tree: { id: number; name: string };
+  tree: { id: number; name: string; kinship_style?: KinshipStyleCode };
   scope: "branch" | "whole_tree";
   root_person: number | null;
   /** The owner's pinned main line, when it is inside this link. */
@@ -579,4 +579,6 @@ export interface PublicShareSummary {
   /** Anonymous outline of the main line: x in 0..1, generation row. */
   shape: { nodes: [number, number][]; edges: [number, number][] };
 }
+
+export type KinshipStyleCode = "umum" | "jawa" | "sunda" | "batak" | "minang" | "bugis";
 

@@ -16,6 +16,7 @@ import { defaultRoot, familyGraph } from "@/lib/lineage";
 import { shareGraph, treeStats } from "@/lib/share-family";
 import PublicProfile from "./PublicProfile";
 import ShareCover from "./ShareCover";
+import KinshipCard from "./KinshipCard";
 
 const PANEL_W = 340;
 const PANEL_GAP = 12;
@@ -133,6 +134,11 @@ export default function ShareView({ token }: { token: string }) {
           treeName={share.tree.name}
           personUrl={personUrl(selected.id)}
           onSelect={focus}
+          kinship={
+            share.people.length > 1 ? (
+              <KinshipCard token={token} graph={graph} person={selected} kinshipStyle={share.tree.kinship_style} />
+            ) : undefined
+          }
         />
       )}
       <p className="ws-foot share-foot text-xs">

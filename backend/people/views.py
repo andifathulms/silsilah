@@ -671,7 +671,11 @@ class PublicShareView(APIView):
         creator = share.created_by
         return Response(
             {
-                "tree": {"id": share.tree_id, "name": share.tree.name},
+                "tree": {
+                    "id": share.tree_id,
+                    "name": share.tree.name,
+                    "kinship_style": share.tree.kinship_style,
+                },
                 "scope": "branch" if share.root_person_id else "whole_tree",
                 "root_person": share.root_person_id,
                 # The owner's pinned main line, when it is inside this link.
