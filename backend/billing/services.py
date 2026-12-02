@@ -49,6 +49,27 @@ def activate_plan(tree, product_code):
     tree.save(update_fields=["plan", "plan_expires_at"])
 
 
+@transaction.atomic
+def grant_plan(tree, product_code, by, reason):
+    """Give a tree a plan without payment (partners, testers, making good on
+    a problem). Recorded as a zero-rupiah "gift" payment, so the plan's
+    history and the Warisan count stay true; revenue sums ignore it."""
+    product = validate_plan_purchase(tree, product_code)
+    payment = Payment.objects.create(
+        tree=tree,
+        kind=Payment.KIND_PLAN,
+        product=product.code,
+        description=f"{product.name} (hadiah: {reason})"[:200],
+        amount=0,
+        status=Payment.STATUS_PAID,
+        provider="gift",
+        created_by=by,
+        paid_at=timezone.now(),
+    )
+    activate_plan(tree, product.code)
+    return payment
+
+
 def start_checkout(payment, return_url):
     provider = get_provider()
     payment.provider = provider.code

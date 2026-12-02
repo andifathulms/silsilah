@@ -10,6 +10,8 @@ from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from backoffice.audit import record
+
 from . import markdown as md
 from . import services, stats
 from .models import Article, ArticleImage, ArticleShareDay, BlogSettings
@@ -185,15 +187,22 @@ class StaffArticleDetailView(StaffView):
         fields, errors = services.clean(request.data, article)
         if errors:
             return Response(errors, status=status.HTTP_400_BAD_REQUEST)
+        was = services.state(article)
         for name, value in fields.items():
             setattr(article, name, value)
         article.save()
+        now = services.state(article)
+        if now != was:
+            labels = {"draft": "jadi draf", "scheduled": "dijadwalkan", "live": "diterbitkan"}
+            record(request.user, f"blog.{now}", f'Artikel {labels[now]}: "{article.title}"', article)
         return Response(_staff_article(article, request))
 
     def delete(self, request, pk):
         if not request.user.is_superuser:
             return Response({"detail": "Hanya superadmin yang bisa menghapus artikel."}, status=status.HTTP_403_FORBIDDEN)
-        get_object_or_404(Article, pk=pk).delete()
+        article = get_object_or_404(Article, pk=pk)
+        record(request.user, "blog.delete", f'Artikel dihapus: "{article.title}"', article)
+        article.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -265,6 +274,8 @@ class StaffSettingsView(StaffView):
         except (TypeError, ValueError):
             return Response({"public_views_threshold": "Isi angka 1 atau lebih."}, status=status.HTTP_400_BAD_REQUEST)
         row = BlogSettings.current()
+        before = row.public_views_threshold
         row.public_views_threshold = value
         row.save(update_fields=["public_views_threshold", "updated_at"])
+        record(request.user, "blog.settings", f"Ambang jumlah pembaca publik: {before} → {value}")
         return Response({"public_views_threshold": value})
