@@ -4,8 +4,11 @@ import type { Person, Relationship } from "./types";
 export const NODE_W = 184;
 export const NODE_H = 64;
 const COUPLE_GAP = 14; // gap between spouses inside a couple
-const BLOCK_GAP = 34; // gap between separate couples/singles in a row
+const BLOCK_GAP = 34; // gap between siblings (or unrelated singles) in a row
+const FAMILY_GAP = 64; // wider gap where one family's children end and the next begin
 const ROW_GAP = 72; // vertical gap between generations
+export const LANE_GAP = 14; // extra room per extra bar lane in a row gap
+const BAR_CLEARANCE = 24; // bars closer than this in one gap get separate lanes
 const PAD = 48;
 
 export interface LayoutNode {
@@ -22,10 +25,28 @@ export interface ChildLink {
   child: number;
   parents: number[];
 }
+/** One set of parents and their children in one row: drawn as a stem down
+ * from the parents, a sibling bar over these children only, and a drop to
+ * each child. Bars in the same gap never touch: they get separate lanes. */
+export interface Family {
+  key: string;
+  parents: number[];
+  children: number[];
+  /** Children taken in (is_biological = false on an edge): dashed drops. */
+  adopted: number[];
+  stemX: number;
+  /** Where the stem starts: the couple line's middle, or a parent's bottom. */
+  stemY: number;
+  barY: number;
+  barLo: number;
+  barHi: number;
+  lane: number;
+}
 export interface TreeLayout {
   nodes: LayoutNode[];
   couples: CoupleLink[];
   childLinks: ChildLink[];
+  families: Family[];
   width: number;
   height: number;
 }
@@ -69,7 +90,7 @@ export function computeTreeLayout(
   }
   const ids = people.map((p) => p.id);
   if (ids.length === 0)
-    return { nodes: [], couples: [], childLinks: [], width: 0, height: 0 };
+    return { nodes: [], couples: [], childLinks: [], families: [], width: 0, height: 0 };
 
   // --- 1. Generations (longest path from ancestors) ---
   const gen = new Map<number, number>();
@@ -185,6 +206,30 @@ export function computeTreeLayout(
       ensureSet(blockParents, cb).add(pb);
     }
 
+  // A family is one set of parents: siblings share it, half-siblings don't.
+  const familyKey = (m: number): string | undefined => {
+    const ps = (parentsOf.get(m) ?? []).filter((p) => byId.has(p));
+    return ps.length ? [...ps].sort((a, b) => a - b).join("+") : undefined;
+  };
+  const blockFamilies = (b: number) =>
+    blockMembers.get(b)!.map(familyKey).filter((k): k is string => !!k);
+  // A couple whose two spouses both have parents in the tree belongs to two
+  // families; it stands with the bigger one in its row.
+  const familySize = new Map<string, number>();
+  const primaryFamily = (b: number, g: number): string | undefined => {
+    const ks = blockFamilies(b);
+    if (ks.length <= 1) return ks[0];
+    if (!familySize.size)
+      for (const row of rows) for (const x of row) for (const k of blockFamilies(x)) familySize.set(k, (familySize.get(k) ?? 0) + 1);
+    void g;
+    return [...ks].sort((a, c) => (familySize.get(c) ?? 0) - (familySize.get(a) ?? 0))[0];
+  };
+  const sameFamily = (a: number, b: number) => {
+    const ka = blockFamilies(a);
+    return blockFamilies(b).some((k) => ka.includes(k));
+  };
+  const gapBetween = (a: number, b: number) => (sameFamily(a, b) ? BLOCK_GAP : FAMILY_GAP);
+
   // --- 3. Rows + initial order (DFS from root blocks) ---
   const maxGen = Math.max(...[...blockGen.values()]);
   const rows: number[][] = Array.from({ length: maxGen + 1 }, () => []);
@@ -295,7 +340,61 @@ export function computeTreeLayout(
       });
     }
   }
+  // Keep each family's children side by side: a sibling group is moved
+  // together to where most of it already stands, keeping its birth order.
+  for (let g = 0; g <= maxGen; g++) {
+    const groupOf = (b: number, i: number) => primaryFamily(b, g) ?? `solo:${i}`;
+    const groups = new Map<string, { idx: number[]; blocks: number[] }>();
+    rows[g].forEach((b, i) => {
+      const k = groupOf(b, i);
+      const e = groups.get(k) ?? groups.set(k, { idx: [], blocks: [] }).get(k)!;
+      e.idx.push(i);
+      e.blocks.push(b);
+    });
+    const mean = (xs: number[]) => xs.reduce((a, c) => a + c, 0) / xs.length;
+    const order = [...groups.entries()].sort((a, b) => mean(a[1].idx) - mean(b[1].idx));
+    // A couple joining two families stands at the edge of its own siblings,
+    // with the spouse's siblings right beside it on the spouse's side, so
+    // neither family's bar has to cross the other.
+    const moved = new Set<string>();
+    for (const b of rows[g]) {
+      const ks = blockFamilies(b);
+      if (ks.length !== 2) continue;
+      const home = primaryFamily(b, g)!;
+      const other = ks.find((k) => k !== home)!;
+      if (moved.has(other) || other === home) continue;
+      const mem = blockMembers.get(b)!;
+      const right = mem.findIndex((m) => familyKey(m) === other) > mem.findIndex((m) => familyKey(m) === home);
+      const hi = order.findIndex(([k]) => k === home);
+      const oi = order.findIndex(([k]) => k === other);
+      if (hi < 0 || oi < 0) continue;
+      const homeBlocks = order[hi][1].blocks.filter((x) => x !== b);
+      order[hi][1].blocks = right ? [...homeBlocks, b] : [b, ...homeBlocks];
+      const [otherEntry] = order.splice(oi, 1);
+      const at = order.findIndex(([k]) => k === home);
+      order.splice(right ? at + 1 : at, 0, otherEntry);
+      moved.add(other);
+    }
+    rows[g] = order.flatMap(([, e]) => e.blocks);
+  }
   reindex();
+  // Couples with no parents in the tree (founders, in-laws' parents) have no
+  // siblings to stay with: move each above where its children ended up.
+  for (let g = maxGen - 1; g >= 0; g--) {
+    const childIdx = (b: number) => {
+      const cs = [...(blockChildren.get(b) ?? [])].filter((c) => blockGen.get(c) === g + 1);
+      return cs.length ? cs.reduce((a, c) => a + orderIndex.get(c)!, 0) / cs.length : null;
+    };
+    const roots = rows[g].filter((b) => !blockFamilies(b).length && childIdx(b) != null);
+    if (!roots.length) continue;
+    const rest = rows[g].filter((b) => !roots.includes(b));
+    for (const r of roots.sort((x, y) => childIdx(x)! - childIdx(y)!)) {
+      const at = rest.findIndex((b) => childIdx(b) != null && childIdx(b)! > childIdx(r)!);
+      rest.splice(at < 0 ? rest.length : at, 0, r);
+    }
+    rows[g] = rest;
+    rows[g].forEach((b, i) => orderIndex.set(b, i));
+  }
 
   // --- 5. X by iterative barycenter with per-row overlap resolution ---
   const blockWidth = (b: number) => {
@@ -305,11 +404,12 @@ export function computeTreeLayout(
   const center = new Map<number, number>();
   for (let g = 0; g <= maxGen; g++) {
     let x = 0;
-    for (const b of rows[g]) {
+    rows[g].forEach((b, i) => {
+      if (i) x += gapBetween(rows[g][i - 1], b);
       const w = blockWidth(b);
       center.set(b, x + w / 2);
-      x += w + BLOCK_GAP;
-    }
+      x += w;
+    });
   }
   // Where a person stands inside their block (a couple, or a remarriage
   // chain), so children aim at their own parents rather than the block's
@@ -341,46 +441,106 @@ export function computeTreeLayout(
     // merge into a cluster placed at the average of where its members want
     // to be, so a crowded row spreads evenly to both sides of its parents.
     for (let g = 0; g <= maxGen; g++) {
-      type Cluster = { items: { b: number; w: number }[]; sum: number; n: number; width: number };
+      // Items carry their offset inside the cluster, since gaps differ
+      // (siblings 34px apart, separate families 64px).
+      type Item = { b: number; w: number; off: number };
+      type Cluster = { items: Item[]; sum: number; n: number; width: number };
       const clusters: Cluster[] = [];
       const start = (c: Cluster) => c.sum / c.n;
+      const lastOf = (c: Cluster) => c.items[c.items.length - 1].b;
       for (const b of rows[g]) {
         const w = blockWidth(b);
-        clusters.push({ items: [{ b, w }], sum: desired.get(b)! - w / 2, n: 1, width: w });
+        clusters.push({ items: [{ b, w, off: 0 }], sum: desired.get(b)! - w / 2, n: 1, width: w });
         while (clusters.length > 1) {
           const cur = clusters[clusters.length - 1];
           const prev = clusters[clusters.length - 2];
-          if (start(prev) + prev.width + BLOCK_GAP <= start(cur)) break;
-          const shift = prev.width + BLOCK_GAP;
+          const gap = gapBetween(lastOf(prev), cur.items[0].b);
+          if (start(prev) + prev.width + gap <= start(cur)) break;
+          const shift = prev.width + gap;
           clusters.splice(clusters.length - 2, 2, {
-            items: [...prev.items, ...cur.items],
+            items: [...prev.items, ...cur.items.map((it) => ({ ...it, off: it.off + shift }))],
             sum: prev.sum + cur.sum - cur.n * shift,
             n: prev.n + cur.n,
-            width: prev.width + BLOCK_GAP + cur.width,
+            width: shift + cur.width,
           });
         }
       }
       for (const c of clusters) {
-        let x = start(c);
-        for (const { b, w } of c.items) {
-          center.set(b, x + w / 2);
-          x += w + BLOCK_GAP;
-        }
+        const x0 = start(c);
+        for (const { b, w, off } of c.items) center.set(b, x0 + off + w / 2);
       }
     }
   }
 
-  // --- 6. Positions ---
-  const pos = new Map<number, { x: number; y: number }>();
+  // --- 6. Families, bar lanes, then positions ---
+  // x is settled; y depends on how many bar lanes each row gap needs.
+  const xOf = new Map<number, number>();
   for (const [b, mem] of blockMembers) {
-    const w = blockWidth(b);
-    let mx = center.get(b)! - w / 2;
-    const y = blockGen.get(b)! * (NODE_H + ROW_GAP);
+    let mx = center.get(b)! - blockWidth(b) / 2;
     for (const id of mem) {
-      pos.set(id, { x: mx, y });
+      xOf.set(id, mx);
       mx += NODE_W + COUPLE_GAP;
     }
   }
+  const adoptedEdge = new Set(
+    relationships
+      .filter((r) => r.type === "parent_child" && r.is_biological === false)
+      .map((r) => `${r.person_a}>${r.person_b}`)
+  );
+  const cx = (id: number) => xOf.get(id)! + NODE_W / 2;
+  type Draft = Omit<Family, "barY" | "stemY"> & { gen: number; fromCouple: boolean };
+  const drafts = new Map<string, Draft>();
+  for (const id of ids) {
+    const parents = (parentsOf.get(id) ?? []).filter((p) => xOf.has(p));
+    if (!parents.length || !xOf.has(id)) continue;
+    const g = gen.get(id)!;
+    const key = `${[...parents].sort((a, b) => a - b).join("+")}@${g}`;
+    let d = drafts.get(key);
+    if (!d) {
+      const ps = [...parents].sort((a, b) => xOf.get(a)! - xOf.get(b)!);
+      // A couple standing side by side: the stem leaves the middle of the
+      // line between them. Anyone else: from the bottom of the parent(s).
+      const adjacent =
+        ps.length === 2 &&
+        blockOf.get(ps[0]) === blockOf.get(ps[1]) &&
+        Math.abs(blockMembers.get(blockOf.get(ps[0])!)!.indexOf(ps[0]) - blockMembers.get(blockOf.get(ps[1])!)!.indexOf(ps[1])) === 1;
+      const stemX = adjacent
+        ? (xOf.get(ps[0])! + NODE_W + xOf.get(ps[1])!) / 2
+        : ps.reduce((s2, p) => s2 + cx(p), 0) / ps.length;
+      d = { key, parents: ps, children: [], adopted: [], stemX, barLo: stemX, barHi: stemX, lane: 0, gen: g, fromCouple: adjacent };
+      drafts.set(key, d);
+    }
+    d.children.push(id);
+    if (parents.some((p) => adoptedEdge.has(`${p}>${id}`))) d.adopted.push(id);
+    d.barLo = Math.min(d.barLo, cx(id));
+    d.barHi = Math.max(d.barHi, cx(id));
+  }
+  // Lanes per row gap. A family whose stem would come down through another
+  // family's bar takes the upper lane, so stems don't cut across bars; then
+  // each bar takes the first lane where nothing is within BAR_CLEARANCE.
+  const lanesIn = new Map<number, number>();
+  const byGen = new Map<number, Draft[]>();
+  for (const d of drafts.values()) (byGen.get(d.gen) ?? byGen.set(d.gen, []).get(d.gen)!).push(d);
+  for (const [g, list] of byGen) {
+    const inside = (d: Draft) =>
+      list.filter((o) => o !== d && d.stemX > o.barLo && d.stemX < o.barHi).length;
+    const lanes: Draft[][] = [];
+    [...list]
+      .sort((a, b) => inside(b) - inside(a) || a.barLo - b.barLo)
+      .forEach((d) => {
+        let L = 0;
+        while (lanes[L]?.some((o) => !(d.barLo > o.barHi + BAR_CLEARANCE || d.barHi < o.barLo - BAR_CLEARANCE))) L++;
+        (lanes[L] ??= []).push(d);
+        d.lane = L;
+      });
+    lanesIn.set(g, Math.max(1, lanes.length));
+  }
+  const rowY: number[] = [];
+  for (let g = 0; g <= maxGen; g++)
+    rowY[g] = g === 0 ? 0 : rowY[g - 1] + NODE_H + ROW_GAP + ((lanesIn.get(g) ?? 1) - 1) * LANE_GAP;
+
+  const pos = new Map<number, { x: number; y: number }>();
+  for (const id of ids) pos.set(id, { x: xOf.get(id)!, y: rowY[gen.get(id)!] });
 
   const nodes: LayoutNode[] = people
     .filter((p) => pos.has(p.id))
@@ -394,6 +554,26 @@ export function computeTreeLayout(
   }
   const width = Math.max(...nodes.map((n) => n.x + NODE_W)) + PAD;
   const height = Math.max(...nodes.map((n) => n.y + NODE_H)) + PAD;
+
+  const families: Family[] = [...drafts.values()].map((d) => {
+    const parentRowBottom = rowY[d.gen - 1] !== undefined ? rowY[d.gen - 1] + NODE_H : rowY[d.gen] - ROW_GAP;
+    const n = lanesIn.get(d.gen) ?? 1;
+    const gapH = rowY[d.gen] - parentRowBottom;
+    const barY = parentRowBottom + (gapH - (n - 1) * LANE_GAP) / 2 + d.lane * LANE_GAP;
+    const parentY = Math.max(...d.parents.map((p) => rowY[gen.get(p)!]));
+    return {
+      key: d.key,
+      parents: d.parents,
+      children: d.children.sort((a, b) => xOf.get(a)! - xOf.get(b)!),
+      adopted: d.adopted,
+      stemX: d.stemX - minX + PAD,
+      stemY: (d.fromCouple ? parentY + NODE_H / 2 : parentY + NODE_H) - minY + PAD,
+      barY: barY - minY + PAD,
+      barLo: d.barLo - minX + PAD,
+      barHi: d.barHi - minX + PAD,
+      lane: d.lane,
+    };
+  });
 
   const couples: CoupleLink[] = [];
   {
@@ -413,5 +593,5 @@ export function computeTreeLayout(
     if (par.length && pos.has(p.id)) childLinks.push({ child: p.id, parents: par });
   }
 
-  return { nodes, couples, childLinks, width, height };
+  return { nodes, couples, childLinks, families, width, height };
 }
