@@ -6,7 +6,7 @@ import { SITE_URL } from "./site";
  * same-origin /api, but the web container calls fl-api directly
  * (API_INTERNAL_URL); locally the public base is already absolute.
  */
-function serverApiBase(): string {
+export function serverApiBase(): string {
   const internal = process.env.API_INTERNAL_URL;
   if (internal) return internal.replace(/\/$/, "");
   const pub = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000/api";
