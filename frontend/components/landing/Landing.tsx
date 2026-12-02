@@ -40,6 +40,7 @@ export default function Landing({ locale }: { locale: LandingLocale }) {
             <a href="#privacy">{c.nav.privacy}</a>
             <a href="#pricing">{c.nav.pricing}</a>
             <a href="#faq">{c.nav.faq}</a>
+            <Link href="/blog" hrefLang="id">{c.nav.blog}</Link>
           </nav>
           <div className="lp-nav-actions">
             <span className="hide-sm"><LangSwitch current={locale} /></span>
@@ -331,6 +332,7 @@ export default function Landing({ locale }: { locale: LandingLocale }) {
             <h2>{c.footer.help}</h2>
             <ul>
               <li><a href="#faq">{c.footer.faq}</a></li>
+              <li><Link href="/blog" hrefLang="id">{c.footer.blog}</Link></li>
               <li><Link href="/login">{c.footer.login}</Link></li>
               <li><Link href="/login?mode=register">{c.footer.register}</Link></li>
             </ul>

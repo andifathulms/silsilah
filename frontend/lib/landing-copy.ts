@@ -14,7 +14,7 @@ const en = {
     ogTitle: "The family tree your relatives build together.",
     ogKicker: "Online family tree · made in Indonesia",
   },
-  nav: { how: "How it works", features: "Features", privacy: "Privacy", pricing: "Pricing", faq: "FAQ", login: "Log in", start: "Start free", open: "Open my trees", main: "Main" },
+  nav: { how: "How it works", features: "Features", privacy: "Privacy", pricing: "Pricing", faq: "FAQ", blog: "Blog", login: "Log in", start: "Start free", open: "Open my trees", main: "Main" },
   hero: {
     eyebrow: "Online family tree · made in Indonesia",
     title: "The family tree your relatives",
@@ -192,6 +192,7 @@ const en = {
     print: "Posters & family books",
     paguyuban: "Paguyuban",
     faq: "FAQ",
+    blog: "Blog (Indonesian)",
     login: "Log in",
     register: "Create an account",
     tagline: "Every family has a story.",
@@ -208,7 +209,7 @@ const id: LandingCopy = {
     ogTitle: "Pohon keluarga yang dibangun bersama.",
     ogKicker: "Aplikasi silsilah keluarga · buatan Indonesia",
   },
-  nav: { how: "Cara kerja", features: "Fitur", privacy: "Privasi", pricing: "Harga", faq: "Tanya jawab", login: "Masuk", start: "Mulai gratis", open: "Buka pohon saya", main: "Utama" },
+  nav: { how: "Cara kerja", features: "Fitur", privacy: "Privasi", pricing: "Harga", faq: "Tanya jawab", blog: "Blog", login: "Masuk", start: "Mulai gratis", open: "Buka pohon saya", main: "Utama" },
   hero: {
     eyebrow: "Aplikasi silsilah keluarga · buatan Indonesia",
     title: "Pohon keluarga yang",
@@ -385,6 +386,7 @@ const id: LandingCopy = {
     print: "Poster & buku silsilah",
     paguyuban: "Paguyuban",
     faq: "Tanya jawab",
+    blog: "Blog",
     login: "Masuk",
     register: "Buat akun",
     tagline: "Setiap keluarga punya cerita.",
