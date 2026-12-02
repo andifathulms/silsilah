@@ -1851,6 +1851,20 @@ button.tree-card-new .empty-icon { margin: 0; width: 44px; height: 44px; }
   box-shadow: var(--shadow-sm);
 }
 
+/* "Masuk dengan Google": Google renders its own button (their terms require
+   it); we only reserve its height and draw the "atau" divider under it. */
+.auth-google { display: flex; justify-content: center; min-height: 44px; margin-bottom: 0.25rem; }
+.auth-google:not([data-shown]) { display: none; }
+.auth-or {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.9rem 0 1rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+
 .demo-hint {
   display: flex;
   align-items: center;

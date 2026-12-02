@@ -2,16 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { setToken } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { ArrowRight, Eye, EyeOff, GitFork, Lock, Users } from "lucide-react";
+import GoogleButton from "@/components/GoogleButton";
 import LangToggle from "@/components/LangToggle";
 import Logo from "@/components/Logo";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const FEATURES = [
     { icon: <GitFork size={18} />, title: t("login.f1t"), text: t("login.f1x") },
     { icon: <Users size={18} />, title: t("login.f2t"), text: t("login.f2x") },
@@ -39,16 +40,35 @@ export default function LoginPage() {
         mode === "login"
           ? await api.login({ username, password })
           : await api.register({ username, email, password });
-      setToken(res.token);
-      const pendingInvite = window.localStorage.getItem("silsilah_pending_invite");
-      if (pendingInvite) {
-        window.localStorage.removeItem("silsilah_pending_invite");
-        router.push(`/join/${pendingInvite}`);
-      } else {
-        router.push("/trees");
-      }
+      enter(res.token);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function enter(token: string) {
+    setToken(token);
+    const pendingInvite = window.localStorage.getItem("silsilah_pending_invite");
+    if (pendingInvite) {
+      window.localStorage.removeItem("silsilah_pending_invite");
+      router.push(`/join/${pendingInvite}`);
+    } else {
+      router.push("/trees");
+    }
+  }
+
+  async function googleSignIn(credential: string) {
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await api.googleLogin(credential);
+      enter(res.token);
+    } catch (err) {
+      const taken = err instanceof ApiError && (err.data as { code?: string } | null)?.code === "email_taken";
+      setError(taken ? t("login.googleEmailTaken") : t("login.googleFailed"));
+      if (taken) setMode("login");
     } finally {
       setBusy(false);
     }
@@ -129,6 +149,13 @@ export default function LoginPage() {
               {t("login.tabSignup")}
             </button>
           </div>
+
+          <GoogleButton
+            onCredential={googleSignIn}
+            text={mode === "login" ? "signin_with" : "signup_with"}
+            locale={locale}
+            orLabel={t("login.or")}
+          />
 
           <form onSubmit={submit}>
             <div className="field">

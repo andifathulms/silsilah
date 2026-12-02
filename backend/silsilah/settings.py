@@ -198,6 +198,10 @@ EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "Silsilah <noreply@localhost>")
 # Midtrans Snap. Leave empty to use manual bank-transfer confirmation.
+# "Masuk dengan Google": OAuth Web client id from Google Cloud (authorised
+# JavaScript origin = FRONTEND_URL). Empty = no Google button.
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", "")
+
 MIDTRANS_SERVER_KEY = env("MIDTRANS_SERVER_KEY", "")
 MIDTRANS_IS_PRODUCTION = env_bool("MIDTRANS_IS_PRODUCTION", False)
 # Shown on the checkout page for manual payments (bank account / QRIS info).

@@ -159,6 +159,14 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
+  googleConfig: () => request<{ client_id: string | null }>("/auth/google/"),
+
+  googleLogin: (credential: string) =>
+    request<{ token: string; user: User; created: boolean }>("/auth/google/", {
+      method: "POST",
+      body: JSON.stringify({ credential }),
+    }),
+
   me: () => request<User>("/auth/me/"),
 
   logout: () => request<void>("/auth/logout/", { method: "POST" }),

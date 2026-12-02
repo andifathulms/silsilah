@@ -141,6 +141,7 @@ class PersonChangeLog(models.Model):
 REST, scoped under a tree:
 
 ```
+POST       /api/auth/login/ | register/ | google/   # google: {credential} = GIS ID token → {token, user, created}
 GET/POST   /api/trees/
 GET/PATCH/DELETE /api/trees/{id}/
 POST       /api/trees/{id}/invite/            {email, role}
