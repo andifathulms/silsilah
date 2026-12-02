@@ -660,16 +660,26 @@ class PublicShareView(APIView):
         relationships = Relationship.objects.filter(
             tree=share.tree, person_a_id__in=allowed_ids, person_b_id__in=allowed_ids
         )
+        living = set(people.filter(is_living=True).values_list("pk", flat=True))
+        rels = RelationshipSerializer(relationships, many=True).data
+        for rel in rels:
+            # A marriage or adoption date of a living person is as private as
+            # their birth date.
+            if rel["person_a"] in living or rel["person_b"] in living:
+                rel["start_date"] = None
+                rel["end_date"] = None
+        creator = share.created_by
         return Response(
             {
                 "tree": {"id": share.tree_id, "name": share.tree.name},
                 "scope": "branch" if share.root_person_id else "whole_tree",
                 "root_person": share.root_person_id,
+                # First name only: enough for "Dibagikan oleh Andi".
+                "shared_by": (creator.first_name or "").split(" ")[0] if creator else "",
+                "shared_at": share.created_at,
                 "people": PublicPersonSerializer(
                     people, many=True, context={"request": request}
                 ).data,
-                "relationships": RelationshipSerializer(
-                    relationships, many=True
-                ).data,
+                "relationships": rels,
             }
         )

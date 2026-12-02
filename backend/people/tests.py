@@ -367,3 +367,22 @@ class ShareLinkTests(APITestCase):
         self.client.delete(f"{self.url}{link['id']}/")
         self.client.force_authenticate(None)
         self.assertEqual(self.client.get(f"/api/share/{link['token']}/").status_code, 404)
+
+    def test_public_payload_hides_living_couples_dates(self):
+        from people.models import Relationship
+
+        self.owner.first_name = "Andi Fathul"
+        self.owner.save()
+        spouse = Person.objects.create(tree=self.tree, name="Budi")
+        widow = Person.objects.create(tree=self.tree, name="Sri", is_living=False)
+        Relationship.objects.create(tree=self.tree, type="spouse", person_a=self.rina,
+                                    person_b=spouse, start_date="2015-02-03")
+        Relationship.objects.create(tree=self.tree, type="spouse", person_a=self.darmo,
+                                    person_b=widow, start_date="1955-07-08")
+        token = self.create(self.owner).data["token"]
+        self.client.force_authenticate(None)
+        data = self.client.get(f"/api/share/{token}/").data
+        self.assertEqual(data["shared_by"], "Andi")
+        dates = {r["person_a"]: r["start_date"] for r in data["relationships"]}
+        self.assertIsNone(dates[self.rina.id])
+        self.assertEqual(dates[self.darmo.id], "1955-07-08")

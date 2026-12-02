@@ -303,6 +303,9 @@ export interface PublicShare {
   tree: { id: number; name: string };
   scope: "branch" | "whole_tree";
   root_person: number | null;
+  /** First name of whoever made the link ("" when unknown). */
+  shared_by: string;
+  shared_at: string;
   people: PublicPerson[];
   relationships: Relationship[];
 }

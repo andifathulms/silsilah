@@ -1,19 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowRight, Eye, Lock, MousePointerClick } from "lucide-react";
-import { fetchPublicShare, mediaUrl } from "@/lib/api";
+import { fetchPublicShare } from "@/lib/api";
 import type { PublicPerson, PublicShare } from "@/lib/types";
 import TreeView from "@/components/tree-view/TreeView";
 import { useI18n } from "@/lib/i18n";
-import { formatPersonDate, fullName, genderClass, initials, lifespan } from "@/lib/people";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import LangToggle from "@/components/LangToggle";
 import ThemeToggle from "@/components/ThemeToggle";
 import Logo from "@/components/Logo";
 import BottomSheet from "@/components/ui/BottomSheet";
-import { genderLabel } from "@/components/person-detail/PersonDetailPanel";
+import PublicProfile from "@/components/share/PublicProfile";
+import { shareGraph } from "@/lib/share-family";
 
 const PANEL_W = 340;
 const PANEL_GAP = 12;
@@ -33,15 +33,44 @@ export default function PublicSharePage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [sheetExpanded, setSheetExpanded] = useState(false);
+  const [focusId, setFocusId] = useState<number | null>(null);
 
   useEffect(() => {
     fetchPublicShare(token)
       .then((s) => {
         setShare(s);
-        if (s.people.length) setSelectedId(s.root_person ?? s.people[0].id);
+        // A link to one person (?p=<id>) opens on them.
+        const asked = Number(new URLSearchParams(window.location.search).get("p"));
+        const start = s.people.some((p) => p.id === asked) ? asked : s.root_person ?? s.people[0]?.id;
+        if (start != null) setSelectedId(start);
+        if (asked && start === asked) setFocusId(asked);
       })
       .catch((err) => setError(err.message));
   }, [token]);
+
+  const graph = useMemo(
+    () => (share ? shareGraph(share.people, share.relationships) : null),
+    [share]
+  );
+
+  // Keep the address on the person being read, so it can be copied or refreshed.
+  function select(id: number) {
+    setSelectedId(id);
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.set("p", String(id));
+      window.history.replaceState(null, "", u);
+    } catch {
+      /* the address is a convenience only */
+    }
+  }
+  /** Select and bring into view (relative chips, search). */
+  function focus(id: number) {
+    select(id);
+    setFocusId(id);
+  }
+  const personUrl = (id: number) =>
+    typeof window === "undefined" ? `/share/${token}?p=${id}` : `${window.location.origin}/share/${token}?p=${id}`;
 
   if (error)
     return (
@@ -59,8 +88,14 @@ export default function PublicSharePage() {
 
   const panel = (
     <>
-      {selected ? (
-        <ReadOnlyDetail person={selected} />
+      {selected && graph ? (
+        <PublicProfile
+          person={selected}
+          graph={graph}
+          treeName={share.tree.name}
+          personUrl={personUrl(selected.id)}
+          onSelect={focus}
+        />
       ) : (
         <div className="panel-empty">
           <div className="empty-icon"><MousePointerClick size={24} /></div>
@@ -104,9 +139,9 @@ export default function PublicSharePage() {
           <TreeView
             people={share.people}
             relationships={share.relationships}
-            mainId={share.root_person}
+            mainId={focusId ?? share.root_person}
             selectedId={selectedId}
-            onSelect={setSelectedId}
+            onSelect={select}
             insetRight={isPhone ? 0 : PANEL_W + PANEL_GAP * 2}
             insetBottom={isPhone ? SHEET_PEEK : 0}
           />
@@ -125,50 +160,6 @@ export default function PublicSharePage() {
           <aside className="ws-panel" aria-label={t("tree.panelLabel")}>{panel}</aside>
         )}
       </main>
-    </div>
-  );
-}
-
-function ReadOnlyDetail({ person }: { person: PublicPerson }) {
-  const { t, locale } = useI18n();
-  const g = genderClass(person.gender);
-  const born = formatPersonDate(person.birth_date, person.birth_date_precision, locale);
-  const died = formatPersonDate(person.death_date, person.death_date_precision, locale);
-  return (
-    <div className="pd">
-      <div className="pd-head">
-        <span className={`avatar lg ${g}`}>{initials(person.name)}</span>
-        <div className="grow">
-          <h2 className="pd-name">{fullName(person)}</h2>
-          {person.nickname && <div className="pd-nick">&ldquo;{person.nickname}&rdquo;</div>}
-          <div className="pd-life num">
-            {lifespan(person) || (person.is_living ? t("person.living") : "")}
-          </div>
-        </div>
-      </div>
-      <div className="pd-section">
-        {person._private_redacted && (
-          <p className="notice"><Lock size={15} /> {t("pub.hidden")}</p>
-        )}
-        <dl className="pd-facts">
-          {person.gender && (<><dt>{t("form.gender")}</dt><dd>{genderLabel(t, person.gender)}</dd></>)}
-          {born && (<><dt>{t("person.born")}</dt><dd className="num">{born}</dd></>)}
-          {died && (<><dt>{t("person.died")}</dt><dd className="num">{died}</dd></>)}
-          <dt>{t("person.status")}</dt>
-          <dd>{person.is_living ? t("person.living") : t("person.deceased")}</dd>
-        </dl>
-        {person.notes && <p className="prewrap text-sm pd-notes">{person.notes}</p>}
-        {person.media.length > 0 && (
-          <div className="media-grid compact">
-            {person.media.map((m) => (
-              <figure key={m.id} className="media-tile">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={mediaUrl(m.image) ?? ""} alt={m.caption || "photo"} title={m.caption} />
-              </figure>
-            ))}
-          </div>
-        )}
-      </div>
     </div>
   );
 }
