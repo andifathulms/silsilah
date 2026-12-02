@@ -386,3 +386,23 @@ class ShareLinkTests(APITestCase):
         dates = {r["person_a"]: r["start_date"] for r in data["relationships"]}
         self.assertIsNone(dates[self.rina.id])
         self.assertEqual(dates[self.darmo.id], "1955-07-08")
+
+    def test_summary_is_counts_and_an_anonymous_outline(self):
+        from people.models import Relationship
+
+        kid = Person.objects.create(tree=self.tree, name="Anak", is_living=False, birth_date="1955-01-01")
+        Relationship.objects.create(tree=self.tree, type="parent_child", person_a=self.darmo, person_b=kid)
+        Relationship.objects.create(tree=self.tree, type="parent_child", person_a=self.darmo, person_b=self.rina)
+        token = self.create(self.owner).data["token"]
+        self.client.force_authenticate(None)
+        data = self.client.get(f"/api/share/{token}/summary/").data
+        self.assertEqual(data["tree_name"], "Keluarga Darmo")
+        self.assertEqual(data["people"], 3)
+        self.assertEqual(data["generations"], 2)
+        self.assertEqual(data["since"], 1930)  # Rina (living, 1990) doesn't count
+        self.assertEqual(len(data["shape"]["nodes"]), 3)
+        self.assertEqual(len(data["shape"]["edges"]), 2)
+        flat = str(data)
+        for secret in ("Rina", "Anak", "1990", "Surabaya"):
+            self.assertNotIn(secret, flat)
+

@@ -674,6 +674,10 @@ class PublicShareView(APIView):
                 "tree": {"id": share.tree_id, "name": share.tree.name},
                 "scope": "branch" if share.root_person_id else "whole_tree",
                 "root_person": share.root_person_id,
+                # The owner's pinned main line, when it is inside this link.
+                "main_root": share.tree.main_root_id
+                if share.tree.main_root_id in allowed_ids
+                else None,
                 # First name only: enough for "Dibagikan oleh Andi".
                 "shared_by": (creator.first_name or "").split(" ")[0] if creator else "",
                 "shared_at": share.created_at,
@@ -681,5 +685,88 @@ class PublicShareView(APIView):
                     people, many=True, context={"request": request}
                 ).data,
                 "relationships": rels,
+            }
+        )
+
+
+class PublicShareSummaryView(APIView):
+    """What a link preview needs, without the people: the tree's name, how
+    big and how old it is, and an anonymous outline of its main line.
+    Used server-side by the share page's metadata and preview image."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request, token=None):
+        from .graph import generation_depths, line_shape
+
+        share = get_object_or_404(ShareLink.objects.select_related("tree", "created_by"), token=token)
+        allowed = share.allowed_person_ids()
+        people = {
+            p["id"]: p
+            for p in Person.objects.filter(pk__in=allowed, is_archived=False).values(
+                "id", "is_living", "birth_date", "birth_order"
+            )
+        }
+        ids = set(people)
+        edges = [
+            (a, b)
+            for a, b in Relationship.objects.filter(
+                tree=share.tree, type=Relationship.TYPE_PARENT_CHILD
+            ).values_list("person_a_id", "person_b_id")
+            if a in ids and b in ids
+        ]
+        spouse_pairs = [
+            (a, b)
+            for a, b in Relationship.objects.filter(
+                tree=share.tree, type=Relationship.TYPE_SPOUSE
+            ).values_list("person_a_id", "person_b_id")
+            if a in ids and b in ids
+        ]
+        children_of, parents_of, spouses_of = {}, {}, {}
+        for a, b in edges:
+            children_of.setdefault(a, []).append(b)
+            parents_of.setdefault(b, []).append(a)
+        for a, b in spouse_pairs:
+            spouses_of.setdefault(a, []).append(b)
+            spouses_of.setdefault(b, []).append(a)
+
+        def descendants(start):
+            seen, stack = set(), [start]
+            while stack:
+                for kid in children_of.get(stack.pop(), ()):
+                    if kid not in seen:
+                        seen.add(kid)
+                        stack.append(kid)
+            return len(seen)
+
+        root = share.root_person_id
+        if root is None and share.tree.main_root_id in ids:
+            root = share.tree.main_root_id
+        if root is None:
+            tops = [i for i in ids if i not in parents_of]
+            root = max(tops, key=lambda i: (descendants(i), -i), default=None)
+
+        def sort_key(pid):
+            p = people[pid]
+            return (p["birth_order"] or 999, str(p["birth_date"] or "9999"), pid)
+
+        shape = (
+            line_shape([root] + sorted(spouses_of.get(root, [])), children_of, sort_key)
+            if root is not None
+            else {"nodes": [], "edges": []}
+        )
+        # Only the dead give away a birth year: living people's are private.
+        years = [p["birth_date"].year for p in people.values() if p["birth_date"] and not p["is_living"]]
+        creator = share.created_by
+        return Response(
+            {
+                "tree_name": share.tree.name,
+                "scope": "branch" if share.root_person_id else "whole_tree",
+                "people": len(ids),
+                "generations": max(generation_depths(ids, edges).values(), default=0),
+                "since": min(years) if years else None,
+                "shared_by": (creator.first_name or "").split(" ")[0] if creator else "",
+                "shape": shape,
             }
         )

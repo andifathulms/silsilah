@@ -6,16 +6,16 @@ export const OG_SIZE = { width: 1200, height: 630 };
 /** Loads a Google font subset as TTF (served to clients that don't advertise
  * woff2, which is what ImageResponse needs). Returns null when the fetch
  * fails (offline build), and the image falls back to the built-in sans. */
-async function loadFont(family: string, text: string): Promise<ArrayBuffer | null> {
+export async function loadFont(family: string, text: string): Promise<ArrayBuffer | null> {
   try {
     const cssRes = await fetch(
       `https://fonts.googleapis.com/css2?family=${family}&text=${encodeURIComponent(text)}`,
-      { cache: "force-cache" }
+      { cache: "force-cache", signal: AbortSignal.timeout(3000) }
     );
     if (!cssRes.ok) return null;
     const url = (await cssRes.text()).match(/src: url\((.+?)\) format\('(opentype|truetype)'\)/)?.[1];
     if (!url) return null;
-    const fontRes = await fetch(url, { cache: "force-cache" });
+    const fontRes = await fetch(url, { cache: "force-cache", signal: AbortSignal.timeout(3000) });
     if (!fontRes.ok) return null;
     const data = await fontRes.arrayBuffer();
     // Only hand the renderer a real TrueType/OpenType file: a throttled or
@@ -95,10 +95,20 @@ export async function renderOgImage(locale: LandingLocale) {
     ),
     {
       ...OG_SIZE,
-      fonts: [
-        ...(sans ? [{ name: "Inter", data: sans, style: "normal" as const, weight: 500 as const }] : []),
-        ...(font ? [{ name: "Fraunces", data: font, style: "italic" as const, weight: 400 as const }] : []),
-      ],
+      ...ogFonts([
+        sans && { name: "Inter", data: sans, style: "normal" as const, weight: 500 as const },
+        font && { name: "Fraunces", data: font, style: "italic" as const, weight: 400 as const },
+      ]),
     }
   );
 }
+
+type OgFont = { name: string; data: ArrayBuffer; style: "normal" | "italic"; weight: 400 | 500 };
+
+/** The `fonts` option, left out entirely when none loaded: an empty list
+ * makes the renderer crash instead of using its built-in sans. */
+export function ogFonts(list: (OgFont | null | false)[]): { fonts?: OgFont[] } {
+  const fonts = list.filter(Boolean) as OgFont[];
+  return fonts.length ? { fonts } : {};
+}
+

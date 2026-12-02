@@ -303,6 +303,8 @@ export interface PublicShare {
   tree: { id: number; name: string };
   scope: "branch" | "whole_tree";
   root_person: number | null;
+  /** The owner's pinned main line, when it is inside this link. */
+  main_root: number | null;
   /** First name of whoever made the link ("" when unknown). */
   shared_by: string;
   shared_at: string;
@@ -565,3 +567,16 @@ export interface HeritageItem {
   created_by_username: string | null;
   created_at: string;
 }
+
+/** What a link preview needs, from /share/<token>/summary/. */
+export interface PublicShareSummary {
+  tree_name: string;
+  scope: "branch" | "whole_tree";
+  people: number;
+  generations: number;
+  since: number | null;
+  shared_by: string;
+  /** Anonymous outline of the main line: x in 0..1, generation row. */
+  shape: { nodes: [number, number][]; edges: [number, number][] };
+}
+

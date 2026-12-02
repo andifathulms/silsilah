@@ -1,0 +1,238 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, Lock, Search } from "lucide-react";
+import { fetchPublicShare } from "@/lib/api";
+import type { PublicPerson, PublicShare } from "@/lib/types";
+import TreeView from "@/components/tree-view/TreeView";
+import { useI18n } from "@/lib/i18n";
+import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
+import LangToggle from "@/components/LangToggle";
+import ThemeToggle from "@/components/ThemeToggle";
+import Logo from "@/components/Logo";
+import BottomSheet from "@/components/ui/BottomSheet";
+import CommandPalette from "@/components/tree-view/CommandPalette";
+import { defaultRoot, familyGraph } from "@/lib/lineage";
+import { shareGraph, treeStats } from "@/lib/share-family";
+import PublicProfile from "./PublicProfile";
+import ShareCover from "./ShareCover";
+
+const PANEL_W = 340;
+const PANEL_GAP = 12;
+const SHEET_PEEK = 176;
+
+const coverKey = (token: string) => `silsilah_share_seen_${token}`;
+
+/**
+ * Anonymous, read-only view of a shared tree or branch. No auth: the token in
+ * the URL is the capability. Living people are already redacted server-side.
+ */
+export default function ShareView({ token }: { token: string }) {
+  const { t } = useI18n();
+  const isPhone = useMediaQuery(PHONE_QUERY);
+
+  const [share, setShare] = useState<PublicShare | null>(null);
+  const [error, setError] = useState(false);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [sheetExpanded, setSheetExpanded] = useState(false);
+  const [focusId, setFocusId] = useState<number | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  // "show" → cover up; "leaving" → fading out; "done" → tree only.
+  const [cover, setCover] = useState<"show" | "leaving" | "done">("done");
+
+  useEffect(() => {
+    fetchPublicShare(token)
+      .then((s) => {
+        setShare(s);
+        // A link to one person (?p=<id>) opens on them, without the cover.
+        const asked = Number(new URLSearchParams(window.location.search).get("p"));
+        const deep = s.people.some((p) => p.id === asked);
+        const start = deep ? asked : s.root_person ?? s.main_root ?? s.people[0]?.id;
+        if (start != null) setSelectedId(start);
+        if (deep) setFocusId(asked);
+        let seen = false;
+        try {
+          seen = window.localStorage.getItem(coverKey(token)) === "1";
+        } catch {
+          /* private mode: show the cover each time */
+        }
+        if (!deep && !seen && s.people.length > 0) setCover("show");
+      })
+      .catch(() => setError(true));
+  }, [token]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const graph = useMemo(() => (share ? shareGraph(share.people, share.relationships) : null), [share]);
+  const stats = useMemo(() => (graph ? treeStats(graph) : null), [graph]);
+  const founders = useMemo(() => {
+    if (!share || !graph) return [];
+    const root =
+      share.root_person ?? share.main_root ?? defaultRoot(familyGraph(share.people, share.relationships));
+    if (root == null) return [];
+    return [root, ...(graph.spouses.get(root) ?? [])]
+      .map((id) => graph.byId.get(id))
+      .filter(Boolean) as PublicPerson[];
+  }, [share, graph]);
+
+  function openTree() {
+    setCover("leaving");
+    try {
+      window.localStorage.setItem(coverKey(token), "1");
+    } catch {
+      /* per-visitor convenience only */
+    }
+    setTimeout(() => setCover("done"), 380);
+  }
+
+  // Keep the address on the person being read, so it can be copied or refreshed.
+  function select(id: number) {
+    setSelectedId(id);
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.set("p", String(id));
+      window.history.replaceState(null, "", u);
+    } catch {
+      /* the address is a convenience only */
+    }
+  }
+  /** Select and bring into view (relative chips, search). */
+  function focus(id: number) {
+    select(id);
+    setFocusId(id);
+  }
+  const personUrl = (id: number) =>
+    typeof window === "undefined" ? `/share/${token}?p=${id}` : `${window.location.origin}/share/${token}?p=${id}`;
+
+  if (error) return <DeadLink />;
+  if (!share || !graph || !stats)
+    return (
+      <div className="share-loading" aria-busy="true">
+        <Logo size={28} />
+        <span className="muted">{t("common.loading")}</span>
+      </div>
+    );
+
+  const selected: PublicPerson | null = share.people.find((p) => p.id === selectedId) ?? null;
+
+  const panel = (
+    <>
+      {selected && (
+        <PublicProfile
+          person={selected}
+          graph={graph}
+          treeName={share.tree.name}
+          personUrl={personUrl(selected.id)}
+          onSelect={focus}
+        />
+      )}
+      <p className="ws-foot share-foot text-xs">
+        {t("pub.madeWith")} <strong>Silsilah</strong> {t("pub.startFree")}{" "}
+        <a href="/">{t("spub.cta")} →</a>
+      </p>
+    </>
+  );
+
+  return (
+    <div className="workspace share-page">
+      <header className="topbar wide">
+        <div className="topbar-inner">
+          <div className="topbar-left">
+            <a href="/" className="brand brand-compact" aria-label="Silsilah">
+              <Logo size={22} />
+            </a>
+            <div className="share-head">
+              <h1 className="share-title truncate">{share.tree.name}</h1>
+              <span className="share-meta num">
+                {t("spub.meta", { people: stats.people, gens: stats.generations })}
+                <span className="hide-sm"> · {t("pub.readonly")}</span>
+              </span>
+            </div>
+          </div>
+          <div className="topbar-right">
+            <button className="ws-search" onClick={() => setSearchOpen(true)} aria-label={t("palette.label")}>
+              <Search size={16} />
+              <span className="hide-md">{t("spub.search")}</span>
+              <kbd className="hide-md">⌘K</kbd>
+            </button>
+            <span className="hide-sm"><LangToggle /></span>
+            <ThemeToggle />
+            <a href="/" className="share-cta hide-phone">
+              {t("spub.cta")} <ArrowRight size={14} />
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <main className="ws-body">
+        <div className="ws-canvas">
+          {cover === "done" && (
+            <TreeView
+              people={share.people}
+              relationships={share.relationships}
+              variant="share"
+              mainId={focusId ?? share.root_person}
+              mainRootId={share.root_person ?? share.main_root}
+              selectedId={selectedId}
+              onSelect={select}
+              insetRight={isPhone ? 0 : PANEL_W + PANEL_GAP * 2}
+              insetBottom={isPhone ? SHEET_PEEK : 0}
+            />
+          )}
+        </div>
+        {cover === "done" &&
+          (isPhone ? (
+            <BottomSheet
+              expanded={sheetExpanded}
+              onExpandedChange={setSheetExpanded}
+              label={t("tree.panelLabel")}
+              expandLabel={t("tree.showPanel")}
+              collapseLabel={t("tree.hidePanel")}
+            >
+              {panel}
+            </BottomSheet>
+          ) : (
+            <aside className="ws-panel" aria-label={t("tree.panelLabel")}>{panel}</aside>
+          ))}
+      </main>
+
+      {cover !== "done" && (
+        <ShareCover share={share} stats={stats} founders={founders} onOpen={openTree} leaving={cover === "leaving"} />
+      )}
+
+      <CommandPalette
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        people={share.people}
+        actions={[]}
+        onPickPerson={(id) => {
+          if (cover !== "done") openTree();
+          focus(id);
+        }}
+        placeholder={t("spub.searchPlaceholder")}
+      />
+    </div>
+  );
+}
+
+/** A revoked or mistyped link: still a relative, so point them somewhere. */
+function DeadLink() {
+  const { t } = useI18n();
+  return (
+    <div className="container join-wrap">
+      <div className="card join-card share-dead">
+        <div className="empty-icon"><Lock size={24} /></div>
+        <h1 className="share-dead-title">{t("pub.invalidLink")}</h1>
+      </div>
+    </div>
+  );
+}

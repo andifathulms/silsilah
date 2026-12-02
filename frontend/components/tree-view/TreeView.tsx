@@ -345,28 +345,50 @@ export default function TreeView({
     return () => ro.disconnect();
   }, []);
 
+  // The share page keeps a strip on the left for the generation labels.
+  const padL = isShare ? 52 : 0;
+  const fitK = useCallback(
+    () => clamp(Math.min((viewW - padL) / layout.width, viewH / layout.height, 1), MIN_K, MAX_K),
+    [viewW, viewH, layout, padL]
+  );
   const fitAll = useCallback(
     (smooth = false) => {
       if (!viewW || !viewH || !layout.width) return;
-      const k = clamp(
-        Math.min(viewW / layout.width, viewH / layout.height, 1),
-        MIN_K,
-        MAX_K
-      );
+      const k = fitK();
       setAnimate(smooth);
       setTf({
-        x: (viewW - layout.width * k) / 2,
+        x: padL + (viewW - padL - layout.width * k) / 2,
         y: Math.max(24, (viewH - layout.height * k) / 2),
         k,
       });
     },
-    [viewW, viewH, layout]
+    [viewW, viewH, layout, padL, fitK]
   );
+
+  // Share page opening view: the linked person up close; else the whole
+  // tree if it stays readable; else the founders at a readable size.
+  const frameShare = useCallback(() => {
+    if (!viewW || !viewH || !layout.width) return;
+    const target = mainId != null ? nodeById.get(mainId) : undefined;
+    const fit = fitK();
+    if (!target && fit >= 0.5) return fitAll(false);
+    const k = target ? Math.max(fit, 0.8) : 0.62;
+    const anchor = target ?? (root != null ? nodeById.get(root) : undefined) ?? layout.nodes[0];
+    const spouse = !target && root != null ? (spousesOf.get(root) ?? []).map((id) => nodeById.get(id)).find(Boolean) : undefined;
+    const cx = spouse ? (Math.min(anchor.x, spouse.x) + Math.max(anchor.x, spouse.x) + NODE_W) / 2 : anchor.x + NODE_W / 2;
+    setAnimate(false);
+    setTf({
+      x: padL + (viewW - padL) / 2 - cx * k,
+      y: target ? viewH / 2.3 - (anchor.y + NODE_H / 2) * k : 120 - anchor.y * k,
+      k,
+    });
+  }, [viewW, viewH, layout, mainId, nodeById, fitK, fitAll, root, spousesOf, padL]);
 
   // Fit the whole tree when the underlying data (or first size) changes —
   // not on collapse, so folding a branch doesn't yank the whole view.
   useEffect(() => {
-    fitAll(false);
+    if (isShare) frameShare();
+    else fitAll(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [people, relationships, viewW, viewH]);
 
@@ -772,6 +794,8 @@ export default function TreeView({
       )}
 
       {isShare && !empty &&
+        // Only while rows are far enough apart on screen to label clearly.
+        (genRows.length < 2 || (genRows[1].y - genRows[0].y) * tf.k >= 40) &&
         genRows.map((r) => {
           const top = tf.y + (r.y + NODE_H / 2) * tf.k;
           // Keep clear of the mode switch (top-left) and the minimap (bottom-left).

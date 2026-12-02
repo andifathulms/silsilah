@@ -12,6 +12,7 @@ from .views import (
     PersonFactViewSet,
     PersonViewSet,
     PlacesView,
+    PublicShareSummaryView,
     PublicShareView,
     RelationshipViewSet,
     ShareLinkViewSet,
@@ -165,4 +166,5 @@ urlpatterns = [
     path("trees/<int:tree_id>/places/", PlacesView.as_view(), name="places"),
     # Public, tokenized, anonymous read-only access
     path("share/<str:token>/", PublicShareView.as_view(), name="public-share"),
+    path("share/<str:token>/summary/", PublicShareSummaryView.as_view(), name="public-share-summary"),
 ]
