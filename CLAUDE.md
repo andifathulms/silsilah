@@ -162,6 +162,9 @@ GET/PATCH  /api/trees/{id}/people/{id}/
 GET        /api/trees/{id}/people/{id}/siblings/   # derived, computed
 GET/POST   /api/trees/{id}/relationships/
 DELETE     /api/trees/{id}/relationships/{id}/
+GET/POST   /api/trees/{id}/share-links/       # owner + editors; DELETE: owner or the link's creator
+GET        /api/share/{token}/                # anonymous read-only tree (Viewer-level redaction)
+GET        /api/share/{token}/summary/        # counts + anonymous outline for the link preview
 ```
 
 Permission checks (Owner/Editor/Viewer) belong in a shared DRF permission
@@ -230,4 +233,5 @@ above — don't scatter role checks inline in each view.
   server. Keep every container's memory limit and `oom_score_adj`, the `fl-`
   prefix, and no host ports.
 - `NEXT_PUBLIC_*` values are baked in at image build (`SITE_URL` repo
-  variable); the API is same-origin at `/api`.
+  variable); the API is same-origin at `/api`. Server-side calls from
+  fl-web (share-link previews) use `API_INTERNAL_URL` (`http://fl-api:8000/api`).
