@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
-import { ArrowRight, Eye, Lock, MousePointerClick } from "lucide-react";
+import { ArrowRight, Eye, Lock, MousePointerClick, Search } from "lucide-react";
 import { fetchPublicShare } from "@/lib/api";
 import type { PublicPerson, PublicShare } from "@/lib/types";
 import TreeView from "@/components/tree-view/TreeView";
@@ -13,6 +13,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import Logo from "@/components/Logo";
 import BottomSheet from "@/components/ui/BottomSheet";
 import PublicProfile from "@/components/share/PublicProfile";
+import CommandPalette from "@/components/tree-view/CommandPalette";
 import { shareGraph } from "@/lib/share-family";
 
 const PANEL_W = 340;
@@ -34,6 +35,18 @@ export default function PublicSharePage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [focusId, setFocusId] = useState<number | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     fetchPublicShare(token)
@@ -125,6 +138,11 @@ export default function PublicSharePage() {
             </div>
           </div>
           <div className="topbar-right">
+            <button className="ws-search" onClick={() => setSearchOpen(true)} aria-label={t("palette.label")}>
+              <Search size={16} />
+              <span className="hide-md">{t("spub.search")}</span>
+              <kbd className="hide-md">⌘K</kbd>
+            </button>
             <span className="hide-sm"><LangToggle /></span>
             <ThemeToggle />
             <a href="/login" className="btn primary sm">
@@ -139,6 +157,7 @@ export default function PublicSharePage() {
           <TreeView
             people={share.people}
             relationships={share.relationships}
+            variant="share"
             mainId={focusId ?? share.root_person}
             selectedId={selectedId}
             onSelect={select}
@@ -160,6 +179,14 @@ export default function PublicSharePage() {
           <aside className="ws-panel" aria-label={t("tree.panelLabel")}>{panel}</aside>
         )}
       </main>
+      <CommandPalette
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        people={share.people}
+        actions={[]}
+        onPickPerson={focus}
+        placeholder={t("spub.searchPlaceholder")}
+      />
     </div>
   );
 }

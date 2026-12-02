@@ -21,13 +21,15 @@ interface Props {
   people: Person[];
   actions: PaletteAction[];
   onPickPerson: (id: number) => void;
+  /** Overrides the default "people or actions" placeholder. */
+  placeholder?: string;
 }
 
 /**
  * ⌘K / Ctrl+K command bar for the tree workspace: find a person (500+ trees)
  * or run an action ("Add child to Ahmad"). Filters client-side.
  */
-export default function CommandPalette({ open, onClose, people, actions, onPickPerson }: Props) {
+export default function CommandPalette({ open, onClose, people, actions, onPickPerson, placeholder }: Props) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -125,7 +127,7 @@ export default function CommandPalette({ open, onClose, people, actions, onPickP
               setQuery(e.target.value);
               setActive(0);
             }}
-            placeholder={t("palette.placeholder")}
+            placeholder={placeholder ?? t("palette.placeholder")}
             role="combobox"
             aria-expanded="true"
             aria-controls="palette-list"

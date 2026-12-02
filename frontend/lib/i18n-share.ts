@@ -37,6 +37,9 @@ export const shareEn: Dict = {
   "spub.close": "Close",
   "spub.prev": "Previous photo",
   "spub.next": "Next photo",
+  "spub.search": "Find a name",
+  "spub.searchPlaceholder": "Type a relative's name…",
+  "spub.home": "Back to the founders",
 };
 
 export const shareId: Dict = {
@@ -73,4 +76,7 @@ export const shareId: Dict = {
   "spub.close": "Tutup",
   "spub.prev": "Foto sebelumnya",
   "spub.next": "Foto berikutnya",
+  "spub.search": "Cari nama",
+  "spub.searchPlaceholder": "Ketik nama kerabat…",
+  "spub.home": "Kembali ke leluhur",
 };

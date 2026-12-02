@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronsDownUp, ChevronsUpDown, Keyboard, Maximize2, Minus, Plus, Lock, Users } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, Home, Keyboard, Maximize2, Minus, Plus, Lock, Users } from "lucide-react";
 import { defaultRoot, familyGraph, foldedFamilies, lineageSet, rootFor } from "@/lib/lineage";
 import type { Person, Relationship } from "@/lib/types";
 import { mediaUrl } from "@/lib/api";
@@ -38,6 +38,12 @@ interface Props {
   rootStorageKey?: string;
   /** The owner's pinned main line (founder id); otherwise the biggest line. */
   mainRootId?: number | null;
+  /**
+   * "share": the public read-only page. Adds generation labels, a ring on
+   * the founding couple, a "back to the founders" control and a one-time
+   * reveal, and labels living people whose dates are hidden.
+   */
+  variant?: "app" | "share";
 }
 
 export type AddKind = "parent" | "child" | "spouse";
@@ -87,8 +93,10 @@ export default function TreeView({
   addLocked,
   rootStorageKey,
   mainRootId,
+  variant = "app",
 }: Props) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const isShare = variant === "share";
   const wrapRef = useRef<HTMLDivElement>(null);
   const nodeRefs = useRef(new Map<number, HTMLDivElement>());
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -259,6 +267,41 @@ export default function TreeView({
     layout.nodes.forEach((n) => m.set(n.id, n));
     return m;
   }, [layout]);
+
+  // The founding couple of the line in view (ringed on the share page).
+  const founders = useMemo(
+    () => (isShare && root != null ? new Set([root, ...(spousesOf.get(root) ?? [])]) : null),
+    [isShare, root, spousesOf]
+  );
+
+  // Generation rows: one per distinct y, labelled I, II, … with the decade
+  // most of that row was born in (only dates the viewer can see).
+  const genRows = useMemo(() => {
+    if (!isShare) return [];
+    const rows = new Map<number, number[]>();
+    for (const n of layout.nodes) {
+      const y = Math.round(n.y);
+      const yr = n.person.birth_date ? Number(n.person.birth_date.slice(0, 4)) : NaN;
+      if (!rows.has(y)) rows.set(y, []);
+      if (!Number.isNaN(yr)) rows.get(y)!.push(yr);
+    }
+    return [...rows.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([y, years], i) => {
+        years.sort((a, b) => a - b);
+        const mid = years.length ? years[Math.floor(years.length / 2)] : null;
+        return { y, n: i + 1, decade: mid != null ? Math.floor(mid / 10) * 10 : null };
+      });
+  }, [isShare, layout]);
+  const rowOfY = useMemo(() => new Map(genRows.map((r) => [r.y, r.n - 1])), [genRows]);
+
+  // One reveal when the share page first draws the tree.
+  const [revealing, setRevealing] = useState(isShare);
+  useEffect(() => {
+    if (!revealing || layout.nodes.length === 0) return;
+    const id = setTimeout(() => setRevealing(false), 1600);
+    return () => clearTimeout(id);
+  }, [revealing, layout.nodes.length]);
 
   // Links that a pending proposal would add are drawn dashed.
   const { pendingCouples, pendingChildren } = useMemo(() => {
@@ -500,6 +543,14 @@ export default function TreeView({
     setTimeout(() => centerOn(id, true), 80);
   }
 
+  /** Share page: back to the founding couple. */
+  function goHome() {
+    if (root == null) return fitAll(true);
+    setActive(root);
+    onSelect?.(root);
+    centerOn(root, true);
+  }
+
   function backLine() {
     const prev = rootTrail[rootTrail.length - 1];
     setRootTrail((tr) => tr.slice(0, -1));
@@ -591,7 +642,7 @@ export default function TreeView({
   return (
     <div
       ref={wrapRef}
-      className={`tree-canvas${empty ? " tree-empty" : ""}`}
+      className={`tree-canvas${empty ? " tree-empty" : ""}${isShare ? " share" : ""}`}
       role="group"
       aria-label={t("tree.canvasLabel")}
       onPointerDown={empty ? undefined : onPointerDown}
@@ -606,7 +657,7 @@ export default function TreeView({
         // cards, so pan/zoom moves everything together (no foreignObject —
         // which fails to follow SVG transforms in some browsers).
         <div
-          className="tree-world"
+          className={`tree-world${revealing ? " revealing" : ""}`}
           style={{
             transform: `translate(${tf.x}px, ${tf.y}px) scale(${tf.k})`,
             transformOrigin: "0 0",
@@ -661,6 +712,8 @@ export default function TreeView({
               return (
                 <path
                   key={`l${cl.child}`}
+                  pathLength={isShare ? 1 : undefined}
+                  style={isShare ? ({ "--row": rowOfY.get(Math.round(child.y)) ?? 0 } as React.CSSProperties) : undefined}
                   className={`link-parent${hi ? " hi" : ""}${sel ? " sel" : ""}${pendingChildren.has(cl.child) ? " pending" : ""}`}
                   d={d}
                   fill="none"
@@ -673,7 +726,12 @@ export default function TreeView({
             <div
               key={n.id}
               className="tree-node-slot"
-              style={{ left: n.x, top: n.y, width: NODE_W }}
+              style={{
+                left: n.x,
+                top: n.y,
+                width: NODE_W,
+                ...(isShare ? ({ "--row": rowOfY.get(Math.round(n.y)) ?? 0 } as React.CSSProperties) : {}),
+              }}
               onMouseEnter={() => !drag.current && setHoverId(n.id)}
               onMouseLeave={() => setHoverId((h) => (h === n.id ? null : h))}
               onDoubleClick={() => onOpen?.(n.id)}
@@ -687,7 +745,8 @@ export default function TreeView({
                 tabbable={n.id === tabStop}
                 selected={n.id === active}
                 dimmed={related != null && !related.has(n.id)}
-                sublabel={sublabel(n.person, t)}
+                sublabel={sublabel(n.person, t, isShare)}
+                founder={!!founders?.has(n.id)}
                 hasChildren={chrome && (childrenOf.get(n.id)?.length ?? 0) > 0}
                 collapsed={collapsed.has(n.id)}
                 hiddenCount={hiddenCount.get(n.id) ?? 0}
@@ -711,6 +770,20 @@ export default function TreeView({
           ))}
         </div>
       )}
+
+      {isShare && !empty &&
+        genRows.map((r) => {
+          const top = tf.y + (r.y + NODE_H / 2) * tf.k;
+          // Keep clear of the mode switch (top-left) and the minimap (bottom-left).
+          const bottomGuard = showMinimap ? 150 : 24;
+          if (top < 104 || top > viewH - bottomGuard) return null;
+          return (
+            <div key={r.y} className="tree-gen" style={{ top }} aria-hidden="true">
+              <b>{toRoman(r.n)}</b>
+              {r.decade != null && <span className="num">{locale === "id" ? `${r.decade}-an` : `${r.decade}s`}</span>}
+            </div>
+          );
+        })}
 
       {chrome && !empty && (
         <div
@@ -783,6 +856,11 @@ export default function TreeView({
           <button className="tree-ctrl" onClick={() => fitAll(true)} title={`${t("tree.fit")} (0)`} aria-label={t("tree.fit")}>
             <Maximize2 size={15} />
           </button>
+          {isShare && root != null && (
+            <button className="tree-ctrl" onClick={goHome} title={t("spub.home")} aria-label={t("spub.home")}>
+              <Home size={15} />
+            </button>
+          )}
           <span className="tree-ctrl-sep hide-sm" />
           <button
             className={`tree-ctrl hide-sm ${showKeys ? "on" : ""}`}
@@ -915,6 +993,7 @@ function TreeCard({
   familyCount = 0,
   onShowFamily,
   familyLabel,
+  founder = false,
 }: {
   node: LayoutNode;
   refCb: (el: HTMLDivElement | null) => void;
@@ -934,6 +1013,8 @@ function TreeCard({
   familyCount?: number;
   onShowFamily?: () => void;
   familyLabel?: string;
+  /** Share page: one of the founding couple. */
+  founder?: boolean;
 }) {
   const p = node.person;
   const photo = mediaUrl(p.photo);
@@ -946,6 +1027,7 @@ function TreeCard({
     dimmed ? "dimmed" : "",
     photo ? "has-photo" : "",
     p._pending ? "pending" : "",
+    founder ? "founder" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -1017,12 +1099,24 @@ function TreeCard({
 }
 
 /** Compact node sublabel: "1965 –", "1940 – 2015", "Mbah Uti · ± 1943 – 2020". */
-function sublabel(p: Person, t: (k: string, v?: Record<string, string | number>) => string): string {
+function sublabel(
+  p: Person,
+  t: (k: string, v?: Record<string, string | number>) => string,
+  share = false
+): string {
   if (p._pending) return t("proposals.pendingNode");
-  const span = lifespan(p);
+  // On a share link a living person's dates are hidden; say so plainly.
+  const span = lifespan(p) || (share && p.is_living ? t("spub.living") : "");
   // The name the family uses goes first on the card: "Mbah Uti · ± 1943 – 2020".
   // Deceased people are told apart by the card's colour, not a symbol or
   // a religious phrase.
   if (p.nickname) return span ? `${p.nickname} · ${span}` : p.nickname;
   return span;
+}
+
+function toRoman(n: number): string {
+  const map: [number, string][] = [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+  let out = "";
+  for (const [v, r] of map) while (n >= v) { out += r; n -= v; }
+  return out;
 }

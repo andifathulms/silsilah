@@ -2528,3 +2528,32 @@ table.history tr:last-child td { border-bottom: none; }
 .sp-lb-close { top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; }
 .sp-lb-nav.prev { left: 12px; top: 50%; }
 .sp-lb-nav.next { right: 12px; top: 50%; }
+
+/* ---------- Public share page: tree ---------- */
+.tree-gen {
+  position: absolute; left: 0; z-index: 3; transform: translateY(-50%);
+  display: grid; line-height: 1.15; pointer-events: none;
+  padding: 0.25rem 0.55rem 0.25rem 0.6rem;
+  background: var(--surface-raised); border: 1px solid var(--border); border-left: none;
+  border-radius: 0 var(--r-sm) var(--r-sm) 0; box-shadow: var(--shadow-sm);
+  font-size: var(--t-2xs); color: var(--muted);
+}
+.tree-gen b { font-family: var(--font-serif); font-weight: 500; font-size: var(--t-sm); color: var(--gold-600); }
+.tree-canvas.share .tree-node.founder { box-shadow: 0 0 0 2px var(--gold-400), var(--shadow); }
+.tree-canvas.share .tree-node.founder.selected { box-shadow: 0 0 0 2px var(--gold-400), 0 0 0 5px color-mix(in srgb, var(--forest-500) 22%, transparent), var(--shadow); }
+
+/* One reveal: links draw down from the founders a generation at a time and
+   cards rise in behind them. Skipped for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .tree-world.revealing .tree-node-slot {
+    animation: genIn 0.42s var(--ease-out) both;
+    animation-delay: calc(var(--row, 0) * 110ms);
+  }
+  .tree-world.revealing .link-parent {
+    stroke-dasharray: 1;
+    animation: linkDraw 0.4s var(--ease-out) both;
+    animation-delay: calc(var(--row, 0) * 110ms - 60ms);
+  }
+}
+@keyframes genIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes linkDraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
