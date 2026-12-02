@@ -185,6 +185,11 @@ above — don't scatter role checks inline in each view.
 - Tree view should lazy-load: fetch the requested person's immediate family
   first, expand outward on interaction, rather than pulling the whole tree for
   large families (NFR in PRD — 500+ people).
+- Tree lines are drawn per family, not per child: `computeTreeLayout`
+  returns `families` (one set of parents + their children in one row) with a
+  stem, a bar spanning only those children, and lanes so no two bars in a
+  gap touch. Siblings stay side by side (34px apart; 64px between families),
+  remarriages get one bar per couple, adopted children a dashed drop.
 - Person detail panel calls the `/siblings/` (and equivalent grandparent/
   cousin) derived endpoints rather than recomputing the graph walk in the
   frontend.
