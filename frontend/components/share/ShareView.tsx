@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, RotateCw, Search, Sprout } from "lucide-react";
+import { ArrowLeft, ArrowRight, Lock, RotateCw, Search, Sprout } from "lucide-react";
 import { ApiError, fetchPublicShare } from "@/lib/api";
 import type { PublicPerson, PublicShare } from "@/lib/types";
 import TreeView from "@/components/tree-view/TreeView";
@@ -28,7 +28,17 @@ const coverKey = (token: string) => `silsilah_share_seen_${token}`;
  * Anonymous, read-only view of a shared tree or branch. No auth: the token in
  * the URL is the capability. Living people are already redacted server-side.
  */
-export default function ShareView({ token }: { token: string }) {
+export default function ShareView({
+  token,
+  load,
+  support,
+}: {
+  token: string;
+  /** Where the tree comes from; the public share link by default. */
+  load?: () => Promise<PublicShare & { expires_at?: string }>;
+  /** Staff support view (/staf/bantuan): no cover, no sign-up prompts. */
+  support?: { backHref: string };
+}) {
   const { t } = useI18n();
   const isPhone = useMediaQuery(PHONE_QUERY);
 
@@ -42,12 +52,15 @@ export default function ShareView({ token }: { token: string }) {
   const [searchOpen, setSearchOpen] = useState(false);
   // "show" → cover up; "leaving" → fading out; "done" → tree only.
   const [cover, setCover] = useState<"show" | "leaving" | "done">("done");
+  const [expiresAt, setExpiresAt] = useState<string | null>(null);
 
   useEffect(() => {
     setError(null);
-    fetchPublicShare(token)
+    (load ? load() : fetchPublicShare(token))
       .then((s) => {
         setShare(s);
+        const until = (s as { expires_at?: string }).expires_at;
+        if (until) setExpiresAt(until);
         // A link to one person (?p=<id>) opens on them, without the cover.
         const asked = Number(new URLSearchParams(window.location.search).get("p"));
         const deep = s.people.some((p) => p.id === asked);
@@ -60,10 +73,12 @@ export default function ShareView({ token }: { token: string }) {
         } catch {
           /* private mode: show the cover each time */
         }
-        if (!deep && !seen && s.people.length > 0) setCover("show");
+        if (!support && !deep && !seen && s.people.length > 0) setCover("show");
       })
-      .catch((err) => setError(err instanceof ApiError && err.status === 404 ? "gone" : "failed"));
-  }, [token, attempt]);
+      .catch((err) =>
+        setError(err instanceof ApiError && (err.status === 404 || err.status === 403) ? "gone" : "failed")
+      );
+  }, [token, attempt, load, !!support]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -117,6 +132,16 @@ export default function ShareView({ token }: { token: string }) {
   const personUrl = (id: number) =>
     typeof window === "undefined" ? `/share/${token}?p=${id}` : `${window.location.origin}/share/${token}?p=${id}`;
 
+  if (error && support)
+    return (
+      <div className="share-dead">
+        <div className="share-dead-card">
+          <h1 className="share-dead-title">Sesi bantuan belum dibuka atau sudah berakhir</h1>
+          <p className="share-dead-body">Buka lagi dari halaman pohon, dengan alasannya.</p>
+          <div className="share-dead-actions"><a className="btn primary" href={support.backHref}>Kembali ke pohon</a></div>
+        </div>
+      </div>
+    );
   if (error) return <DeadLink kind={error} onRetry={() => setAttempt((n) => n + 1)} />;
   if (!share || !graph || !stats)
     return (
@@ -137,17 +162,20 @@ export default function ShareView({ token }: { token: string }) {
           treeName={share.tree.name}
           personUrl={personUrl(selected.id)}
           onSelect={focus}
+          noShare={!!support}
           kinship={
-            share.people.length > 1 ? (
+            !support && share.people.length > 1 ? (
               <KinshipCard token={token} graph={graph} person={selected} kinshipStyle={share.tree.kinship_style} />
             ) : undefined
           }
         />
       )}
-      <p className="ws-foot share-foot text-xs">
-        {t("pub.madeWith")} <strong>Silsilah</strong> {t("pub.startFree")}{" "}
-        <a href="/">{t("spub.cta")} →</a>
-      </p>
+      {!support && (
+        <p className="ws-foot share-foot text-xs">
+          {t("pub.madeWith")} <strong>Silsilah</strong> {t("pub.startFree")}{" "}
+          <a href="/">{t("spub.cta")} →</a>
+        </p>
+      )}
     </>
   );
 
@@ -156,14 +184,27 @@ export default function ShareView({ token }: { token: string }) {
       <header className="topbar wide">
         <div className="topbar-inner">
           <div className="topbar-left">
-            <a href="/" className="brand brand-compact" aria-label="Silsilah">
-              <Logo size={22} />
-            </a>
+            {support ? (
+              <a href={support.backHref} className="btn ghost sm" aria-label="Kembali ke pohon"><ArrowLeft size={16} /></a>
+            ) : (
+              <a href="/" className="brand brand-compact" aria-label="Silsilah">
+                <Logo size={22} />
+              </a>
+            )}
             <div className="share-head">
               <h1 className="share-title truncate">{share.tree.name}</h1>
               <span className="share-meta num">
-                {t("spub.meta", { people: stats.people, gens: stats.generations })}
-                <span className="hide-sm"> · {t("pub.readonly")}</span>
+                {support ? (
+                  <span className="support-flag">
+                    <Lock size={12} /> Mode bantuan · hanya lihat · data orang hidup disamarkan
+                    {expiresAt && ` · sampai ${new Date(expiresAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })} WIB`}
+                  </span>
+                ) : (
+                  <>
+                    {t("spub.meta", { people: stats.people, gens: stats.generations })}
+                    <span className="hide-sm"> · {t("pub.readonly")}</span>
+                  </>
+                )}
               </span>
             </div>
           </div>
@@ -175,9 +216,11 @@ export default function ShareView({ token }: { token: string }) {
             </button>
             <span className="hide-sm"><LangToggle /></span>
             <ThemeToggle />
-            <a href="/" className="share-cta hide-phone">
-              {t("spub.cta")} <ArrowRight size={14} />
-            </a>
+            {!support && (
+              <a href="/" className="share-cta hide-phone">
+                {t("spub.cta")} <ArrowRight size={14} />
+              </a>
+            )}
           </div>
         </div>
       </header>

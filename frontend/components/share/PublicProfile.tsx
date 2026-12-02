@@ -15,13 +15,15 @@ interface Props {
   treeName: string;
   /** Link to this person on the share page (`?p=<id>`). */
   personUrl: string;
+  /** Staff support view: no "share this profile". */
+  noShare?: boolean;
   onSelect: (id: number) => void;
   /** "How am I related?" card, rendered under the family. */
   kinship?: React.ReactNode;
 }
 
 /** Read-only profile for a share-link visitor. No edit, comment or claim. */
-export default function PublicProfile({ person, graph, treeName, personUrl, onSelect, kinship }: Props) {
+export default function PublicProfile({ person, graph, treeName, personUrl, onSelect, kinship, noShare }: Props) {
   const { t, locale } = useI18n();
   const [copied, setCopied] = useState(false);
   const [lightbox, setLightbox] = useState<number | null>(null);
@@ -126,7 +128,7 @@ export default function PublicProfile({ person, graph, treeName, personUrl, onSe
         </section>
       )}
 
-      <div className="sp-share">
+      {!noShare && <div className="sp-share">
         <div className="sp-label">{t("spub.shareThis")}</div>
         <div className="sp-share-row">
           <button type="button" onClick={copy}>
@@ -137,7 +139,7 @@ export default function PublicProfile({ person, graph, treeName, personUrl, onSe
             <WhatsAppGlyph size={15} /> WhatsApp
           </a>
         </div>
-      </div>
+      </div>}
 
       {lightbox != null && person.media[lightbox] && (
         <Lightbox
