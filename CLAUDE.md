@@ -169,6 +169,8 @@ GET        /api/blog/ | blog/index/ | blog/{slug}/  # live articles only (anonym
 POST       /api/blog/{slug}/view/ | share/    # reader / share-button counts, always 204
 GET        /api/blog/images/{id}/             # stable public address for blog images
 /api/staff/blog/...                          # articles, cover, images, preview, analytics, settings (is_staff)
+/api/staff/overview|badges|users|trees|payments|prints|plans|system|log/   # backoffice (is_staff)
+POST       /api/staff/trees/{id}/support/     {reason} → 30-min Viewer-level support session
 ```
 
 Permission checks (Owner/Editor/Viewer) belong in a shared DRF permission
@@ -207,7 +209,8 @@ above — don't scatter role checks inline in each view.
 
 - Backend app `blog/`; the Next pages are server components (`app/blog/`),
   so crawlers get the full article. Written by staff (`is_staff`) at
-  `/staf/blog` (noindex); only superusers delete or change the settings.
+  `/staf/blog` (inside the backoffice); only superusers delete or change the
+  settings.
 - Bodies are a small Markdown subset rendered only by `blog/markdown.py`,
   which escapes everything first. Widen it there, with tests; never pass raw
   HTML through.
@@ -223,6 +226,24 @@ above — don't scatter role checks inline in each view.
 - Readers/shares: counted once per address per 30/10 minutes, never for
   crawlers, only as daily counts per source/channel. The public count shows
   from `BlogSettings.public_views_threshold` (default 20).
+
+## Backoffice (`/staf`)
+
+- Staff portal in the Next app (`app/staf/(shell)/`, sidebar layout,
+  noindex), API in the `backoffice` Django app under `/api/staff/`, all
+  `IsAdminUser`. Superusers alone give plans, change accounts and read
+  everyone's log; other staff see their own log lines.
+- Lists and details carry counts and metadata only, never the people in a
+  tree. Looking inside takes "Buka untuk bantuan": a reason, a
+  `SupportSession` of 30 minutes, the tree as a Viewer sees it
+  (`/staf/bantuan/<id>`, read-only, living people redacted).
+- Every staff change writes `backoffice.audit.record` (StaffAction). Money
+  goes through `billing.services` (`mark_paid` / `mark_failed`, and
+  `grant_plan`, a Rp 0 "gift" payment); print orders move paid →
+  in_production → shipped (emails the tracking number).
+- Last seen: `accounts.auth.TrackingTokenAuthentication` touches
+  `UserActivity` at most every 10 minutes. Backups report themselves via
+  `manage.py note_backup` from `scripts/backup.sh`.
 
 ## Dev conventions
 
