@@ -6,6 +6,8 @@ export interface User {
   email: string;
   first_name?: string;
   last_name?: string;
+  /** Silsilah staff: writes the blog at /staf/blog. */
+  is_staff?: boolean;
 }
 
 export interface Tree {

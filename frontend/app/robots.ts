@@ -6,7 +6,7 @@ import { SITE_URL } from "@/lib/site";
  * next.config.js), and a crawler has to fetch a page to see that. */
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [{ userAgent: "*", allow: "/", disallow: ["/trees/", "/pay/", "/checkout/"] }],
+    rules: [{ userAgent: "*", allow: "/", disallow: ["/trees/", "/pay/", "/checkout/", "/staf/"] }],
     sitemap: `${SITE_URL}/sitemap.xml`,
     host: SITE_URL,
   };

@@ -634,3 +634,99 @@ export const api = {
       body: JSON.stringify(body),
     }),
 };
+
+// --- Blog (staff) ------------------------------------------------------------
+export interface StaffArticleRow {
+  id: number;
+  title: string;
+  slug: string;
+  category: string;
+  category_label: string;
+  status: "draft" | "published";
+  state: "draft" | "scheduled" | "live";
+  published_at: string | null;
+  updated_at: string | null;
+  author_name: string;
+  excerpt: string;
+  description: string;
+  cover: string | null;
+  reading_minutes: number;
+  words: number;
+  views: number;
+  shares: number;
+}
+
+export interface CountRow { key: string; label: string; views?: number; shares?: number }
+
+export interface StaffArticle extends StaffArticleRow {
+  body: string;
+  cover_alt: string;
+  seo_title: string;
+  created_by: string | null;
+  stats: {
+    views: number;
+    views_period: number;
+    days: number;
+    daily: { day: string; views: number }[];
+    by_source: CountRow[];
+    shares: number;
+    shares_by_channel: CountRow[];
+  };
+  options: { categories: { key: string; label: string }[]; can_delete: boolean };
+}
+
+export interface BlogAnalytics {
+  days: number;
+  total_period: number;
+  total_all_time: number;
+  daily: { day: string; views: number }[];
+  by_source: CountRow[];
+  top: { id: number; title: string; slug: string; views_period: number; views_total: number }[];
+  shares_period: number;
+  shares_by_channel: CountRow[];
+  public_views_threshold: number;
+  can_change_settings: boolean;
+}
+
+export type ArticleFields = Partial<
+  Pick<StaffArticle, "title" | "slug" | "excerpt" | "body" | "category" | "cover_alt" | "author_name" | "seo_title" | "status">
+> & { published_at?: string | null };
+
+export const staffBlog = {
+  list: (params: { state?: string; q?: string } = {}) => {
+    const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]);
+    return request<{ results: StaffArticleRow[]; state_counts: Record<"draft" | "scheduled" | "live", number> }>(
+      `/staff/blog/articles/${q.size ? `?${q}` : ""}`
+    );
+  },
+  create: (fields: ArticleFields) =>
+    request<StaffArticle>("/staff/blog/articles/", { method: "POST", body: JSON.stringify(fields) }),
+  get: (id: number) => request<StaffArticle>(`/staff/blog/articles/${id}/`),
+  save: (id: number, fields: ArticleFields) =>
+    request<StaffArticle>(`/staff/blog/articles/${id}/`, { method: "PATCH", body: JSON.stringify(fields) }),
+  remove: (id: number) => request<void>(`/staff/blog/articles/${id}/`, { method: "DELETE" }),
+  setCover: (id: number, file: File) => {
+    const body = new FormData();
+    body.append("image", file);
+    return request<StaffArticle>(`/staff/blog/articles/${id}/cover/`, { method: "POST", body });
+  },
+  removeCover: (id: number) => request<StaffArticle>(`/staff/blog/articles/${id}/cover/`, { method: "DELETE" }),
+  uploadImage: (file: File, article: number, alt = "") => {
+    const body = new FormData();
+    body.append("image", file);
+    body.append("article", String(article));
+    body.append("alt", alt);
+    return request<{ url: string; markdown: string }>("/staff/blog/images/", { method: "POST", body });
+  },
+  preview: (body: string) =>
+    request<{ html: string; toc: { id: string; text: string; level: number }[]; reading_minutes: number; words: number }>(
+      "/staff/blog/preview/",
+      { method: "POST", body: JSON.stringify({ body }) }
+    ),
+  analytics: (days: number) => request<BlogAnalytics>(`/staff/blog/analytics/?days=${days}`),
+  setThreshold: (value: number) =>
+    request<{ public_views_threshold: number }>("/staff/blog/settings/", {
+      method: "PATCH",
+      body: JSON.stringify({ public_views_threshold: value }),
+    }),
+};
