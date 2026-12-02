@@ -297,3 +297,73 @@ class SpouseGenderTests(APITestCase):
         both = Person.objects.create(tree=self.tree, name="Y", gender="female")
         res = self.add_spouse(both, {"name": "Z", "gender": "female"})
         self.assertEqual(Person.objects.get(pk=res.data["refs"]["new:1"]).gender, "female")
+
+
+class ShareLinkTests(APITestCase):
+    """Read-only public links: who may make and revoke them, and what an
+    anonymous visitor gets."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user("owner", "o@example.com", "pass12345")
+        self.editor = User.objects.create_user("editor", "e@example.com", "pass12345")
+        self.viewer = User.objects.create_user("viewer", "v@example.com", "pass12345")
+        self.tree = Tree.objects.create(name="Keluarga Darmo", owner=self.owner)
+        TreeMembership.objects.create(tree=self.tree, user=self.owner, role="owner")
+        TreeMembership.objects.create(tree=self.tree, user=self.editor, role="editor")
+        TreeMembership.objects.create(tree=self.tree, user=self.viewer, role="viewer")
+        self.darmo = Person.objects.create(
+            tree=self.tree, name="Darmo", is_living=False, birth_date="1930-01-02",
+            birth_place="Solo", notes="Guru",
+        )
+        self.rina = Person.objects.create(
+            tree=self.tree, name="Rina", birth_date="1990-05-06", birth_place="Surabaya",
+            notes="private", claimed_by=self.viewer, phone="0812",
+        )
+        self.gone = Person.objects.create(tree=self.tree, name="Archived", is_archived=True)
+        self.url = f"/api/trees/{self.tree.id}/share-links/"
+
+    def create(self, user):
+        self.client.force_authenticate(user)
+        return self.client.post(self.url, {}, format="json")
+
+    def test_owner_and_editor_create_viewer_cannot(self):
+        self.assertEqual(self.create(self.owner).status_code, 201)
+        res = self.create(self.editor)
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertTrue(res.data["can_revoke"])
+        self.assertEqual(self.create(self.viewer).status_code, 403)
+        self.client.force_authenticate(self.viewer)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_editor_revokes_only_their_own_links(self):
+        owners = self.create(self.owner).data
+        editors = self.create(self.editor).data
+        self.client.force_authenticate(self.editor)
+        data = self.client.get(self.url).data
+        rows = data["results"] if isinstance(data, dict) else data
+        listed = {l["id"]: l["can_revoke"] for l in rows}
+        self.assertEqual(listed, {owners["id"]: False, editors["id"]: True})
+        self.assertEqual(self.client.delete(f"{self.url}{owners['id']}/").status_code, 403)
+        self.assertEqual(self.client.delete(f"{self.url}{editors['id']}/").status_code, 204)
+        self.client.force_authenticate(self.owner)
+        self.assertEqual(self.client.delete(f"{self.url}{owners['id']}/").status_code, 204)
+
+    def test_public_payload_redacts_living_and_drops_archived(self):
+        token = self.create(self.owner).data["token"]
+        self.client.force_authenticate(None)
+        res = self.client.get(f"/api/share/{token}/")
+        self.assertEqual(res.status_code, 200)
+        people = {p["name"]: p for p in res.data["people"]}
+        self.assertNotIn("Archived", people)
+        rina = people["Rina"]
+        for field in ("birth_date", "birth_place", "notes", "photo", "domicile"):
+            self.assertIsNone(rina.get(field), field)
+        for field in ("phone", "contact_email", "claimed_by"):
+            self.assertNotIn(field, rina)
+        self.assertEqual(people["Darmo"]["birth_place"], "Solo")
+
+    def test_revoked_link_is_gone(self):
+        link = self.create(self.owner).data
+        self.client.delete(f"{self.url}{link['id']}/")
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(f"/api/share/{link['token']}/").status_code, 404)

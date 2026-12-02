@@ -225,6 +225,7 @@ class ShareLinkSerializer(serializers.ModelSerializer):
         source="root_person.name", read_only=True, default=None
     )
     scope = serializers.SerializerMethodField()
+    can_revoke = serializers.SerializerMethodField()
 
     class Meta:
         model = ShareLink
@@ -235,12 +236,21 @@ class ShareLinkSerializer(serializers.ModelSerializer):
             "root_person_name",
             "include_ancestors",
             "scope",
+            "can_revoke",
             "created_at",
         ]
         read_only_fields = ["id", "token", "created_at"]
 
     def get_scope(self, obj):
         return "branch" if obj.root_person_id else "whole_tree"
+
+    def get_can_revoke(self, obj):
+        request = self.context.get("request")
+        if not request:
+            return False
+        return obj.tree.role_for(request.user) == TreeMembership.ROLE_OWNER or (
+            obj.created_by_id == request.user.id
+        )
 
     def validate_root_person(self, value):
         tree = self.context.get("tree")

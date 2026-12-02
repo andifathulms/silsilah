@@ -114,6 +114,26 @@ class IsTreeOwner(BasePermission):
         return tree.role_for(request.user) in OWNER_ROLES
 
 
+class CanShareTree(BasePermission):
+    """Read-only public links: the owner and editors may create and list
+    them. Not gated on the plan's editor slots, like inviting viewers.
+    Revoking is limited further to the owner or the link's creator."""
+
+    def has_permission(self, request, view):
+        tree = get_tree_from_view(view)
+        if tree is None:
+            return False
+        return tree.role_for(request.user) in EDITOR_ROLES
+
+    def has_object_permission(self, request, view, obj):
+        role = obj.tree.role_for(request.user)
+        if request.method in SAFE_METHODS:
+            return role in EDITOR_ROLES
+        return role in OWNER_ROLES or (
+            role in EDITOR_ROLES and obj.created_by_id == request.user.id
+        )
+
+
 class IsTreeMemberAnyRole(BasePermission):
     """Any member of the tree, read or write. Used where the view itself
     decides what each role may do (proposals: a viewer may suggest)."""

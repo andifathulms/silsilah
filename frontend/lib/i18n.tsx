@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { collabEn, collabId } from "./i18n-collab";
+import { shareEn, shareId } from "./i18n-share";
 
 export type Locale = "en" | "id";
 
@@ -1228,8 +1229,8 @@ const id: Dict = {
 };
 
 const DICTS: Record<Locale, Dict> = {
-  en: { ...en, ...collabEn },
-  id: { ...id, ...collabId },
+  en: { ...en, ...collabEn, ...shareEn },
+  id: { ...id, ...collabId, ...shareId },
 };
 
 export const LOCALE_LABELS: Record<Locale, string> = { en: "EN", id: "ID" };

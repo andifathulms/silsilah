@@ -274,6 +274,7 @@ export interface ShareLink {
   root_person_name: string | null;
   include_ancestors: boolean;
   scope: "branch" | "whole_tree";
+  can_revoke: boolean;
   created_at: string;
 }
 

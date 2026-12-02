@@ -10,7 +10,7 @@ from rest_framework.views import APIView
 
 from billing import entitlements
 from trees.models import Tree
-from trees.permissions import IsTreeMember, IsTreeMemberAnyRole, IsTreeOwner
+from trees.permissions import CanShareTree, IsTreeMember, IsTreeMemberAnyRole
 
 from .models import (
     Comment,
@@ -371,10 +371,11 @@ class LifeEventViewSet(TreeScopedMixin, viewsets.ModelViewSet):
 
 
 class ShareLinkViewSet(viewsets.ModelViewSet):
-    """Owner-managed tokenized read-only links into a tree (branch or whole)."""
+    """Tokenized read-only links into a tree (branch or whole). The owner and
+    editors create them; the owner or the link's creator revokes them."""
 
     serializer_class = ShareLinkSerializer
-    permission_classes = [IsAuthenticated, IsTreeOwner]
+    permission_classes = [IsAuthenticated, CanShareTree]
 
     def get_tree(self):
         return get_object_or_404(Tree, pk=self.kwargs["tree_id"])

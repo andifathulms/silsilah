@@ -53,6 +53,7 @@ import RelationshipForm from "@/components/relationship-form/RelationshipForm";
 import AddRelativeForm, { RelativeKind } from "@/components/relationship-form/AddRelativeForm";
 import MembersPanel from "@/components/members/MembersPanel";
 import ShareLinksPanel from "@/components/share/ShareLinksPanel";
+import ShareButton from "@/components/share/ShareButton";
 import ProposalsPanel from "@/components/proposals/ProposalsPanel";
 import ProposalCard from "@/components/proposals/ProposalCard";
 import ClaimStrip from "@/components/proposals/ClaimStrip";
@@ -526,6 +527,9 @@ export default function TreePage() {
           {pending.length > 0 && <span className="ws-proposals-count num">{pending.length}</span>}
         </button>
       )}
+      {canEdit && tree && (
+        <ShareButton treeId={treeId} treeName={tree.name} onManage={() => setDialog("share")} compact={compact} />
+      )}
       {canEdit && (
         <>
           <button className="hide-sm" onClick={() => setDialog("connect")} disabled={people.length < 2}>
@@ -568,7 +572,6 @@ export default function TreePage() {
           <>
             <MenuSeparator />
             <MenuItem icon={<Users size={16} />} onSelect={() => setDialog("members")}>{t("tree.members")}</MenuItem>
-            <MenuItem icon={<Share2 size={16} />} onSelect={() => setDialog("share")}>{t("tree.share")}</MenuItem>
             <MenuItem icon={<Pencil size={16} />} onSelect={() => setDialog("rename")}>{t("tree.rename")}</MenuItem>
             <MenuSeparator />
             <MenuItem icon={<Trash2 size={16} />} onSelect={handleDeleteTree} danger>{t("tree.deleteTree")}</MenuItem>

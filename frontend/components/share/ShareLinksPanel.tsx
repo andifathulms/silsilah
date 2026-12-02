@@ -18,7 +18,8 @@ function publicUrl(token: string): string {
 }
 
 /**
- * Owner-only manager for read-only public links. A link is either whole-tree
+ * Manager for read-only public links (owner and editors; a link can be
+ * revoked by the owner or whoever made it). A link is either whole-tree
  * or scoped to a single person's branch (open question #21). Anonymous
  * visitors see Viewer-level privacy.
  */
@@ -115,9 +116,11 @@ export default function ShareLinksPanel({ treeId, people }: Props) {
                     {copied === l.id ? <Check size={14} /> : <Copy size={14} />}
                     {copied === l.id ? t("members.copied") : t("members.copyLink")}
                   </button>
-                  <button className="danger sm" onClick={() => remove(l.id)}>
-                    {t("members.revoke")}
-                  </button>
+                  {l.can_revoke && (
+                    <button className="danger sm" onClick={() => remove(l.id)}>
+                      {t("members.revoke")}
+                    </button>
+                  )}
                 </span>
               </div>
               <code className="share-link-url">{publicUrl(l.token)}</code>
