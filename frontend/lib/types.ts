@@ -8,6 +8,7 @@ export interface User {
   last_name?: string;
   /** Silsilah staff: writes the blog at /staf/blog. */
   is_staff?: boolean;
+  is_superuser?: boolean;
 }
 
 export interface Tree {

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Home, LogOut, PenLine } from "lucide-react";
+import { ChevronDown, Gauge, Home, LogOut } from "lucide-react";
 import { api } from "@/lib/api";
 import { clearToken } from "@/lib/auth";
 import type { User } from "@/lib/types";
@@ -96,8 +96,8 @@ export default function TopBar({ context, actions, wide }: Props) {
               {t("nav.myTrees")}
             </MenuItem>
             {user?.is_staff && (
-              <MenuItem icon={<PenLine size={16} />} href="/staf/blog">
-                {t("nav.blog")}
+              <MenuItem icon={<Gauge size={16} />} href="/staf">
+                {t("nav.staff")}
               </MenuItem>
             )}
             <MenuItem icon={<LogOut size={16} />} onSelect={handleLogout} danger>

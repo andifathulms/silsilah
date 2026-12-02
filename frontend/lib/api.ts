@@ -730,3 +730,185 @@ export const staffBlog = {
       body: JSON.stringify({ public_views_threshold: value }),
     }),
 };
+
+// --- Backoffice (staff) --------------------------------------------------------
+export interface Kpi { value: number; before: number; change_pct: number | null }
+export interface StaffTreeRow {
+  id: number;
+  name: string;
+  owner: { id: number; username: string; name: string };
+  people: number | null;
+  members: number | null;
+  last_changed: string | null;
+  plan: string;
+  plan_name: string;
+  plan_expires_at: string | null;
+  max_people: number | null;
+  approval_mode: string;
+  created_at: string;
+  owner_last_seen_at: string;
+}
+export interface StaffUserRow {
+  id: number;
+  username: string;
+  name: string;
+  email: string;
+  login: "google" | "password";
+  trees_owned: number;
+  trees_joined: number;
+  last_seen_at: string | null;
+  date_joined: string;
+  is_active: boolean;
+  is_staff: boolean;
+  is_superuser: boolean;
+  plan: { code: string; name: string };
+}
+export interface StaffPayment {
+  id: number;
+  order_id: string;
+  tree: { id: number; name: string };
+  kind: string;
+  product: string;
+  description: string;
+  amount: number;
+  status: "pending" | "paid" | "failed" | "expired";
+  provider: string;
+  payer_name: string;
+  payer_email: string;
+  created_at: string;
+  paid_at: string | null;
+  confirmed_by?: string | null;
+  reference?: string | null;
+  patungan?: { raised: number; target: number; status: string };
+}
+export interface StaffPrint {
+  id: number;
+  tree: { id: number; name: string };
+  product: string;
+  product_name: string;
+  quantity: number;
+  amount: number;
+  status: "awaiting_payment" | "paid" | "in_production" | "shipped" | "cancelled";
+  recipient_name: string;
+  phone: string;
+  address: string;
+  city: string;
+  postal_code: string;
+  notes: string;
+  tracking_number: string;
+  created_at: string;
+  shipped_at: string | null;
+}
+export interface StaffAction {
+  id: number;
+  actor: string | null;
+  action: string;
+  summary: string;
+  target_type: string;
+  target_id: string;
+  reason: string;
+  at: string;
+}
+export interface Paged<T> { count: number; page: number; pages: number; results: T[] }
+export interface Needs {
+  payments_pending: number;
+  payments_oldest: string | null;
+  prints_to_produce: number;
+  prints_in_production: number;
+  plans_expiring: number;
+  owners_away: number;
+}
+export interface ServerInfo { mem_total_mb: number; mem_available_mb: number; swap_used_mb: number; load: number[] }
+export interface StaffOverview {
+  days: number;
+  kpis: Record<"new_users" | "active_trees" | "people_added" | "revenue", Kpi>;
+  totals: { users: number; trees: number; people: number };
+  daily_signups: { day: string; count: number }[];
+  funnel: { key: string; label: string; count: number; pct: number }[];
+  plans: { code: string; name: string; trees: number }[];
+  warisan: { sold: number; cap: number };
+  needs: Needs;
+  health: { ok: boolean; server: ServerInfo | null; backup_at: string | null };
+}
+export interface StaffUserDetail extends StaffUserRow {
+  owned: StaffTreeRow[];
+  memberships: { tree: { id: number; name: string; owner: string }; role: string; joined_at: string | null }[];
+  payments: StaffPayment[];
+  join_requests: { tree: string; status: string; created_at: string }[];
+  actions: StaffAction[];
+}
+export interface StaffTreeDetail extends StaffTreeRow {
+  owner_email: string;
+  backup_owner: string | null;
+  kinship_style: string;
+  relationships: number;
+  generations: number;
+  storage_bytes: number;
+  roles: { owner: number; editor: number; viewer: number };
+  proposals: { pending: number; approved: number; total: number };
+  share_links: number;
+  invitations_open: number;
+  payments: StaffPayment[];
+  print_orders: StaffPrint[];
+  support: { active_until: string | null; recent: { staff: string; reason: string; at: string }[] };
+}
+export interface StaffPlans {
+  paid_trees: number;
+  ending_30: number;
+  lapsed_30: number;
+  plans: { code: string; name: string; trees: number }[];
+  warisan: { sold: number; cap: number };
+  ending: (StaffTreeRow & { owner_email: string; reminded_at: string | null })[];
+  lapsed: (StaffTreeRow & { expired_at: string })[];
+  gifts: { tree: { id: number; name: string }; description: string; by: string | null; at: string }[];
+  products: { code: string; name: string }[];
+  can_grant: boolean;
+}
+export interface StaffSystem {
+  release: string;
+  server: ServerInfo | null;
+  backup: { at: string; file: string; bytes: number } | null;
+  db_bytes: number | null;
+  media_bytes: number;
+  storage: string;
+  email: string;
+  counts: { users: number; trees: number; people: number; payments: number };
+}
+
+const qs = (params: Record<string, string | number | undefined>) => {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") q.set(k, String(v));
+  return q.size ? `?${q}` : "";
+};
+const post = <T,>(path: string, body: unknown) => request<T>(path, { method: "POST", body: JSON.stringify(body) });
+
+export const staff = {
+  overview: (days: number) => request<StaffOverview>(`/staff/overview/?days=${days}`),
+  badges: () => request<Needs>("/staff/badges/"),
+  users: (p: { q?: string; filter?: string; page?: number }) =>
+    request<Paged<StaffUserRow> & { counts: Record<string, number> }>(`/staff/users/${qs(p)}`),
+  user: (id: number) => request<StaffUserDetail>(`/staff/users/${id}/`),
+  updateUser: (id: number, body: { is_active?: boolean; is_staff?: boolean; reason: string }) =>
+    request<StaffUserDetail>(`/staff/users/${id}/`, { method: "PATCH", body: JSON.stringify(body) }),
+  trees: (p: { q?: string; filter?: string; sort?: string; page?: number }) =>
+    request<Paged<StaffTreeRow> & { counts: Record<string, number> }>(`/staff/trees/${qs(p)}`),
+  tree: (id: number) => request<StaffTreeDetail>(`/staff/trees/${id}/`),
+  openSupport: (id: number, reason: string) => post<{ expires_at: string }>(`/staff/trees/${id}/support/`, { reason }),
+  supportView: (id: number) => request<PublicShare & { expires_at: string }>(`/staff/trees/${id}/support/view/`),
+  payments: (p: { status?: string; q?: string; page?: number; days?: number }) =>
+    request<Paged<StaffPayment> & { counts: Record<string, number>; revenue: { days: number; total: number; by_product: [string, number][] } }>(
+      `/staff/payments/${qs(p)}`
+    ),
+  paymentAction: (id: number, body: { action: "mark_paid" | "mark_failed"; reference?: string; reason?: string }) =>
+    post<StaffPayment>(`/staff/payments/${id}/`, body),
+  prints: (p: { status?: string; page?: number }) =>
+    request<Paged<StaffPrint> & { counts: Record<string, number> }>(`/staff/prints/${qs(p)}`),
+  printAction: (id: number, body: { action: "start_production" | "ship" | "cancel"; tracking_number?: string; reason?: string }) =>
+    post<StaffPrint>(`/staff/prints/${id}/`, body),
+  plans: () => request<StaffPlans>("/staff/plans/"),
+  remind: (tree: number) => post<{ reminded_at: string }>("/staff/plans/remind/", { tree }),
+  grant: (tree: number, product: string, reason: string) => post<StaffTreeRow>("/staff/plans/grant/", { tree, product, reason }),
+  system: () => request<StaffSystem>("/staff/system/"),
+  log: (p: { action?: string; page?: number }) =>
+    request<Paged<StaffAction> & { all_staff: boolean }>(`/staff/log/${qs(p)}`),
+};

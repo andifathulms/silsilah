@@ -6,11 +6,10 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft, Bold, ExternalLink, Heading2, Heading3, ImagePlus, Italic, Link2, List, ListOrdered, Minus, Quote, Trash2, Upload,
 } from "lucide-react";
-import TopBar from "@/components/TopBar";
 import { ApiError, staffBlog, type ArticleFields, type StaffArticle } from "@/lib/api";
-import { STATE_LABEL, toWibInput, useStaff, wibLabel } from "@/components/staff/useStaff";
+import { STATE_LABEL, toWibInput, wibLabel } from "@/components/staff/useStaff";
+import { useStaffUser } from "@/components/staff/ui";
 import "@/components/blog/blog.css";
-import "@/components/staff/staff.css";
 
 type Form = Required<Pick<StaffArticle, "title" | "slug" | "excerpt" | "body" | "category" | "cover_alt" | "author_name" | "seo_title">>;
 const FIELDS: (keyof Form)[] = ["title", "slug", "excerpt", "body", "category", "cover_alt", "author_name", "seo_title"];
@@ -24,7 +23,7 @@ function formOf(a: StaffArticle): Form {
 export default function ArticleEditorPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: idParam } = use(params);
   const id = Number(idParam);
-  const user = useStaff();
+  const user = useStaffUser();
   const router = useRouter();
   const [article, setArticle] = useState<StaffArticle | null>(null);
   const [form, setForm] = useState<Form | null>(null);
@@ -176,10 +175,7 @@ export default function ArticleEditorPage({ params }: { params: Promise<{ id: st
 
   if (!user || !article || !form) {
     return (
-      <>
-        <TopBar />
-        <main className="container st-page"><p className="muted">{notice || "Memuat…"}</p></main>
-      </>
+      <div className="st-page"><p className="muted">{notice || "Memuat…"}</p></div>
     );
   }
 
@@ -189,8 +185,8 @@ export default function ArticleEditorPage({ params }: { params: Promise<{ id: st
 
   return (
     <>
-      <TopBar context={<Link href="/staf/blog" className="st-crumb"><ArrowLeft size={14} /> Artikel</Link>} />
-      <main className="st-editor">
+      <Link href="/staf/blog" className="st-crumb bo-crumb"><ArrowLeft size={14} /> Semua artikel</Link>
+      <div className="st-editor">
         <div className="st-editor-main">
           <input
             className="st-title-input"
@@ -342,7 +338,7 @@ export default function ArticleEditorPage({ params }: { params: Promise<{ id: st
             <button className="danger sm st-delete" onClick={remove}><Trash2 size={14} /> Hapus artikel</button>
           )}
         </aside>
-      </main>
+      </div>
     </>
   );
 }

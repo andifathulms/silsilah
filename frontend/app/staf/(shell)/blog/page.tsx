@@ -4,17 +4,16 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ExternalLink, Plus, Search } from "lucide-react";
-import TopBar from "@/components/TopBar";
 import { ApiError, staffBlog, type BlogAnalytics, type StaffArticleRow } from "@/lib/api";
-import { STATE_LABEL, useStaff, wibLabel } from "@/components/staff/useStaff";
-import "@/components/staff/staff.css";
+import { STATE_LABEL, wibLabel } from "@/components/staff/useStaff";
+import { useStaffUser } from "@/components/staff/ui";
 
 type StateKey = "" | "draft" | "scheduled" | "live";
 
 /** /staf/blog: every article by state, the blog's readers, and a button to
  * start a new one. Staff only (is_staff). */
 export default function StaffBlogPage() {
-  const user = useStaff();
+  const user = useStaffUser();
   const router = useRouter();
   const [state, setState] = useState<StateKey>("");
   const [q, setQ] = useState("");
@@ -50,7 +49,7 @@ export default function StaffBlogPage() {
     }
   }
 
-  if (!user) return <TopBar />;
+  if (!user) return null;
   const total = counts.draft + counts.scheduled + counts.live;
   const tabs: [StateKey, string, number][] = [
     ["", "Semua", total],
@@ -61,8 +60,7 @@ export default function StaffBlogPage() {
 
   return (
     <>
-      <TopBar context={<span className="st-crumb">Blog</span>} />
-      <main className="container st-page">
+      <div className="st-page">
         <header className="st-head">
           <div>
             <span className="eyebrow">Staf Silsilah</span>
@@ -130,7 +128,7 @@ export default function StaffBlogPage() {
             </ul>
           )}
         </section>
-      </main>
+      </div>
     </>
   );
 }

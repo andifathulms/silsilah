@@ -16,7 +16,7 @@ const en: Dict = {
   "brand.gloss": "your family lineage",
 
   "nav.myTrees": "My trees",
-  "nav.blog": "Write the blog",
+  "nav.staff": "Backoffice",
   "nav.logout": "Log out",
   "nav.account": "Account",
 
@@ -625,7 +625,7 @@ const id: Dict = {
   "brand.gloss": "kisah keluargamu",
 
   "nav.myTrees": "Pohon saya",
-  "nav.blog": "Tulis blog",
+  "nav.staff": "Backoffice",
   "nav.logout": "Keluar",
   "nav.account": "Akun",
 
