@@ -64,6 +64,13 @@ export const shareEn: Dict = {
   "kin.asYou": "You are {name}.",
   "kin.change": "Change",
   "kin.cta": "Does your own family have a tree yet? Start one free",
+  "dead.title": "This link isn't active any more",
+  "dead.body": "Whoever shared it may have made a new one. Ask in your family group for the latest link.",
+  "dead.login": "Sign in",
+  "dead.start": "Start your own family tree",
+  "dead.failedTitle": "The tree didn't load",
+  "dead.failedBody": "Check your connection and try again.",
+  "dead.retry": "Try again",
 };
 
 export const shareId: Dict = {
@@ -127,4 +134,11 @@ export const shareId: Dict = {
   "kin.asYou": "Anda adalah {name}.",
   "kin.change": "Ganti",
   "kin.cta": "Keluarga Anda belum punya pohon? Mulai gratis",
+  "dead.title": "Tautan ini sudah tidak aktif",
+  "dead.body": "Pemilik pohon mungkin sudah membuat tautan baru. Minta tautan terbaru di grup keluarga Anda.",
+  "dead.login": "Masuk",
+  "dead.start": "Buat pohon keluarga sendiri",
+  "dead.failedTitle": "Pohon belum bisa dimuat",
+  "dead.failedBody": "Periksa koneksi Anda, lalu coba lagi.",
+  "dead.retry": "Coba lagi",
 };

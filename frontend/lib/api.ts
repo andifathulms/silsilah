@@ -68,7 +68,7 @@ export async function downloadGedcom(treeId: number, treeName: string): Promise<
 /** Public share endpoint lives at the API origin but outside /trees. */
 export function fetchPublicShare(token: string): Promise<PublicShare> {
   return fetch(`${API_BASE}/share/${token}/`).then(async (res) => {
-    if (!res.ok) throw new Error(`Share not found (${res.status})`);
+    if (!res.ok) throw new ApiError(`Share not found (${res.status})`, res.status, null);
     return res.json();
   });
 }

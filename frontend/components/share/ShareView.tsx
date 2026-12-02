@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Lock, Search } from "lucide-react";
-import { fetchPublicShare } from "@/lib/api";
+import { ArrowRight, RotateCw, Search, Sprout } from "lucide-react";
+import { ApiError, fetchPublicShare } from "@/lib/api";
 import type { PublicPerson, PublicShare } from "@/lib/types";
 import TreeView from "@/components/tree-view/TreeView";
 import { useI18n } from "@/lib/i18n";
@@ -33,7 +33,9 @@ export default function ShareView({ token }: { token: string }) {
   const isPhone = useMediaQuery(PHONE_QUERY);
 
   const [share, setShare] = useState<PublicShare | null>(null);
-  const [error, setError] = useState(false);
+  // "gone": revoked or mistyped link; "failed": couldn't reach the server.
+  const [error, setError] = useState<"gone" | "failed" | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [focusId, setFocusId] = useState<number | null>(null);
@@ -42,6 +44,7 @@ export default function ShareView({ token }: { token: string }) {
   const [cover, setCover] = useState<"show" | "leaving" | "done">("done");
 
   useEffect(() => {
+    setError(null);
     fetchPublicShare(token)
       .then((s) => {
         setShare(s);
@@ -59,8 +62,8 @@ export default function ShareView({ token }: { token: string }) {
         }
         if (!deep && !seen && s.people.length > 0) setCover("show");
       })
-      .catch(() => setError(true));
-  }, [token]);
+      .catch((err) => setError(err instanceof ApiError && err.status === 404 ? "gone" : "failed"));
+  }, [token, attempt]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -114,7 +117,7 @@ export default function ShareView({ token }: { token: string }) {
   const personUrl = (id: number) =>
     typeof window === "undefined" ? `/share/${token}?p=${id}` : `${window.location.origin}/share/${token}?p=${id}`;
 
-  if (error) return <DeadLink />;
+  if (error) return <DeadLink kind={error} onRetry={() => setAttempt((n) => n + 1)} />;
   if (!share || !graph || !stats)
     return (
       <div className="share-loading" aria-busy="true">
@@ -230,14 +233,31 @@ export default function ShareView({ token }: { token: string }) {
   );
 }
 
-/** A revoked or mistyped link: still a relative, so point them somewhere. */
-function DeadLink() {
+/** A revoked or mistyped link is still opened by a relative: tell them how
+ * to get a working one, and where Silsilah is if they want their own. */
+function DeadLink({ kind, onRetry }: { kind: "gone" | "failed"; onRetry: () => void }) {
   const { t } = useI18n();
   return (
-    <div className="container join-wrap">
-      <div className="card join-card share-dead">
-        <div className="empty-icon"><Lock size={24} /></div>
-        <h1 className="share-dead-title">{t("pub.invalidLink")}</h1>
+    <div className="share-dead">
+      <a href="/" className="brand" aria-label="Silsilah"><Logo size={26} /></a>
+      <div className="share-dead-card">
+        <div className="share-dead-icon" aria-hidden>
+          {kind === "gone" ? <Sprout size={26} /> : <RotateCw size={24} />}
+        </div>
+        <h1 className="share-dead-title">{kind === "gone" ? t("dead.title") : t("dead.failedTitle")}</h1>
+        <p className="share-dead-body">{kind === "gone" ? t("dead.body") : t("dead.failedBody")}</p>
+        <div className="share-dead-actions">
+          {kind === "gone" ? (
+            <>
+              <a className="btn" href="/login">{t("dead.login")}</a>
+              <a className="btn primary" href="/">{t("dead.start")}</a>
+            </>
+          ) : (
+            <button type="button" className="primary" onClick={onRetry}>
+              <RotateCw size={16} /> {t("dead.retry")}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
