@@ -28,7 +28,7 @@ The next step then is the 4 vCPU / 8 GB plan, not shrinking dearguest's limits.
 ## One-time setup
 
 1. **GitHub.**
-   - Add the repository variable `SITE_URL` (e.g. `https://silsilah.id`). It's baked into the web image.
+   - Add the repository variable `SITE_URL` (`https://jejaksilsilah.id`). It's baked into the web image.
    - Push to `main` and wait for the `images` job.
 2. **Cloudflare R2.**
    - Create a private bucket `silsilah-media` and an API token scoped to it.
@@ -37,7 +37,7 @@ The next step then is the 4 vCPU / 8 GB plan, not shrinking dearguest's limits.
 4. **Certificate.** From `/srv/dearguest`, using dearguest's certbot (it renews ours with the others):
    ```sh
    docker compose -f docker-compose.prod.yml run --rm --entrypoint certbot certbot certonly \
-     --webroot -w /var/www/certbot -d <domain> --agree-tos --register-unsafely-without-email -n
+     --webroot -w /var/www/certbot -d <domain> -d www.<domain> --agree-tos --register-unsafely-without-email -n
    ```
 5. **App folder:**
    ```sh
