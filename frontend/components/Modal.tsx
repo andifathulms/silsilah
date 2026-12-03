@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 interface Props {
@@ -15,10 +16,20 @@ interface Props {
 export default function Modal({ title, subtitle, onClose, children, size = "md" }: Props) {
   const titleId = useId();
   const cardRef = useRef<HTMLDivElement>(null);
+  // Rendered into <body>: a dialog opened from inside the top bar would
+  // otherwise be pinned to the bar (its backdrop-filter makes it the
+  // containing block for fixed elements) and hang off the top of the screen.
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useEffect(() => setHost(document.body), []);
+  // Keep the latest onClose without re-running the focus effect on every
+  // render (an inline arrow would pull focus back to the first field).
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   useEffect(() => {
+    if (!host) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") closeRef.current();
     }
     document.addEventListener("keydown", onKey);
     // Move focus into the dialog and restore it on close.
@@ -31,9 +42,10 @@ export default function Modal({ title, subtitle, onClose, children, size = "md" 
       document.removeEventListener("keydown", onKey);
       prev?.focus?.();
     };
-  }, [onClose]);
+  }, [host]);
 
-  return (
+  if (!host) return null;
+  return createPortal(
     <div className="modal-overlay" onMouseDown={onClose}>
       <div
         ref={cardRef}
@@ -55,6 +67,7 @@ export default function Modal({ title, subtitle, onClose, children, size = "md" 
         </div>
         <div className="modal-body">{children}</div>
       </div>
-    </div>
+    </div>,
+    host
   );
 }
