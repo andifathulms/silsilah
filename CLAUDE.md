@@ -112,6 +112,9 @@ class PersonChangeLog(models.Model):
   strips `birth_date`, `photo`, contact fields when `is_living=True` and the
   requester is a Viewer (or anonymous, via a public link). Don't rely on the
   frontend to hide fields it already received.
+- **Gender** is `male`, `female` or empty: no third option, in the UI or
+  the API (`people/genders.normalize_gender`, used by the serializer and
+  proposals).
 - **Changelog (PRD #9)**: simplest correct approach is a `pre_save` signal on
   `Person` that diffs the incoming instance against the DB copy and writes a
   `PersonChangeLog` row. Keep it dumb (field-level diff).
@@ -190,6 +193,11 @@ above — don't scatter role checks inline in each view.
   stem, a bar spanning only those children, and lanes so no two bars in a
   gap touch. Siblings stay side by side (34px apart; 64px between families),
   remarriages get one bar per couple, adopted children a dashed drop.
+- Wide trees fold: when the tree is over 1.5× the screen, families fold
+  into a "N anak" pill from the youngest generation upward until it fits;
+  the top two generations and the centred person's line never fold, and
+  in-laws fold with their partner. A viewer's own folds are kept per tree
+  (localStorage) and switch the automatic folding off.
 - Person detail panel calls the `/siblings/` (and equivalent grandparent/
   cousin) derived endpoints rather than recomputing the graph walk in the
   frontend.
