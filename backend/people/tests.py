@@ -406,3 +406,37 @@ class ShareLinkTests(APITestCase):
         for secret in ("Rina", "Anak", "1990", "Surabaya"):
             self.assertNotIn(secret, flat)
 
+
+
+class GenderTests(APITestCase):
+    """Only male, female, or empty: older spellings are read, a third value is refused."""
+
+    def test_normalize(self):
+        from people.genders import normalize_gender
+        from rest_framework import serializers as s
+
+        self.assertEqual(normalize_gender("Laki-laki"), "male")
+        self.assertEqual(normalize_gender("F"), "female")
+        self.assertEqual(normalize_gender(None), "")
+        with self.assertRaises(s.ValidationError):
+            normalize_gender("other")
+
+    def test_api_and_proposals_refuse_a_third_value(self):
+        from django.contrib.auth.models import User
+        from rest_framework.test import APIClient
+        from trees.models import Tree, TreeMembership
+
+        owner = User.objects.create_user("g-owner", password="x-Strong-pass-91")
+        tree = Tree.objects.create(name="G", owner=owner)
+        TreeMembership.objects.create(tree=tree, user=owner, role="owner")
+        c = APIClient()
+        c.force_authenticate(owner)
+        res = c.post(f"/api/trees/{tree.id}/change-requests/",
+                     {"ops": [{"action": "create_person", "temp_ref": "new:1", "payload": {"name": "A", "gender": "other"}}]},
+                     format="json")
+        self.assertEqual(res.status_code, 400)
+        res = c.post(f"/api/trees/{tree.id}/change-requests/",
+                     {"ops": [{"action": "create_person", "temp_ref": "new:1", "payload": {"name": "A", "gender": "Perempuan"}}]},
+                     format="json")
+        self.assertIn(res.status_code, (200, 201))
+        self.assertEqual(tree.people.get(name="A").gender, "female")

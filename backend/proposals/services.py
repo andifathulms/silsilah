@@ -20,6 +20,17 @@ from .models import ChangeOp, ChangeRequest
 
 # Person fields a proposal may set. Kept in one list so the write serializer,
 # conflict detection and revert agree.
+def _check_gender(payload, i):
+    """Male, female or empty only (people/genders.py)."""
+    from people.genders import normalize_gender
+
+    if "gender" in payload:
+        try:
+            payload["gender"] = normalize_gender(payload["gender"])
+        except serializers.ValidationError as exc:
+            raise serializers.ValidationError({"ops": f"Change {i + 1}: {exc.detail[0]}"})
+
+
 PERSON_FIELDS = [
     "name",
     "gender",
@@ -210,6 +221,7 @@ def normalize_ops(tree, raw_ops):
             seen_refs.add(ref)
             op["temp_ref"] = ref
             op["payload"] = {k: v for k, v in payload.items() if k in PERSON_FIELDS}
+            _check_gender(op["payload"], i)
 
         elif action in (
             ChangeOp.UPDATE_PERSON,
@@ -225,6 +237,7 @@ def normalize_ops(tree, raw_ops):
                 fields = {k: v for k, v in payload.items() if k in PERSON_FIELDS}
                 if not fields:
                     raise serializers.ValidationError({"ops": f"Change {i + 1}: nothing to change."})
+                _check_gender(fields, i)
                 op["payload"] = fields
                 op["base"] = _person_snapshot(person, fields.keys())
             else:

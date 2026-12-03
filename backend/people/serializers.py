@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from .genders import normalize_gender
+
 from trees.models import TreeMembership
 
 from .models import (
@@ -35,6 +37,9 @@ class PersonSerializer(serializers.ModelSerializer):
     claimed_by_username = serializers.CharField(
         source="claimed_by.username", read_only=True, default=None
     )
+
+    def validate_gender(self, value):
+        return normalize_gender(value)
 
     class Meta:
         model = Person
