@@ -24,6 +24,7 @@ import {
   Sprout,
   Trash2,
   UserPlus,
+  ChevronDown,
   Users,
 } from "lucide-react";
 import { api, isPlanLimit } from "@/lib/api";
@@ -33,6 +34,7 @@ import { buildGhosts, relativeTime, touchesPerson } from "@/lib/proposals";
 import { depthAfterAdding, generationIndex } from "@/lib/generations";
 import { openUpgradeSheet } from "@/components/billing/UpgradeSheet";
 import PlanMeter from "@/components/billing/PlanMeter";
+import TreeSwitcher from "@/components/tree-view/TreeSwitcher";
 import { useI18n } from "@/lib/i18n";
 import { genderClass, initials } from "@/lib/people";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
@@ -457,7 +459,6 @@ export default function TreePage() {
     </div>
   ) : selected ? (
     <>
-      {tree && <ClaimStrip treeId={treeId} tree={tree} person={selected} onChanged={reload} />}
       {selectedPendingCount > 0 && (
         <button type="button" className="panel-pending" onClick={() => openProposals(selected.id)}>
           <span className="panel-pending-dot" aria-hidden>{selectedPendingCount}</span>
@@ -487,7 +488,11 @@ export default function TreePage() {
       onEditMarriage={canEdit ? (relId) => setMarriageRelId(relId) : undefined}
       onSetMainLine={isOwner ? () => pinMainLine(selected) : undefined}
       isMainLine={tree?.main_root === selected.id}
+      people={people}
+      meId={tree?.my_person ?? null}
+      kinshipStyle={tree?.kinship_style}
     />
+    {tree && <ClaimStrip treeId={treeId} tree={tree} person={selected} onChanged={reload} />}
     </>
   ) : (
     <div className="panel-empty">
@@ -499,10 +504,7 @@ export default function TreePage() {
 
   const context = (
     <nav className="ws-crumbs" aria-label="Breadcrumb">
-      <Link href="/trees" className="ws-crumb hide-sm">{t("tree.crumbMyTrees")}</Link>
-      <span className="ws-sep hide-sm" aria-hidden>/</span>
-      <h1 className="ws-title truncate" title={tree?.name}>{tree?.name ?? "…"}</h1>
-      {tree && <span className="ws-count num hide-sm">{t("tree.people", { count: people.length })}</span>}
+      <TreeSwitcher currentId={treeId} name={tree?.name ?? "…"} />
       {tree && <PlanMeter tree={tree} people={people.length} generations={gens.total} />}
     </nav>
   );
@@ -531,14 +533,19 @@ export default function TreePage() {
         <ShareButton treeId={treeId} treeName={tree.name} onManage={() => setDialog("share")} compact={compact} />
       )}
       {canEdit && (
-        <>
-          <button className="hide-sm" onClick={() => setDialog("connect")} disabled={people.length < 2}>
-            <Link2 size={16} /> <span className="hide-md">{t("tree.connect")}</span>
-          </button>
-          <button className="primary hide-phone" onClick={() => setDialog("addPerson")} aria-label={t("tree.addPerson")}>
+        // "Tambah orang", with "Hubungkan dua orang" (link two people already
+        // in the tree) behind the arrow instead of its own unclear button.
+        <span className="split-btn hide-phone">
+          <button className="primary" onClick={() => setDialog("addPerson")} aria-label={t("tree.addPerson")}>
             <Plus size={16} /> <span className="hide-sm">{t("tree.addPerson")}</span>
           </button>
-        </>
+          <Menu label={t("tree.addMore")} triggerClassName="primary split-btn-arrow" trigger={<ChevronDown size={16} />} align="end">
+            <MenuItem icon={<UserPlus size={16} />} onSelect={() => setDialog("addPerson")}>{t("tree.addPerson")}</MenuItem>
+            <MenuItem icon={<Link2 size={16} />} onSelect={() => setDialog("connect")} disabled={people.length < 2}>
+              {t("tree.connectTwo")}
+            </MenuItem>
+          </Menu>
+        </span>
       )}
       <Menu
         label={t("common.more")}
@@ -547,7 +554,7 @@ export default function TreePage() {
       >
         {canEdit && compact && (
           <MenuItem icon={<Link2 size={16} />} onSelect={() => setDialog("connect")} disabled={people.length < 2}>
-            {t("tree.connect")}
+            {t("tree.connectTwo")}
           </MenuItem>
         )}
         {people.length > 0 && (

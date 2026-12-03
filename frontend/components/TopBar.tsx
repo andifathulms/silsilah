@@ -61,12 +61,14 @@ export default function TopBar({ context, actions, wide }: Props) {
 
         <div className="topbar-right">
           {actions}
-          <span className={actions ? "hide-md" : "hide-sm"}>
-            <LangToggle />
-          </span>
-          <span className={actions ? "hide-md" : "hide-sm"}>
-            <ThemeToggle />
-          </span>
+          {/* Workspace pages keep the bar for the tree's own actions; language
+              and theme are in the account menu there. */}
+          {!actions && (
+            <>
+              <span className="hide-sm"><LangToggle /></span>
+              <span className="hide-sm"><ThemeToggle /></span>
+            </>
+          )}
           <Menu
             label={t("nav.account")}
             align="end"

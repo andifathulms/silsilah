@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Archive,
@@ -18,7 +18,9 @@ import {
   Crown,
 } from "lucide-react";
 import { api, mediaUrl } from "@/lib/api";
-import type { Person, Relationship, Relatives } from "@/lib/types";
+import type { KinshipStyleCode, MediaItem, Person, Relationship, Relatives } from "@/lib/types";
+import { kinLabel, regionalTerm } from "@/lib/kinship";
+import { birthPosition, kinStruct, shareGraph } from "@/lib/share-family";
 import { useI18n } from "@/lib/i18n";
 import { ageFrom, formatPersonDate, fullName, genderClass, initials, preciseYear, year } from "@/lib/people";
 import Menu, { MenuItem, MenuSeparator } from "@/components/ui/Menu";
@@ -56,6 +58,11 @@ interface Props {
   /** Owner: make this person's line the one the tree opens on. */
   onSetMainLine?: () => void;
   isMainLine?: boolean;
+  /** Everyone in the tree: for "how this person relates to you" and birth position. */
+  people?: Person[];
+  /** The viewer's own person in this tree ("Ini saya"), if claimed. */
+  meId?: number | null;
+  kinshipStyle?: KinshipStyleCode;
 }
 
 /** One-line life summary: "Born 2 Nov 1965 · age 61" / "1940 – 2015 · aged 75". */
@@ -100,9 +107,13 @@ export default function PersonDetailPanel({
   onEditMarriage,
   onSetMainLine,
   isMainLine,
+  people,
+  meId,
+  kinshipStyle,
 }: Props) {
   const { t, locale } = useI18n();
   const [relatives, setRelatives] = useState<Relatives | null>(null);
+  const [photos, setPhotos] = useState<MediaItem[]>([]);
   const [editing, setEditing] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -122,7 +133,25 @@ export default function PersonDetailPanel({
     setRelatives(null);
     setEditing(false);
     api.getRelatives(treeId, person.id).then(setRelatives).catch(() => setRelatives(null));
+    setPhotos([]);
+    if (person.id > 0) api.listMedia(treeId, person.id).then((m) => setPhotos(m.slice(0, 6))).catch(() => {});
   }, [treeId, person.id]);
+
+  // "Sepupu Anda", and birth position among full siblings, from the tree in hand.
+  const graph = useMemo(() => (people && relationships ? shareGraph(people, relationships) : null), [people, relationships]);
+  const relToMe = useMemo(() => {
+    if (!graph || meId == null || !graph.byId.has(meId)) return null;
+    if (meId === person.id) return t("panel.isYou");
+    const st = kinStruct(graph, meId, person.id);
+    if (st.kind === "unrelated") return null;
+    const label = kinLabel(locale, t, st);
+    const term = regionalTerm(kinshipStyle ?? "umum", st);
+    const line = t("panel.relToYou", { label });
+    const cap = line.charAt(0).toUpperCase() + line.slice(1);
+    // Add the family's own term only when it says something new ("Om / Paman" after "Paman" doesn't).
+    return term && !term.toLowerCase().includes(label.toLowerCase()) ? `${cap} · ${term}` : cap;
+  }, [graph, meId, person.id, locale, t, kinshipStyle]);
+  const position = useMemo(() => (graph && graph.byId.has(person.id) ? birthPosition(graph, person.id) : null), [graph, person.id]);
 
   const photo = mediaUrl(person.photo);
   const g = genderClass(person.gender);
@@ -164,7 +193,12 @@ export default function PersonDetailPanel({
         <div className="grow">
           <h2 className="pd-name">{fullName(person)}</h2>
           {person.nickname && <div className="pd-nick">&ldquo;{person.nickname}&rdquo;</div>}
-          <div className="pd-life num">{lifeLine(person, t, locale)}</div>
+          <div className="pd-life num">
+            {[lifeLine(person, t, locale), position ? t("spub.birthPos", { n: position.n, of: position.of }) : ""]
+              .filter(Boolean)
+              .join(" · ")}
+          </div>
+          {relToMe && <div className="pd-rel">{relToMe}</div>}
           {person._private_redacted && (
             <div className="pd-tags">
               <span className="badge"><Lock size={11} /> {t("panel.private")}</span>
@@ -259,77 +293,80 @@ export default function PersonDetailPanel({
           <div className="pd-skeleton" aria-label={t("panel.loadingRelatives")}>
             <span /><span /><span />
           </div>
-        ) : direct === 0 && extended === 0 ? (
-          <p className="muted text-sm mb-0">{t("panel.noRelatives")}</p>
         ) : (
+          // Four rows, always in the same place. An empty one is its own
+          // "+ Tambah" button for editors, so adding sits where it lands.
           <div className="rel-list">
-            <RelRow
-              label={t("panel.parents")}
-              people={relatives.parents}
-              editing={editing}
-              relOf={(id) => parentRel(id)?.id ?? null}
-              onSelect={onSelectPerson}
-              onDisconnect={onDisconnect}
-              disconnectLabel={t("panel.disconnect")}
-            />
-            <RelRow
-              label={t("panel.spouses")}
-              people={relatives.spouses}
-              editing={editing}
-              relOf={(id) => spouseRel(id)?.id ?? null}
-              note={(id) => spouseYears(id)}
-              onSelect={onSelectPerson}
-              onDisconnect={onDisconnect}
-              disconnectLabel={t("panel.disconnect")}
-              onEditRel={onEditMarriage}
-              editRelLabel={t("marriage.edit")}
-            />
-            <RelRow
-              label={t("panel.children")}
-              people={relatives.children}
-              editing={editing}
-              relOf={(id) => childRel(id)?.id ?? null}
-              onSelect={onSelectPerson}
-              onDisconnect={onDisconnect}
-              disconnectLabel={t("panel.disconnect")}
-            />
-            {direct === 0 && <p className="muted text-sm mb-0">{t("panel.noDirect")}</p>}
+            {(
+              [
+                ["parent", t("panel.parents"), relatives.parents, (id: number) => parentRel(id)?.id ?? null, undefined],
+                [
+                  "sibling",
+                  t("panel.siblings"),
+                  [...relatives.siblings_full, ...relatives.siblings_half],
+                  undefined,
+                  (id: number) => (relatives.siblings_half.some((x) => x.id === id) ? t("panel.halfShort") : ""),
+                ],
+                ["spouse", t("panel.spouses"), relatives.spouses, (id: number) => spouseRel(id)?.id ?? null, (id: number) => spouseYears(id)],
+                ["child", t("panel.children"), relatives.children, (id: number) => childRel(id)?.id ?? null, undefined],
+              ] as [Kind, string, Person[], ((id: number) => number | null) | undefined, ((id: number) => string) | undefined][]
+            ).map(([kind, label, list, relOf, note]) => {
+              const canAdd = canEdit && onAddRelative && !(kind === "parent" && list.length >= 2);
+              if (!list.length && !canAdd) return null;
+              return (
+                <RelRow
+                  key={kind}
+                  label={label}
+                  people={list}
+                  editing={editing && !!relOf}
+                  relOf={relOf}
+                  note={note}
+                  onSelect={onSelectPerson}
+                  onDisconnect={onDisconnect}
+                  disconnectLabel={t("panel.disconnect")}
+                  onEditRel={kind === "spouse" ? onEditMarriage : undefined}
+                  editRelLabel={t("marriage.edit")}
+                  onAdd={canAdd ? () => onAddRelative!(kind) : undefined}
+                  addLabel={list.length ? t("panel.addAnother", { kind: t(`panel.${kind}`).toLowerCase() }) : t("panel.addKind", { kind: t(`panel.${kind}`).toLowerCase() })}
+                  compactAdd={list.length > 0}
+                />
+              );
+            })}
+            {direct === 0 && extended === 0 && !canEdit && <p className="muted text-sm mb-0">{t("panel.noRelatives")}</p>}
           </div>
         )}
       </div>
 
-      {canEdit && onAddRelative && (
+      {relatives && relatives.grandparents.length > 0 && (
         <div className="pd-section">
-          <span className="label">{t("panel.addRelative")}</span>
-          <div className="add-row" role="group" aria-label={t("panel.addRelative")}>
-            {(["parent", "sibling", "spouse", "child"] as Kind[]).map((k) => (
-              <button key={k} onClick={() => onAddRelative(k)}>
-                <Plus size={14} /> {t(`panel.${k}`)}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {relatives && extended > 0 && (
-        <div className="pd-section">
-          <button
-            className="pd-disclose"
-            onClick={() => setMoreOpen((o) => !o)}
-            aria-expanded={moreOpen}
-          >
+          <button className="pd-disclose" onClick={() => setMoreOpen((o) => !o)} aria-expanded={moreOpen}>
             <span>
-              {t("panel.moreRelatives")} <span className="muted num">· {extended}</span>
+              {t("panel.grandparents")} <span className="muted num">· {relatives.grandparents.length}</span>
             </span>
             <ChevronRight size={16} className={`pd-chev ${moreOpen ? "open" : ""}`} />
           </button>
           {moreOpen && (
             <div className="rel-list">
-              <RelRow label={t("panel.fullSiblings")} people={relatives.siblings_full} onSelect={onSelectPerson} />
-              <RelRow label={t("panel.halfSiblings")} people={relatives.siblings_half} onSelect={onSelectPerson} />
-              <RelRow label={t("panel.grandparents")} people={relatives.grandparents} onSelect={onSelectPerson} />
+              <RelRow label="" people={relatives.grandparents} onSelect={onSelectPerson} />
             </div>
           )}
+        </div>
+      )}
+
+      {photos.length > 0 && (
+        <div className="pd-section">
+          <div className="pd-section-head">
+            <span className="label">{t("panel.photos")}</span>
+            <Link href={`/trees/${treeId}/person/${person.id}`} className="text-sm">{t("panel.seeAll")}</Link>
+          </div>
+          <div className="pd-photos">
+            {photos.map((m) => (
+              <Link key={m.id} href={`/trees/${treeId}/person/${person.id}`} className="pd-photo" title={m.caption || undefined}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={mediaUrl(m.image) ?? ""} alt={m.caption || ""} loading="lazy" />
+              </Link>
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -347,6 +384,9 @@ function RelRow({
   disconnectLabel,
   onEditRel,
   editRelLabel,
+  onAdd,
+  addLabel,
+  compactAdd,
 }: {
   label: string;
   people: Person[];
@@ -358,11 +398,15 @@ function RelRow({
   disconnectLabel?: string;
   onEditRel?: (relId: number) => void;
   editRelLabel?: string;
+  /** Editors: add one more of this kind, at the end of the row. */
+  onAdd?: () => void;
+  addLabel?: string;
+  compactAdd?: boolean;
 }) {
-  if (!people.length) return null;
+  if (!people.length && !onAdd) return null;
   return (
     <div className="rel-row">
-      <span className="rel-label">{label}</span>
+      {label && <span className="rel-label">{label}</span>}
       <div className="rel-people">
         {people.map((p) => {
           const relId = editing && relOf && onDisconnect ? relOf(p.id) : null;
@@ -402,6 +446,11 @@ function RelRow({
             </span>
           );
         })}
+        {onAdd && (
+          <button type="button" className={`pd-add${compactAdd ? " compact" : ""}`} onClick={onAdd} title={addLabel} aria-label={addLabel}>
+            <Plus size={13} /> {compactAdd ? null : addLabel}
+          </button>
+        )}
       </div>
     </div>
   );

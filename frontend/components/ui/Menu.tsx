@@ -20,6 +20,8 @@ interface MenuProps {
   placement?: "down" | "up";
   triggerClassName?: string;
   title?: string;
+  /** Told when the menu opens or closes (e.g. to load its items lazily). */
+  onOpenChange?: (open: boolean) => void;
 }
 
 export default function Menu({
@@ -31,8 +33,13 @@ export default function Menu({
   placement = "down",
   triggerClassName = "ghost",
   title,
+  onOpenChange,
 }: MenuProps) {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    onOpenChange?.(open);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   const rootRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
