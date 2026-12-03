@@ -29,7 +29,6 @@ export function genderLabel(t: (k: string) => string, gender: string): string {
   const g = (gender || "").toLowerCase();
   if (g.startsWith("m")) return t("gender.male");
   if (g.startsWith("f") || g.startsWith("w")) return t("gender.female");
-  if (g) return t("gender.other");
   return "";
 }
 

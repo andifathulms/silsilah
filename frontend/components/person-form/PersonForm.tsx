@@ -1,8 +1,10 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
+import { Loader2 } from "lucide-react";
 import type { DatePrecision, Person } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
+import GenderSwitch from "./GenderSwitch";
 
 export interface PersonFormValues {
   name: string;
@@ -83,6 +85,11 @@ export default function PersonForm({ initial, submitLabel, proposing, onSubmit, 
   const [otherNames, setOtherNames] = useState((initial?.other_names ?? []).join(", "));
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [badDates, setBadDates] = useState<Record<string, boolean>>({});
+  const dateValid = (k: string) => (ok: boolean) => setBadDates((b) => (b[k] === !ok ? b : { ...b, [k]: !ok }));
+  const birthValid = useCallback(dateValid("birth"), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const deathValid = useCallback(dateValid("death"), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const datesOk = !badDates.birth && (values.is_living || !badDates.death);
   const [error, setError] = useState<string | null>(null);
   // Open the extra sections straight away when they already hold something.
   const hasNames = !!(initial?.nickname || initial?.title_prefix || initial?.title_suffix || initial?.marga || initial?.other_names?.length);
@@ -103,7 +110,14 @@ export default function PersonForm({ initial, submitLabel, proposing, onSubmit, 
         .filter(Boolean);
       const ll = parseCoords(coords);
       await onSubmit(
-        { ...values, other_names: names, burial_lat: ll?.[0] ?? null, burial_lng: ll?.[1] ?? null },
+        {
+          ...values,
+          // Switched to living: the death date (hidden now) isn't kept.
+          ...(values.is_living ? { death_date: "", death_date_precision: "exact" as DatePrecision } : {}),
+          other_names: names,
+          burial_lat: ll?.[0] ?? null,
+          burial_lng: ll?.[1] ?? null,
+        },
         note.trim()
       );
     } catch (err) {
@@ -126,32 +140,28 @@ export default function PersonForm({ initial, submitLabel, proposing, onSubmit, 
           autoComplete="off"
         />
       </div>
-      <div className="field-row">
+      <div className="pf-who">
         <div className="field">
-          <label htmlFor={id("gender")}>{t("form.gender")}</label>
-          <select id={id("gender")} value={values.gender} onChange={(e) => set("gender", e.target.value)}>
-            <option value="">{t("gender.unspecified")}</option>
-            <option value="male">{t("gender.male")}</option>
-            <option value="female">{t("gender.female")}</option>
-            <option value="other">{t("gender.other")}</option>
-          </select>
+          <span className="label-like" id={id("gender-l")}>{t("form.gender")}</span>
+          <GenderSwitch value={values.gender} onChange={(v) => set("gender", v)} />
         </div>
-        <div className="field field-check">
-          <label className="check">
-            <input type="checkbox" checked={values.is_living} onChange={(e) => set("is_living", e.target.checked)} />
-            {t("form.living")}
-          </label>
-        </div>
+        <label className="pf-toggle">
+          <input type="checkbox" role="switch" checked={values.is_living} onChange={(e) => set("is_living", e.target.checked)} />
+          <span className="pf-toggle-track" aria-hidden />
+          {t("form.living")}
+        </label>
       </div>
-      <div className="field-row">
-        <PreciseDate
-          id={id("birth")}
-          label={t("form.birthDate")}
-          date={values.birth_date}
-          precision={values.birth_date_precision}
-          onDate={(v) => set("birth_date", v)}
-          onPrecision={(v) => set("birth_date_precision", v)}
-        />
+      <PreciseDate
+        id={id("birth")}
+        label={t("form.birthDate")}
+        date={values.birth_date}
+        precision={values.birth_date_precision}
+        onDate={(v) => set("birth_date", v)}
+        onPrecision={(v) => set("birth_date_precision", v)}
+        onValid={birthValid}
+      />
+      {/* A living person has no death date to fill in. */}
+      {!values.is_living && (
         <PreciseDate
           id={id("death")}
           label={t("form.deathDate")}
@@ -159,12 +169,15 @@ export default function PersonForm({ initial, submitLabel, proposing, onSubmit, 
           precision={values.death_date_precision}
           onDate={(v) => set("death_date", v)}
           onPrecision={(v) => set("death_date_precision", v)}
-          disabled={values.is_living}
+          onValid={deathValid}
         />
-      </div>
+      )}
 
       <details className="form-more" open={hasNames}>
-        <summary>{t("pf.namesSection")}</summary>
+        <summary>
+          {t("pf.namesSection")}
+          <Summary parts={[values.nickname, values.birth_order ? t("pf.nthChild", { n: values.birth_order }) : "", values.title_prefix, values.marga]} />
+        </summary>
         <div className="field-row">
           <div className="field">
             <label htmlFor={id("nick")}>{t("pf.nickname")}</label>
@@ -206,7 +219,10 @@ export default function PersonForm({ initial, submitLabel, proposing, onSubmit, 
       </details>
 
       <details className="form-more" open={hasPlaces}>
-        <summary>{t("pf.placesSection")}</summary>
+        <summary>
+          {t("pf.placesSection")}
+          <Summary parts={[values.birth_place, values.is_living ? values.domicile : values.burial_place]} />
+        </summary>
         <div className="field-row">
           <div className="field">
             <label htmlFor={id("bplace")}>{t("pf.birthPlace")}</label>
@@ -258,7 +274,10 @@ export default function PersonForm({ initial, submitLabel, proposing, onSubmit, 
       </details>
 
       <details className="form-more" open={!!(initial?.religion || initial?.ethnicity)}>
-        <summary>{t("pf.cultureSection")}</summary>
+        <summary>
+          {t("pf.cultureSection")}
+          <Summary parts={[values.religion, values.ethnicity]} />
+        </summary>
         <div className="field-row">
           <div className="field">
             <label htmlFor={id("religion")}>{t("pf.religion")}</label>
@@ -289,13 +308,16 @@ export default function PersonForm({ initial, submitLabel, proposing, onSubmit, 
         </div>
       )}
       {error && <div className="error">{error}</div>}
-      <div className="form-actions">
+      {/* Stays at the bottom of the dialog while the form scrolls. */}
+      <div className="form-actions pf-actions">
+        <span className="muted text-xs pf-actions-note">{proposing ? t("proposals.modeHint") : t("pf.historyNote")}</span>
         {onCancel && (
           <button type="button" onClick={onCancel}>
             {t("common.cancel")}
           </button>
         )}
-        <button className="primary" type="submit" disabled={busy || !coordsValid}>
+        <button className="primary" type="submit" disabled={busy || !coordsValid || !datesOk} aria-busy={busy}>
+          {busy && <Loader2 size={15} className="spin" aria-hidden />}
           {busy ? t("common.saving") : proposing ? t("proposals.sendProposal") : submitLabel ?? t("common.save")}
         </button>
       </div>
@@ -303,8 +325,28 @@ export default function PersonForm({ initial, submitLabel, proposing, onSubmit, 
   );
 }
 
-/** A date with how sure it is. Anything but "exact" only asks for a year
- * (stored as 1 January of that year). */
+/** What a folded section holds ("anak ke-1 · Bugis"), or "belum diisi". */
+function Summary({ parts }: { parts: (string | null | undefined)[] }) {
+  const { t } = useI18n();
+  const text = parts.filter(Boolean).join(" · ");
+  return <span className="pf-summary">{text || t("pf.empty")}</span>;
+}
+
+const isoToDmy = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "");
+
+/** "12/3/1965" → "1965-03-12"; null if it isn't a real date. */
+function dmyToIso(text: string): string | null {
+  const m = text.trim().match(/^(\d{1,2})[/.\- ](\d{1,2})[/.\- ](\d{4})$/);
+  if (!m) return null;
+  const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+/** A date with how sure it is: a row of choices (every label readable, no
+ * cut-off select), then a typed date "hh/bb/tttt", or only a year when the
+ * date isn't exact (stored as 1 January of that year). */
 function PreciseDate({
   id,
   label,
@@ -312,7 +354,7 @@ function PreciseDate({
   precision,
   onDate,
   onPrecision,
-  disabled,
+  onValid,
 }: {
   id: string;
   label: string;
@@ -320,54 +362,77 @@ function PreciseDate({
   precision: DatePrecision;
   onDate: (v: string) => void;
   onPrecision: (v: DatePrecision) => void;
-  disabled?: boolean;
+  /** Told whether what's typed is a usable date, so the form can wait. */
+  onValid?: (ok: boolean) => void;
 }) {
   const { t } = useI18n();
   const yearOnly = precision !== "exact";
-  // Typed text, so partial input ("19") isn't lost before it's a full year.
+  // Typed text, so partial input ("19", "12/3") isn't lost before it's whole.
   const [yearText, setYearText] = useState(date ? date.slice(0, 4) : "");
+  const [dayText, setDayText] = useState(isoToDmy(date));
+  const dayInvalid = !yearOnly && dayText.trim() !== "" && dmyToIso(dayText) === null;
+  useEffect(() => onValid?.(!dayInvalid), [dayInvalid, onValid]);
   return (
-    <div className="field">
+    <div className="field pf-date">
       <label htmlFor={id}>{label}</label>
-      <div className="precise-date">
-        <select
-          aria-label={`${label}: ${t("pf.precision")}`}
-          value={precision}
-          disabled={disabled}
+      <div className="chip-choice" role="radiogroup" aria-label={`${label}: ${t("pf.precision")}`}>
+        {PRECISIONS.map((p) => (
+          <button
+            key={p}
+            type="button"
+            role="radio"
+            aria-checked={precision === p}
+            className={precision === p ? "on" : ""}
+            onClick={() => {
+              onPrecision(p);
+              if (p !== "exact" && date) {
+                onDate(`${date.slice(0, 4)}-01-01`);
+                setYearText(date.slice(0, 4));
+              }
+              if (p === "exact") setDayText(isoToDmy(date));
+            }}
+          >
+            {t(`pf.chip.${p}`)}
+          </button>
+        ))}
+      </div>
+      {yearOnly ? (
+        <input
+          id={id}
+          type="number"
+          inputMode="numeric"
+          min={1000}
+          max={2100}
+          placeholder={t("pf.yearPlaceholder")}
+          value={yearText}
           onChange={(e) => {
-            const next = e.target.value as DatePrecision;
-            onPrecision(next);
-            if (next !== "exact" && date) {
-              onDate(`${date.slice(0, 4)}-01-01`);
-              setYearText(date.slice(0, 4));
-            }
+            const v = e.target.value;
+            setYearText(v);
+            if (/^\d{4}$/.test(v)) onDate(`${v}-01-01`);
+            else if (!v) onDate("");
           }}
-        >
-          {PRECISIONS.map((p) => (
-            <option key={p} value={p}>{t(`pf.precision.${p}`)}</option>
-          ))}
-        </select>
-        {yearOnly ? (
+        />
+      ) : (
+        <>
           <input
             id={id}
-            type="number"
+            type="text"
             inputMode="numeric"
-            min={1000}
-            max={2100}
-            placeholder={t("pf.year")}
-            value={yearText}
-            disabled={disabled}
+            autoComplete="off"
+            placeholder={t("pf.datePlaceholder")}
+            value={dayText}
+            aria-invalid={dayInvalid}
             onChange={(e) => {
-              const v = e.target.value;
-              setYearText(v);
-              if (/^\d{4}$/.test(v)) onDate(`${v}-01-01`);
-              else if (!v) onDate("");
+              const v = e.target.value.replace(/[^\d/.\- ]/g, "").slice(0, 10);
+              setDayText(v);
+              const iso = dmyToIso(v);
+              if (iso) onDate(iso);
+              else if (!v.trim()) onDate("");
             }}
           />
-        ) : (
-          <input id={id} type="date" value={date ?? ""} onChange={(e) => onDate(e.target.value)} disabled={disabled} />
-        )}
-      </div>
+          {dayInvalid && <p className="hint error-text">{t("pf.dateInvalid")}</p>}
+        </>
+      )}
     </div>
   );
 }
