@@ -523,11 +523,26 @@ export default function TreeView({
     });
   }, [viewW, viewH, layout, mainId, nodeById, fitK, fitAll, root, spousesOf, padL]);
 
+  // App opening view: the whole tree if it stays readable (60%+); otherwise
+  // the main line's founders at a readable size near the top, the rest a
+  // drag away. The fit button still shows everything.
+  const frameApp = useCallback(() => {
+    if (!viewW || !viewH || !layout.width) return;
+    if (fitK() >= 0.6) return fitAll(false);
+    const k = 0.65;
+    const anchor = (root != null ? nodeById.get(root) : undefined) ?? layout.nodes[0];
+    if (!anchor) return fitAll(false);
+    const spouse = (spousesOf.get(anchor.id) ?? []).map((id) => nodeById.get(id)).find((n) => n && Math.abs(n.y - anchor.y) < 1);
+    const cx = spouse ? (Math.min(anchor.x, spouse.x) + Math.max(anchor.x, spouse.x) + NODE_W) / 2 : anchor.x + NODE_W / 2;
+    setAnimate(false);
+    setTf({ x: viewW / 2 - cx * k, y: (chrome ? 112 : 48) - anchor.y * k, k });
+  }, [viewW, viewH, layout, fitK, fitAll, root, nodeById, spousesOf, chrome]);
+
   // Fit the whole tree when the underlying data (or first size) changes —
   // not on collapse, so folding a branch doesn't yank the whole view.
   useEffect(() => {
     if (isShare) frameShare();
-    else fitAll(false);
+    else frameApp();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [people, relationships, viewW, viewH]);
 
