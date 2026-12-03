@@ -283,6 +283,9 @@ above — don't scatter role checks inline in each view.
   already over a limit after a lapse can still be edited, just not grown.
   Editors over the plan's editor limit act as viewers (suggestions only).
 - Payment state changes go through the idempotent `mark_paid` / `mark_failed`.
+- Trees owned by a superadmin always count as Paguyuban Plus
+  (`entitlements.effective_plan`, `STAFF_PLAN`); `Tree.plan` is left alone,
+  so they fall back to their own plan if the account stops being superadmin.
 
 ## Production (shared VPS)
 

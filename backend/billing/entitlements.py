@@ -28,8 +28,27 @@ class PlanLimitExceeded(APIException):
         }
 
 
+# Trees owned by a superadmin (Silsilah's own accounts) always have the top
+# plan, whatever they bought; Tree.plan itself is left alone.
+STAFF_PLAN = "paguyuban_plus"
+
+
+def _superuser_ids():
+    from django.contrib.auth.models import User
+    from django.core.cache import cache
+
+    ids = cache.get("billing:superuser_ids")
+    if ids is None:
+        ids = set(User.objects.filter(is_superuser=True, is_active=True).values_list("id", flat=True))
+        cache.set("billing:superuser_ids", ids, 300)
+    return ids
+
+
 def effective_plan(tree):
-    """The plan in force right now (an expired paid plan falls back to Gratis)."""
+    """The plan in force right now (an expired paid plan falls back to Gratis;
+    a superadmin's tree is always on the top plan)."""
+    if getattr(tree, "owner_id", None) in _superuser_ids():
+        return PLANS[STAFF_PLAN]
     code = getattr(tree, "plan", GRATIS) or GRATIS
     expires = getattr(tree, "plan_expires_at", None)
     if code != GRATIS and expires is not None and expires <= timezone.now():

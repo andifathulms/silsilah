@@ -210,3 +210,23 @@ class NewFreeLimitTests(APITestCase):
                 self.assertTrue(res.data["photo"])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+class SuperadminPlanTests(APITestCase):
+    """A superadmin's trees always have the top plan; Tree.plan is untouched."""
+
+    def test_superadmin_trees_are_top_plan(self):
+        from django.contrib.auth.models import User
+        from billing.entitlements import effective_plan
+        from trees.models import Tree
+
+        boss = User.objects.create_superuser("bos-plan", "b@contoh.id", "x-Strong-pass-91")
+        member = User.objects.create_user("biasa", password="x-Strong-pass-91")
+        mine = Tree.objects.create(name="Punya bos", owner=boss)
+        theirs = Tree.objects.create(name="Punya biasa", owner=member)
+        self.assertEqual(effective_plan(mine).code, "paguyuban_plus")
+        self.assertEqual(mine.plan, "gratis")
+        self.assertEqual(effective_plan(theirs).code, "gratis")
+        boss.is_superuser = False
+        boss.save()
+        self.assertEqual(effective_plan(mine).code, "gratis")

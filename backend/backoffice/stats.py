@@ -87,7 +87,7 @@ def funnel(start, end):
 
 def plan_mix():
     counts = {code: 0 for code in PLANS}
-    for tree in Tree.objects.only("plan", "plan_expires_at"):
+    for tree in Tree.objects.only("plan", "plan_expires_at", "owner_id"):
         counts[effective_plan(tree).code] += 1
     return [{"code": code, "name": PLANS[code].name, "trees": n} for code, n in counts.items()]
 
