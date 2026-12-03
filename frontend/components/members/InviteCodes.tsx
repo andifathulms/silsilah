@@ -8,6 +8,7 @@ import { useI18n } from "@/lib/i18n";
 import { formatDate } from "@/lib/people";
 import type { Invitation, Person, Tree } from "@/lib/types";
 import Modal from "@/components/Modal";
+import { openUpgradeSheet } from "@/components/billing/UpgradeSheet";
 import { useFeedback } from "@/components/ui/Feedback";
 
 type Role = "viewer" | "editor";
@@ -149,8 +150,10 @@ export default function InviteCodes({
               role="radio"
               aria-checked={role === "editor"}
               className={role === "editor" ? "active" : ""}
-              disabled={editorsLocked}
-              onClick={() => pickRole("editor")}
+              aria-disabled={editorsLocked || undefined}
+              // On Gratis this explains why (and what Keluarga adds) instead
+              // of sitting there greyed out.
+              onClick={() => (editorsLocked ? openUpgradeSheet({ limit: "editors", allowed: null }) : pickRole("editor"))}
             >
               {t("codes.roleEditor")}{editorsLocked ? ` · ${t("upgrade.paid")}` : ""}
             </button>

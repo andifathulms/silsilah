@@ -2360,12 +2360,14 @@ table.history tr:last-child td { border-bottom: none; }
 .upgrade-reason .lucide { flex-shrink: 0; margin-top: 3px; color: var(--gold-600); }
 .upgrade-actions { flex-wrap: wrap; }
 .locked-feature {
-  display: flex; align-items: center; gap: 0.5rem; width: 100%; margin: 0.5rem 0; padding: 0.55rem 0.75rem; text-align: left;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.5rem; width: 100%; margin: 0.5rem 0; padding: 0.55rem 0.75rem; text-align: left;
+  white-space: normal; /* a long sentence wraps instead of running under "Lihat paket" */
   border: 1px dashed var(--gold-border); border-radius: var(--r-sm); background: var(--gold-100); color: var(--ink-soft); font-size: var(--t-sm);
 }
 .locked-feature:hover { border-color: var(--gold-500); background: var(--gold-100); }
 .locked-feature .lucide { flex-shrink: 0; color: var(--gold-600); }
-.locked-feature-cta { color: var(--gold-600); font-weight: 600; white-space: nowrap; }
+.locked-feature-cta { color: var(--gold-600); font-weight: 600; white-space: nowrap; margin-left: auto; }
+.locked-feature .grow { min-width: 12rem; flex: 1 1 12rem; }
 .profile-photo { position: relative; }
 .profile-photo-btn {
   position: absolute; right: 8px; bottom: 8px; width: 34px; height: 34px; min-height: 0; padding: 0; border-radius: 50%;
@@ -2708,3 +2710,20 @@ a.plan-chip:hover { filter: brightness(0.98); }
 @keyframes pf-spin { to { transform: rotate(360deg); } }
 .spin { animation: pf-spin 0.8s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+select { min-height: 42px; }
+/* Dropdowns drawn by us, so Safari doesn't make them shorter than the
+   inputs beside them. */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 2.2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23696459' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+}
+/* An input and its button on one row share one height. */
+.row > input + select, .row > select + button, .row > input + button { min-height: 42px; }
+.segmented button[aria-disabled="true"] { color: var(--muted); }
+
