@@ -198,25 +198,20 @@ export default function PersonDetailPanel({
               .join(" · ")}
           </div>
           {relToMe && <div className="pd-rel">{relToMe}</div>}
-          {person._private_redacted && (
-            <div className="pd-tags">
-              <span className="badge"><Lock size={11} /> {t("panel.private")}</span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="pd-actions">
-        <Link href={`/trees/${treeId}/person/${person.id}`} className="btn primary">
-          {t("panel.openProfile")}
-        </Link>
-        {onRecenter && (
-          <button onClick={() => onRecenter(person.id)} title={t("panel.centerHere")}>
-            <Crosshair size={16} /> {t("panel.center")}
-          </button>
-        )}
+          {/* "Buka profil", centre and ⋯ on one line under the name, so the
+              family list starts higher and the name keeps its width. */}
+          <div className="pd-links">
+          <Link href={`/trees/${treeId}/person/${person.id}`} className="pd-open">
+            {t("panel.openProfile")} <ChevronRight size={14} />
+          </Link>
+          <div className="pd-tools">
+            {onRecenter && (
+              <button className="icon-btn sm ghost" onClick={() => onRecenter(person.id)} title={t("panel.centerHere")} aria-label={t("panel.centerHere")}>
+                <Crosshair size={16} />
+              </button>
+            )}
         {canEdit && (onToggleLiving || onRemove) && (
-          <Menu label={t("panel.moreActions")} triggerClassName="icon-btn" trigger={<MoreHorizontal size={18} />}>
+          <Menu label={t("panel.moreActions")} triggerClassName="icon-btn sm ghost" trigger={<MoreHorizontal size={18} />}>
             {onEdit ? (
               <MenuItem icon={<Pencil size={16} />} onSelect={onEdit}>
                 {t("panel.editDetails")}
@@ -254,6 +249,15 @@ export default function PersonDetailPanel({
             )}
           </Menu>
         )}
+          </div>
+          </div>
+
+          {person._private_redacted && (
+            <div className="pd-tags">
+              <span className="badge"><Lock size={11} /> {t("panel.private")}</span>
+            </div>
+          )}
+        </div>
       </div>
 
       {person._private_redacted && (
@@ -327,7 +331,6 @@ export default function PersonDetailPanel({
                   editRelLabel={t("marriage.edit")}
                   onAdd={canAdd ? () => onAddRelative!(kind) : undefined}
                   addLabel={list.length ? t("panel.addAnother", { kind: t(`panel.${kind}`).toLowerCase() }) : t("panel.addKind", { kind: t(`panel.${kind}`).toLowerCase() })}
-                  compactAdd={list.length > 0}
                 />
               );
             })}
@@ -385,7 +388,6 @@ function RelRow({
   editRelLabel,
   onAdd,
   addLabel,
-  compactAdd,
 }: {
   label: string;
   people: Person[];
@@ -400,7 +402,6 @@ function RelRow({
   /** Editors: add one more of this kind, at the end of the row. */
   onAdd?: () => void;
   addLabel?: string;
-  compactAdd?: boolean;
 }) {
   if (!people.length && !onAdd) return null;
   return (
@@ -446,8 +447,8 @@ function RelRow({
           );
         })}
         {onAdd && (
-          <button type="button" className={`pd-add${compactAdd ? " compact" : ""}`} onClick={onAdd} title={addLabel} aria-label={addLabel}>
-            <Plus size={13} /> {compactAdd ? null : addLabel}
+          <button type="button" className="pd-add" onClick={onAdd} title={addLabel} aria-label={addLabel}>
+            <Plus size={13} /> {addLabel}
           </button>
         )}
       </div>
