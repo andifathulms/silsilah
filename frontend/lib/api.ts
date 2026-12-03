@@ -222,7 +222,8 @@ export const api = {
 
   // --- Invite links -------------------------------------------------------
   listInvitations: (treeId: number) =>
-    request<Invitation[]>(`/trees/${treeId}/invitations/`),
+    // The server pages this list ({count, results}); unwrap it like the others.
+    request<Paginated<Invitation> | Invitation[]>(`/trees/${treeId}/invitations/`).then(unwrap),
 
   createInvitation: (
     treeId: number,
