@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronsDownUp, ChevronsUpDown, Home, Keyboard, Maximize2, Minus, Plus, Lock, Users } from "lucide-react";
+import { ChevronDown, ChevronsDownUp, ChevronsUpDown, Home, Keyboard, Maximize2, Minus, Plus, Lock, Users } from "lucide-react";
 import { defaultRoot, familyGraph, foldedFamilies, lineageSet, rootFor } from "@/lib/lineage";
 import type { Person, Relationship } from "@/lib/types";
 import { mediaUrl } from "@/lib/api";
@@ -68,6 +68,57 @@ function readRoot(key?: string): number | null {
   }
 }
 
+/** The families this viewer folded or opened by hand, per tree; null until
+ * they do (folding is automatic until then). */
+function readFolds(key: string | null): Set<number> | null {
+  if (!key || typeof window === "undefined") return null;
+  try {
+    const v = window.localStorage.getItem(key);
+    return v ? new Set((JSON.parse(v) as number[]).filter(Number.isFinite)) : null;
+  } catch {
+    return null;
+  }
+}
+function writeFolds(key: string | null, folds: Set<number>) {
+  if (!key) return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify([...folds]));
+  } catch {
+    /* per-viewer convenience only */
+  }
+}
+
+/** Everyone a set of folds hides: people inside a folded family (even if
+ * folded themselves), and in-laws with no parents in the tree whose every
+ * spouse is hidden, so they don't float up to the top row on their own. A
+ * child with another, still visible parent (branches joined by marriage)
+ * stays. */
+function hiddenFor(
+  collapsed: Set<number>,
+  people: Person[],
+  parentsOf: Map<number, number[]>,
+  spousesOf: Map<number, number[]>
+): Set<number> {
+  const hide = new Set<number>();
+  if (collapsed.size === 0) return hide;
+  const closed = (pp: number) =>
+    collapsed.has(pp) || hide.has(pp) || (spousesOf.get(pp) ?? []).some((s) => collapsed.has(s));
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const p of people) {
+      if (hide.has(p.id)) continue;
+      const par = parentsOf.get(p.id) ?? [];
+      const sps = spousesOf.get(p.id) ?? [];
+      if ((par.length > 0 && par.every(closed)) || (par.length === 0 && sps.length > 0 && sps.every((x) => hide.has(x)))) {
+        hide.add(p.id);
+        changed = true;
+      }
+    }
+  }
+  return hide;
+}
+
 const MIN_K = 0.15;
 const MAX_K = 2.4;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -103,7 +154,10 @@ export default function TreeView({
   const [tf, setTf] = useState<Transform>({ x: 0, y: 0, k: 1 });
   const [animate, setAnimate] = useState(false);
   const [active, setActive] = useState<number | null>(selectedId ?? mainId ?? null);
-  const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
+  // Folded families. Until the viewer folds or opens one themselves, folding
+  // is automatic (see autoFolded); after that their choice is kept per tree.
+  const foldKey = rootStorageKey ? `${rootStorageKey}:folds` : null;
+  const [manualFolds, setManualFolds] = useState<Set<number> | null>(() => readFolds(foldKey));
   const [hoverId, setHoverId] = useState<number | null>(null);
   // The family line being viewed (garis keturunan); "all" shows everyone.
   const [focusMode, setFocusMode] = useState<FocusMode>(chrome ? "lineage" : "all");
@@ -135,51 +189,6 @@ export default function TreeView({
     }
     return { childrenOf: c, parentsOf: p, spousesOf: s };
   }, [relationships]);
-
-  // A person is hidden when every one of their parents is "closed" — collapsed,
-  // already hidden, or married to a collapsed person (children hang from a
-  // couple, so folding one spouse folds the family). A child with a separate
-  // still-visible parent (branches joined by marriage) stays put.
-  const hidden = useMemo(() => {
-    const hide = new Set<number>();
-    if (collapsed.size === 0) return hide;
-    const closed = (pp: number) =>
-      collapsed.has(pp) ||
-      hide.has(pp) ||
-      (spousesOf.get(pp) ?? []).some((s) => collapsed.has(s));
-    let changed = true;
-    while (changed) {
-      changed = false;
-      for (const p of people) {
-        if (collapsed.has(p.id) || hide.has(p.id)) continue;
-        const par = parentsOf.get(p.id) ?? [];
-        if (par.length > 0 && par.every(closed)) {
-          hide.add(p.id);
-          changed = true;
-        }
-      }
-    }
-    return hide;
-  }, [collapsed, people, parentsOf, spousesOf]);
-
-  const hiddenCount = useMemo(() => {
-    // For each collapsed node, how many of its descendants are hidden.
-    const counts = new Map<number, number>();
-    for (const c of collapsed) {
-      let n = 0;
-      const stack = [...(childrenOf.get(c) ?? [])];
-      const seen = new Set<number>();
-      while (stack.length) {
-        const x = stack.pop()!;
-        if (seen.has(x)) continue;
-        seen.add(x);
-        if (hidden.has(x)) n++;
-        for (const cc of childrenOf.get(x) ?? []) stack.push(cc);
-      }
-      counts.set(c, n);
-    }
-    return counts;
-  }, [collapsed, childrenOf, hidden]);
 
   // Focus mode: restrict to a person's ancestors or descendants (+ spouses,
   // so couples still render). null = whole tree.
@@ -248,6 +257,111 @@ export default function TreeView({
     return set;
   }, [focusMode, active, parentsOf, childrenOf, spousesOf]);
 
+  // --- Automatic folding -------------------------------------------------
+  // When the whole tree is much wider than the screen, families outside the
+  // selected person's own line fold into a "N anak" pill: their ancestors,
+  // them, their spouse and their children stay open.
+  const baseVisible = useMemo(() => {
+    const show = (id: number) => (!focusSet || focusSet.has(id)) && (!lineage || lineage.has(id));
+    return people.filter((p) => show(p.id)).map((p) => p.id);
+  }, [people, focusSet, lineage]);
+  const baseWidth = useMemo(() => {
+    const ids = new Set(baseVisible);
+    return computeTreeLayout(
+      people.filter((p) => ids.has(p.id)),
+      relationships.filter((r) => ids.has(r.person_a) && ids.has(r.person_b))
+    ).width;
+  }, [baseVisible, people, relationships]);
+  // Anchored on the person centred or searched for (not every click, which
+  // would rearrange the tree under the pointer), else the line's founder.
+  const anchor = mainId ?? root ?? null;
+  const autoFolded = useMemo(() => {
+    const fold = new Set<number>();
+    if (!chrome || !viewW || baseWidth <= viewW * 1.5) return fold;
+    const visible = new Set(baseVisible);
+    const keep = new Set<number>();
+    if (anchor != null) {
+      const stack = [anchor];
+      while (stack.length) {
+        const x = stack.pop()!;
+        if (keep.has(x)) continue;
+        keep.add(x);
+        for (const pp of parentsOf.get(x) ?? []) stack.push(pp);
+      }
+      for (const id of [...keep]) for (const sp of spousesOf.get(id) ?? []) keep.add(sp);
+    }
+    // Generation of each visible person (longest chain of visible parents).
+    const depth = new Map<number, number>();
+    const depthOf = (id: number, seen = new Set<number>()): number => {
+      const known = depth.get(id);
+      if (known != null) return known;
+      if (seen.has(id)) return 0;
+      seen.add(id);
+      const ps = (parentsOf.get(id) ?? []).filter((x) => visible.has(x));
+      const d = ps.length ? Math.max(...ps.map((x) => depthOf(x, seen) + 1)) : 0;
+      depth.set(id, d);
+      return d;
+    };
+    // Candidates: one per couple, through the one born into the family.
+    const cands: number[] = [];
+    const order = [...visible].sort((x, y) => Number(!(parentsOf.get(x)?.length)) - Number(!(parentsOf.get(y)?.length)));
+    for (const id of order) {
+      if (keep.has(id) || !(childrenOf.get(id) ?? []).some((c) => visible.has(c))) continue;
+      if ((spousesOf.get(id) ?? []).some((sp) => cands.includes(sp))) continue;
+      cands.push(id);
+    }
+    // Fold from the youngest families upward, stopping as soon as it fits.
+    // The founders and their children always stay open (levels 0–1), so
+    // the tree never folds down to a single pill.
+    const levels = [...new Set(cands.map((id) => depthOf(id)))].filter((lv) => lv >= 2).sort((a, b) => b - a);
+    for (const lv of levels) {
+      for (const id of cands) if (depthOf(id) === lv) fold.add(id);
+      const hide = hiddenFor(fold, people, parentsOf, spousesOf);
+      const ids = new Set(baseVisible.filter((id) => !hide.has(id)));
+      const w = computeTreeLayout(
+        people.filter((p) => ids.has(p.id)),
+        relationships.filter((r) => ids.has(r.person_a) && ids.has(r.person_b))
+      ).width;
+      if (w <= viewW * 1.5) break;
+    }
+    return fold;
+  }, [chrome, viewW, baseWidth, baseVisible, anchor, parentsOf, childrenOf, spousesOf, people, relationships]);
+  const collapsed = manualFolds ?? autoFolded;
+  const setCollapsed = (next: Set<number>) => {
+    setManualFolds(next);
+    writeFolds(foldKey, next);
+  };
+
+  // A person is hidden when every one of their parents is "closed" — collapsed,
+  // already hidden, or married to a collapsed person (children hang from a
+  // couple, so folding one spouse folds the family). A child with a separate
+  // still-visible parent (branches joined by marriage) stays put.
+  const hidden = useMemo(
+    () => hiddenFor(collapsed, people, parentsOf, spousesOf),
+    [collapsed, people, parentsOf, spousesOf]
+  );
+
+  const hiddenCount = useMemo(() => {
+    // For each collapsed node, how many of its descendants are hidden.
+    const counts = new Map<number, number>();
+    for (const c of collapsed) {
+      let n = 0;
+      const stack = [...(childrenOf.get(c) ?? [])];
+      const seen = new Set<number>();
+      while (stack.length) {
+        const x = stack.pop()!;
+        if (seen.has(x)) continue;
+        seen.add(x);
+        if (hidden.has(x)) n++;
+        for (const cc of childrenOf.get(x) ?? []) stack.push(cc);
+      }
+      counts.set(c, n);
+    }
+    return counts;
+  }, [collapsed, childrenOf, hidden]);
+
+  const isFolded = (id: number) => collapsed.has(id) || (spousesOf.get(id) ?? []).some((sp) => collapsed.has(sp));
+
   const { visiblePeople, visibleRels } = useMemo(() => {
     if (hidden.size === 0 && !focusSet && !lineage)
       return { visiblePeople: people, visibleRels: relationships };
@@ -262,6 +376,28 @@ export default function TreeView({
     () => computeTreeLayout(visiblePeople, visibleRels),
     [visiblePeople, visibleRels]
   );
+
+  // One "N anak" pill per folded family, under the couple's joining line (or
+  // the lone parent's card), opening the family on tap.
+  const foldPills = useMemo(() => {
+    const byId = new Map(layout.nodes.map((n) => [n.id, n]));
+    const out: { id: number; x: number; y: number; children: number; descendants: number }[] = [];
+    const done = new Set<number>();
+    for (const id of collapsed) {
+      const n = byId.get(id);
+      if (!n || done.has(id)) continue;
+      const kids = (childrenOf.get(id) ?? []).filter((c) => hidden.has(c));
+      if (!kids.length) continue;
+      const spouse = (spousesOf.get(id) ?? [])
+        .map((sp) => byId.get(sp))
+        .find((sp) => sp && Math.abs(sp.y - n.y) < 1 && kids.some((c) => (parentsOf.get(c) ?? []).includes(sp.id)));
+      if (spouse) done.add(spouse.id);
+      done.add(id);
+      const cx = spouse ? (Math.min(n.x, spouse.x) + NODE_W + Math.max(n.x, spouse.x)) / 2 : n.x + NODE_W / 2;
+      out.push({ id, x: cx, y: n.y + NODE_H + 12, children: kids.length, descendants: hiddenCount.get(id) ?? kids.length });
+    }
+    return out;
+  }, [layout, collapsed, childrenOf, spousesOf, parentsOf, hidden, hiddenCount]);
   const nodeById = useMemo(() => {
     const m = new Map<number, LayoutNode>();
     layout.nodes.forEach((n) => m.set(n.id, n));
@@ -326,11 +462,12 @@ export default function TreeView({
   }, [hoverId, parentsOf, childrenOf, spousesOf]);
 
   function toggleCollapse(id: number) {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
+    const next = new Set(collapsed);
+    // Opening a family folded through either spouse opens it.
+    const closedBy = [id, ...(spousesOf.get(id) ?? [])].filter((x) => next.has(x));
+    if (closedBy.length) closedBy.forEach((x) => next.delete(x));
+    else next.add(id);
+    setCollapsed(next);
   }
 
   // Measure the container.
@@ -358,7 +495,9 @@ export default function TreeView({
       setAnimate(smooth);
       setTf({
         x: padL + (viewW - padL - layout.width * k) / 2,
-        y: Math.max(24, (viewH - layout.height * k) / 2),
+        // Near the top (under the view switcher), not floating mid-screen
+        // above a band of empty canvas.
+        y: Math.min(Math.max(24, (viewH - layout.height * k) / 2), chrome ? 112 : 48),
         k,
       });
     },
@@ -791,7 +930,7 @@ export default function TreeView({
                 sublabel={sublabel(n.person, t, isShare)}
                 founder={!!founders?.has(n.id)}
                 hasChildren={chrome && (childrenOf.get(n.id)?.length ?? 0) > 0}
-                collapsed={collapsed.has(n.id)}
+                collapsed={isFolded(n.id)}
                 hiddenCount={hiddenCount.get(n.id) ?? 0}
                 familyCount={chrome ? folded?.counts.get(n.id) ?? 0 : 0}
                 onShowFamily={() => showFamilyOf(n.id)}
@@ -807,10 +946,31 @@ export default function TreeView({
                   locked={(k) => !!addLocked?.(n.id, k)}
                   onAdd={(k) => onAddRelative(n.id, k)}
                   label={(k) => t(`kind.${k}`)}
+                  lockedNote={t("tree.lockedPlan")}
+                  belowFold={isFolded(n.id)}
                 />
               )}
             </div>
           ))}
+          {chrome &&
+            foldPills.map((fp) => (
+              <button
+                key={`fold${fp.id}`}
+                type="button"
+                className="tree-fold"
+                style={{ left: fp.x, top: fp.y }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleCollapse(fp.id);
+                }}
+                onPointerDown={(e) => e.stopPropagation()}
+                onDoubleClick={(e) => e.stopPropagation()}
+                title={t("tree.foldedTitle", { n: fp.descendants })}
+                aria-label={t("tree.foldedTitle", { n: fp.descendants })}
+              >
+                {t(fp.children === 1 ? "tree.foldedKid" : "tree.foldedKids", { n: fp.children })} <ChevronDown size={12} strokeWidth={2.5} />
+              </button>
+            ))}
         </div>
       )}
 
@@ -980,17 +1140,24 @@ export default function TreeView({
 
 /** The three "+" handles around the selected card. Locked handles stay
  * visible (with a lock) so the limit is explained where it's met. */
+/** "+ Orang tua · + Pasangan · + Anak": one row under the selected card,
+ * so it never covers a neighbouring card. A locked one says why. */
 function AddHandles({
   locked,
   onAdd,
   label,
+  lockedNote,
+  belowFold = false,
 }: {
   locked: (k: AddKind) => boolean;
   onAdd: (k: AddKind) => void;
   label: (k: AddKind) => string;
+  lockedNote: string;
+  /** This family is folded: sit under its "N anak" pill. */
+  belowFold?: boolean;
 }) {
   return (
-    <>
+    <div className={`tree-adds${belowFold ? " below-fold" : ""}`} onPointerDown={(e) => e.stopPropagation()}>
       {(["parent", "spouse", "child"] as AddKind[]).map((k) => {
         const isLocked = locked(k);
         return (
@@ -1004,15 +1171,16 @@ function AddHandles({
             }}
             onPointerDown={(e) => e.stopPropagation()}
             onDoubleClick={(e) => e.stopPropagation()}
-            aria-label={`+ ${label(k)}`}
-            title={`+ ${label(k)}`}
+            aria-label={isLocked ? `${label(k)} · ${lockedNote}` : `+ ${label(k)}`}
+            title={isLocked ? `${label(k)} · ${lockedNote}` : `+ ${label(k)}`}
           >
             {isLocked ? <Lock size={11} strokeWidth={2.5} /> : <Plus size={13} strokeWidth={2.75} />}
             <span className="tree-add-label">{label(k)}</span>
+            {isLocked && <span className="tree-add-why">· {lockedNote}</span>}
           </button>
         );
       })}
-    </>
+    </div>
   );
 }
 
@@ -1078,7 +1246,9 @@ function TreeCard({
     .join(" ");
   // Offer the toggle only when this node actually has a foldable subtree
   // (children now, or hidden descendants while collapsed).
-  const showToggle = hasChildren && (!collapsed || hiddenCount > 0);
+  // Folded families show a "N anak" pill under the couple instead.
+  const showToggle = hasChildren && !collapsed;
+  void hiddenCount;
   return (
     <div
       ref={refCb}
@@ -1117,7 +1287,7 @@ function TreeCard({
           onPointerDown={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
         >
-          <Users size={11} strokeWidth={2.5} /> {familyCount}
+          <Users size={11} strokeWidth={2.5} /> +{familyCount}
         </button>
       )}
       {!!p._pending_edits && (
