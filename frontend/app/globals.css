@@ -2425,7 +2425,22 @@ table.history tr:last-child td { border-bottom: none; }
 .code-row-top { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .code-text { font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-weight: 650; letter-spacing: 0.06em; color: var(--forest-700); }
 .code-row-actions { display: flex; gap: 0.3rem; }
-.joinreq { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; padding-top: 0.6rem; border-top: 1px dashed var(--pending-border); }
+/* Grid items default to min-width:auto, so a long name would widen the card
+   and push the actions out of the dialog. */
+.codes > *, .joinreqs > * { min-width: 0; }
+.joinreq { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.65rem; row-gap: 0.55rem; align-items: start; padding-top: 0.7rem; border-top: 1px dashed var(--pending-border); }
+.joinreq-body { display: grid; gap: 0.15rem; min-width: 0; }
+.joinreq-claim { color: var(--ink-soft); font-size: var(--t-sm); overflow-wrap: anywhere; }
+.joinreq-actions { grid-column: 2; display: grid; grid-template-columns: minmax(0, 11rem) auto auto; justify-content: start; align-items: center; gap: 0.4rem; }
+.codes > .link-btn { justify-self: start; }
+.joinreq-actions select { width: 100%; min-width: 0; }
+.invite-email-title { margin-bottom: 0.3rem; }
+@media (max-width: 560px) {
+  .joinreq-actions { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto auto; }
+  .invite-email-row { flex-wrap: wrap; }
+  .invite-email-row input { flex: 1 1 100%; }
+  .invite-email-row select { flex: 1 1 auto; width: auto; }
+}
 .joinreq:first-of-type { border-top: 0; padding-top: 0; }
 .big-code { display: grid; justify-items: center; gap: 0.75rem; text-align: center; }
 .big-code-text { font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-size: clamp(1.8rem, 7vw, 2.6rem); font-weight: 700; letter-spacing: 0.08em; color: var(--forest-700); background: var(--forest-tint); border-radius: var(--r); padding: 0.4rem 1rem; user-select: all; }

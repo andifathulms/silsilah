@@ -280,9 +280,9 @@ export default function MembersPanel({
       <div className="divider" />
 
       <form onSubmit={invite}>
-        <label>{t("members.inviteEmail")}</label>
+        <h3 className="codes-title invite-email-title">{t("members.inviteEmail")}</h3>
         <p className="hint mt-0">{t("members.emailHint")}</p>
-        <div className="row">
+        <div className="row invite-email-row">
           <input
             type="email"
             placeholder="relative@example.com"
