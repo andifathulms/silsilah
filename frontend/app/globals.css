@@ -2688,7 +2688,21 @@ table.history tr:last-child td { border-bottom: none; }
 .tree-fold::before { content: ""; position: absolute; left: 50%; top: -12px; height: 12px; border-left: 1.5px dashed var(--link-parent); }
 
 /* Workspace top bar: tree switcher, size chip, split "Tambah orang". */
-.ws-switch { min-height: 36px; padding: 0.2rem 0.5rem; gap: 0.35rem; max-width: 320px; }
+/* The menu wrapper and its button must be allowed to shrink, or a long
+   tree name runs under the search button on a phone. */
+.ws-crumbs > .menu-root { min-width: 0; }
+.ws-switch { min-height: 36px; padding: 0.2rem 0.5rem; gap: 0.35rem; max-width: 320px; min-width: 0; }
+.ws-switch > svg { flex-shrink: 0; }
+/* Phones: spend the bar's width on the tree name, not on gaps. */
+@media (max-width: 480px) {
+  .topbar.wide .topbar-inner { padding: 0 0.6rem; }
+  .topbar.wide .topbar-left { gap: 0.4rem; }
+  .topbar.wide .topbar-right, .ws-actions { gap: 0.15rem; }
+  .ws-switch { padding-inline: 0.3rem; }
+  .topbar.wide .account-chevron { display: none; }
+  .topbar.wide .account-trigger { padding-inline: 0.2rem; }
+  .ws-proposals:not(.has-pending) { padding-inline: 0; width: 36px; justify-content: center; }
+}
 .ws-switch .ws-title { min-width: 4ch; }
 .plan-chip { display: inline-flex; align-items: center; padding: 0.2rem 0.65rem; border-radius: var(--r-full); font-size: var(--t-xs); font-weight: 600; color: var(--muted); background: var(--surface-2); white-space: nowrap; }
 .plan-chip.near { background: var(--gold-100); color: var(--gold-600); }

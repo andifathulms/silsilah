@@ -76,7 +76,7 @@ export default function TopBar({ context, actions, wide }: Props) {
               <>
                 <span className="avatar brand-av sm">{initial}</span>
                 {!actions && <span className="hide-sm">{user?.username ?? t("nav.account")}</span>}
-                <ChevronDown size={14} className="muted" />
+                <ChevronDown size={14} className="muted account-chevron" />
               </>
             }
             triggerClassName="ghost account-trigger"
