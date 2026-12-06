@@ -8,6 +8,7 @@ import { mediaUrl } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { genderClass, initials, lifespan } from "@/lib/people";
 import {
+  computePedigreeLayout,
   computeTreeLayout,
   NODE_H,
   NODE_W,
@@ -31,7 +32,7 @@ interface Props {
   /** Extra space reserved at the bottom for a bottom sheet (px). */
   insetBottom?: number;
   /** "+" handles on the selected person: add a parent, spouse or child. */
-  onAddRelative?: (personId: number, kind: AddKind) => void;
+  onAddRelative?: (personId: number, kind: AddKind, side?: "father" | "mother") => void;
   /** Whether adding that relation would pass the plan's limits (shows a lock). */
   addLocked?: (personId: number, kind: AddKind) => boolean;
   /** localStorage key for the family line this viewer last looked at. */
@@ -261,6 +262,8 @@ export default function TreeView({
   // When the whole tree is much wider than the screen, families outside the
   // selected person's own line fold into a "N anak" pill: their ancestors,
   // them, their spouse and their children stay open.
+  // Leluhur is a pedigree: father left, mother right, nothing folds.
+  const pedigree = focusMode === "ancestors";
   const baseVisible = useMemo(() => {
     const show = (id: number) => (!focusSet || focusSet.has(id)) && (!lineage || lineage.has(id));
     return people.filter((p) => show(p.id)).map((p) => p.id);
@@ -277,7 +280,7 @@ export default function TreeView({
   const anchor = mainId ?? root ?? null;
   const autoFolded = useMemo(() => {
     const fold = new Set<number>();
-    if (!chrome || !viewW || baseWidth <= viewW * 1.5) return fold;
+    if (!chrome || !viewW || pedigree || baseWidth <= viewW * 1.5) return fold;
     const visible = new Set(baseVisible);
     const keep = new Set<number>();
     if (anchor != null) {
@@ -325,7 +328,7 @@ export default function TreeView({
       if (w <= viewW * 1.5) break;
     }
     return fold;
-  }, [chrome, viewW, baseWidth, baseVisible, anchor, parentsOf, childrenOf, spousesOf, people, relationships]);
+  }, [chrome, viewW, pedigree, baseWidth, baseVisible, anchor, parentsOf, childrenOf, spousesOf, people, relationships]);
   const collapsed = manualFolds ?? autoFolded;
   const setCollapsed = (next: Set<number>) => {
     setManualFolds(next);
@@ -337,8 +340,8 @@ export default function TreeView({
   // couple, so folding one spouse folds the family). A child with a separate
   // still-visible parent (branches joined by marriage) stays put.
   const hidden = useMemo(
-    () => hiddenFor(collapsed, people, parentsOf, spousesOf),
-    [collapsed, people, parentsOf, spousesOf]
+    () => (pedigree ? new Set<number>() : hiddenFor(collapsed, people, parentsOf, spousesOf)),
+    [pedigree, collapsed, people, parentsOf, spousesOf]
   );
 
   const hiddenCount = useMemo(() => {
@@ -373,8 +376,11 @@ export default function TreeView({
   }, [people, relationships, hidden, focusSet, lineage]);
 
   const layout = useMemo(
-    () => computeTreeLayout(visiblePeople, visibleRels),
-    [visiblePeople, visibleRels]
+    () =>
+      pedigree && active != null
+        ? computePedigreeLayout(visiblePeople, visibleRels, active)
+        : computeTreeLayout(visiblePeople, visibleRels),
+    [pedigree, active, visiblePeople, visibleRels]
   );
 
   // One "N anak" pill per folded family, under the couple's joining line (or
@@ -867,6 +873,9 @@ export default function TreeView({
                 />
               );
             })}
+            {layout.ghostCouples?.map((g, i) => (
+              <line key={`g${i}`} className="link-couple ghost" x1={g.x1} y1={g.y} x2={g.x2} y2={g.y} />
+            ))}
             {layout.families.map((f) => {
               // One family = a stem from the parents, a bar over these
               // children only, and a drop to each child (tree-layout.ts).
@@ -886,7 +895,7 @@ export default function TreeView({
               const stemD = `M ${f.stemX} ${f.stemY} V ${f.barY}`;
               const barD = hi - lo > 0.5 ? `M ${barStart} ${f.barY} H ${barEnd}` : "";
               const pend = f.children.some((c) => pendingChildren.has(c));
-              const famCls = `link-parent${famHi ? " hi" : ""}${famSel ? " sel" : ""}${pend && f.children.every((c) => pendingChildren.has(c)) ? " pending" : ""}`;
+              const famCls = `link-parent${famHi ? " hi" : ""}${famSel ? " sel" : ""}${pend && f.children.every((c) => pendingChildren.has(c)) ? " pending" : ""}${f.dashed ? " ghost" : ""}`;
               return (
                 <g key={`f${f.key}`}>
                   <path pathLength={isShare ? 1 : undefined} style={rowStyle} className={famCls} d={`${stemD} ${barD}`} fill="none" />
@@ -944,7 +953,7 @@ export default function TreeView({
                 dimmed={related != null && !related.has(n.id)}
                 sublabel={sublabel(n.person, t, isShare)}
                 founder={!!founders?.has(n.id)}
-                hasChildren={chrome && (childrenOf.get(n.id)?.length ?? 0) > 0}
+                hasChildren={chrome && !pedigree && (childrenOf.get(n.id)?.length ?? 0) > 0}
                 collapsed={isFolded(n.id)}
                 hiddenCount={hiddenCount.get(n.id) ?? 0}
                 familyCount={chrome ? folded?.counts.get(n.id) ?? 0 : 0}
@@ -967,6 +976,31 @@ export default function TreeView({
               )}
             </div>
           ))}
+          {layout.placeholders?.map((ph) => {
+            const label = t(ph.role === "father" ? "tree.fatherMissing" : "tree.motherMissing");
+            const locked = !!addLocked?.(ph.childId, "parent");
+            return (
+              <div key={ph.key} className="tree-node-slot tree-ghost" style={{ left: ph.x, top: ph.y, width: NODE_W, height: NODE_H }}>
+                <span className="tree-ghost-label">{label}</span>
+                {chrome && onAddRelative && (
+                  <button
+                    type="button"
+                    className={`tree-ghost-add${locked ? " locked" : ""}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onAddRelative(ph.childId, "parent", ph.role);
+                    }}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onDoubleClick={(e) => e.stopPropagation()}
+                    aria-label={`${label} · ${locked ? t("tree.lockedPlan") : t("tree.fillIn")}`}
+                    title={locked ? t("tree.lockedPlan") : undefined}
+                  >
+                    {locked ? <Lock size={12} strokeWidth={2.5} /> : <Plus size={13} strokeWidth={2.5} />} {t("tree.fillIn")}
+                  </button>
+                )}
+              </div>
+            );
+          })}
           {chrome &&
             foldPills.map((fp) => (
               <button
@@ -1055,7 +1089,7 @@ export default function TreeView({
           style={{ right: 14 + insetRight, bottom: 14 + insetBottom }}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          {parentIds.length > 0 && (
+          {parentIds.length > 0 && !pedigree && (
             <button
               className="tree-ctrl"
               onClick={() => (collapsed.size ? setCollapsed(new Set()) : setCollapsed(new Set(parentIds)))}

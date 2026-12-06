@@ -41,6 +41,8 @@ export interface Family {
   barLo: number;
   barHi: number;
   lane: number;
+  /** Drawn dashed: a pedigree stem from two "not filled in" boxes. */
+  dashed?: boolean;
 }
 export interface TreeLayout {
   nodes: LayoutNode[];
@@ -49,6 +51,10 @@ export interface TreeLayout {
   families: Family[];
   width: number;
   height: number;
+  /** Pedigree only: boxes for missing parents, and the dashed couple lines
+   * that join them to their partner. */
+  placeholders?: Placeholder[];
+  ghostCouples?: { x1: number; x2: number; y: number }[];
 }
 
 function push(map: Map<number, number[]>, k: number, v: number) {
@@ -707,4 +713,181 @@ function tidyLayout(ctx: {
     addContour(forest, outline.get(r)!, dx);
     for (const [blk, x] of rel.get(r)!) center.set(blk, x + dx);
   }
+}
+
+/** A dashed "not filled in yet" box where a parent is missing (pedigree). */
+export interface Placeholder {
+  key: string;
+  /** The person whose parent this is. */
+  childId: number;
+  role: "father" | "mother";
+  x: number;
+  y: number;
+}
+
+/**
+ * Leluhur (ancestors): a pedigree. The person stands at the bottom centre,
+ * father on the left and mother on the right, each one's parents above
+ * them, and so on up. Only direct ancestors are drawn. A missing parent
+ * below the deepest known generation becomes a placeholder, so both sides
+ * of the family stay balanced.
+ */
+export function computePedigreeLayout(
+  people: Person[],
+  relationships: Relationship[],
+  focusId: number
+): TreeLayout {
+  const byId = new Map(people.map((p) => [p.id, p]));
+  const empty: TreeLayout = { nodes: [], couples: [], childLinks: [], families: [], width: 0, height: 0, placeholders: [], ghostCouples: [] };
+  if (!byId.has(focusId)) return empty;
+  const parentsOf = new Map<number, number[]>();
+  const adoptedEdge = new Set<string>();
+  for (const r of relationships) {
+    if (r.type !== "parent_child" || !byId.has(r.person_a) || !byId.has(r.person_b)) continue;
+    push(parentsOf, r.person_b, r.person_a);
+    if (r.is_biological === false) adoptedEdge.add(`${r.person_a}>${r.person_b}`);
+  }
+
+  // Father left, mother right; unknown genders fill whichever side is free.
+  type Slot = { id: number | null; role: "father" | "mother"; child: number };
+  const missing = (id: number): [Slot, Slot] => [
+    { id: null, role: "father", child: id },
+    { id: null, role: "mother", child: id },
+  ];
+  const sides = (id: number): [Slot, Slot] | null => {
+    const ps = (parentsOf.get(id) ?? []).slice(0, 2);
+    if (!ps.length) return null;
+    let father: number | null = null;
+    let mother: number | null = null;
+    for (const p of ps) {
+      const gnd = byId.get(p)!.gender;
+      if (gnd === "male" && father == null) father = p;
+      else if (gnd === "female" && mother == null) mother = p;
+    }
+    for (const p of ps) {
+      if (p === father || p === mother) continue;
+      if (father == null) father = p;
+      else if (mother == null) mother = p;
+    }
+    return [
+      { id: father, role: "father", child: id },
+      { id: mother, role: "mother", child: id },
+    ];
+  };
+
+  // Depth of the deepest known ancestor, to know how far to balance.
+  const depthOf = (id: number, seen: Set<number>): number => {
+    if (seen.has(id)) return 0;
+    seen.add(id);
+    const ps = parentsOf.get(id) ?? [];
+    return ps.length ? 1 + Math.max(...ps.map((p) => depthOf(p, seen))) : 0;
+  };
+  const maxDepth = Math.max(1, depthOf(focusId, new Set()));
+
+  // Subtree outline per depth (0 = the person), relative to the person.
+  type Sub = { pos: Map<string, number>; shape: Map<number, [number, number]> };
+  const used = new Set<number>();
+  const slotKey = (s: Slot) => (s.id != null ? `p${s.id}` : `x${s.child}${s.role[0]}`);
+  const build = (id: number | null, key: string, depth: number): Sub => {
+    const pos = new Map<string, number>([[key, 0]]);
+    const shape = new Map<number, [number, number]>([[depth, [-NODE_W / 2, NODE_W / 2]]]);
+    if (id == null || depth >= maxDepth || used.has(id)) return { pos, shape };
+    used.add(id);
+    const pair = sides(id);
+    // Below the deepest known generation, a missing couple is drawn as two
+    // placeholders so the other side doesn't stand alone.
+    const slots = pair ?? missing(id);
+    const subs = slots.map((s) => build(s.id, slotKey(s), depth + 1));
+    // Father's side, then mother's, pushed together: spouses 14px apart on
+    // their own row, separate families 64px apart above it.
+    let shift = -Infinity;
+    for (const [d, [lo]] of subs[1].shape) {
+      const l = subs[0].shape.get(d);
+      if (l) shift = Math.max(shift, l[1] + (d === depth + 1 ? COUPLE_GAP : FAMILY_GAP) - lo);
+    }
+    const right = shift === -Infinity ? NODE_W + COUPLE_GAP : shift;
+    // The person stands under the middle of the couple line.
+    const mid = right / 2;
+    const place = (sub: Sub, dx: number) => {
+      for (const [k, x] of sub.pos) pos.set(k, x + dx - mid);
+      for (const [d, [lo, hi]] of sub.shape) {
+        const cur = shape.get(d);
+        shape.set(d, cur ? [Math.min(cur[0], lo + dx - mid), Math.max(cur[1], hi + dx - mid)] : [lo + dx - mid, hi + dx - mid]);
+      }
+    };
+    place(subs[0], 0);
+    place(subs[1], right);
+    return { pos, shape };
+  };
+  const tree = build(focusId, `p${focusId}`, 0);
+
+  // Rows: the person at the bottom, eldest generation on top.
+  const ROW = NODE_H + ROW_GAP;
+  const depthByKey = new Map<string, number>();
+  const placeholders: Placeholder[] = [];
+  const families: Family[] = [];
+  const couples: CoupleLink[] = [];
+  const childLinks: ChildLink[] = [];
+  const ghostCouples: { x1: number; x2: number; y: number }[] = [];
+  const walk = (id: number, depth: number, seen: Set<number>) => {
+    depthByKey.set(`p${id}`, depth);
+    if (seen.has(id) || depth >= maxDepth) return;
+    seen.add(id);
+    const pair = sides(id) ?? missing(id);
+    for (const s of pair) {
+      if (s.id != null) walk(s.id, depth + 1, seen);
+      else depthByKey.set(slotKey(s), depth + 1);
+    }
+  };
+  walk(focusId, 0, new Set());
+
+  const minX = Math.min(...[...tree.pos.values()]) - NODE_W / 2;
+  const X = (key: string) => tree.pos.get(key)! - minX + PAD;
+  const Y = (key: string) => (maxDepth - depthByKey.get(key)!) * ROW + PAD;
+  const nodes: LayoutNode[] = [];
+  for (const [key] of tree.pos) {
+    if (!depthByKey.has(key)) continue;
+    if (key.startsWith("p")) {
+      const id = Number(key.slice(1));
+      nodes.push({ id, person: byId.get(id)!, x: X(key) - NODE_W / 2, y: Y(key) });
+    } else {
+      const child = Number(key.slice(1, -1));
+      placeholders.push({ key, childId: child, role: key.endsWith("f") ? "father" : "mother", x: X(key) - NODE_W / 2, y: Y(key) });
+    }
+  }
+  // Lines: a couple line between the two parents (to a placeholder too),
+  // and a stem from its middle down to the child.
+  const seenFam = new Set<number>();
+  for (const n of nodes) {
+    if (seenFam.has(n.id) || (n.id !== focusId && !depthByKey.has(`p${n.id}`))) continue;
+    seenFam.add(n.id);
+    const depth = depthByKey.get(`p${n.id}`)!;
+    if (depth >= maxDepth) continue;
+    const pair = sides(n.id) ?? missing(n.id);
+    const keys = pair.map(slotKey);
+    if (!keys.every((k) => tree.pos.has(k))) continue;
+    const real = pair.map((s) => s.id).filter((x): x is number => x != null);
+    const childX = X(`p${n.id}`);
+    const parentY = Y(keys[0]);
+    if (real.length === 2) couples.push({ a: real[0], b: real[1] });
+    else ghostCouples.push({ x1: X(keys[0]) + NODE_W / 2, x2: X(keys[1]) - NODE_W / 2, y: parentY + NODE_H / 2 });
+    if (real.length) childLinks.push({ child: n.id, parents: real });
+    families.push({
+      key: `ped${n.id}`,
+      parents: real,
+      children: [n.id],
+      adopted: real.some((p) => adoptedEdge.has(`${p}>${n.id}`)) ? [n.id] : [],
+      stemX: childX,
+      stemY: parentY + NODE_H / 2,
+      barY: parentY + NODE_H + ROW_GAP / 2,
+      barLo: childX,
+      barHi: childX,
+      lane: 0,
+      dashed: real.length === 0,
+    });
+  }
+  const all = [...nodes.map((n) => n.x), ...placeholders.map((p) => p.x)];
+  const width = Math.max(...all) + NODE_W + PAD;
+  const height = maxDepth * ROW + NODE_H + 2 * PAD;
+  return { nodes, couples, childLinks, families, width, height, placeholders, ghostCouples };
 }

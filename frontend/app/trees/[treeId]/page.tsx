@@ -110,6 +110,10 @@ export default function TreePage() {
 
   const [dialog, setDialog] = useState<Dialog>(null);
   const [addRelative, setAddRelative] = useState<RelativeKind | null>(null);
+  const [addSide, setAddSide] = useState<"father" | "mother" | undefined>(undefined);
+  // Whose relative is being added (a Leluhur placeholder adds without
+  // selecting, so the pedigree doesn't re-centre under the dialog).
+  const [addForId, setAddForId] = useState<number | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
   const [sheetExpanded, setSheetExpanded] = useState(false);
@@ -175,6 +179,7 @@ export default function TreePage() {
   }, [dialog]);
 
   const selected = people.find((p) => p.id === selectedId) || null;
+  const addAnchor = addForId != null ? people.find((p) => p.id === addForId) ?? null : selected;
   // Generation depth for the free plan's limit (the server still enforces it).
   const gens = useMemo(() => generationIndex(people.map((p) => p.id), relationships), [people, relationships]);
 
@@ -236,14 +241,19 @@ export default function TreePage() {
 
   /** Start adding a relative: the locked case explains itself instead of
    * opening a form that would fail on save. */
-  function requestAdd(personId: number, kind: RelativeKind) {
+  function requestAdd(personId: number, kind: RelativeKind, side?: "father" | "mother") {
     const blocked = addBlockedBy(personId, kind);
     if (blocked) {
       const ent = tree!.entitlements!;
       openUpgradeSheet({ limit: blocked, allowed: blocked === "people" ? ent.max_people : ent.max_generations });
       return;
     }
-    setSelectedId(personId);
+    if (side) setAddForId(personId);
+    else {
+      setAddForId(null);
+      setSelectedId(personId);
+    }
+    setAddSide(side);
     setAddRelative(kind);
   }
 
@@ -687,7 +697,7 @@ export default function TreePage() {
               onOpen={(id) => id > 0 && router.push(`/trees/${treeId}/person/${id}`)}
               insetRight={docked ? PANEL_W + PANEL_GAP * 2 : 0}
               insetBottom={isPhone ? SHEET_PEEK : 0}
-              onAddRelative={canEdit ? (id, kind) => requestAdd(id, kind) : undefined}
+              onAddRelative={canEdit ? (id, kind, side) => requestAdd(id, kind, side) : undefined}
               rootStorageKey={`silsilah_line_${treeId}`}
               mainRootId={tree?.main_root ?? null}
               addLocked={(id, kind) => addBlockedBy(id, kind) !== null}
@@ -945,7 +955,7 @@ export default function TreePage() {
         </Modal>
       )}
 
-      {addRelative && selected && (
+      {addRelative && addAnchor && (
         <Modal
           title={t("addrel.addKind", { kind: t(`kind.${addRelative}`) })}
           subtitle={t("tree.addPersonSub")}
@@ -953,8 +963,9 @@ export default function TreePage() {
         >
           <AddRelativeForm
             treeId={treeId}
-            anchor={selected}
+            anchor={addAnchor}
             kind={addRelative}
+            side={addSide}
             people={people}
             proposing={proposing}
             onCancel={() => setAddRelative(null)}
@@ -962,7 +973,7 @@ export default function TreePage() {
               setAddRelative(null);
               await reload();
               if (announceProposal(result)) return;
-              if (personId) setSelectedId(personId);
+              if (personId && !addForId) setSelectedId(personId);
             }}
           />
         </Modal>
