@@ -408,6 +408,15 @@ function OpRow({
         {src.type === "parent_child" && src.is_biological === false && <span className="muted"> · {t("cr.adopted")}</span>}
       </p>
     );
+  } else if (op.action === "merge_person") {
+    body = (
+      <p className="cr-rel">
+        <span className="strong">{op.target_name ?? refName(cr, op.target_person, people)}</span>{" "}
+        <span className="muted">{t("cr.mergeInto")}</span>{" "}
+        <span className="strong">{refName(cr, op.payload.into, people)}</span>
+        {op.payload.photo === true && <span className="muted"> · {t("merge.takePhoto")}</span>}
+      </p>
+    );
   } else {
     body = <p className="cr-rel strong">{op.target_name ?? refName(cr, op.target_person, people)}</p>;
   }

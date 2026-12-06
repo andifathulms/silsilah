@@ -16,6 +16,7 @@ import {
   X,
   Users,
   Crown,
+  Combine,
 } from "lucide-react";
 import { api, mediaUrl } from "@/lib/api";
 import type { KinshipStyleCode, MediaItem, Person, Relationship, Relatives } from "@/lib/types";
@@ -52,6 +53,10 @@ interface Props {
   onEdit?: () => void;
   /** "Ganti orang tua": move this person to the right parents. */
   onChangeParents?: () => void;
+  /** "Gabungkan duplikat", optionally with the likely copy picked. */
+  onMerge?: (otherId?: number) => void;
+  /** Same name and a relative in common: probably entered twice. */
+  duplicateSuggestions?: Person[];
   /** Marriage date and status (cerai / wafat). */
   onEditMarriage?: (relId: number) => void;
   /** Owner: make this person's line the one the tree opens on. */
@@ -103,6 +108,8 @@ export default function PersonDetailPanel({
   onSelectPerson,
   onEdit,
   onChangeParents,
+  onMerge,
+  duplicateSuggestions = [],
   onEditMarriage,
   onSetMainLine,
   isMainLine,
@@ -226,6 +233,11 @@ export default function PersonDetailPanel({
                 {t("changeParents.title")}
               </MenuItem>
             )}
+            {onMerge && (
+              <MenuItem icon={<Combine size={16} />} onSelect={() => onMerge()}>
+                {t("merge.menu")}
+              </MenuItem>
+            )}
             {onSetMainLine && (
               <MenuItem icon={<Crown size={16} />} onSelect={onSetMainLine}>
                 {isMainLine ? t("lineage.unpin") : t("lineage.pin")}
@@ -266,11 +278,21 @@ export default function PersonDetailPanel({
         </div>
       )}
 
-      {canEdit && onLinkParent && coParentSuggestions.length > 0 && (
+      {canEdit && ((onLinkParent && coParentSuggestions.length > 0) || (onMerge && duplicateSuggestions.length > 0)) && (
         <div className="pd-section">
           <div className="suggest-box">
             <div className="suggest-title"><Sparkles size={14} /> {t("panel.suggested")}</div>
-            {coParentSuggestions.map((s) => (
+            {onMerge &&
+              duplicateSuggestions.map((s) => (
+                <button key={`dup-${s.id}`} className="suggest-chip" onClick={() => onMerge(s.id)}>
+                  <Combine size={15} />
+                  <span className="grow">
+                    {t("merge.suggest")} <strong>{s.name}</strong>
+                    <span className="muted text-xs suggest-note">{t("merge.suggestCta")} →</span>
+                  </span>
+                </button>
+              ))}
+            {onLinkParent && coParentSuggestions.map((s) => (
               <button key={s.id} className="suggest-chip" onClick={() => onLinkParent(s.id)}>
                 <Plus size={15} />
                 <span className="grow">

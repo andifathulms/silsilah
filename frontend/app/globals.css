@@ -2770,3 +2770,39 @@ select {
 .pd-tools { display: flex; gap: 2px; margin-right: -0.4rem; }
 .pd-open { display: inline-flex; align-items: center; gap: 0.15rem; font-size: var(--t-sm); font-weight: 600; color: var(--forest-600); }
 .pd-open:hover { color: var(--forest-700); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- Gabungkan duplikat ---- */
+.merge-form { display: grid; gap: 0.2rem; }
+.merge-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.merge-card {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.6rem; align-items: start;
+  padding: 0.7rem 0.75rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+  cursor: pointer; min-width: 0;
+}
+.merge-card input { position: absolute; opacity: 0; pointer-events: none; }
+.merge-card.active { border-color: var(--forest-400); box-shadow: 0 0 0 2px color-mix(in srgb, var(--forest-400) 25%, transparent); }
+.merge-card:not(.active) { opacity: 0.75; }
+.merge-card:focus-within { outline: 2px solid var(--forest-400); outline-offset: 2px; }
+.merge-card-body { display: grid; gap: 0.1rem; min-width: 0; }
+.merge-card-tag {
+  grid-column: 1 / -1; justify-self: start; padding: 0.05rem 0.5rem; border-radius: 999px;
+  background: var(--surface-2); color: var(--ink-soft); font-weight: 600;
+}
+.merge-card.active .merge-card-tag { background: var(--accent-fill); color: var(--on-accent); }
+.merge-claim { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--forest-600); }
+.merge-diffs { display: grid; gap: 0.35rem; }
+.merge-diff { display: grid; grid-template-columns: 7.5rem repeat(2, minmax(0, 1fr)); gap: 0.4rem; align-items: center; }
+.merge-diff-field { font-size: var(--t-sm); color: var(--ink-soft); }
+.merge-choice {
+  display: flex; align-items: center; gap: 0.4rem; min-width: 0; padding: 0.4rem 0.55rem;
+  border: 1px solid var(--border); border-radius: 10px; font-size: var(--t-sm); cursor: pointer;
+}
+.merge-choice.active { border-color: var(--forest-400); background: var(--surface); }
+.merge-choice input { margin: 0; flex-shrink: 0; }
+.merge-thumb { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+.merge-summary { margin: 0.4rem 0 0.6rem; padding-left: 1.1rem; color: var(--ink-soft); display: grid; gap: 0.2rem; }
+@media (max-width: 560px) {
+  .merge-cards { grid-template-columns: 1fr; }
+  .merge-diff { grid-template-columns: 1fr 1fr; }
+  .merge-diff-field { grid-column: 1 / -1; }
+}

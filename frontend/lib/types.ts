@@ -461,7 +461,8 @@ export type ChangeAction =
   | "create_relationship"
   | "delete_relationship"
   | "update_relationship"
-  | "claim_person";
+  | "claim_person"
+  | "merge_person";
 
 /** A person reference inside a proposal: an existing id or "new:1". */
 export type PersonRef = number | string;

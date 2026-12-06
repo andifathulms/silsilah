@@ -16,6 +16,7 @@ from billing import entitlements
 from people.models import Person, PersonFact, Relationship
 from trees.models import Tree, TreeMembership
 
+from . import merge as merging
 from .models import ChangeOp, ChangeRequest
 
 # Person fields a proposal may set. Kept in one list so the write serializer,
@@ -243,6 +244,18 @@ def normalize_ops(tree, raw_ops):
             else:
                 op["payload"] = {}
 
+        elif action == ChangeOp.MERGE_PERSON:
+            drop = Person.objects.filter(pk=raw.get("target_person"), tree=tree).first()
+            keep = Person.objects.filter(pk=payload.get("into"), tree=tree).first()
+            if drop is None or keep is None:
+                raise serializers.ValidationError({"ops": f"Change {i + 1}: person not found."})
+            try:
+                merging.check(tree, drop, keep)
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError({"ops": f"Change {i + 1}: {exc.detail[0]}"})
+            op["target_person"] = drop
+            op["payload"] = {"into": keep.pk, "photo": bool(payload.get("photo"))}
+
         elif action == ChangeOp.CREATE_RELATIONSHIP:
             op["payload"] = {k: v for k, v in payload.items() if k in RELATIONSHIP_FIELDS}
             for side in ("person_a", "person_b"):
@@ -292,6 +305,10 @@ def _raise_op_error(index, exc):
     raise serializers.ValidationError({"detail": f"Change {index + 1}: {msg}", "op": index})
 
 
+# Ops that can make the tree deeper (checked against the plan's generations).
+GROWS_DEPTH = (ChangeOp.CREATE_RELATIONSHIP, ChangeOp.RESTORE_PERSON, ChangeOp.MERGE_PERSON)
+
+
 def apply_ops(tree, ops, actor, *, check_limits=True):
     """Apply ChangeOps (saved or unsaved) in order inside the caller's
     transaction. Sets ``result_id`` on each op. Returns {temp_ref: person_id}."""
@@ -302,7 +319,7 @@ def apply_ops(tree, ops, actor, *, check_limits=True):
         adding = sum(1 for op in ops if op.action in (ChangeOp.CREATE_PERSON, ChangeOp.RESTORE_PERSON))
         if adding:
             entitlements.check_people(tree, adding=adding)
-        if any(op.action in (ChangeOp.CREATE_RELATIONSHIP, ChangeOp.RESTORE_PERSON) for op in ops):
+        if any(op.action in GROWS_DEPTH for op in ops):
             generations_before = entitlements.generations_before(tree)
 
     def resolve(ref):
@@ -378,6 +395,14 @@ def apply_ops(tree, ops, actor, *, check_limits=True):
                 person.save(update_fields=["claimed_by"])
                 op.result_id = person.id
 
+            elif op.action == ChangeOp.MERGE_PERSON:
+                drop = _live_target(op)
+                keep = Person.objects.filter(pk=op.payload.get("into"), tree=tree).first()
+                if keep is None:
+                    raise StaleProposal()
+                op.base = merging.merge(tree, drop, keep, actor, take_photo=op.payload.get("photo", False))
+                op.result_id = keep.id
+
             elif op.action == ChangeOp.UPDATE_RELATIONSHIP:
                 rel = Relationship.objects.filter(pk=op.payload.get("relationship"), tree=tree).first()
                 if rel is None:
@@ -401,7 +426,7 @@ def apply_ops(tree, ops, actor, *, check_limits=True):
         except (DjangoValidationError, serializers.ValidationError) as exc:
             _raise_op_error(i, exc)
 
-    if check_limits and any(op.action in (ChangeOp.CREATE_RELATIONSHIP, ChangeOp.RESTORE_PERSON) for op in ops):
+    if check_limits and any(op.action in GROWS_DEPTH for op in ops):
         entitlements.check_generations(tree, generations_before)
 
     return {ref: person.id for ref, person in refs.items()}
@@ -426,6 +451,8 @@ def dry_run(tree, ops, actor):
     finally:
         for op in ops:
             op.result_id = None
+            if op.action == ChangeOp.MERGE_PERSON:
+                op.base = {}  # filled in when it really applies
 
 
 def _build_ops(request, normalized):
@@ -742,6 +769,12 @@ def revert(cr, user):
                 for k, v in ser.validated_data.items():
                     setattr(rel, k, v)
                 rel.save()
+
+        elif op.action == ChangeOp.MERGE_PERSON:
+            # The duplicate comes back into the plan's people count.
+            entitlements.check_people(cr.tree)
+            if not merging.unmerge(cr.tree, op.target_person_id, op.base, user):
+                skipped.append(op.id)
 
         elif op.action == ChangeOp.CLAIM_PERSON:
             Person.objects.filter(pk=op.result_id, tree=cr.tree, claimed_by=cr.author).update(claimed_by=None)

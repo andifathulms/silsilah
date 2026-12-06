@@ -130,6 +130,14 @@ class PersonChangeLog(models.Model):
   never shadow rows, so derived queries can't see pending data. New Person
   fields must be added to `PERSON_FIELDS` (proposals), `TRACKED_FIELDS`
   (changelog) and the frontend `lib/changes.ts` list.
+- **Merging duplicates** (`merge_person` op, `proposals/merge.py`): moves
+  every link, photo/event/fact/heritage/comment, share link, invitation,
+  join request, main line and the claim from the copy to the kept person,
+  then archives the copy; every move is recorded in `op.base` so revert
+  undoes it. A new model with a FK to `Person` must be added to
+  `merge.MOVABLE`. The kept person's details go in a normal
+  `update_person` op before it. "Mungkin orang yang sama" in the panel
+  comes from `lib/duplicates.ts` (same name + a shared relative).
 - **Joining**: all code/link rules (expiry, uses, revoke, rate limit of 10
   wrong guesses/hour, never lowering a role, editor → viewer when the plan
   has no slot) live in `trees/joining.py`. Approving a join request is the

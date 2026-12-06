@@ -81,6 +81,8 @@ class ChangeOp(models.Model):
     DELETE_RELATIONSHIP = "delete_relationship"
     UPDATE_RELATIONSHIP = "update_relationship"
     CLAIM_PERSON = "claim_person"
+    # Fold target_person (a duplicate) into payload["into"]; see merge.py.
+    MERGE_PERSON = "merge_person"
     ACTION_CHOICES = [
         (CREATE_PERSON, "Create person"),
         (UPDATE_PERSON, "Update person"),
@@ -90,9 +92,10 @@ class ChangeOp(models.Model):
         (DELETE_RELATIONSHIP, "Delete relationship"),
         (UPDATE_RELATIONSHIP, "Update relationship"),
         (CLAIM_PERSON, "Claim profile"),
+        (MERGE_PERSON, "Merge duplicate"),
     ]
     # Ops that remove something from the tree always need the owner.
-    DESTRUCTIVE = {ARCHIVE_PERSON, DELETE_RELATIONSHIP}
+    DESTRUCTIVE = {ARCHIVE_PERSON, DELETE_RELATIONSHIP, MERGE_PERSON}
 
     request = models.ForeignKey(ChangeRequest, on_delete=models.CASCADE, related_name="ops")
     order = models.PositiveSmallIntegerField(default=0)

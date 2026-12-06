@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState } from "react";
+import { normName } from "@/lib/duplicates";
 import { api } from "@/lib/api";
 import { ChangeSet, commit, type CommitResult } from "@/lib/changes";
 import { lifespan } from "@/lib/people";
@@ -25,16 +26,6 @@ interface Props {
 }
 
 type Gender = "" | "male" | "female";
-
-/** Lower-case, no titles or punctuation: "H. Siti Aminah" ~ "siti aminah". */
-function norm(s: string) {
-  return s
-    .toLowerCase()
-    .replace(/\b(h|hj|dr|ir|raden|rd|r)\.?\s+/g, "")
-    .replace(/[^a-z0-9\s]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
 
 /**
  * Add relatives in one short step. Names first; details can come later.
@@ -114,10 +105,10 @@ export default function AddRelativeForm({ treeId, anchor, kind, side, people, pr
   const lookalikes = useMemo(() => {
     const out: { typed: string; person: Person }[] = [];
     for (const name of typed) {
-      const n = norm(name);
+      const n = normName(name);
       if (n.length < 3) continue;
       for (const p of candidates) {
-        const pn = norm(p.name);
+        const pn = normName(p.name);
         if (pn === n || pn.includes(n) || n.includes(pn)) {
           if (!out.some((o) => o.person.id === p.id)) out.push({ typed: name, person: p });
         }

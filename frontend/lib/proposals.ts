@@ -78,6 +78,7 @@ export function buildGhosts(requests: ChangeRequest[], treeId: number): Ghosts {
         if (b > 0) touched.add(b);
       } else if (op.target_person) {
         touched.add(op.target_person);
+        if (typeof op.payload.into === "number") touched.add(op.payload.into);
       } else if (op.action === "delete_relationship" || op.action === "update_relationship") {
         if (typeof op.base.person_a === "number") touched.add(op.base.person_a);
         if (typeof op.base.person_b === "number") touched.add(op.base.person_b);
@@ -95,6 +96,7 @@ export function touchesPerson(cr: ChangeRequest, personId: number): boolean {
       op.target_person === personId ||
       op.result_id === personId ||
       op.payload.person_a === personId ||
+      op.payload.into === personId ||
       op.payload.person_b === personId ||
       op.base.person_a === personId ||
       op.base.person_b === personId
@@ -135,6 +137,13 @@ export function proposalTitle(cr: ChangeRequest, t: T, people?: Person[]): strin
     return t("cr.titleAdd", { name });
   }
   if (created.length > 1) return t("cr.titleAddMany", { n: created.length });
+  // A merge carries an edit of the kept person first; the merge names it.
+  const merge = ops.find((o) => o.action === "merge_person");
+  if (merge)
+    return t("cr.titleMerge", {
+      name: merge.target_name ?? refName(cr, merge.target_person, people),
+      into: refName(cr, merge.payload.into, people),
+    });
   const first = ops[0];
   if (!first) return t("cr.titleEmpty");
   const target = first.target_name ?? refName(cr, first.target_person, people);

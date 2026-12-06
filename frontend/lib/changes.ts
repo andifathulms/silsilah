@@ -96,6 +96,14 @@ export class ChangeSet {
     return this;
   }
 
+  /** "Gabungkan duplikat": fold `dropId` into `keepId` (links, photos,
+   * stories, claim); the duplicate is archived. Send the details to keep as
+   * an updatePerson on `keepId` first. */
+  merge(dropId: number, keepId: number, takePhoto = false): this {
+    this.ops.push({ action: "merge_person", target_person: dropId, payload: { into: keepId, photo: takePhoto } });
+    return this;
+  }
+
   restore(personId: number): this {
     this.ops.push({ action: "restore_person", target_person: personId });
     return this;

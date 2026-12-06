@@ -60,6 +60,8 @@ import ProposalsPanel from "@/components/proposals/ProposalsPanel";
 import ProposalCard from "@/components/proposals/ProposalCard";
 import ClaimStrip from "@/components/proposals/ClaimStrip";
 import ChangeParentsForm from "@/components/relationship-form/ChangeParentsForm";
+import MergeForm from "@/components/relationship-form/MergeForm";
+import { likelyDuplicates } from "@/lib/duplicates";
 import MarriageForm from "@/components/relationship-form/MarriageForm";
 import GuidedStart from "@/components/onboarding/GuidedStart";
 
@@ -80,6 +82,7 @@ type Dialog =
   | "proposals"
   | "editPerson"
   | "changeParents"
+  | "merge"
   | null;
 
 export default function TreePage() {
@@ -114,6 +117,8 @@ export default function TreePage() {
   // Whose relative is being added (a Leluhur placeholder adds without
   // selecting, so the pedigree doesn't re-centre under the dialog).
   const [addForId, setAddForId] = useState<number | null>(null);
+  // "Gabungkan duplikat" opened from a suggestion: the copy it named.
+  const [mergeWith, setMergeWith] = useState<number | undefined>(undefined);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
   const [sheetExpanded, setSheetExpanded] = useState(false);
@@ -221,6 +226,11 @@ export default function TreePage() {
     }
     return [...found].map((id) => people.find((p) => p.id === id)).filter(Boolean) as Person[];
   }, [selected, relationships, people]);
+
+  const duplicateSuggestions: Person[] = useMemo(
+    () => (selected ? likelyDuplicates(selected, people, relationships) : []),
+    [selected, people, relationships]
+  );
 
   function focusPerson(id: number) {
     setMainId(id);
@@ -495,6 +505,15 @@ export default function TreePage() {
       onSelectPerson={focusPerson}
       onEdit={canEdit ? () => setDialog("editPerson") : undefined}
       onChangeParents={canEdit ? () => setDialog("changeParents") : undefined}
+      onMerge={
+        canEdit
+          ? (otherId) => {
+              setMergeWith(otherId);
+              setDialog("merge");
+            }
+          : undefined
+      }
+      duplicateSuggestions={duplicateSuggestions}
       onEditMarriage={canEdit ? (relId) => setMarriageRelId(relId) : undefined}
       onSetMainLine={isOwner ? () => pinMainLine(selected) : undefined}
       isMainLine={tree?.main_root === selected.id}
@@ -808,6 +827,41 @@ export default function TreePage() {
               closeDialog();
               await reload();
               if (!announceProposal(result) && result) toast({ tone: "success", message: t("feedback.saved") });
+            }}
+          />
+        </Modal>
+      )}
+
+      {dialog === "merge" && selected && (
+        <Modal title={t("merge.title")} subtitle={selected.name} onClose={closeDialog}>
+          <MergeForm
+            treeId={treeId}
+            person={selected}
+            initialOther={mergeWith}
+            people={people}
+            relationships={relationships}
+            proposing={proposing}
+            onCancel={closeDialog}
+            onDone={async (result, keepId) => {
+              closeDialog();
+              await reload();
+              if (announceProposal(result) || !result) return;
+              const kept = people.find((p) => p.id === keepId);
+              focusPerson(keepId);
+              toast({
+                tone: "success",
+                message: t("merge.done", { name: kept?.name ?? "" }),
+                action: canReview
+                  ? {
+                      label: t("common.undo"),
+                      onAction: () =>
+                        attempt(async () => {
+                          await api.revertChangeRequest(treeId, result.request.id);
+                          await reload();
+                        }),
+                    }
+                  : undefined,
+              });
             }}
           />
         </Modal>

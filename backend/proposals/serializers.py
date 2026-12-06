@@ -101,6 +101,9 @@ class ChangeRequestSerializer(serializers.ModelSerializer):
         for op in obj.ops.all():
             if op.target_person_id:
                 ids.add(op.target_person_id)
+            into = op.payload.get("into") if isinstance(op.payload, dict) else None
+            if isinstance(into, int):
+                ids.add(into)
             for side in ("person_a", "person_b"):
                 ref = op.payload.get(side) if isinstance(op.payload, dict) else None
                 if isinstance(ref, int):
