@@ -14,6 +14,8 @@ interface Props {
   treeId: number;
   anchor: Person;
   kind: RelativeKind;
+  /** Parent only: which side was asked for ("Ayah belum diisi" box). */
+  side?: "father" | "mother";
   people: Person[];
   /** Changes go to the admin as a proposal. */
   proposing?: boolean;
@@ -43,7 +45,7 @@ function norm(s: string) {
  * so the same grandmother isn't added twice. "Tambah detail" opens the full
  * form for a single person, and "Orang yang sudah ada" links someone.
  */
-export default function AddRelativeForm({ treeId, anchor, kind, people, proposing, onDone, onCancel }: Props) {
+export default function AddRelativeForm({ treeId, anchor, kind, side, people, proposing, onDone, onCancel }: Props) {
   const { t } = useI18n();
   const uid = useId();
   const kindLabel = t(`kind.${kind}`);
@@ -100,6 +102,12 @@ export default function AddRelativeForm({ treeId, anchor, kind, people, proposin
     [names]
   );
   const multi = kind === "child" || kind === "sibling";
+  // Adding a parent when one is already there: only the other one is asked
+  // for, and the new parent is married to the one already there.
+  const knownFather = relatives?.parents.find((p) => p.gender === "male") ?? null;
+  const knownMother = relatives?.parents.find((p) => p.gender === "female") ?? null;
+  const loneParent = relatives?.parents.length === 1 ? relatives.parents[0] : null;
+  const focusMother = !!knownFather || (side === "mother" && !knownMother);
   const typed = kind === "parent" ? [father.trim(), mother.trim()].filter(Boolean) : lines;
 
   /** Existing people whose name looks like something being typed. */
@@ -169,6 +177,7 @@ export default function AddRelativeForm({ treeId, anchor, kind, people, proposin
         if (mother.trim()) refs.push(changes.createPerson({ ...base, name: mother.trim(), gender: "female" }));
         refs.forEach((r) => addLinks(changes, r));
         if (refs.length === 2) changes.link("spouse", refs[0], refs[1]);
+        else if (refs.length === 1 && loneParent) changes.link("spouse", loneParent.id, refs[0]);
         return refs[0] ?? null;
       }
       if (multi && lines.length > 1) {
@@ -247,11 +256,19 @@ export default function AddRelativeForm({ treeId, anchor, kind, people, proposin
             <div className="field-row">
               <div className="field">
                 <label htmlFor={`${uid}-father`}>{t("quick.father")}</label>
-                <input id={`${uid}-father`} value={father} onChange={(e) => setFather(e.target.value)} autoFocus autoComplete="off" />
+                {knownFather ? (
+                  <input id={`${uid}-father`} value={knownFather.name} disabled />
+                ) : (
+                  <input id={`${uid}-father`} value={father} onChange={(e) => setFather(e.target.value)} autoFocus={!focusMother} autoComplete="off" />
+                )}
               </div>
               <div className="field">
                 <label htmlFor={`${uid}-mother`}>{t("quick.mother")}</label>
-                <input id={`${uid}-mother`} value={mother} onChange={(e) => setMother(e.target.value)} autoComplete="off" />
+                {knownMother ? (
+                  <input id={`${uid}-mother`} value={knownMother.name} disabled />
+                ) : (
+                  <input id={`${uid}-mother`} value={mother} onChange={(e) => setMother(e.target.value)} autoFocus={focusMother} autoComplete="off" />
+                )}
               </div>
             </div>
           ) : multi ? (
