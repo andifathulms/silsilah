@@ -193,6 +193,10 @@ above — don't scatter role checks inline in each view.
   stem, a bar spanning only those children, and lanes so no two bars in a
   gap touch. Siblings stay side by side (34px apart; 64px between families),
   remarriages get one bar per couple, adopted children a dashed drop.
+  When the visible tree is a forest (a family line, Keturunan) x is laid
+  out bottom-up (`tidyLayout`): each couple exactly over the middle of its
+  children. Leluhur uses `computePedigreeLayout`: father left, mother
+  right, dashed "belum diisi" boxes for missing parents, nothing folds.
 - Wide trees fold: when the tree is over 1.5× the screen, families fold
   into a "N anak" pill from the youngest generation upward until it fits;
   the top two generations and the centred person's line never fold, and
