@@ -425,7 +425,14 @@ export function computeTreeLayout(
       for (const pp of parentsOf.get(m) ?? []) if (blockOf.has(pp)) xs.push(memberX(pp));
     return xs.length ? xs.reduce((a, c) => a + c, 0) / xs.length : null;
   };
-  for (let iter = 0; iter < 70; iter++) {
+  // A plain family tree (each block hangs from at most one parent block, as
+  // in one family line) is laid out bottom-up instead: siblings evenly
+  // spaced, every couple exactly over the middle of its children.
+  const isForest = [...blockMembers.keys()].every((b) => (blockParents.get(b)?.size ?? 0) <= 1);
+  if (isForest) {
+    tidyLayout({ rows, blockMembers, blockChildren, blockParents, blockGen, blockWidth, orderIndex, parentsOf, center });
+  }
+  for (let iter = 0; iter < (isForest ? 0 : 70); iter++) {
     const desired = new Map<number, number>();
     for (const b of blockMembers.keys()) {
       const ns: number[] = [];
@@ -594,4 +601,110 @@ export function computeTreeLayout(
   }
 
   return { nodes, couples, childLinks, families, width, height };
+}
+
+type Contour = Map<number, [number, number]>; // row → [left edge, right edge]
+
+/**
+ * Bottom-up layout of a forest of blocks (Reingold–Tilford style). Each
+ * block's subtree is built from its children's: they are pushed together
+ * until their outlines on every row keep the gap (siblings 34px, cousins
+ * 64px), then the block is centred so the stem from its couple lands on the
+ * middle of the children's bar. Writes absolute block centres into `center`.
+ */
+function tidyLayout(ctx: {
+  rows: number[][];
+  blockMembers: Map<number, number[]>;
+  blockChildren: Map<number, Set<number>>;
+  blockParents: Map<number, Set<number>>;
+  blockGen: Map<number, number>;
+  blockWidth: (b: number) => number;
+  orderIndex: Map<number, number>;
+  parentsOf: Map<number, number[]>;
+  center: Map<number, number>;
+}) {
+  const { rows, blockMembers, blockChildren, blockParents, blockGen, blockWidth, orderIndex, parentsOf, center } = ctx;
+  const memberOffset = (b: number, id: number) =>
+    -blockWidth(b) / 2 + blockMembers.get(b)!.indexOf(id) * (NODE_W + COUPLE_GAP) + NODE_W / 2;
+
+  // Merge `right` into `left`, returning how far right had to move.
+  const separation = (left: Contour, right: Contour, rowGap: (g: number) => number) => {
+    let shift = -Infinity;
+    for (const [g, [lo]] of right) {
+      const l = left.get(g);
+      if (l) shift = Math.max(shift, l[1] + rowGap(g) - lo);
+    }
+    return shift === -Infinity ? 0 : shift;
+  };
+  const addContour = (into: Contour, from: Contour, dx: number) => {
+    for (const [g, [lo, hi]] of from) {
+      const cur = into.get(g);
+      into.set(g, cur ? [Math.min(cur[0], lo + dx), Math.max(cur[1], hi + dx)] : [lo + dx, hi + dx]);
+    }
+  };
+
+  // Relative centres (to the subtree's own block) + outline per subtree.
+  const rel = new Map<number, Map<number, number>>();
+  const outline = new Map<number, Contour>();
+  const build = (b: number, seen: Set<number>): void => {
+    if (rel.has(b) || seen.has(b)) return;
+    seen.add(b);
+    const g = blockGen.get(b)!;
+    const kids = [...(blockChildren.get(b) ?? [])]
+      .filter((k) => !seen.has(k))
+      .sort((x, y) => (orderIndex.get(x) ?? 0) - (orderIndex.get(y) ?? 0));
+    const w = blockWidth(b);
+    const pos = new Map<number, number>([[b, 0]]);
+    const shape: Contour = new Map([[g, [-w / 2, w / 2]]]);
+    if (kids.length) {
+      kids.forEach((k) => build(k, seen));
+      // Lay the children's subtrees side by side.
+      const acc: Contour = new Map();
+      const kidX = new Map<number, number>();
+      kids.forEach((k, i) => {
+        const dx = i === 0 ? 0 : separation(acc, outline.get(k)!, (row) => (row === g + 1 ? BLOCK_GAP : FAMILY_GAP));
+        kidX.set(k, dx);
+        addContour(acc, outline.get(k)!, dx);
+      });
+      // Each couple's stem lands on the middle of its own children's bar;
+      // with remarriages, the block takes the average fit.
+      const members = blockMembers.get(b)!;
+      const fams = new Map<string, { stem: number; lo: number; hi: number }>();
+      for (const k of kids) {
+        for (const m of blockMembers.get(k)!) {
+          const ps = (parentsOf.get(m) ?? []).filter((p) => members.includes(p));
+          if (!ps.length) continue;
+          const key = [...ps].sort((a, c) => a - c).join("+");
+          const offs = ps.map((p) => memberOffset(b, p));
+          const stem = offs.reduce((a, c) => a + c, 0) / offs.length;
+          const x = kidX.get(k)! + memberOffset(k, m);
+          const f = fams.get(key) ?? fams.set(key, { stem, lo: x, hi: x }).get(key)!;
+          f.lo = Math.min(f.lo, x);
+          f.hi = Math.max(f.hi, x);
+        }
+      }
+      const fits = [...fams.values()].map((f) => (f.lo + f.hi) / 2 - f.stem);
+      const at = fits.length ? fits.reduce((a, c) => a + c, 0) / fits.length : 0;
+      for (const k of kids) {
+        const dx = kidX.get(k)! - at;
+        for (const [blk, x] of rel.get(k)!) pos.set(blk, x + dx);
+        addContour(shape, outline.get(k)!, dx);
+      }
+    }
+    rel.set(b, pos);
+    outline.set(b, shape);
+  };
+
+  const roots: number[] = [];
+  for (const row of rows) for (const b of row) if (!(blockParents.get(b)?.size)) roots.push(b);
+  const seen = new Set<number>();
+  const forest: Contour = new Map();
+  let first = true;
+  for (const r of roots) {
+    build(r, seen);
+    const dx = first ? 0 : separation(forest, outline.get(r)!, () => FAMILY_GAP);
+    first = false;
+    addContour(forest, outline.get(r)!, dx);
+    for (const [blk, x] of rel.get(r)!) center.set(blk, x + dx);
+  }
 }
