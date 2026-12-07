@@ -1,8 +1,10 @@
 from django.urls import path
 
 from . import views as v
+from .client_errors import ClientErrorView
 
 urlpatterns = [
+    path("client-errors/", ClientErrorView.as_view()),
     path("staff/overview/", v.OverviewView.as_view()),
     path("staff/badges/", v.BadgesView.as_view()),
     path("staff/users/", v.UserListView.as_view()),

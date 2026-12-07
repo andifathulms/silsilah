@@ -262,6 +262,12 @@ above — don't scatter role checks inline in each view.
   tree. Looking inside takes "Buka untuk bantuan": a reason, a
   `SupportSession` of 30 minutes, the tree as a Viewer sees it
   (`/staf/bantuan/<id>`, read-only, living people redacted).
+  Superadmins alone may open any tree whole, unredacted and read-only, at
+  any time ("Lihat pohon lengkap"); each look is logged
+  (`tree.view_full`, once per 30 minutes per tree).
+- Browser errors (`app/error.tsx`, `global-error.tsx`) post to
+  `/api/client-errors/` and show on `/staf/sistem` (last 30). A stale
+  build after a deploy (chunk load error) reloads itself once instead.
 - Every staff change writes `backoffice.audit.record` (StaffAction). Money
   goes through `billing.services` (`mark_paid` / `mark_failed`, and
   `grant_plan`, a Rp 0 "gift" payment); print orders move paid →

@@ -35,9 +35,9 @@ export default function ShareView({
 }: {
   token: string;
   /** Where the tree comes from; the public share link by default. */
-  load?: () => Promise<PublicShare & { expires_at?: string }>;
+  load?: () => Promise<PublicShare & { expires_at?: string | null }>;
   /** Staff support view (/staf/bantuan): no cover, no sign-up prompts. */
-  support?: { backHref: string };
+  support?: { backHref: string; full?: boolean };
 }) {
   const { t } = useI18n();
   const isPhone = useMediaQuery(PHONE_QUERY);
@@ -196,7 +196,10 @@ export default function ShareView({
               <span className="share-meta num">
                 {support ? (
                   <span className="support-flag">
-                    <Lock size={12} /> Mode bantuan · hanya lihat · data orang hidup disamarkan
+                    <Lock size={12} />{" "}
+                    {support.full
+                      ? "Superadmin · pohon lengkap · hanya lihat · tercatat di log"
+                      : "Mode bantuan · hanya lihat · data orang hidup disamarkan"}
                     {expiresAt && ` · sampai ${new Date(expiresAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })} WIB`}
                   </span>
                 ) : (

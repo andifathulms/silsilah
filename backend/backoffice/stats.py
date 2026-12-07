@@ -224,6 +224,8 @@ def system():
         "release": settings.RELEASE,
         "server": _meminfo(),
         "backup": backup.value if backup else None,
+        "client_errors": (SystemStatus.objects.filter(key="client_errors").values_list("value", flat=True).first()
+                          or {}).get("items", []),
         "db_bytes": _db_bytes(),
         "media_bytes": _media_bytes(),
         "storage": "s3" if "s3" in settings.STORAGES["default"]["BACKEND"].lower() else "local",

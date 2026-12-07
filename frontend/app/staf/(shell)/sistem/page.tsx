@@ -53,6 +53,21 @@ export default function SystemPage() {
             </dl>
             {(!memOk || !loadOk) && <p className="st-err">Batas yang disepakati dengan dearguest terlewati: pertimbangkan paket server 4 vCPU / 8 GB.</p>}
           </section>
+          <section className="bo-panel">
+            <h2>Galat di browser pengguna</h2>
+            {sys.client_errors.length === 0 ? (
+              <p className="muted text-sm">Belum ada. Halaman &quot;tidak bisa dimuat&quot; yang dialami pengguna akan tercatat di sini.</p>
+            ) : (
+              <div className="bo-log">
+                {sys.client_errors.map((e, i) => (
+                  <details key={i}>
+                    <summary>{dateTime(e.at)} · {e.path} · {e.message} <span className="muted">({e.release.slice(0, 7)})</span></summary>
+                    <pre className="text-xs">{e.stack || "(tanpa stack)"}{"\n"}{e.agent}</pre>
+                  </details>
+                ))}
+              </div>
+            )}
+          </section>
         </>
       )}
 

@@ -85,9 +85,22 @@ class PrivacyTests(Base):
         log = StaffAction.objects.get(action="tree.support_open")
         self.assertEqual((log.actor, log.reason), (self.helper, "Tiket #12 pohon kosong"))
         # The session is the helper's, and it expires.
-        self.assertEqual(self.boss_c.get(url + "view/").status_code, 403)
         SupportSession.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
         self.assertEqual(self.helper_c.get(url + "view/").status_code, 403)
+
+
+    def test_superadmin_sees_the_whole_tree_and_it_is_logged(self):
+        url = f"/api/staff/trees/{self.tree.pk}/support/view/"
+        self.assertTrue(self.boss_c.get(f"/api/staff/trees/{self.tree.pk}/").json()["can_view_full"])
+        self.assertFalse(self.helper_c.get(f"/api/staff/trees/{self.tree.pk}/").json()["can_view_full"])
+        data = self.boss_c.get(url).json()
+        self.assertTrue(data["full"])
+        people = {p["id"]: p for p in data["people"]}
+        self.assertIsNotNone(people[self.living.pk]["birth_date"])
+        self.boss_c.get(url)  # a reload isn't a second log line
+        self.assertEqual(StaffAction.objects.filter(action="tree.view_full", actor=self.boss).count(), 1)
+        # Other staff still need a reason, and still see the living redacted.
+        self.assertEqual(self.helper_c.get(url).status_code, 403)
 
 
 class MoneyTests(Base):
@@ -152,3 +165,17 @@ class AccountTests(Base):
         self.boss_c.post(f"/api/staff/trees/{self.tree.pk}/support/", {"reason": "cek ulang"}, format="json")
         self.assertEqual(self.boss_c.get("/api/staff/log/").json()["count"], 2)
         self.assertEqual(self.helper_c.get("/api/staff/log/").json()["count"], 1)
+
+
+class ClientErrorTests(Base):
+    def test_browser_errors_are_kept_for_staff_without_query_strings(self):
+        c = APIClient()
+        res = c.post("/api/client-errors/", {"message": "ChunkLoadError: x", "path": "/share/abc?p=3",
+                                             "release": "abc123"}, format="json")
+        self.assertEqual(res.status_code, 204)
+        items = self.helper_c.get("/api/staff/system/").json()["client_errors"]
+        self.assertEqual(items[0]["message"], "ChunkLoadError: x")
+        self.assertEqual(items[0]["path"], "/share/abc")
+        for _ in range(30):
+            c.post("/api/client-errors/", {"message": "again"}, format="json")
+        self.assertLessEqual(len(self.helper_c.get("/api/staff/system/").json()["client_errors"]), 30)

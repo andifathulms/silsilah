@@ -35,7 +35,7 @@ import type {
   User,
 } from "./types";
 
-const API_BASE =
+export const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000/api";
 
 /** The server serves media at the site root (e.g. /media/...), not under
@@ -851,6 +851,8 @@ export interface StaffTreeDetail extends StaffTreeRow {
   invitations_open: number;
   payments: StaffPayment[];
   print_orders: StaffPrint[];
+  /** Superadmin: may open the whole tree, unredacted, without a session. */
+  can_view_full: boolean;
   support: { active_until: string | null; recent: { staff: string; reason: string; at: string }[] };
 }
 export interface StaffPlans {
@@ -874,6 +876,8 @@ export interface StaffSystem {
   storage: string;
   email: string;
   counts: { users: number; trees: number; people: number; payments: number };
+  /** Latest errors browsers hit ("couldn't load"), newest first. */
+  client_errors: { at: string; message: string; stack: string; path: string; release: string; agent: string }[];
 }
 
 const qs = (params: Record<string, string | number | undefined>) => {
@@ -895,7 +899,7 @@ export const staff = {
     request<Paged<StaffTreeRow> & { counts: Record<string, number> }>(`/staff/trees/${qs(p)}`),
   tree: (id: number) => request<StaffTreeDetail>(`/staff/trees/${id}/`),
   openSupport: (id: number, reason: string) => post<{ expires_at: string }>(`/staff/trees/${id}/support/`, { reason }),
-  supportView: (id: number) => request<PublicShare & { expires_at: string }>(`/staff/trees/${id}/support/view/`),
+  supportView: (id: number) => request<PublicShare & { expires_at: string | null; full?: boolean }>(`/staff/trees/${id}/support/view/`),
   payments: (p: { status?: string; q?: string; page?: number; days?: number }) =>
     request<Paged<StaffPayment> & { counts: Record<string, number>; revenue: { days: number; total: number; by_product: [string, number][] } }>(
       `/staff/payments/${qs(p)}`

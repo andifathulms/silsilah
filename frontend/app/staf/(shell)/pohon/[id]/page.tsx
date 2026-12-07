@@ -66,10 +66,27 @@ export default function TreeDetailPage({ params }: { params: Promise<{ id: strin
             <div><dt>Undangan & tautan</dt><dd className="num">{n(t.invitations_open)} undangan aktif · {n(t.share_links)} tautan berbagi</dd></div>
             <div><dt>Istilah kerabat</dt><dd>{KINSHIP[t.kinship_style] ?? t.kinship_style}</dd></div>
             <div><dt>Paket</dt><dd>{t.plan_name}{t.plan_expires_at && `, berakhir ${date(t.plan_expires_at)}`}</dd></div>
-            <div><dt>Nama orang</dt><dd className="muted"><span className="bo-redact" aria-hidden="true" /> disembunyikan</dd></div>
+            {!t.can_view_full && (
+              <div><dt>Nama orang</dt><dd className="muted"><span className="bo-redact" aria-hidden="true" /> disembunyikan</dd></div>
+            )}
           </dl>
         </section>
 
+        {t.can_view_full ? (
+          <section className="bo-panel bo-lock">
+            <h2><Eye size={13} /> Pohon lengkap</h2>
+            <p className="text-sm">
+              Sebagai superadmin Anda bisa melihat seluruh pohon ini apa adanya, termasuk data orang yang masih hidup.
+              Hanya bisa dilihat, dan tercatat di log.
+            </p>
+            <Link href={`/staf/bantuan/${id}`} className="btn primary"><Eye size={15} /> Lihat pohon lengkap</Link>
+            {t.support.recent.length > 0 && (
+              <div className="bo-log">
+                {t.support.recent.map((s, i) => <span key={i}>{dateTime(s.at)} · {s.staff} · &quot;{s.reason}&quot;</span>)}
+              </div>
+            )}
+          </section>
+        ) : (
         <section className="bo-panel bo-lock">
           <h2><Lock size={13} /> Buka untuk bantuan</h2>
           <p className="text-sm">
@@ -91,6 +108,7 @@ export default function TreeDetailPage({ params }: { params: Promise<{ id: strin
             </div>
           )}
         </section>
+        )}
       </div>
 
       {(t.payments.length > 0 || t.print_orders.length > 0) && (

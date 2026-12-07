@@ -305,7 +305,8 @@ class PublicPersonSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        if instance.is_living:
+        # A superadmin's full view of a tree (backoffice) skips the redaction.
+        if instance.is_living and not self.context.get("full"):
             for field in PRIVATE_LIVING_FIELDS:
                 data[field] = None
             data["media"] = []
@@ -313,7 +314,7 @@ class PublicPersonSerializer(serializers.ModelSerializer):
         return data
 
     def get_media(self, instance):
-        if instance.is_living:
+        if instance.is_living and not self.context.get("full"):
             return []
         request = self.context.get("request")
         return MediaItemSerializer(

@@ -271,6 +271,7 @@ class TreeDetailView(StaffView):
             "invitations_open": Invitation.objects.filter(tree=tree, revoked_at__isnull=True).count(),
             "payments": [payment_row(p) for p in Payment.objects.filter(tree=tree).order_by("-created_at")[:10]],
             "print_orders": [print_row(o) for o in PrintOrder.objects.filter(tree=tree).order_by("-created_at")[:10]],
+            "can_view_full": request.user.is_superuser,
             "support": {"active_until": session.expires_at if session else None,
                         "recent": [{"staff": s.staff.username, "reason": s.reason, "at": s.created_at}
                                    for s in SupportSession.objects.filter(tree=tree).select_related("staff")[:5]]},
@@ -292,17 +293,25 @@ class SupportOpenView(StaffView):
 
 
 class SupportTreeView(StaffView):
-    """GET the tree as a Viewer sees it (living people redacted), in the
-    public share's shape, while a support session is open."""
+    """GET the tree in the public share's shape. Staff see it as a Viewer
+    (living people redacted) while a support session is open; superadmins
+    see the whole tree, unredacted, at any time. Every superadmin look is
+    still written to the log."""
 
     def get(self, request, pk):
         tree = get_object_or_404(Tree, pk=pk)
+        full = request.user.is_superuser
         session = active_session(request.user, tree)
-        if not session:
+        if not session and not full:
             return Response({"detail": "Buka dulu untuk bantuan (dengan alasan).", "code": "support_closed"},
                             status=status.HTTP_403_FORBIDDEN)
+        if full and not StaffAction.objects.filter(
+            actor=request.user, action="tree.view_full", target_type="tree", target_id=str(tree.pk),
+            created_at__gt=timezone.now() - timedelta(minutes=SUPPORT_MINUTES),
+        ).exists():
+            record(request.user, "tree.view_full", f'Melihat pohon "{tree.name}" lengkap', tree, "")
         people = Person.objects.filter(tree=tree, is_archived=False)
-        living = set(people.filter(is_living=True).values_list("pk", flat=True))
+        living = set() if full else set(people.filter(is_living=True).values_list("pk", flat=True))
         rels = RelationshipSerializer(Relationship.objects.filter(tree=tree), many=True).data
         for rel in rels:
             if rel["person_a"] in living or rel["person_b"] in living:
@@ -311,8 +320,9 @@ class SupportTreeView(StaffView):
         return Response({
             "tree": {"id": tree.pk, "name": tree.name, "kinship_style": tree.kinship_style},
             "scope": "whole_tree", "root_person": None, "main_root": tree.main_root_id,
-            "shared_by": "", "shared_at": session.created_at, "expires_at": session.expires_at,
-            "people": PublicPersonSerializer(people, many=True, context={"request": request}).data,
+            "shared_by": "", "shared_at": session.created_at if session else timezone.now(),
+            "expires_at": session.expires_at if session else None, "full": full,
+            "people": PublicPersonSerializer(people, many=True, context={"request": request, "full": full}).data,
             "relationships": rels,
         })
 
