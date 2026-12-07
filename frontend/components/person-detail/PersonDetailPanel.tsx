@@ -17,6 +17,8 @@ import {
   Users,
   Crown,
   Combine,
+  Trash2,
+  ArrowUpDown,
 } from "lucide-react";
 import { api, mediaUrl } from "@/lib/api";
 import type { KinshipStyleCode, MediaItem, Person, Relationship, Relatives } from "@/lib/types";
@@ -44,6 +46,10 @@ interface Props {
   onLinkParent?: (parentId: number) => void;
   onToggleLiving?: () => void;
   onRemove?: () => void;
+  /** Put a parent's children in birth order (drag). */
+  onOrderChildren?: (parentIds: number[]) => void;
+  /** Owner: delete for good (asks first). */
+  onDeleteForever?: () => void;
   onDisconnect?: (relId: number, otherName: string) => void;
   onRecenter?: (personId: number) => void;
   onAddRelative?: (kind: Kind) => void;
@@ -102,6 +108,8 @@ export default function PersonDetailPanel({
   onLinkParent,
   onToggleLiving,
   onRemove,
+  onDeleteForever,
+  onOrderChildren,
   onDisconnect,
   onRecenter,
   onAddRelative,
@@ -257,6 +265,11 @@ export default function PersonDetailPanel({
                 <MenuItem icon={<Archive size={16} />} onSelect={onRemove} danger>
                   {t("panel.archivePerson")}
                 </MenuItem>
+                {onDeleteForever && (
+                  <MenuItem icon={<Trash2 size={16} />} onSelect={onDeleteForever} danger>
+                    {t("tree.deleteForever")}
+                  </MenuItem>
+                )}
               </>
             )}
           </Menu>
@@ -337,6 +350,13 @@ export default function PersonDetailPanel({
               ] as [Kind, string, Person[], ((id: number) => number | null) | undefined, ((id: number) => string) | undefined][]
             ).map(([kind, label, list, relOf, note]) => {
               const canAdd = canEdit && onAddRelative && !(kind === "parent" && list.length >= 2);
+              // Siblings: the children of this person's parents, together.
+              const orderParents =
+                kind === "child" && list.length >= 2
+                  ? [person.id]
+                  : kind === "sibling" && list.length >= 1 && relatives.parents.length
+                    ? relatives.parents.map((p) => p.id)
+                    : null;
               if (!list.length && !canAdd) return null;
               return (
                 <RelRow
@@ -352,6 +372,8 @@ export default function PersonDetailPanel({
                   onEditRel={kind === "spouse" ? onEditMarriage : undefined}
                   editRelLabel={t("marriage.edit")}
                   onAdd={canAdd ? () => onAddRelative!(kind) : undefined}
+                  onReorder={canEdit && onOrderChildren && orderParents ? () => onOrderChildren(orderParents) : undefined}
+                  reorderLabel={t("order.menu")}
                   addLabel={list.length ? t("panel.addAnother", { kind: t(`panel.${kind}`).toLowerCase() }) : t("panel.addKind", { kind: t(`panel.${kind}`).toLowerCase() })}
                 />
               );
@@ -410,6 +432,8 @@ function RelRow({
   editRelLabel,
   onAdd,
   addLabel,
+  onReorder,
+  reorderLabel,
 }: {
   label: string;
   people: Person[];
@@ -424,6 +448,9 @@ function RelRow({
   /** Editors: add one more of this kind, at the end of the row. */
   onAdd?: () => void;
   addLabel?: string;
+  /** Editors: put these in birth order. */
+  onReorder?: () => void;
+  reorderLabel?: string;
 }) {
   if (!people.length && !onAdd) return null;
   return (
@@ -471,6 +498,11 @@ function RelRow({
         {onAdd && (
           <button type="button" className="pd-add" onClick={onAdd} title={addLabel} aria-label={addLabel}>
             <Plus size={13} /> {addLabel}
+          </button>
+        )}
+        {onReorder && (
+          <button type="button" className="pd-add pd-reorder" onClick={onReorder}>
+            <ArrowUpDown size={13} /> {reorderLabel}
           </button>
         )}
       </div>

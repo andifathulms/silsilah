@@ -51,6 +51,9 @@ export default function AddRelativeForm({ treeId, anchor, kind, side, people, pr
     kind === "spouse" ? (anchor.gender === "male" ? "female" : anchor.gender === "female" ? "male" : "") : ""
   );
   const [deceased, setDeceased] = useState(false);
+  // Adding both parents: each has their own "sudah wafat".
+  const [fatherDeceased, setFatherDeceased] = useState(false);
+  const [motherDeceased, setMotherDeceased] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -164,8 +167,10 @@ export default function AddRelativeForm({ treeId, anchor, kind, side, people, pr
       const base = { is_living: !deceased };
       if (kind === "parent") {
         const refs: string[] = [];
-        if (father.trim()) refs.push(changes.createPerson({ ...base, name: father.trim(), gender: "male" }));
-        if (mother.trim()) refs.push(changes.createPerson({ ...base, name: mother.trim(), gender: "female" }));
+        if (father.trim())
+          refs.push(changes.createPerson({ name: father.trim(), gender: "male", is_living: !fatherDeceased }));
+        if (mother.trim())
+          refs.push(changes.createPerson({ name: mother.trim(), gender: "female", is_living: !motherDeceased }));
         refs.forEach((r) => addLinks(changes, r));
         if (refs.length === 2) changes.link("spouse", refs[0], refs[1]);
         else if (refs.length === 1 && loneParent) changes.link("spouse", loneParent.id, refs[0]);
@@ -250,7 +255,12 @@ export default function AddRelativeForm({ treeId, anchor, kind, side, people, pr
                 {knownFather ? (
                   <input id={`${uid}-father`} value={knownFather.name} disabled />
                 ) : (
-                  <input id={`${uid}-father`} value={father} onChange={(e) => setFather(e.target.value)} autoFocus={!focusMother} autoComplete="off" />
+                  <>
+                    <input id={`${uid}-father`} value={father} onChange={(e) => setFather(e.target.value)} autoFocus={!focusMother} autoComplete="off" />
+                    <button type="button" className={`chip-btn parent-deceased${fatherDeceased ? " on" : ""}`} aria-pressed={fatherDeceased} onClick={() => setFatherDeceased(!fatherDeceased)}>
+                      {t("quick.deceased")}
+                    </button>
+                  </>
                 )}
               </div>
               <div className="field">
@@ -258,7 +268,12 @@ export default function AddRelativeForm({ treeId, anchor, kind, side, people, pr
                 {knownMother ? (
                   <input id={`${uid}-mother`} value={knownMother.name} disabled />
                 ) : (
-                  <input id={`${uid}-mother`} value={mother} onChange={(e) => setMother(e.target.value)} autoFocus={focusMother} autoComplete="off" />
+                  <>
+                    <input id={`${uid}-mother`} value={mother} onChange={(e) => setMother(e.target.value)} autoFocus={focusMother} autoComplete="off" />
+                    <button type="button" className={`chip-btn parent-deceased${motherDeceased ? " on" : ""}`} aria-pressed={motherDeceased} onClick={() => setMotherDeceased(!motherDeceased)}>
+                      {t("quick.deceased")}
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -311,9 +326,11 @@ export default function AddRelativeForm({ treeId, anchor, kind, side, people, pr
                 </button>
               </>
             )}
-            <button type="button" className={`chip-btn${deceased ? " on" : ""}`} onClick={() => setDeceased(!deceased)}>
-              {t("quick.deceased")}
-            </button>
+            {kind !== "parent" && (
+              <button type="button" className={`chip-btn${deceased ? " on" : ""}`} onClick={() => setDeceased(!deceased)}>
+                {t("quick.deceased")}
+              </button>
+            )}
           </div>
 
           {proposing && (

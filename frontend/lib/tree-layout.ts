@@ -374,11 +374,22 @@ export function computeTreeLayout(
       const hi = order.findIndex(([k]) => k === home);
       const oi = order.findIndex(([k]) => k === other);
       if (hi < 0 || oi < 0) continue;
+      // When the family has said where this child stands (anak ke-, or a
+      // birth date), birth order wins: the couple keeps its place and the
+      // spouse's family goes on the nearer side, even if a line crosses.
+      const homePerson = byId.get(mem.find((m) => familyKey(m) === home)!)!;
+      const placed = homePerson.birth_order != null || !!homePerson.birth_date;
       const homeBlocks = order[hi][1].blocks.filter((x) => x !== b);
-      order[hi][1].blocks = right ? [...homeBlocks, b] : [b, ...homeBlocks];
+      let side = right;
+      if (placed) {
+        const at = order[hi][1].blocks.indexOf(b);
+        side = at >= (order[hi][1].blocks.length - 1) / 2;
+      } else {
+        order[hi][1].blocks = right ? [...homeBlocks, b] : [b, ...homeBlocks];
+      }
       const [otherEntry] = order.splice(oi, 1);
       const at = order.findIndex(([k]) => k === home);
-      order.splice(right ? at + 1 : at, 0, otherEntry);
+      order.splice(side ? at + 1 : at, 0, otherEntry);
       moved.add(other);
     }
     rows[g] = order.flatMap(([, e]) => e.blocks);

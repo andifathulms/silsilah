@@ -61,6 +61,7 @@ import ProposalCard from "@/components/proposals/ProposalCard";
 import ClaimStrip from "@/components/proposals/ClaimStrip";
 import ChangeParentsForm from "@/components/relationship-form/ChangeParentsForm";
 import MergeForm from "@/components/relationship-form/MergeForm";
+import BirthOrderForm from "@/components/relationship-form/BirthOrderForm";
 import { likelyDuplicates } from "@/lib/duplicates";
 import MarriageForm from "@/components/relationship-form/MarriageForm";
 import GuidedStart from "@/components/onboarding/GuidedStart";
@@ -119,6 +120,8 @@ export default function TreePage() {
   const [addForId, setAddForId] = useState<number | null>(null);
   // "Gabungkan duplikat" opened from a suggestion: the copy it named.
   const [mergeWith, setMergeWith] = useState<number | undefined>(undefined);
+  // "Urutkan": whose children are being put in birth order.
+  const [orderParentIds, setOrderParentIds] = useState<number[] | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
   const [sheetExpanded, setSheetExpanded] = useState(false);
@@ -418,7 +421,7 @@ export default function TreePage() {
     });
   }
 
-  async function deleteForever(id: number, name: string) {
+  async function deleteForever(id: number, name: string, wasSelected = false) {
     const ok = await confirm({
       title: t("tree.deleteForeverTitle", { name }),
       body: t("tree.deleteForeverConfirm", { name }),
@@ -428,6 +431,7 @@ export default function TreePage() {
     if (!ok) return;
     await attempt(async () => {
       await api.deletePerson(treeId, id);
+      if (wasSelected) setSelectedId(null);
       await reload();
     });
   }
@@ -499,6 +503,7 @@ export default function TreePage() {
       onLinkParent={linkParent}
       onToggleLiving={toggleLiving}
       onRemove={removePerson}
+      onDeleteForever={isOwner ? () => deleteForever(selected.id, selected.name, true) : undefined}
       onDisconnect={disconnectRel}
       onAddRelative={(kind) => requestAdd(selected.id, kind)}
       onRecenter={focusPerson}
@@ -514,6 +519,7 @@ export default function TreePage() {
           : undefined
       }
       duplicateSuggestions={duplicateSuggestions}
+      onOrderChildren={canEdit ? setOrderParentIds : undefined}
       onEditMarriage={canEdit ? (relId) => setMarriageRelId(relId) : undefined}
       onSetMainLine={isOwner ? () => pinMainLine(selected) : undefined}
       isMainLine={tree?.main_root === selected.id}
@@ -831,6 +837,28 @@ export default function TreePage() {
           />
         </Modal>
       )}
+
+      {orderParentIds != null && (() => {
+        const parents = people.filter((p) => orderParentIds.includes(p.id));
+        if (!parents.length) return null;
+        return (
+          <Modal title={t("order.title")} subtitle={parents.map((p) => p.name).join(" & ")} onClose={() => setOrderParentIds(null)}>
+            <BirthOrderForm
+              treeId={treeId}
+              parents={parents}
+              people={people}
+              relationships={relationships}
+              proposing={proposing}
+              onCancel={() => setOrderParentIds(null)}
+              onDone={async (result) => {
+                setOrderParentIds(null);
+                await reload();
+                if (!announceProposal(result) && result) toast({ tone: "success", message: t("order.done") });
+              }}
+            />
+          </Modal>
+        );
+      })()}
 
       {dialog === "merge" && selected && (
         <Modal title={t("merge.title")} subtitle={selected.name} onClose={closeDialog}>

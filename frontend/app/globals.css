@@ -2806,3 +2806,33 @@ select {
   .merge-diff { grid-template-columns: 1fr 1fr; }
   .merge-diff-field { grid-column: 1 / -1; }
 }
+.chip-btn.parent-deceased { margin-top: 0.4rem; }
+.chips-row:empty { display: none; }
+.pf-date-selects { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr) minmax(0, 1fr); gap: 0.4rem; }
+.pf-date-selects.one { grid-template-columns: minmax(0, 10rem); }
+.pf-date-selects select { width: 100%; min-width: 0; }
+
+/* ---- Error page (app/error.tsx) ---- */
+.app-error { min-height: 70vh; display: grid; place-items: center; padding: 1.5rem 1rem; }
+.app-error-card { max-width: 380px; text-align: center; }
+.app-error-card h1 { font-size: var(--t-xl, 1.4rem); margin-bottom: 0.4rem; }
+.app-error-actions { display: flex; gap: 0.5rem; justify-content: center; margin-top: 1rem; flex-wrap: wrap; }
+.bo-log details summary { cursor: pointer; overflow-wrap: anywhere; }
+.bo-log details pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0.3rem 0 0.5rem; padding: 0.5rem; background: var(--surface-2); border-radius: 8px; max-height: 14rem; overflow: auto; }
+
+/* ---- Urutan lahir (BirthOrderForm) ---- */
+.birth-order-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.35rem; }
+.birth-order-list li {
+  display: flex; align-items: center; gap: 0.5rem; min-width: 0; padding: 0.35rem 0.4rem 0.35rem 0.2rem;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+  transition: box-shadow 0.15s, transform 0.15s;
+}
+.birth-order-list li.lifted { border-color: var(--forest-400); box-shadow: var(--shadow-md, 0 6px 18px rgba(20, 30, 24, 0.12)); transform: scale(1.01); }
+.birth-order-list.dragging { user-select: none; cursor: grabbing; }
+.birth-order-handle {
+  display: grid; place-items: center; width: 34px; height: 40px; color: var(--muted); cursor: grab;
+  touch-action: none; border-radius: 8px; flex-shrink: 0;
+}
+.birth-order-handle:hover { background: var(--surface-2); color: var(--ink-soft); }
+.birth-order-n { width: 1.6rem; text-align: center; font-weight: 650; color: var(--forest-600); flex-shrink: 0; }
+.pd-reorder { border-style: solid; }

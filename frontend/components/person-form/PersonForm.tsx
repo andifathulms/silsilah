@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import type { DatePrecision, Person } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
@@ -332,21 +332,19 @@ function Summary({ parts }: { parts: (string | null | undefined)[] }) {
   return <span className="pf-summary">{text || t("pf.empty")}</span>;
 }
 
-const isoToDmy = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "");
+const FIRST_YEAR = 1500;
 
-/** "12/3/1965" → "1965-03-12"; null if it isn't a real date. */
-function dmyToIso(text: string): string | null {
-  const m = text.trim().match(/^(\d{1,2})[/.\- ](\d{1,2})[/.\- ](\d{4})$/);
-  if (!m) return null;
-  const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const dt = new Date(Date.UTC(y, mo - 1, d));
-  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
-  return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+/** "1965-03-12" → [12, 3, 1965]; zeros where empty. */
+function isoParts(iso: string): [number, number, number] {
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? [Number(m[3]), Number(m[2]), Number(m[1])] : [0, 0, 0];
 }
 
+const daysIn = (month: number, year: number) => new Date(Date.UTC(year || 2000, month || 1, 0)).getUTCDate();
+
 /** A date with how sure it is: a row of choices (every label readable, no
- * cut-off select), then a typed date "hh/bb/tttt", or only a year when the
- * date isn't exact (stored as 1 January of that year). */
+ * cut-off select), then dropdowns to tap rather than type: day, month and
+ * year for an exact date, only the year otherwise (stored as 1 January). */
 function PreciseDate({
   id,
   label,
@@ -362,16 +360,48 @@ function PreciseDate({
   precision: DatePrecision;
   onDate: (v: string) => void;
   onPrecision: (v: DatePrecision) => void;
-  /** Told whether what's typed is a usable date, so the form can wait. */
+  /** Told whether what's picked is a usable date, so the form can wait. */
   onValid?: (ok: boolean) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const yearOnly = precision !== "exact";
-  // Typed text, so partial input ("19", "12/3") isn't lost before it's whole.
-  const [yearText, setYearText] = useState(date ? date.slice(0, 4) : "");
-  const [dayText, setDayText] = useState(isoToDmy(date));
-  const dayInvalid = !yearOnly && dayText.trim() !== "" && dmyToIso(dayText) === null;
-  useEffect(() => onValid?.(!dayInvalid), [dayInvalid, onValid]);
+  // Picked parts, so a half-picked date (month only) isn't lost.
+  const [parts, setParts] = useState<[number, number, number]>(() => isoParts(date));
+  const [day, month, year] = parts;
+  const picked = [day, month, year].filter(Boolean).length;
+  const partial = !yearOnly && picked > 0 && picked < 3;
+  useEffect(() => onValid?.(!partial), [partial, onValid]);
+
+  const thisYear = new Date().getFullYear();
+  const years = useMemo(() => Array.from({ length: thisYear - FIRST_YEAR + 1 }, (_, i) => thisYear - i), [thisYear]);
+  const months = useMemo(() => {
+    const f = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });
+    return Array.from({ length: 12 }, (_, i) => f.format(new Date(Date.UTC(2000, i, 1))));
+  }, [locale]);
+
+  function pick(next: [number, number, number]) {
+    let [d, m, y] = next;
+    if (d && m) d = Math.min(d, daysIn(m, y));
+    setParts([d, m, y]);
+    if (yearOnly) onDate(y ? `${y}-01-01` : "");
+    else if (d && m && y) onDate(`${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
+    else if (!d && !m && !y) onDate("");
+  }
+
+  const yearSelect = (selectId: string) => (
+    <select
+      id={selectId}
+      aria-label={t("pf.year")}
+      value={year || ""}
+      onChange={(e) => pick([day, month, Number(e.target.value) || 0])}
+    >
+      <option value="">{t("pf.year")}</option>
+      {years.map((y) => (
+        <option key={y} value={y}>{y}</option>
+      ))}
+    </select>
+  );
+
   return (
     <div className="field pf-date">
       <label htmlFor={id}>{label}</label>
@@ -385,11 +415,12 @@ function PreciseDate({
             className={precision === p ? "on" : ""}
             onClick={() => {
               onPrecision(p);
-              if (p !== "exact" && date) {
-                onDate(`${date.slice(0, 4)}-01-01`);
-                setYearText(date.slice(0, 4));
+              if (p !== "exact") {
+                setParts([0, 0, year]);
+                onDate(year ? `${year}-01-01` : "");
+              } else {
+                setParts(isoParts(date));
               }
-              if (p === "exact") setDayText(isoToDmy(date));
             }}
           >
             {t(`pf.chip.${p}`)}
@@ -397,40 +428,25 @@ function PreciseDate({
         ))}
       </div>
       {yearOnly ? (
-        <input
-          id={id}
-          type="number"
-          inputMode="numeric"
-          min={1000}
-          max={2100}
-          placeholder={t("pf.yearPlaceholder")}
-          value={yearText}
-          onChange={(e) => {
-            const v = e.target.value;
-            setYearText(v);
-            if (/^\d{4}$/.test(v)) onDate(`${v}-01-01`);
-            else if (!v) onDate("");
-          }}
-        />
+        <div className="pf-date-selects one">{yearSelect(id)}</div>
       ) : (
         <>
-          <input
-            id={id}
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder={t("pf.datePlaceholder")}
-            value={dayText}
-            aria-invalid={dayInvalid}
-            onChange={(e) => {
-              const v = e.target.value.replace(/[^\d/.\- ]/g, "").slice(0, 10);
-              setDayText(v);
-              const iso = dmyToIso(v);
-              if (iso) onDate(iso);
-              else if (!v.trim()) onDate("");
-            }}
-          />
-          {dayInvalid && <p className="hint error-text">{t("pf.dateInvalid")}</p>}
+          <div className="pf-date-selects">
+            <select id={id} aria-label={t("pf.day")} value={day || ""} onChange={(e) => pick([Number(e.target.value) || 0, month, year])}>
+              <option value="">{t("pf.day")}</option>
+              {Array.from({ length: daysIn(month || 1, year) }, (_, i) => i + 1).map((d) => (
+                <option key={d} value={d}>{d}</option>
+              ))}
+            </select>
+            <select aria-label={t("pf.month")} value={month || ""} onChange={(e) => pick([day, Number(e.target.value) || 0, year])}>
+              <option value="">{t("pf.month")}</option>
+              {months.map((name, i) => (
+                <option key={i} value={i + 1}>{name}</option>
+              ))}
+            </select>
+            {yearSelect(`${id}-y`)}
+          </div>
+          {partial && <p className="hint error-text">{t("pf.datePartial")}</p>}
         </>
       )}
     </div>
