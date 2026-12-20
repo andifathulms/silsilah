@@ -5,7 +5,9 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / ".env")
+# With SQLITE_PATH (the QA stack) backend/.env is not read: it may name the developer's Postgres.
+if not os.environ.get("SQLITE_PATH"):
+    load_dotenv(BASE_DIR / ".env")
 
 
 def env(key, default=None):
@@ -108,7 +110,8 @@ else:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",
+            # SQLITE_PATH: another file for the QA stack (qa.sqlite3), so it never touches the dev data.
+            "NAME": BASE_DIR / env("SQLITE_PATH", "db.sqlite3"),
         }
     }
 

@@ -330,17 +330,64 @@ class RevertTests(ProposalTestBase):
 
 
 class SeedDemoTests(APITestCase):
-    def test_seed_creates_pending_proposals(self):
+    """The QA seed (docs/redesign/CONTRACTS.md §9.4). The QA kit and every screenshot rely on these values."""
+
+    def seed(self, **options):
         from io import StringIO
 
         from django.core.management import call_command
 
-        call_command("seed_demo", stdout=StringIO())
-        tree = Tree.objects.get(name="Demo Family")
+        with self.settings(DEBUG=True):
+            call_command("seed_demo", stdout=StringIO(), **options)
+
+    def test_seed_creates_the_board_fixtures(self):
+        from billing.models import Payment
+        from people.graph import generation_count
+        from people.models import ShareLink
+        from trees.models import Invitation, JoinRequest
+
+        self.seed()
+        tree = Tree.objects.get(name="Keluarga Besar Rahman")
+        self.assertEqual((tree.people.count(), generation_count(tree)), (12, 4))
+        self.assertEqual({m.user.username: m.role for m in tree.memberships.all()},
+                         {"demo": "owner", "budi": "editor", "citra": "viewer"})
+        self.assertEqual({p.name: p.claimed_by.username for p in tree.people.filter(claimed_by__isnull=False)},
+                         {"Dewi Rahman": "demo", "Budi": "budi", "Citra": "citra"})
         pending = ChangeRequest.objects.filter(tree=tree, status="pending")
-        self.assertEqual(pending.count(), 2)
+        self.assertEqual([c.author.username for c in pending], ["budi", "budi"])
         # Proposals don't touch the tree until approved.
         self.assertFalse(Person.objects.filter(tree=tree, name="Kirana").exists())
+        self.assertEqual(set(Invitation.objects.filter(tree=tree).values_list("code", flat=True)),
+                         {"RAHMA7K4PQ9", "RAHMAH3NW2D", "RAHMA5MX2TC"})
+        self.assertEqual(JoinRequest.objects.get(tree=tree).user.username, "gita")
+        self.assertTrue(ShareLink.objects.filter(tree=tree, token="contoh-rahman").exists())
+        self.assertEqual(tree.patungan.get(token="patungan-rahman").raised, 150_000)
+        self.assertEqual(Payment.objects.get(order_id="SIL-8F2KQ7").status, "pending")
+
+        sizes = {"Bani Darmo": (595, 8), "Trah Wiryo": (38, 4), "Keluarga besar (contoh)": (601, 7)}
+        for name, size in sizes.items():
+            other = Tree.objects.get(name=name)
+            self.assertEqual((other.people.count(), generation_count(other)), size, name)
+        darmo = Tree.objects.get(name="Bani Darmo")
+        self.assertEqual(darmo.role_for(tree.owner), "editor")
+        self.assertEqual(darmo.people.get(claimed_by=tree.owner).name, "Dewi Rahman")
+
+    def test_fresh_rebuilds_and_leaves_other_trees_alone(self):
+        self.seed()
+        other = Tree.objects.create(name="Bani Darmo", owner=User.objects.create_user("lain", password="x"))
+        self.seed(fresh=True)
+        self.assertEqual(Tree.objects.filter(name="Keluarga Besar Rahman").count(), 1)
+        self.assertTrue(Tree.objects.filter(pk=other.pk).exists())
+
+    def test_refuses_a_real_database(self):
+        from django.core.management import CommandError, call_command
+
+        with self.assertRaises(CommandError):
+            call_command("seed_demo")  # tests run with DEBUG off
+        User.objects.create_user("budi", email="someone@example.org", password="x")
+        with self.assertRaises(CommandError):
+            self.seed()
+        self.assertFalse(Tree.objects.exists())
 
 
 class ClaimTests(ProposalTestBase):
