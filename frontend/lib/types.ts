@@ -101,6 +101,9 @@ export interface Person {
   _pending?: number;
   /** Client-only: number of pending proposals that change this person. */
   _pending_edits?: number;
+  /** Place among the children of the same parents (1 = eldest); null without
+   * parents. Only in the graph, share and support payloads. */
+  sibling_rank?: number | null;
 }
 
 export type DatePrecision = "exact" | "year" | "about" | "before" | "after";
@@ -124,6 +127,10 @@ export interface Relationship {
   end_reason?: "" | "divorce" | "death" | null;
   /** parent_child only; null when hidden from this viewer. */
   is_biological: boolean | null;
+  /** Some details were hidden from this viewer (people/privacy.py). */
+  _redacted?: true;
+  /** spouse only: person id → which of that person's marriages this is (1 = first). */
+  marriage_rank?: Record<number, number>;
   /** Client-only: id of the pending proposal that would create this link. */
   _pending?: number;
 }
@@ -137,6 +144,14 @@ export const RELATIONSHIP_DATA_DEFAULTS: { [K in RelationshipDataField]: Relatio
   is_biological: true,
 };
 export const RELATIONSHIP_DATA_FIELDS = Object.keys(RELATIONSHIP_DATA_DEFAULTS) as RelationshipDataField[];
+
+/** A couple whose ended marriage this viewer may not see: only its place in
+ * each partner's order, so their children stay under both of them. */
+export interface Coparent {
+  person_a: number;
+  person_b: number;
+  marriage_rank: Record<number, number>;
+}
 
 export interface Relatives {
   parents: Person[];
@@ -329,6 +344,7 @@ export interface PublicShare {
   shared_at: string;
   people: PublicPerson[];
   relationships: Relationship[];
+  coparents: Coparent[];
 }
 
 // --- Billing ---------------------------------------------------------------

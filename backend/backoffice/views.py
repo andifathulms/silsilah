@@ -20,8 +20,10 @@ from billing import services as billing
 from billing.models import Payment, PrintOrder
 from billing.plans import PRODUCTS
 from people.graph import generation_count
+from people import privacy
 from people.models import Person, Relationship, ShareLink
-from people.serializers import PublicPersonSerializer, RelationshipSerializer
+from people.serializers import PublicPersonSerializer
+from people.views import tree_links, with_sibling_ranks
 from proposals.models import ChangeRequest
 from proposals.notify import _send
 from trees.models import Invitation, JoinRequest, Tree, TreeMembership
@@ -310,20 +312,21 @@ class SupportTreeView(StaffView):
             created_at__gt=timezone.now() - timedelta(minutes=SUPPORT_MINUTES),
         ).exists():
             record(request.user, "tree.view_full", f'Melihat pohon "{tree.name}" lengkap', tree, "")
-        people = Person.objects.filter(tree=tree, is_archived=False)
-        living = set() if full else set(people.filter(is_living=True).values_list("pk", flat=True))
-        rels = RelationshipSerializer(Relationship.objects.filter(tree=tree), many=True).data
-        for rel in rels:
-            if rel["person_a"] in living or rel["person_b"] in living:
-                rel["start_date"] = None
-                rel["end_date"] = None
+        people = list(Person.objects.filter(tree=tree, is_archived=False))
+        rels, coparents, sibling_ranks = privacy.ranked_view(
+            tree_links(tree), privacy.person_facts(people), privacy.FULL if full else privacy.VIEWER
+        )
         return Response({
             "tree": {"id": tree.pk, "name": tree.name, "kinship_style": tree.kinship_style},
             "scope": "whole_tree", "root_person": None, "main_root": tree.main_root_id,
             "shared_by": "", "shared_at": session.created_at if session else timezone.now(),
             "expires_at": session.expires_at if session else None, "full": full,
-            "people": PublicPersonSerializer(people, many=True, context={"request": request, "full": full}).data,
+            "people": with_sibling_ranks(
+                PublicPersonSerializer(people, many=True, context={"request": request, "full": full}).data,
+                sibling_ranks,
+            ),
             "relationships": rels,
+            "coparents": coparents,
         })
 
 

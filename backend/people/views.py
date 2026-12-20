@@ -3,7 +3,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -12,6 +12,7 @@ from billing import entitlements
 from trees.models import Tree
 from trees.permissions import CanShareTree, IsTreeMember, IsTreeMemberAnyRole
 
+from . import privacy
 from .models import (
     Comment,
     HeritageItem,
@@ -200,6 +201,17 @@ class PersonViewSet(TreeScopedMixin, viewsets.ModelViewSet):
         return Response(PersonChangeLogSerializer(logs, many=True).data)
 
 
+def tree_links(tree):
+    """Every link of a tree as RelationshipSerializer rows, by id: the input
+    of people/privacy.py, which needs the whole tree."""
+    return RelationshipSerializer(Relationship.objects.filter(tree=tree).order_by("id"), many=True).data
+
+
+def with_sibling_ranks(rows, ranks):
+    """Serialized people + sibling_rank (null without parents)."""
+    return [{**row, "sibling_rank": ranks.get(row["id"])} for row in rows]
+
+
 class RelationshipViewSet(TreeScopedMixin, viewsets.ModelViewSet):
     serializer_class = RelationshipSerializer
     approval_gated = True
@@ -209,7 +221,34 @@ class RelationshipViewSet(TreeScopedMixin, viewsets.ModelViewSet):
         person_id = self.request.query_params.get("person")
         if person_id:
             qs = qs.filter(person_a_id=person_id) | qs.filter(person_b_id=person_id)
-        return qs
+        return qs.order_by("id")
+
+    def visible(self):
+        """{id: row as this requester may see it}, or None for the owner and
+        editors, who see every link as it is."""
+        tree = self.get_tree()
+        audience = privacy.audience_for(tree, self.request.user)
+        if audience == privacy.FULL:
+            return None
+        people = privacy.person_facts(Person.objects.filter(tree=tree, is_archived=False))
+        me = privacy.self_person_id(tree, self.request.user)
+        return {e["id"]: e for e in privacy.redact_edges(tree_links(tree), people, audience, me)}
+
+    def list(self, request, *args, **kwargs):
+        rows = self.visible()
+        if rows is None:
+            return super().list(request, *args, **kwargs)
+        ids = self.get_queryset().values_list("id", flat=True)
+        return self.get_paginated_response(self.paginate_queryset([rows[i] for i in ids if i in rows]))
+
+    def retrieve(self, request, *args, **kwargs):
+        rows = self.visible()
+        rel = self.get_object()
+        if rows is None:
+            return Response(self.get_serializer(rel).data)
+        if rel.id not in rows:
+            raise NotFound()
+        return Response(rows[rel.id])
 
     def perform_create(self, serializer):
         tree = self.get_tree()
@@ -655,19 +694,12 @@ class PublicShareView(APIView):
     def get(self, request, token=None):
         share = get_object_or_404(ShareLink, token=token)
         allowed_ids = share.allowed_person_ids()
-        people = Person.objects.filter(pk__in=allowed_ids, is_archived=False)
-        # Only relationships fully inside the branch, so no edges dangle out.
-        relationships = Relationship.objects.filter(
-            tree=share.tree, person_a_id__in=allowed_ids, person_b_id__in=allowed_ids
+        # Rules and ranks read the whole tree; the link then shows its branch.
+        everyone = list(Person.objects.filter(tree=share.tree, is_archived=False))
+        people = [p for p in everyone if p.id in allowed_ids]
+        rels, coparents, sibling_ranks = privacy.ranked_view(
+            tree_links(share.tree), privacy.person_facts(everyone), privacy.PUBLIC, keep_ids=allowed_ids
         )
-        living = set(people.filter(is_living=True).values_list("pk", flat=True))
-        rels = RelationshipSerializer(relationships, many=True).data
-        for rel in rels:
-            # A marriage or adoption date of a living person is as private as
-            # their birth date.
-            if rel["person_a"] in living or rel["person_b"] in living:
-                rel["start_date"] = None
-                rel["end_date"] = None
         creator = share.created_by
         return Response(
             {
@@ -685,10 +717,11 @@ class PublicShareView(APIView):
                 # First name only: enough for "Dibagikan oleh Andi".
                 "shared_by": (creator.first_name or "").split(" ")[0] if creator else "",
                 "shared_at": share.created_at,
-                "people": PublicPersonSerializer(
-                    people, many=True, context={"request": request}
-                ).data,
+                "people": with_sibling_ranks(
+                    PublicPersonSerializer(people, many=True, context={"request": request}).data, sibling_ranks
+                ),
                 "relationships": rels,
+                "coparents": coparents,
             }
         )
 
