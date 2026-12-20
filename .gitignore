@@ -42,3 +42,6 @@ exports/
 
 # Deploy state on the server (dumps, current/previous release)
 .deploy/
+
+# QA kit output (frontend/qa)
+frontend/qa/out/

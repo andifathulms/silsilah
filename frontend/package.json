@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "test": "node --experimental-strip-types --test \"lib/**/*.test.mjs\"",
-    "typecheck": "tsc --noEmit --incremental false"
+    "typecheck": "tsc --noEmit --incremental false",
+    "qa": "node qa/run.mjs",
+    "qa:stack": "node qa/stack.mjs"
   },
   "dependencies": {
     "lucide-react": "0.460.0",
@@ -21,6 +23,8 @@
     "@types/qrcode": "1.5.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "axe-core": "4.14.1",
+    "playwright": "1.66.0",
     "typescript": "5.5.3"
   }
 }
