@@ -1,12 +1,14 @@
 "use client";
 
 import { api } from "./api";
+import { RELATIONSHIP_DATA_DEFAULTS, RELATIONSHIP_DATA_FIELDS } from "./types";
 import type {
   ChangeOpInput,
   ChangeRequest,
   Person,
   PersonRef,
   Relationship,
+  RelationshipDataField,
   RelationshipType,
   WriteMode,
 } from "./types";
@@ -113,7 +115,7 @@ export class ChangeSet {
     type: RelationshipType,
     a: PersonRef,
     b: PersonRef,
-    extra: Partial<Pick<Relationship, "start_date" | "end_date" | "is_biological">> = {}
+    extra: Partial<Pick<Relationship, RelationshipDataField>> = {}
   ): this {
     this.ops.push({ action: "create_relationship", payload: { type, person_a: a, person_b: b, ...extra } });
     return this;
@@ -121,18 +123,19 @@ export class ChangeSet {
 
   /** Re-create a relationship exactly (used by Undo). */
   relink(rel: Relationship): this {
-    return this.link(rel.type, rel.person_a, rel.person_b, {
-      start_date: rel.start_date,
-      end_date: rel.end_date,
-      is_biological: rel.is_biological,
-    });
+    return this.link(
+      rel.type,
+      rel.person_a,
+      rel.person_b,
+      Object.fromEntries(RELATIONSHIP_DATA_FIELDS.map((f) => [f, rel[f] ?? RELATIONSHIP_DATA_DEFAULTS[f]]))
+    );
   }
 
   /** Marriage dates and status, or adoption, of an existing link. Only
    * changed fields are sent. */
   updateRelationship(
     rel: Relationship,
-    values: Partial<Pick<Relationship, "start_date" | "end_date" | "end_reason" | "is_biological">>
+    values: Partial<Pick<Relationship, RelationshipDataField>>
   ): this {
     const changed: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(values)) {

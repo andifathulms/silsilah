@@ -1,4 +1,5 @@
-import type { ChangeOp, ChangeRequest, Person, Relationship } from "./types";
+import { RELATIONSHIP_DATA_DEFAULTS, RELATIONSHIP_DATA_FIELDS } from "./types";
+import type { ChangeOp, ChangeRequest, Person, Relationship, RelationshipDataField } from "./types";
 
 /**
  * Pending proposals drawn on the tree: people they would add become "ghost"
@@ -68,9 +69,9 @@ export function buildGhosts(requests: ChangeRequest[], treeId: number): Ghosts {
           type: op.payload.type as Relationship["type"],
           person_a: a,
           person_b: b,
-          start_date: (op.payload.start_date as string) ?? null,
-          end_date: (op.payload.end_date as string) ?? null,
-          is_biological: (op.payload.is_biological as boolean) ?? true,
+          ...(Object.fromEntries(
+            RELATIONSHIP_DATA_FIELDS.map((f) => [f, op.payload[f] ?? RELATIONSHIP_DATA_DEFAULTS[f]])
+          ) as Pick<Relationship, RelationshipDataField>),
           _pending: cr.id,
         });
         // Linking two existing people is a pending change to both.

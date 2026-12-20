@@ -223,6 +223,13 @@ class Relationship(models.Model):
     END_REASONS = [("", "—"), ("divorce", "Divorce"), ("death", "Death")]
     end_reason = models.CharField(max_length=8, choices=END_REASONS, blank=True)
 
+    # What a link records besides its type and its two people, with the value
+    # of a row that doesn't say. Every path that creates, edits, copies,
+    # reverts or redacts a link iterates this list; a new field is added here
+    # and in frontend/lib/types.ts (RelationshipDataField), nowhere else.
+    DATA_DEFAULTS = {"start_date": None, "end_date": None, "end_reason": "", "is_biological": True}
+    DATA_FIELDS = list(DATA_DEFAULTS)
+
     class Meta:
         constraints = [
             models.CheckConstraint(

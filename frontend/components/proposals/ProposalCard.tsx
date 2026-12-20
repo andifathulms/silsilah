@@ -8,6 +8,7 @@ import { day } from "@/lib/format";
 import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { editableOp, proposalTitle, refName, relativeTime } from "@/lib/proposals";
+import { RELATIONSHIP_DATA_FIELDS } from "@/lib/types";
 import type { ChangeOp, ChangeRequest, Person } from "@/lib/types";
 import { useFeedback } from "@/components/ui/Feedback";
 
@@ -368,7 +369,7 @@ function OpRow({
       </dl>
     );
   } else if (op.action === "update_relationship") {
-    const fields = ["start_date", "end_date", "end_reason", "is_biological"].filter((f) => f in op.payload);
+    const fields = RELATIONSHIP_DATA_FIELDS.filter((f) => f in op.payload);
     body = (
       <>
         <p className="cr-rel">

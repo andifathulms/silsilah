@@ -107,6 +107,11 @@ export type DatePrecision = "exact" | "year" | "about" | "before" | "after";
 
 export type RelationshipType = "parent_child" | "spouse";
 
+/** What a link records besides its type and its two people: the same list as
+ * Relationship.DATA_FIELDS in backend/people/models.py. Everything that
+ * creates, copies or edits a link iterates RELATIONSHIP_DATA_FIELDS. */
+export type RelationshipDataField = "start_date" | "end_date" | "end_reason" | "is_biological";
+
 export interface Relationship {
   id: number;
   tree: number;
@@ -115,12 +120,23 @@ export interface Relationship {
   person_b: number;
   start_date: string | null;
   end_date: string | null;
-  /** spouse only: why the marriage ended. */
-  end_reason?: "" | "divorce" | "death";
-  is_biological: boolean;
+  /** spouse only: why the marriage ended; null when hidden from this viewer. */
+  end_reason?: "" | "divorce" | "death" | null;
+  /** parent_child only; null when hidden from this viewer. */
+  is_biological: boolean | null;
   /** Client-only: id of the pending proposal that would create this link. */
   _pending?: number;
 }
+
+/** The value of a link that says nothing about a field. A field missing here
+ * is a type error, so this list can't fall behind RelationshipDataField. */
+export const RELATIONSHIP_DATA_DEFAULTS: { [K in RelationshipDataField]: Relationship[K] } = {
+  start_date: null,
+  end_date: null,
+  end_reason: "",
+  is_biological: true,
+};
+export const RELATIONSHIP_DATA_FIELDS = Object.keys(RELATIONSHIP_DATA_DEFAULTS) as RelationshipDataField[];
 
 export interface Relatives {
   parents: Person[];

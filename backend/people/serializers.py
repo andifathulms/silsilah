@@ -150,10 +150,7 @@ class RelationshipSerializer(serializers.ModelSerializer):
             "type",
             "person_a",
             "person_b",
-            "start_date",
-            "end_date",
-            "end_reason",
-            "is_biological",
+            *Relationship.DATA_FIELDS,
         ]
         read_only_fields = ["id", "tree"]
 
@@ -162,13 +159,15 @@ class RelationshipSerializer(serializers.ModelSerializer):
         # prevention lives in one place (the model), not duplicated here.
         tree = self.context.get("tree")
         instance = Relationship(
+            pk=getattr(self.instance, "pk", None),
             tree=tree,
             type=attrs.get("type", getattr(self.instance, "type", None)),
             person_a=attrs.get("person_a", getattr(self.instance, "person_a", None)),
             person_b=attrs.get("person_b", getattr(self.instance, "person_b", None)),
-            start_date=attrs.get("start_date"),
-            end_date=attrs.get("end_date"),
-            is_biological=attrs.get("is_biological", True),
+            **{
+                f: attrs.get(f, getattr(self.instance, f, default))
+                for f, default in Relationship.DATA_DEFAULTS.items()
+            },
         )
         try:
             instance.clean()

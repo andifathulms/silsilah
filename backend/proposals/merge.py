@@ -50,14 +50,11 @@ def check(tree, drop, keep):
 
 
 def _snapshot(rel):
-    return {
-        "type": rel.type,
-        "person_a": rel.person_a_id,
-        "person_b": rel.person_b_id,
-        "start_date": rel.start_date.isoformat() if rel.start_date else None,
-        "end_date": rel.end_date.isoformat() if rel.end_date else None,
-        "end_reason": rel.end_reason,
-        "is_biological": rel.is_biological,
+    def plain(value):
+        return value.isoformat() if hasattr(value, "isoformat") else value
+
+    return {"type": rel.type, "person_a": rel.person_a_id, "person_b": rel.person_b_id} | {
+        f: plain(getattr(rel, f)) for f in Relationship.DATA_FIELDS
     }
 
 
@@ -183,8 +180,7 @@ def unmerge(tree, drop_id, record, actor):
         try:
             Relationship.objects.create(
                 tree=tree, type=snap["type"], person_a=a, person_b=b,
-                start_date=snap.get("start_date"), end_date=snap.get("end_date"),
-                end_reason=snap.get("end_reason") or "", is_biological=snap.get("is_biological", True),
+                **{f: snap.get(f, default) for f, default in Relationship.DATA_DEFAULTS.items()},
             )
         except DjangoValidationError:
             complete = False

@@ -63,9 +63,9 @@ PERSON_FIELDS = [
     "religion",
     "ethnicity",
 ]
-RELATIONSHIP_FIELDS = ["type", "person_a", "person_b", "start_date", "end_date", "end_reason", "is_biological"]
+RELATIONSHIP_FIELDS = ["type", "person_a", "person_b", *Relationship.DATA_FIELDS]
 # What update_relationship may change (marriage dates and status, adoption).
-RELATIONSHIP_EDIT_FIELDS = ["start_date", "end_date", "end_reason", "is_biological"]
+RELATIONSHIP_EDIT_FIELDS = list(Relationship.DATA_FIELDS)
 
 MODE_DIRECT = "direct"  # applied on submit
 MODE_TRUSTED = "trusted"  # applied on submit unless it removes something
@@ -88,7 +88,7 @@ class _DryRun(Exception):
 class RelationshipEditSerializer(serializers.ModelSerializer):
     class Meta:
         model = Relationship
-        fields = ["start_date", "end_date", "end_reason", "is_biological"]
+        fields = Relationship.DATA_FIELDS
 
 
 class PersonWriteSerializer(serializers.ModelSerializer):
@@ -361,14 +361,21 @@ def apply_ops(tree, ops, actor, *, check_limits=True):
 
             elif op.action == ChangeOp.CREATE_RELATIONSHIP:
                 p = op.payload
+                # An empty date field means "no date"; the rest is validated
+                # like an edit, so every DATA_FIELDS value survives.
+                data = {
+                    f: None if f.endswith("_date") and p[f] == "" else p[f]
+                    for f in Relationship.DATA_FIELDS
+                    if f in p
+                }
+                ser = RelationshipEditSerializer(data=data, partial=True)
+                ser.is_valid(raise_exception=True)
                 rel = Relationship(
                     tree=tree,
                     type=p.get("type"),
                     person_a=resolve(p.get("person_a")),
                     person_b=resolve(p.get("person_b")),
-                    start_date=p.get("start_date") or None,
-                    end_date=p.get("end_date") or None,
-                    is_biological=p.get("is_biological", True),
+                    **{**Relationship.DATA_DEFAULTS, **ser.validated_data},
                 )
                 if Relationship.objects.filter(
                     tree=tree, type=rel.type, person_a=rel.person_a, person_b=rel.person_b
@@ -786,9 +793,7 @@ def revert(cr, user):
                     type=snap["type"],
                     person_a=a,
                     person_b=b,
-                    start_date=snap.get("start_date"),
-                    end_date=snap.get("end_date"),
-                    is_biological=snap.get("is_biological", True),
+                    **{f: snap.get(f, default) for f, default in Relationship.DATA_DEFAULTS.items()},
                 )
             except DjangoValidationError:
                 skipped.append(op.id)
