@@ -843,7 +843,7 @@ export default function TreeView({
           style={{
             transform: `translate(${tf.x}px, ${tf.y}px) scale(${tf.k})`,
             transformOrigin: "0 0",
-            transition: animate ? "transform 0.45s cubic-bezier(0.16,1,0.3,1)" : "none",
+            transition: animate ? "transform var(--dur-camera) var(--ease-standard)" : "none",
           }}
         >
           <svg

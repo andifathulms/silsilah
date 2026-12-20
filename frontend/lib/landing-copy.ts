@@ -83,7 +83,7 @@ const en = {
     gedcom: { t: "Bring your old tree", d: "Import a GEDCOM file from another app, and export everything whenever you want." },
   },
   chat: {
-    me: "Assalamualaikum semua, ini pohon keluarga Bani Rahman. Tolong isi cabang masing-masing ya 🙏",
+    me: "Assalamualaikum semua, ini pohon keluarga Bani Rahman. Tolong isi cabang masing-masing ya.",
     card: "Bani Rahman · Silsilah",
     cardMeta: "214 people · 5 generations",
     who: "Tante Dewi",
@@ -276,7 +276,7 @@ const id: LandingCopy = {
     gedcom: { t: "Bawa pohon lamamu", d: "Impor file GEDCOM dari aplikasi lain, dan ekspor semuanya kapan pun kamu mau." },
   },
   chat: {
-    me: "Assalamualaikum semua, ini pohon keluarga Bani Rahman. Tolong isi cabang masing-masing ya 🙏",
+    me: "Assalamualaikum semua, ini pohon keluarga Bani Rahman. Tolong isi cabang masing-masing ya.",
     card: "Bani Rahman · Silsilah",
     cardMeta: "214 orang · 5 generasi",
     who: "Tante Dewi",
