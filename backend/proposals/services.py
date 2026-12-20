@@ -201,6 +201,53 @@ def _relationship_snapshot(rel):
     return {f: _json_value(getattr(rel, f)) for f in RELATIONSHIP_FIELDS} | {"id": rel.id}
 
 
+OPPOSITE_GENDER = {"male": "female", "female": "male"}
+
+
+def _spouse_gender_ops(tree, ops):
+    """A new marriage where only one gender is known fills in the other
+    (suami ↔ istri). Visible in the proposal and undone with it: a new
+    person's op gets the gender, an existing person gets an update_person op.
+    Returns those extra ops; they go last, so "Change N" still counts what
+    the client sent."""
+    created = {op["temp_ref"]: op["payload"] for op in ops if op["action"] == ChangeOp.CREATE_PERSON}
+    sent = {
+        op["target_person"].pk: op["payload"]
+        for op in ops
+        if op["action"] == ChangeOp.UPDATE_PERSON and op["payload"].get("gender")
+    }
+    extra = {}
+
+    def gender(ref):
+        if ref in created:
+            return created[ref].get("gender") or ""
+        if ref in extra or ref in sent:
+            return (extra.get(ref) or {"payload": sent.get(ref)})["payload"]["gender"]
+        return Person.objects.get(pk=ref).gender
+
+    for op in ops:
+        if op["action"] != ChangeOp.CREATE_RELATIONSHIP or op["payload"].get("type") != Relationship.TYPE_SPOUSE:
+            continue
+        a, b = op["payload"]["person_a"], op["payload"]["person_b"]
+        for known, other in ((a, b), (b, a)):
+            fill = OPPOSITE_GENDER.get(gender(known))
+            if not fill or gender(other):
+                continue
+            if other in created:
+                created[other]["gender"] = fill
+            else:
+                person = Person.objects.get(pk=other)
+                extra[other] = {
+                    "action": ChangeOp.UPDATE_PERSON,
+                    "payload": {"gender": fill},
+                    "temp_ref": "",
+                    "target_person": person,
+                    "base": _person_snapshot(person, ["gender"]),
+                }
+            break
+    return list(extra.values())
+
+
 def normalize_ops(tree, raw_ops):
     """Check the shape of incoming ops and capture the ``base`` values they
     were made against. Returns a list of dicts ready to become ChangeOps."""
@@ -303,7 +350,7 @@ def normalize_ops(tree, raw_ops):
             op["base"] = _relationship_snapshot(rel)
 
         out.append(op)
-    return out
+    return out + _spouse_gender_ops(tree, out)
 
 
 # --- Applying ---------------------------------------------------------------

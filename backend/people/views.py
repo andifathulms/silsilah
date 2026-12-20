@@ -664,8 +664,8 @@ class OnThisDayView(APIView):
     """Upcoming family occasions in the next ~45 days: birthdays of living
     people, wedding anniversaries, and memorial (death) anniversaries.
 
-    Living-people birthdays are only included for Editor+ (they're private to
-    Viewers), matching the field-level privacy rule.
+    Living people's birthdays and wedding anniversaries are only included for
+    Editor+ (they're private to Viewers), matching the field-level privacy rule.
     """
 
     permission_classes = [AllowAny, IsTreeMember]
@@ -720,9 +720,13 @@ class OnThisDayView(APIView):
                         "years_ago": today.year - p.death_date.year,
                     })
 
+        # Ongoing marriages of two living people; their date is as private as
+        # a birthday.
         spouse_rels = tree.relationships.filter(
-            type=Relationship.TYPE_SPOUSE, end_date__isnull=True, start_date__isnull=False
-        ).select_related("person_a", "person_b")
+            type=Relationship.TYPE_SPOUSE, end_date__isnull=True, end_reason="", start_date__isnull=False,
+            person_a__is_living=True, person_b__is_living=True,
+            person_a__is_archived=False, person_b__is_archived=False,
+        ).select_related("person_a", "person_b") if is_editor else []
         for r in spouse_rels:
             du = days_until(r.start_date)
             if du <= window:

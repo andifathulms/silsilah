@@ -183,3 +183,11 @@ class AddMeTests(APITestCase):
 
     def test_name_is_required(self):
         self.assertEqual(self.join(self.code(role="editor"), {"name": "  "}).status_code, 400)
+
+    def test_a_third_gender_value_joins_with_none_recorded(self):
+        res = self.join(self.code(role="viewer"), {"name": "Kirana", "gender": "other", "parents": [self.rina.id]})
+        self.assertEqual(res.status_code, 200, res.data)
+        from proposals.models import ChangeRequest
+
+        op = ChangeRequest.objects.get(tree=self.tree, status="pending").ops.get(action="create_person")
+        self.assertEqual(op.payload["gender"], "")

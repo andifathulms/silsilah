@@ -133,6 +133,7 @@ def clean_new_person(tree, raw):
     two parents already in this tree."""
     from rest_framework.exceptions import ValidationError
 
+    from people.genders import normalize_gender
     from people.models import Person
 
     if not raw:
@@ -142,9 +143,10 @@ def clean_new_person(tree, raw):
     name = str(raw.get("name") or "").strip()[:200]
     if not name:
         raise ValidationError({"new_person": "Type your name."})
-    gender = raw.get("gender") or ""
-    if gender not in ("", "male", "female", "other"):
-        gender = ""
+    try:
+        gender = normalize_gender(raw.get("gender"))
+    except ValidationError:
+        gender = ""  # a third value: join anyway, gender not recorded
     parent_ids = [p for p in (raw.get("parents") or []) if isinstance(p, int)][:2]
     parents = list(Person.objects.filter(tree=tree, pk__in=parent_ids, is_archived=False).values_list("id", flat=True))
     return {"name": name, "gender": gender, "parents": parents}

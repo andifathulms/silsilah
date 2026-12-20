@@ -91,19 +91,21 @@ class Person(models.Model):
 
     # --- Derived relationship queries -----------------------------------
     # These are always computed on read (never stored) so they can't drift
-    # out of sync with the underlying Relationship edges.
+    # out of sync with the underlying Relationship edges. Archived people are
+    # left out. One query per person: code that walks a family should read
+    # people/privacy.py or people/kinship/ instead.
 
     def parents(self):
         parent_ids = self.relationships_as_b.filter(
             type=Relationship.TYPE_PARENT_CHILD
         ).values_list("person_a_id", flat=True)
-        return Person.objects.filter(pk__in=parent_ids)
+        return Person.objects.filter(pk__in=parent_ids, is_archived=False)
 
     def children(self):
         child_ids = self.relationships_as_a.filter(
             type=Relationship.TYPE_PARENT_CHILD
         ).values_list("person_b_id", flat=True)
-        return Person.objects.filter(pk__in=child_ids)
+        return Person.objects.filter(pk__in=child_ids, is_archived=False)
 
     def spouses(self):
         as_a = self.relationships_as_a.filter(
@@ -112,7 +114,7 @@ class Person(models.Model):
         as_b = self.relationships_as_b.filter(
             type=Relationship.TYPE_SPOUSE
         ).values_list("person_a_id", flat=True)
-        return Person.objects.filter(pk__in=set(as_a) | set(as_b))
+        return Person.objects.filter(pk__in=set(as_a) | set(as_b), is_archived=False)
 
     def siblings(self):
         """Return (full_siblings, half_siblings) querysets.
@@ -134,7 +136,7 @@ class Person(models.Model):
         )
 
         full, half = [], []
-        for person in Person.objects.filter(pk__in=candidate_ids):
+        for person in Person.objects.filter(pk__in=candidate_ids, is_archived=False):
             their_parent_ids = set(person.parents().values_list("id", flat=True))
             shared = my_parent_ids & their_parent_ids
             if len(shared) >= 2 and len(my_parent_ids) >= 2:
@@ -261,22 +263,7 @@ class Relationship(models.Model):
 
     def save(self, *args, **kwargs):
         self.full_clean(exclude=None, validate_unique=False)
-        creating = self._state.adding
         super().save(*args, **kwargs)
-        if creating and self.type == self.TYPE_SPOUSE:
-            self._match_spouse_gender()
-
-    OPPOSITE = {"male": "female", "female": "male"}
-
-    def _match_spouse_gender(self):
-        """A new marriage where only one spouse's gender is known fills in
-        the other (suami ↔ istri), whichever way the couple was added."""
-        a, b = self.person_a, self.person_b
-        for known, other in ((a, b), (b, a)):
-            if known.gender in self.OPPOSITE and not other.gender:
-                other.gender = self.OPPOSITE[known.gender]
-                other.save(update_fields=["gender"])
-                return
 
 
 class PersonChangeLog(models.Model):
