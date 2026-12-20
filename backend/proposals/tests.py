@@ -152,7 +152,7 @@ class ProposalFlowTests(ProposalTestBase):
               "payload": {"type": "parent_child", "person_a": self.rina.id, "person_b": self.darmo.id}}],
         )
         self.assertEqual(res.status_code, 400)
-        self.assertIn("cycle", res.data["detail"])
+        self.assertEqual(res.data["code"], "cycle")
         self.assertFalse(ChangeRequest.objects.exists())
 
     def test_cycle_created_after_submit_is_caught_on_approve(self):

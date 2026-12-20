@@ -1,0 +1,123 @@
+"""The rules every family link and every person's dates must satisfy, with
+stable codes and Indonesian messages (docs/redesign, spec-kinship §1.2-§1.9).
+
+`Relationship.clean()` calls check_relationship(), so proposals, the plain
+endpoints, merge, revert and GEDCOM import share one rule set. A refusal is a
+RuleError (a Django ValidationError); error_payload() turns it into the API
+body {"detail", "code", "params"}, and Refused carries that body through DRF
+unchanged. The codes and texts are mirrored in frontend/lib/errors.ts.
+"""
+from django.core.exceptions import ValidationError
+from rest_framework import serializers, status
+from rest_framework.exceptions import APIException
+
+PC, SP = "parent_child", "spouse"
+
+OTHER_TREE = "Kedua orang harus berada di pohon yang sama."
+
+
+class RuleError(ValidationError):
+    """A refused link or date. The message is already formatted: params are
+    never handed to Django, whose %-formatting would trip over a "%" in a name."""
+
+    def __init__(self, code, message, **params):
+        super().__init__(message, code=code)
+        self.rule_params = params
+
+
+class Refused(APIException):
+    """400 with the payload exactly as given. A DRF ValidationError raised in
+    a serializer's validate() would be rewrapped: values become lists and ids
+    become strings."""
+
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_code = "refused"
+
+    def __init__(self, payload):
+        self.detail = payload
+
+
+def first_error(exc):
+    """The one error to report: the first RuleError, else the first error."""
+    errors = list(getattr(exc, "error_list", []))
+    for group in getattr(exc, "error_dict", {}).values():
+        errors.extend(group)
+    return next((e for e in errors if isinstance(e, RuleError)), errors[0] if errors else exc)
+
+
+def error_payload(exc):
+    """{"detail", "code", "params"} for any validation error."""
+    if isinstance(exc, Refused):
+        return exc.detail
+    if isinstance(exc, ValidationError):
+        e = first_error(exc)
+        return {
+            "detail": " ".join(e.messages),
+            "code": getattr(e, "code", None) or "invalid",
+            "params": getattr(e, "rule_params", {}),
+        }
+    if isinstance(exc, serializers.ValidationError):
+        detail = exc.detail
+        if isinstance(detail, dict):
+            text = " ".join(
+                f"{k}: {' '.join(map(str, v)) if isinstance(v, list) else v}" for k, v in detail.items()
+            )
+            field = next(iter(detail), None)
+            first = detail.get(field)
+            first = first[0] if isinstance(first, list) and first else first
+            return {"detail": text, "code": getattr(first, "code", None) or "invalid", "params": {"field": field}}
+        items = detail if isinstance(detail, list) else [detail]
+        return {
+            "detail": " ".join(map(str, items)),
+            "code": getattr(items[0], "code", None) or "invalid" if items else "invalid",
+            "params": {},
+        }
+    return {"detail": str(exc), "code": "invalid", "params": {}}
+
+
+# --- Links -------------------------------------------------------------------
+
+def check_relationship(rel):
+    """Refuse an impossible link. Called by Relationship.clean()."""
+    _check_identity(rel)
+    if rel.type == PC:
+        _check_no_cycle(rel)
+
+
+def _check_identity(rel):
+    if rel.person_a_id == rel.person_b_id:
+        raise RuleError("self_link", "Pilih dua orang yang berbeda.")
+    if rel.person_a.tree_id != rel.person_b.tree_id or (rel.tree_id and rel.tree_id != rel.person_a.tree_id):
+        raise RuleError("other_tree", OTHER_TREE)
+
+
+def _walk(start_ids, up):
+    """Everyone above (up) or below these people, the start not included
+    unless it is reached again. Archived people count: a link through them is
+    still a fact."""
+    from .models import Relationship
+
+    here, there = ("person_b_id", "person_a_id") if up else ("person_a_id", "person_b_id")
+    seen, frontier = set(), set(start_ids)
+    while frontier:
+        found = set(
+            Relationship.objects.filter(type=PC, **{f"{here}__in": frontier}).values_list(there, flat=True)
+        )
+        frontier = found - seen
+        seen |= frontier
+    return seen
+
+
+def _ancestor_ids(start_ids):
+    return _walk(start_ids, up=True)
+
+
+def _check_no_cycle(rel):
+    """The child may not already be an ancestor of the parent."""
+    if rel.person_b_id in _ancestor_ids({rel.person_a_id}):
+        a, b = rel.person_a, rel.person_b
+        raise RuleError(
+            "cycle",
+            f"{a.name} tidak bisa menjadi orang tua {b.name}, karena {b.name} sudah tercatat sebagai leluhur {a.name}.",
+            a=a.name, b=b.name, a_id=a.pk, b_id=b.pk,
+        )

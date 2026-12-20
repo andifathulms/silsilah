@@ -235,49 +235,10 @@ class Relationship(models.Model):
         return f"{self.person_a} -[{self.type}]-> {self.person_b}"
 
     def clean(self):
-        if self.person_a_id == self.person_b_id:
-            raise ValidationError("A person cannot relate to themselves.")
+        """The rules live in people/rules.py (codes, messages, cycle check)."""
+        from . import rules
 
-        if self.person_a.tree_id != self.person_b.tree_id:
-            raise ValidationError("Both people must belong to the same tree.")
-
-        if self.tree_id and self.tree_id != self.person_a.tree_id:
-            raise ValidationError("Relationship tree must match the people's tree.")
-
-        if self.type == self.TYPE_PARENT_CHILD:
-            self._validate_no_cycle()
-
-    def _validate_no_cycle(self):
-        """Reject a parent_child edge that would make a person their own
-        ancestor. Walk up from the proposed parent through existing
-        parent_child edges; if the proposed child appears in that ancestor
-        chain, the edge closes a cycle.
-        """
-        proposed_parent = self.person_a_id
-        proposed_child = self.person_b_id
-
-        if proposed_parent == proposed_child:
-            raise ValidationError("A person cannot be their own parent.")
-
-        # Ancestors of the proposed parent (including itself). If the child is
-        # already an ancestor of the parent, adding parent->child loops.
-        visited = set()
-        frontier = {proposed_parent}
-        while frontier:
-            current = frontier.pop()
-            if current in visited:
-                continue
-            visited.add(current)
-            if current == proposed_child:
-                raise ValidationError(
-                    f"{self.person_a.name} can't be a parent of {self.person_b.name}, "
-                    f"because {self.person_b.name} is already {self.person_a.name}'s "
-                    "parent or ancestor (this would create a cycle)."
-                )
-            parent_ids = Relationship.objects.filter(
-                type=self.TYPE_PARENT_CHILD, person_b_id=current
-            ).values_list("person_a_id", flat=True)
-            frontier.update(parent_ids)
+        rules.check_relationship(self)
 
     def save(self, *args, **kwargs):
         self.full_clean(exclude=None, validate_unique=False)

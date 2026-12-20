@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from . import rules
 from .genders import normalize_gender
 
 from trees.models import TreeMembership
@@ -169,12 +170,10 @@ class RelationshipSerializer(serializers.ModelSerializer):
             end_date=attrs.get("end_date"),
             is_biological=attrs.get("is_biological", True),
         )
-        from django.core.exceptions import ValidationError as DjangoValidationError
-
         try:
             instance.clean()
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError(exc.messages)
+        except rules.RuleError as exc:
+            raise rules.Refused(rules.error_payload(exc))
         return attrs
 
 

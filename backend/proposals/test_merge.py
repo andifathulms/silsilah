@@ -113,5 +113,6 @@ class MergeDuplicateTests(ProposalTestBase):
         Relationship.objects.create(tree=self.tree, type="parent_child", person_a=self.adik, person_b=cucu)
         res = self.propose(self.owner, self.merge_ops(self.ayah, cucu))
         self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.data["code"], "cycle")
         self.ayah.refresh_from_db()
         self.assertFalse(self.ayah.is_archived)

@@ -13,6 +13,7 @@ from rest_framework import serializers, status
 from rest_framework.exceptions import APIException, PermissionDenied
 
 from billing import entitlements
+from people import rules
 from people.models import Person, PersonFact, Relationship
 from trees.models import Tree, TreeMembership
 
@@ -292,17 +293,8 @@ def normalize_ops(tree, raw_ops):
 # --- Applying ---------------------------------------------------------------
 
 def _raise_op_error(index, exc):
-    if isinstance(exc, DjangoValidationError):
-        msg = " ".join(exc.messages)
-    elif isinstance(exc, serializers.ValidationError):
-        detail = exc.detail
-        if isinstance(detail, dict):
-            msg = " ".join(f"{k}: {' '.join(map(str, v)) if isinstance(v, list) else v}" for k, v in detail.items())
-        else:
-            msg = " ".join(map(str, detail)) if isinstance(detail, list) else str(detail)
-    else:
-        msg = str(exc)
-    raise serializers.ValidationError({"detail": f"Change {index + 1}: {msg}", "op": index})
+    payload = rules.error_payload(exc)
+    raise rules.Refused({**payload, "detail": f"Change {index + 1}: {payload['detail']}", "op": index})
 
 
 # Ops that can make the tree deeper (checked against the plan's generations).
@@ -423,7 +415,7 @@ def apply_ops(tree, ops, actor, *, check_limits=True):
                 rel.delete()
         except StaleProposal:
             raise
-        except (DjangoValidationError, serializers.ValidationError) as exc:
+        except (DjangoValidationError, serializers.ValidationError, rules.Refused) as exc:
             _raise_op_error(i, exc)
 
     if check_limits and any(op.action in GROWS_DEPTH for op in ops):

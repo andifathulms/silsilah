@@ -149,4 +149,7 @@ class RelationshipEditTests(APITestCase):
             format="json",
         )
         self.assertEqual(res.status_code, 400)
-        self.assertIn("Nadia can't be a parent of Ahmad", res.data["detail"])
+        self.assertEqual(
+            res.data["detail"],
+            "Change 1: Nadia tidak bisa menjadi orang tua Ahmad, karena Ahmad sudah tercatat sebagai leluhur Nadia.",
+        )
