@@ -1,0 +1,294 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Archive, ArrowDown, Copy, Pencil, Plus, Trash2, Users } from "lucide-react";
+import GarisKeluarga from "@/components/brand/GarisKeluarga";
+import Mark from "@/components/brand/Mark";
+import Wordmark from "@/components/brand/Wordmark";
+import Avatar from "@/components/ui/Avatar";
+import BottomSheet, { type Detent } from "@/components/ui/BottomSheet";
+import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
+import Checkbox from "@/components/ui/Checkbox";
+import Chip, { ChipGroup } from "@/components/ui/Chip";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import CountBadge from "@/components/ui/CountBadge";
+import DateText from "@/components/ui/DateText";
+import Dialog from "@/components/ui/Dialog";
+import { useFeedback } from "@/components/ui/Feedback";
+import Field, { Input, Select, Textarea } from "@/components/ui/Field";
+import GenderGlyph from "@/components/ui/GenderGlyph";
+import IconButton from "@/components/ui/IconButton";
+import Menu, { MenuItem, MenuLabel, MenuSeparator } from "@/components/ui/Menu";
+import NoticeRow from "@/components/ui/NoticeRow";
+import PageHeader from "@/components/ui/PageHeader";
+import PersonRow from "@/components/ui/PersonRow";
+import Popover from "@/components/ui/Popover";
+import RadioGroup from "@/components/ui/Radio";
+import RadioCardGroup from "@/components/ui/RadioCard";
+import SegmentedControl from "@/components/ui/SegmentedControl";
+import StatusPill from "@/components/ui/StatusPill";
+import EmptyState from "@/components/ui/states/EmptyState";
+import ErrorState from "@/components/ui/states/ErrorState";
+import Skeleton from "@/components/ui/states/Skeleton";
+import Switch from "@/components/ui/Switch";
+import Tabs, { TabPanel } from "@/components/ui/Tabs";
+import Tag from "@/components/ui/Tag";
+import { lifeLine, lifespan, type LifeFields } from "@/lib/format";
+import { ApiError } from "@/lib/api";
+
+const living = (o: Partial<LifeFields>): LifeFields => ({ is_living: true, birth_date: null, death_date: null, ...o });
+const LIFE: [string, LifeFields][] = [
+  ["Hidup, tanggal lengkap", living({ birth_date: "1965-11-02" })],
+  ["Sudah wafat, tanggal lengkap", living({ is_living: false, birth_date: "1940-03-12", death_date: "2015-06-01" })],
+  ["Perkiraan", living({ is_living: false, birth_date: "1943-01-01", birth_date_precision: "about", death_date: "2020-01-15" })],
+  ["Sudah wafat, tahun belum diisi", living({ is_living: false })],
+  ["Disembunyikan", living({ _private_redacted: true })],
+];
+const person = (id: number, name: string, gender: string, title_prefix = "", title_suffix = "") => ({ id, name, gender, title_prefix, title_suffix });
+const AHMAD = person(3, "Ahmad Rahman", "male");
+const SITI = person(2, "Ibu Siti Rahmawati Nasution", "female", "Hj.");
+const GILANG = person(13, "Gilang", "");
+
+/** One specimen block. `id` is what BOARDS §2.2 item 10 calls the row. */
+function Row({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  return (
+    <section aria-labelledby={`qa-${id}`} data-row={id} style={{ display: "grid", gap: "var(--s-4)" }}>
+      <h2 id={`qa-${id}`}>{title}</h2>
+      {children}
+    </section>
+  );
+}
+const Line = ({ children }: { children: React.ReactNode }) => (
+  <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--s-3)" }}>{children}</div>
+);
+
+export default function Gallery({ theme }: { theme?: "light" | "dark" }) {
+  useEffect(() => {
+    if (theme) document.documentElement.setAttribute("data-theme", theme);
+  }, [theme]);
+  const { toast, confirm } = useFeedback();
+  const [busy, setBusy] = useState(false);
+  const [view, setView] = useState("garis");
+  const [tab, setTab] = useState("ringkasan");
+  const [chips, setChips] = useState<string[]>(["tanggal"]);
+  const [checked, setChecked] = useState(true);
+  const [mother, setMother] = useState<string | null>("rina");
+  const [role, setRole] = useState<string | null>("viewer");
+  const [dialog, setDialog] = useState(false);
+  const [ask, setAsk] = useState(false);
+  const [pop, setPop] = useState(false);
+  const [sheet, setSheet] = useState<Detent | null>(null);
+  const [picked, setPicked] = useState(3);
+  const popAnchor = useRef<HTMLDivElement>(null);
+
+  return (
+    <main data-testid="qa-gallery" className="page-content" style={{ display: "grid", gap: "var(--s-9)", paddingBlock: "var(--s-7)" }}>
+      <PageHeader overline="Keluarga Besar Rahman" title="Komponen dasar" subtitle="Setiap komponen dalam setiap keadaannya." actions={<Button icon={Plus}>Tambah orang</Button>} />
+
+      <Row id="1" title="1 Button">
+        <Line>
+          <Button variant="filled" icon={Plus}>Tambah orang</Button>
+          <Button icon={Pencil}>Ubah</Button>
+          <Button variant="text">Buka profil</Button>
+          <Button variant="danger" icon={Trash2}>Hapus hubungan</Button>
+          <Button count={2}>Usulan</Button>
+          <Button iconEnd={ArrowDown} href="/qa">Tautan</Button>
+        </Line>
+        <Line>
+          <Button size={40}>Tinjau</Button>
+          <Button size={56} variant="filled">Simpan</Button>
+          <Button variant="filled" disabled>Simpan</Button>
+          <Button disabled>Ubah</Button>
+          <Button variant="text" disabled>Buka profil</Button>
+          <Button href="/qa" disabled>Tautan mati</Button>
+        </Line>
+        <Line>
+          <Button disabled reason="Ayah dan ibu sudah ada">Orang tua</Button>
+          <Button variant="filled" disabled reason="Tulis nama dulu">Tambah anak</Button>
+          <Button href="/qa" disabled reason="Tunggu 42 detik.">Kirim ulang</Button>
+          <Button variant="filled" loading={busy} onClick={() => { setBusy(true); setTimeout(() => setBusy(false), 3000); }}>Coba memuat</Button>
+        </Line>
+        <div style={{ background: "var(--deep)", padding: "var(--s-5)", borderRadius: "var(--r-md)" }}>
+          <Button variant="deep">Buka pohon</Button>
+        </div>
+      </Row>
+
+      <Row id="2" title="2 IconButton">
+        <Line>
+          <IconButton kind="close" label="Tutup" />
+          <IconButton kind="zoom-out" label="Perkecil" disabled />
+          <IconButton kind="zoom-in" label="Perbesar" />
+          <IconButton kind="search" label="Cari" pressed />
+          <IconButton kind="more" label="Menu lainnya" size={40} />
+          <IconButton kind="menu" label="Buka menu" size={40} />
+        </Line>
+      </Row>
+
+      <Row id="3" title="3 Field">
+        <div style={{ display: "grid", gap: "var(--s-5)", maxWidth: 440 }}>
+          <Field label="Nama anak" help="Satu nama per baris untuk menambah beberapa sekaligus."><Input defaultValue="Gilang" /></Field>
+          <Field label="Nama pasangan"><Input placeholder="mis. Citra" /></Field>
+          <Field label="Nama ayah" error="Tulis setidaknya satu nama."><Input /></Field>
+          <Field label="Nama ibu"><Input disabled defaultValue="Rina" /></Field>
+          <Field label="Catatan"><Textarea defaultValue="Tahun 1962 Bapak berangkat naik kereta." /></Field>
+          <Field label="Peran"><Select defaultValue="Pembaca"><option>Pembaca</option><option>Kontributor</option></Select></Field>
+        </div>
+      </Row>
+
+      <Row id="4" title="4 Checkbox, RadioGroup, Switch">
+        <div>
+          <Checkbox checked={checked} onChange={setChecked} label="Saya konfirmasi setiap orang sebelum bergabung" help="Permintaan masuk ke Kotak masuk Anda." />
+          <Checkbox checked disabled onChange={() => {}} label="Terkunci dan terpilih" />
+          <Checkbox checked={false} disabled reason="Ada di paket Keluarga" onChange={() => {}} label="Cetak tanpa tanda air" />
+          <Switch checked={checked} onChange={setChecked} label="Perubahan Kontributor perlu persetujuan saya" stateWords={["Aktif", "Mati"]} />
+          <Switch checked={false} disabled reason="Hanya pemilik yang bisa mengubah" onChange={() => {}} label="Tautan publik" />
+        </div>
+        <RadioGroup
+          label="Dengan siapa?"
+          value={mother}
+          onChange={setMother}
+          options={[
+            { value: "rina", label: "Rina", help: "menikah 2003 – sekarang" },
+            { value: "nadia", label: "Nadia", help: "menikah 1990 – 2001" },
+            { value: "hana", label: "Hana", disabled: true, reason: "Tidak bisa: keturunan Ahmad Rahman" },
+          ]}
+        />
+      </Row>
+
+      <Row id="5" title="5 SegmentedControl">
+        <SegmentedControl
+          label="Tampilan"
+          value={view}
+          onChange={setView}
+          options={[{ value: "garis", label: "Garis keturunan" }, { value: "semua", label: "Semua" }, { value: "leluhur", label: "Leluhur" }, { value: "keturunan", label: "Keturunan", disabled: true }]}
+        />
+      </Row>
+
+      <Row id="6" title="6 Tabs">
+        <Tabs
+          label="Bagian profil"
+          idPrefix="qa"
+          active={tab}
+          onChange={setTab}
+          tabs={[{ id: "ringkasan", label: "Ringkasan" }, { id: "keluarga", label: "Keluarga", count: 7 }, { id: "lini", label: "Lini masa" }, { id: "kenangan", label: "Kenangan" }, { id: "riwayat", label: "Riwayat" }]}
+        />
+        {["ringkasan", "keluarga", "lini", "kenangan", "riwayat"].map((id) => (
+          <TabPanel key={id} id={id} active={tab} idPrefix="qa"><p>Isi tab ini.</p></TabPanel>
+        ))}
+      </Row>
+
+      <Row id="7" title="7 Chip">
+        <ChipGroup label="Yang diubah" multiple value={chips} onChange={setChips} options={[{ value: "nama", label: "Nama" }, { value: "tanggal", label: "Tanggal" }, { value: "orangtua", label: "Orang tua", count: 2 }, { value: "jawa", label: "Jawa", disabled: true }]} />
+        <Line><Chip icon={Users}>Masih hidup</Chip></Line>
+      </Row>
+
+      <Row id="8-10" title="8-10 Tag, CountBadge, StatusPill">
+        <Line>
+          <Tag>Keluarga</Tag><Tag variant="contoh">Contoh</Tag><Tag variant="pending">Usulan</Tag><Tag variant="success">Disetujui</Tag><Tag variant="info">Disarankan</Tag><Tag variant="danger">Gagal</Tag>
+          <span>Usulan <CountBadge n={2} label="2 usulan" /></span>
+        </Line>
+        <Line>
+          <StatusPill status="danger">Gagal disimpan</StatusPill><StatusPill status="pending">Menunggu persetujuan</StatusPill>
+          <StatusPill status="success">Tersimpan</StatusPill><StatusPill status="info">Tautan disalin</StatusPill>
+        </Line>
+      </Row>
+
+      <Row id="11" title="11 NoticeRow">
+        <NoticeRow tone="pending" action={{ label: "Tinjau", onClick: () => {} }} onDismiss={() => {}}>1 usulan menunggu persetujuan Anda<span className="rest"> · Kirana, anak Citra, diusulkan oleh Budi</span></NoticeRow>
+        <NoticeRow tone="info">Anda sedang melihat pohon contoh.</NoticeRow>
+      </Row>
+
+      <Row id="12" title="12 Toast">
+        <Line>
+          <Button onClick={() => toast({ message: "Tautan disalin" })}>Toast biasa</Button>
+          <Button onClick={() => toast({ tone: "success", message: "Gilang ditambahkan sebagai anak Ahmad Rahman & Rina", action: { label: "Urungkan", onAction: () => {} } })}>Toast dengan Urungkan</Button>
+          <Button onClick={() => toast({ tone: "error", message: "Gagal disimpan. Coba lagi." })}>Toast galat</Button>
+        </Line>
+      </Row>
+
+      <Row id="13-15" title="13-15 Dialog, BottomSheet, Menu, Popover, ConfirmDialog">
+        <Line>
+          <Button onClick={() => setDialog(true)} data-testid="qa-open-dialog">Buka dialog</Button>
+          <Button onClick={() => setAsk(true)} data-testid="qa-open-confirm">Buka konfirmasi</Button>
+          <Button onClick={() => confirm({ title: "Hapus pohon ini?", body: "Semua orang dan foto di dalamnya ikut terhapus.", confirmLabel: "Hapus pohon", danger: true, requireText: "Trah Wiryo" })}>Konfirmasi dengan nama</Button>
+          <Button onClick={() => setSheet("half")} data-testid="qa-open-sheet">Buka lembar bawah</Button>
+          <div ref={popAnchor}><Button onClick={() => setPop(!pop)} data-testid="qa-open-popover">Keterangan</Button></div>
+          <Menu trigger="Menu" label="Menu lainnya" align="start" triggerClassName="btn">
+            <MenuLabel>Ahmad Rahman</MenuLabel>
+            <MenuItem icon={<Pencil />} onSelect={() => {}}>Ubah</MenuItem>
+            <MenuItem icon={<Copy />} hint="⌘C" onSelect={() => {}}>Salin tautan</MenuItem>
+            <MenuItem disabled>Ciutkan anak</MenuItem>
+            <MenuSeparator />
+            <MenuItem icon={<Archive />} danger onSelect={() => {}}>Arsipkan Ahmad Rahman</MenuItem>
+          </Menu>
+        </Line>
+        <Dialog
+          open={dialog}
+          onClose={() => setDialog(false)}
+          title="Ubah pernikahan"
+          isDirty={() => true}
+          footer={<><Button onClick={() => setDialog(false)}>Batal</Button><Button variant="filled" onClick={() => { setDialog(false); toast({ tone: "success", message: "Tersimpan" }); }}>Simpan perubahan</Button></>}
+        >
+          <Field label="Tahun menikah"><Input defaultValue="1990" inputMode="numeric" /></Field>
+          <Field label="Catatan pernikahan"><Textarea /></Field>
+        </Dialog>
+        <ConfirmDialog open={ask} title="Hapus hubungan ini?" body="Budi tidak lagi tercatat sebagai anak Nadia. Orang-orangnya tetap ada." confirmLabel="Hapus hubungan" danger onConfirm={() => setAsk(false)} onCancel={() => setAsk(false)} />
+        <Popover open={pop} onClose={() => setPop(false)} anchorRef={popAnchor} title="Keterangan"><p className="mb-0">Bingkai ganda berarti sudah wafat.</p></Popover>
+        {sheet && (
+          <BottomSheet detent={sheet} onDetentChange={setSheet} label="Ahmad Rahman" testId="qa-sheet">
+            <div style={{ display: "grid", gap: "var(--s-4)" }}>
+              <h3>Ahmad Rahman</h3>
+              <p className="num mb-0">Lahir 2 November 1965 · 61 tahun</p>
+              <Button onClick={() => setSheet(null)}>Tutup lembar</Button>
+            </div>
+          </BottomSheet>
+        )}
+      </Row>
+
+      <Row id="16-19" title="16-19 Card, PersonRow, Avatar, GenderGlyph">
+        <div style={{ display: "grid", gap: "var(--s-4)", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
+          <Card><h3>Kartu diam</h3><p className="mb-0">12 orang · 4 generasi</p></Card>
+          <Card interactive><h3>Kartu yang bisa ditekan</h3><p className="mb-0">Diubah 2 jam lalu</p></Card>
+        </div>
+        <div style={{ maxWidth: 400 }}>
+          <PersonRow person={AHMAD} meta="lahir 1965" selected={picked === 3} onSelect={setPicked} />
+          <PersonRow person={SITI} meta="± 1943–2020" selected={picked === 2} onSelect={setPicked} />
+          <PersonRow person={GILANG} reason="Tidak bisa: keturunan Nadia" onSelect={setPicked} />
+        </div>
+        <Line>
+          <Avatar person={AHMAD} /><Avatar person={{ name: "Dewi Rahman", gender: "female" }} /><Avatar person={GILANG} />
+          <Avatar person={AHMAD} size={40} /><Avatar person={SITI} size={32} />
+          <GenderGlyph gender="male" title="Laki-laki" /><GenderGlyph gender="female" title="Perempuan" /><GenderGlyph gender="" title="Jenis kelamin belum diisi" />
+          <GenderGlyph gender="male" size={16} /><GenderGlyph gender="female" size={16} /><GenderGlyph gender="" size={16} />
+        </Line>
+      </Row>
+
+      <Row id="28-29" title="28-29 Skeleton, EmptyState, ErrorState">
+        <div style={{ display: "grid", gap: "var(--s-3)", maxWidth: 352 }}><Skeleton width={120} height={14} /><Skeleton height={48} radius="md" /><Skeleton width="60%" /></div>
+        <EmptyState title="Belum ada kode aktif" body="Buat undangan, lalu kirim lewat WhatsApp ke grup keluarga." action={<Button>Buat undangan</Button>} />
+        <EmptyState align="start" title="Belum ada peristiwa lain." body="Catat sekolah, pekerjaan, pindah rumah, atau naik haji agar kisahnya lengkap." action={<Button icon={Plus}>Tambah peristiwa</Button>} />
+        <ErrorState level="section" error={new ApiError("x", 500, null)} onRetry={() => {}} />
+      </Row>
+
+      <Row id="30" title="30 Mark, Wordmark, GarisKeluarga">
+        <Line><Wordmark href="/" /><Mark size={32} title="Jejak Silsilah" /><Mark size={16} /><GarisKeluarga on="light" size="empty" /></Line>
+        <div style={{ background: "var(--deep)", padding: "var(--s-5)", borderRadius: "var(--r-md)" }}><Line><Wordmark tone="deep" /><GarisKeluarga on="deep" size="cover-phone" /></Line></div>
+      </Row>
+
+      <Row id="33" title="33 RadioCardGroup">
+        <div style={{ maxWidth: 560 }}>
+          <RadioCardGroup label="Peran" name="peran" value={role} onChange={setRole} options={[{ value: "viewer", title: "Pembaca", text: "Melihat pohon dan menyarankan koreksi. Gratis, tanpa batas." }, { value: "editor", title: "Kontributor", text: "Ikut mengisi pohon.", meta: "2 dari 5 terpakai" }]} />
+        </div>
+      </Row>
+
+      <Row id="format" title="Angka dan tanggal">
+        <ul style={{ margin: 0, paddingLeft: "var(--s-5)" }}>
+          {LIFE.map(([name, p]) => <li key={name} className="num">{name}: {lifespan(p)} / {lifeLine(p, "id", "2026-12-13")}</li>)}
+          <li>DateText: <DateText date="1965-11-02" />, <DateText date="1965-11-02" long />, <DateText date="1943-01-01" precision="about" /></li>
+          <li>Kode: <span className="code">RAHMA-7K4PQ9</span></li>
+        </ul>
+      </Row>
+    </main>
+  );
+}

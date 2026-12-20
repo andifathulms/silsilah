@@ -1,7 +1,7 @@
 /** Pages that hold private family data or are only useful when signed in.
  * They must never show up in search results, even if a share link leaks
  * onto a public forum. */
-const NOINDEX_PATHS = ["/trees/:path*", "/trees", "/share/:path*", "/join", "/join/:path*", "/pay/:path*", "/checkout/:path*", "/login", "/staf", "/staf/:path*"];
+const NOINDEX_PATHS = ["/trees/:path*", "/trees", "/share/:path*", "/join", "/join/:path*", "/pay/:path*", "/checkout/:path*", "/login", "/staf", "/staf/:path*", "/qa", "/qa/:path*"];
 
 /** Where the Next server can reach the API (dev only: in production nginx
  * sends /api/ to Django before Next sees it). */
