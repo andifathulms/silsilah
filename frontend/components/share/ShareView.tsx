@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Lock, RotateCw, Search, Sprout } from "lucide-re
 import { ApiError, fetchPublicShare } from "@/lib/api";
 import type { PublicPerson, PublicShare } from "@/lib/types";
 import TreeView from "@/components/tree-view/TreeView";
+import { stamp } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import LangToggle from "@/components/LangToggle";
@@ -200,7 +201,7 @@ export default function ShareView({
                     {support.full
                       ? "Superadmin · pohon lengkap · hanya lihat · tercatat di log"
                       : "Mode bantuan · hanya lihat · data orang hidup disamarkan"}
-                    {expiresAt && ` · sampai ${new Date(expiresAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })} WIB`}
+                    {expiresAt && ` · sampai ${stamp(expiresAt, "id", { wib: true })}`}
                   </span>
                 ) : (
                   <>

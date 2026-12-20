@@ -7,6 +7,7 @@ import {
   ArrowLeft, Bold, ExternalLink, Heading2, Heading3, ImagePlus, Italic, Link2, List, ListOrdered, Minus, Quote, Trash2, Upload,
 } from "lucide-react";
 import { ApiError, staffBlog, type ArticleFields, type StaffArticle } from "@/lib/api";
+import { num } from "@/lib/format";
 import { STATE_LABEL, toWibInput, wibLabel } from "@/components/staff/useStaff";
 import { useStaffUser } from "@/components/staff/ui";
 import "@/components/blog/blog.css";
@@ -211,7 +212,7 @@ export default function ArticleEditorPage({ params }: { params: Promise<{ id: st
           <div className="st-pane-tabs" role="tablist" aria-label="Isi">
             <button role="tab" aria-selected={tab === "write"} className="st-tab" onClick={() => setTab("write")}>Tulis</button>
             <button role="tab" aria-selected={tab === "preview"} className="st-tab" onClick={() => setTab("preview")}>Pratinjau</button>
-            {preview && <span className="muted text-xs st-wc">{preview.words.toLocaleString("id-ID")} kata · {preview.reading_minutes} menit baca</span>}
+            {preview && <span className="muted text-xs st-wc">{num(preview.words)} kata · {preview.reading_minutes} menit baca</span>}
           </div>
 
           <div className={`st-panes show-${tab}`}>
@@ -328,9 +329,9 @@ export default function ArticleEditorPage({ params }: { params: Promise<{ id: st
           <section className="st-box">
             <h2>Pembaca</h2>
             <dl className="st-kpis small">
-              <div><dt>Dibaca</dt><dd className="num">{article.stats.views.toLocaleString("id-ID")}</dd></div>
-              <div><dt>{article.stats.days} hari</dt><dd className="num">{article.stats.views_period.toLocaleString("id-ID")}</dd></div>
-              <div><dt>Dibagikan</dt><dd className="num">{article.stats.shares.toLocaleString("id-ID")}</dd></div>
+              <div><dt>Dibaca</dt><dd className="num">{num(article.stats.views)}</dd></div>
+              <div><dt>{article.stats.days} hari</dt><dd className="num">{num(article.stats.views_period)}</dd></div>
+              <div><dt>Dibagikan</dt><dd className="num">{num(article.stats.shares)}</dd></div>
             </dl>
           </section>
 

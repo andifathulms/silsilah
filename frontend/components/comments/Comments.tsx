@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { Comment } from "@/lib/types";
 import { Trash2 } from "lucide-react";
+import { relative } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { useFeedback } from "@/components/ui/Feedback";
 
@@ -16,7 +17,7 @@ interface Props {
 
 /** Collaborative memories/stories on a person. */
 export default function Comments({ treeId, personId, personName, canPost }: Props) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { confirm } = useFeedback();
   const [comments, setComments] = useState<Comment[]>([]);
   const [body, setBody] = useState("");
@@ -76,8 +77,8 @@ export default function Comments({ treeId, personId, personName, canPost }: Prop
               <div className="grow">
                 <div className="row spread gap-sm">
                   <strong className="text-sm">{c.author_username ?? "—"}</strong>
-                  <time className="muted text-xs">
-                    {new Date(c.created_at).toLocaleDateString()}
+                  <time className="muted text-xs" dateTime={c.created_at}>
+                    {relative(c.created_at, new Date(), locale)}
                   </time>
                 </div>
                 <p className="comment-body">{c.body}</p>

@@ -1,3 +1,4 @@
+import { num } from "./format";
 import { SITE_URL } from "./site";
 
 /** The blog's shapes (backend/blog/services.py) and helpers shared by the
@@ -70,4 +71,4 @@ export const articleDate = (iso: string | null) => (iso ? DAY.format(new Date(is
 const COMPACT = new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 });
 /** "120 pembaca", "1,2 rb pembaca"; empty below the public threshold. */
 export const readers = (n: number | null) =>
-  n == null ? "" : `${n < 1000 ? n.toLocaleString("id-ID") : COMPACT.format(n)} pembaca`;
+  n == null ? "" : `${n < 1000 ? num(n) : COMPACT.format(n)} pembaca`;

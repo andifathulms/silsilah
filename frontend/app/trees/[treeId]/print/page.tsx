@@ -9,6 +9,7 @@ import { isAuthenticated } from "@/lib/auth";
 import type { Catalog, Person, PrintOrder, Relationship, Tree } from "@/lib/types";
 import TreeView from "@/components/tree-view/TreeView";
 import { useI18n } from "@/lib/i18n";
+import { dayLong, todayIso } from "@/lib/format";
 import { formatIDR } from "@/lib/money";
 import Logo from "@/components/Logo";
 import Modal from "@/components/Modal";
@@ -22,7 +23,7 @@ export default function PrintPage() {
   const params = useParams();
   const router = useRouter();
   const search = useSearchParams();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const treeId = Number(params.treeId);
 
   const [tree, setTree] = useState<Tree | null>(null);
@@ -50,11 +51,7 @@ export default function PrintPage() {
     api.listPrintOrders(treeId).then(setOrders).catch(() => setOrders([]));
   }, [treeId, router]);
 
-  const today = new Date().toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  const today = dayLong(todayIso(), locale);
 
   const canOrder =
     (tree?.my_role === "owner" || tree?.my_role === "editor") &&

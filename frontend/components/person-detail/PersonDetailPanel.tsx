@@ -25,7 +25,8 @@ import type { KinshipStyleCode, MediaItem, Person, Relationship, Relatives } fro
 import { kinLabel, regionalTerm } from "@/lib/kinship";
 import { birthPosition, kinStruct, shareGraph } from "@/lib/share-family";
 import { useI18n } from "@/lib/i18n";
-import { ageFrom, formatPersonDate, fullName, genderClass, initials, preciseYear, year } from "@/lib/people";
+import { lifeLine } from "@/lib/format";
+import { fullName, genderClass, initials, year } from "@/lib/people";
 import Menu, { MenuItem, MenuSeparator } from "@/components/ui/Menu";
 
 export function genderLabel(t: (k: string) => string, gender: string): string {
@@ -73,24 +74,6 @@ interface Props {
   /** The viewer's own person in this tree ("Ini saya"), if claimed. */
   meId?: number | null;
   kinshipStyle?: KinshipStyleCode;
-}
-
-/** One-line life summary: "Born 2 Nov 1965 · age 61" / "1940 – 2015 · aged 75". */
-export function lifeLine(p: Person, t: (k: string, v?: Record<string, string | number>) => string, locale: string): string {
-  // An age from "about"/"before"/"after" dates would look falsely exact.
-  const fuzzy = [p.birth_date_precision, p.death_date_precision].some(
-    (x) => x === "about" || x === "before" || x === "after"
-  );
-  const age = fuzzy ? null : ageFrom(p.birth_date, p.is_living ? null : p.death_date);
-  if (p.is_living) {
-    if (!p.birth_date) return t("person.living");
-    const born = `${t("person.born")} ${formatPersonDate(p.birth_date, p.birth_date_precision, locale)}`;
-    return age != null ? `${born} · ${t("panel.age", { n: age })}` : born;
-  }
-  const b = preciseYear(p.birth_date, p.birth_date_precision);
-  const d = preciseYear(p.death_date, p.death_date_precision);
-  const span = b || d ? `${b || "?"} – ${d || "?"}` : "";
-  return age != null && p.death_date ? `${span} · ${t("panel.aged", { n: age })}` : span;
 }
 
 /**
@@ -208,7 +191,7 @@ export default function PersonDetailPanel({
           <h2 className="pd-name">{fullName(person)}</h2>
           {person.nickname && <div className="pd-nick">&ldquo;{person.nickname}&rdquo;</div>}
           <div className="pd-life num">
-            {[lifeLine(person, t, locale), position ? t("spub.birthPos", { n: position.n, of: position.of }) : ""]
+            {[lifeLine(person, locale), position ? t("spub.birthPos", { n: position.n, of: position.of }) : ""]
               .filter(Boolean)
               .join(" · ")}
           </div>

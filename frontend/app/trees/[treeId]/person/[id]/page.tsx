@@ -33,7 +33,8 @@ import Menu, { MenuItem, MenuSeparator } from "@/components/ui/Menu";
 import Tabs, { TabPanel } from "@/components/ui/Tabs";
 import { useI18n } from "@/lib/i18n";
 import { useFeedback } from "@/components/ui/Feedback";
-import { genderLabel, lifeLine } from "@/components/person-detail/PersonDetailPanel";
+import { genderLabel } from "@/components/person-detail/PersonDetailPanel";
+import { lifeLine, stamp } from "@/lib/format";
 import { formatDate, formatPersonDate, fullName, genderClass, initials, year } from "@/lib/people";
 
 const FIELD_KEYS: Record<string, string> = {
@@ -49,7 +50,7 @@ type TabId = "overview" | "family" | "timeline" | "photos" | "stories" | "herita
 const TAB_IDS: TabId[] = ["overview", "family", "timeline", "photos", "stories", "heritage", "history"];
 
 function ChangeLog({ entries }: { entries: ChangeLogEntry[] }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   if (!entries.length) return <p className="muted mb-0">{t("person.noHistory")}</p>;
   return (
     <div className="timeline">
@@ -59,7 +60,7 @@ function ChangeLog({ entries }: { entries: ChangeLogEntry[] }) {
           <div className="grow">
             <div className="muted text-sm">
               <strong className="history-who">{e.changed_by_username ?? "—"}</strong>{" "}
-              · <time>{new Date(e.changed_at).toLocaleString()}</time>
+              · <time dateTime={e.changed_at}>{stamp(e.changed_at, locale)}</time>
             </div>
             <ul className="diff-list">
               {Object.entries(e.diff).map(([field, [oldV, newV]]) => (
@@ -270,7 +271,7 @@ export default function PersonDetailPage() {
           <div>
             <h1 className="profile-name">{fullName(person)}</h1>
             {person.nickname && <p className="profile-nick">&ldquo;{person.nickname}&rdquo;</p>}
-            <p className="profile-life num">{lifeLine(person, t, locale)}</p>
+            <p className="profile-life num">{lifeLine(person, locale)}</p>
           </div>
           {person._private_redacted && (
             <p className="legacy-note mb-0"><Lock size={15} /> {t("person.privacyHidden")}</p>

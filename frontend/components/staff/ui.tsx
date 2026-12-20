@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 import type { Kpi } from "@/lib/api";
+import { num } from "@/lib/format";
 import type { User } from "@/lib/types";
 
 /** The signed-in staff member, provided by app/staf/(shell)/layout.tsx. */
@@ -12,7 +13,7 @@ const NUM = new Intl.NumberFormat("id-ID");
 export const n = (v: number | null | undefined) => (v == null ? "–" : NUM.format(v));
 export const rupiah = (v: number) => `Rp ${NUM.format(v)}`;
 export const rupiahShort = (v: number) =>
-  v >= 1_000_000 ? `Rp ${(v / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt` : rupiah(v);
+  v >= 1_000_000 ? `Rp ${num(v / 1_000_000, "id", 1)} jt` : rupiah(v);
 
 export function bytes(v: number | null | undefined): string {
   if (v == null) return "–";
@@ -23,7 +24,7 @@ export function bytes(v: number | null | undefined): string {
     x /= 1024;
     i++;
   }
-  return `${x.toLocaleString("id-ID", { maximumFractionDigits: i ? 1 : 0 })} ${units[i]}`;
+  return `${num(x, "id", i ? 1 : 0)} ${units[i]}`;
 }
 
 const DAY = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", year: "numeric" });

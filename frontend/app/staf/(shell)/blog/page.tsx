@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ExternalLink, Plus, Search } from "lucide-react";
 import { ApiError, staffBlog, type BlogAnalytics, type StaffArticleRow } from "@/lib/api";
+import { num } from "@/lib/format";
 import { STATE_LABEL, wibLabel } from "@/components/staff/useStaff";
 import { useStaffUser } from "@/components/staff/ui";
 
@@ -111,12 +112,12 @@ export default function StaffBlogPage() {
                     <span className="st-row-main">
                       <span className="st-row-title">{a.title}</span>
                       <span className="st-row-sub muted">
-                        {a.category_label} · {a.words.toLocaleString("id-ID")} kata · diubah {wibLabel(a.updated_at)}
+                        {a.category_label} · {num(a.words)} kata · diubah {wibLabel(a.updated_at)}
                       </span>
                     </span>
                     <span className="st-row-nums num">
-                      <span title="Pembaca">{a.views.toLocaleString("id-ID")} baca</span>
-                      <span title="Dibagikan" className="muted">{a.shares.toLocaleString("id-ID")} bagi</span>
+                      <span title="Pembaca">{num(a.views)} baca</span>
+                      <span title="Dibagikan" className="muted">{num(a.shares)} bagi</span>
                     </span>
                     <span className={`st-state ${a.state}`}>
                       {STATE_LABEL[a.state]}
@@ -176,9 +177,9 @@ function Analytics() {
         </div>
       </div>
       <dl className="st-kpis">
-        <div><dt>{days} hari terakhir</dt><dd className="num">{data.total_period.toLocaleString("id-ID")}</dd></div>
-        <div><dt>Sepanjang waktu</dt><dd className="num">{data.total_all_time.toLocaleString("id-ID")}</dd></div>
-        <div><dt>Dibagikan ({days} hari)</dt><dd className="num">{data.shares_period.toLocaleString("id-ID")}</dd></div>
+        <div><dt>{days} hari terakhir</dt><dd className="num">{num(data.total_period)}</dd></div>
+        <div><dt>Sepanjang waktu</dt><dd className="num">{num(data.total_all_time)}</dd></div>
+        <div><dt>Dibagikan ({days} hari)</dt><dd className="num">{num(data.shares_period)}</dd></div>
       </dl>
       <div className="st-bars" role="img" aria-label={`Pembaca per hari selama ${days} hari`}>
         {data.daily.map((d) => (

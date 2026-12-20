@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { Check, Copy, Crown, Infinity as InfinityIcon, MessageCircle, Sparkles, Users, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
+import { num } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { formatBytes, formatIDR } from "@/lib/money";
 import { formatDate } from "@/lib/people";
@@ -208,7 +209,7 @@ export default function BillingPage() {
                   icon={<InfinityIcon size={18} />}
                   price={warisan.price}
                   per={t("billing.once")}
-                  note={catalog.warisan_left > 0 ? t("billing.left", { n: catalog.warisan_left.toLocaleString("id-ID"), cap: catalog.warisan_cap.toLocaleString("id-ID") }) : t("billing.soldOut")}
+                  note={catalog.warisan_left > 0 ? t("billing.left", { n: num(catalog.warisan_left), cap: num(catalog.warisan_cap) }) : t("billing.soldOut")}
                   features={[t("billing.w1"), t("billing.w2"), t("billing.w3")]}
                   isCurrent={lifetime}
                   disabled={lifetime || catalog.warisan_left <= 0}
@@ -301,7 +302,7 @@ function Meter({
   used,
   max,
   unlimited,
-  format = (n) => n.toLocaleString("id-ID"),
+  format = (n) => num(n),
 }: {
   label: string;
   used: number;

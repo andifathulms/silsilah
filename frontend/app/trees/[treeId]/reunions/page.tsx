@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { CalendarPlus, Check, MapPin, Minus, Plus, Trash2, Users } from "lucide-react";
 import { api } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
+import { MONTHS, event } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { Reunion, RsvpStatus, Tree } from "@/lib/types";
 import TopBar from "@/components/TopBar";
@@ -157,10 +158,9 @@ export default function ReunionsPage() {
 function DateChip({ iso, small }: { iso: string; small?: boolean }) {
   const { locale } = useI18n();
   const d = new Date(iso);
-  const loc = locale === "id" ? "id-ID" : "en-GB";
   return (
     <span className={`date-chip ${small ? "sm" : ""}`} aria-hidden>
-      <span className="date-chip-m">{d.toLocaleDateString(loc, { month: "short" })}</span>
+      <span className="date-chip-m">{MONTHS[locale].short[d.getMonth()]}</span>
       <span className="date-chip-d num">{d.getDate()}</span>
     </span>
   );
@@ -183,14 +183,7 @@ function ReunionCard({
   const [busy, setBusy] = useState(false);
   const [guests, setGuests] = useState(r.my_rsvp?.guests ?? 0);
   const [showWho, setShowWho] = useState(false);
-  const when = new Date(r.starts_at).toLocaleString(locale === "id" ? "id-ID" : "en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const when = event(r.starts_at, locale);
 
   async function answer(status: RsvpStatus, g = guests) {
     setBusy(true);
