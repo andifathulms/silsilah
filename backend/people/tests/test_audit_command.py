@@ -62,14 +62,3 @@ class AuditRelationshipsTests(TestCase):
         call_command("audit_relationships", stdout=text)
         self.assertIn("direct_line_spouses: 1", text.getvalue())
         self.assertNotIn("Suparman", text.getvalue())
-
-    def test_duplicate_links(self):
-        t = build(structures.uji7())
-        rows = Relationship.objects.bulk_create([
-            Relationship(tree=t.tree, type=SP, person_a=t.p["Suparmi"], person_b=t.p["Suparman"]),
-            Relationship(tree=t.tree, type=PC, person_a=t.p["Siti Rohmah"], person_b=t.p["Ilham"]),
-        ])
-        self.assertEqual(
-            audit()["trees"],
-            [{"tree": t.tree.id, "findings": {"duplicate_links": [rows[1].pk], "reversed_spouses": [rows[0].pk]}}],
-        )

@@ -15,6 +15,7 @@ from django.db.models import Q
 from rest_framework import serializers
 
 from people.models import Comment, HeritageItem, LifeEvent, MediaItem, Person, PersonFact, Relationship, ShareLink
+from people.rules import pair_q
 from trees.models import Invitation, JoinRequest, Tree
 
 # (label in op.base, model, field pointing at the person)
@@ -60,13 +61,9 @@ def _snapshot(rel):
 
 def _same_link_exists(tree, rel, keep, side):
     """Does the kept person already have this link (to the same relative)?"""
-    other = rel.person_b_id if side == "person_a" else rel.person_a_id
-    if rel.type == Relationship.TYPE_SPOUSE:
-        return Relationship.objects.filter(tree=tree, type=rel.type).filter(
-            person_a_id__in=(keep.pk, other), person_b_id__in=(keep.pk, other)
-        ).exclude(pk=rel.pk).exists()
-    a, b = (keep.pk, other) if side == "person_a" else (other, keep.pk)
-    return Relationship.objects.filter(tree=tree, type=rel.type, person_a_id=a, person_b_id=b).exists()
+    a, b = (keep.pk, rel.person_b_id) if side == "person_a" else (rel.person_a_id, keep.pk)
+    same = Relationship.objects.filter(tree=tree, type=rel.type).filter(pair_q(a, b, rel.type))
+    return same.exclude(pk=rel.pk).exists()
 
 
 def merge(tree, drop, keep, actor, *, take_photo=False):
@@ -175,7 +172,9 @@ def unmerge(tree, drop_id, record, actor):
         if a is None or b is None:
             complete = False
             continue
-        if Relationship.objects.filter(tree=tree, type=snap["type"], person_a=a, person_b=b).exists():
+        if Relationship.objects.filter(tree=tree, type=snap["type"]).filter(
+            pair_q(a.pk, b.pk, snap["type"])
+        ).exists():
             continue
         try:
             Relationship.objects.create(

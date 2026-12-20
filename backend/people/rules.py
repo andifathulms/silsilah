@@ -8,6 +8,7 @@ body {"detail", "code", "params"}, and Refused carries that body through DRF
 unchanged. The codes and texts are mirrored in frontend/lib/errors.ts.
 """
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from rest_framework import serializers, status
 from rest_framework.exceptions import APIException
 
@@ -16,6 +17,7 @@ PC, SP = "parent_child", "spouse"
 # Parents per child and kind. "raised" (asuh) exists from phase 04 on.
 LIMITS = {"bio": 2, "adopted": 2, "raised": 4}
 
+DUPLICATE_LINK = "Mereka sudah terhubung seperti ini."
 OTHER_TREE = "Kedua orang harus berada di pohon yang sama."
 
 
@@ -87,11 +89,31 @@ def parent_bucket(is_biological, nonbio_kind=""):
 
 # --- Links -------------------------------------------------------------------
 
+def _original(rel):
+    """The stored row as it is now, or None for a new link."""
+    from .models import Relationship
+
+    if rel.pk is None:
+        return None
+    fields = ["type", "person_a_id", "person_b_id", *Relationship.DATA_FIELDS]
+    return Relationship.objects.filter(pk=rel.pk).values(*fields).first()
+
+
 def check_relationship(rel):
-    """Refuse an impossible link. Called by Relationship.clean()."""
+    """Refuse an impossible link. Called by Relationship.clean().
+
+    A rule runs only when a value it reads is new or changed, so an old row
+    that breaks a rule can still be edited, and so be put right."""
     _check_identity(rel)
-    if rel.type == PC:
-        _check_no_cycle(rel)
+    before = _original(rel)
+
+    def changed(*fields):
+        return before is None or any(before[f] != getattr(rel, f) for f in fields)
+
+    if changed("type", "person_a_id", "person_b_id"):
+        _check_duplicate(rel)
+        if rel.type == PC:
+            _check_no_cycle(rel)
 
 
 def _check_identity(rel):
@@ -99,6 +121,25 @@ def _check_identity(rel):
         raise RuleError("self_link", "Pilih dua orang yang berbeda.")
     if rel.person_a.tree_id != rel.person_b.tree_id or (rel.tree_id and rel.tree_id != rel.person_a.tree_id):
         raise RuleError("other_tree", OTHER_TREE)
+
+
+def pair_q(a_id, b_id, type_):
+    """The rows that already connect these two this way: a marriage in either
+    order, a parent link in this order only."""
+    q = Q(person_a_id=a_id, person_b_id=b_id)
+    return q | Q(person_a_id=b_id, person_b_id=a_id) if type_ == SP else q
+
+
+def _check_duplicate(rel):
+    from .models import Relationship
+
+    same = Relationship.objects.filter(tree_id=rel.person_a.tree_id, type=rel.type).filter(
+        pair_q(rel.person_a_id, rel.person_b_id, rel.type)
+    )
+    if same.exclude(pk=rel.pk).exists():
+        raise RuleError(
+            "duplicate_link", DUPLICATE_LINK, a_id=rel.person_a_id, b_id=rel.person_b_id, type=rel.type
+        )
 
 
 def _walk(start_ids, up):

@@ -105,3 +105,32 @@ class ErrorPayloadTests(RuleCase):
             (res.status_code, res.data["code"], res.data["params"], res.data["op"]),
             (400, "required", {"field": "name"}, 0),
         )
+
+
+class DuplicateRuleTests(RuleCase):
+    TEXT = "Mereka sudah terhubung seperti ini."
+
+    def test_a_marriage_in_either_order(self):
+        for a, b in (("Dimas", "Eka"), ("Eka", "Dimas")):
+            params = {"a_id": self.t.id[a], "b_id": self.t.id[b], "type": SP}
+            self.assertRefused(self.propose(self.rel(SP, a, b)), "duplicate_link", self.TEXT, params, op=0)
+            self.assertRefused(self.post_rel(SP, a, b), "duplicate_link", self.TEXT, params)
+
+    def test_a_parent_link_twice(self):
+        self.assertRefused(self.post_rel(PC, "Eka", "Fikri"), "duplicate_link", self.TEXT)
+        self.assertRefused(self.post_rel(PC, "Eka", "Fikri", is_biological=False), "duplicate_link", self.TEXT)
+
+    def test_editing_a_link_is_not_a_duplicate(self):
+        row = self.edge(SP, "Dimas", "Eka")
+        res = self.propose(
+            {"action": "update_relationship", "payload": {"relationship": row.pk, "start_date": "2006-07-01"}}
+        )
+        self.assertEqual(res.status_code, 201, res.data)
+
+    def test_reverting_an_unlink_does_not_double_a_link_added_since(self):
+        row = self.edge(SP, "Dimas", "Eka")
+        unlink = self.propose({"action": "delete_relationship", "payload": {"relationship": row.pk}})
+        self.assertEqual(self.post_rel(SP, "Eka", "Dimas").status_code, 201)
+        res = self.client.post(f"{self.base}/change-requests/{unlink.data['id']}/revert/")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(self.edge(SP, "Dimas", "Eka").person_a_id, self.t.id["Eka"])

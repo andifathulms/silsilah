@@ -377,11 +377,7 @@ def apply_ops(tree, ops, actor, *, check_limits=True):
                     person_b=resolve(p.get("person_b")),
                     **{**Relationship.DATA_DEFAULTS, **ser.validated_data},
                 )
-                if Relationship.objects.filter(
-                    tree=tree, type=rel.type, person_a=rel.person_a, person_b=rel.person_b
-                ).exists():
-                    raise serializers.ValidationError("These two people are already connected this way.")
-                rel.save()  # runs full_clean → cycle prevention
+                rel.save()  # runs full_clean → people/rules.py
                 op.result_id = rel.id
 
             elif op.action == ChangeOp.CLAIM_PERSON:
@@ -785,7 +781,9 @@ def revert(cr, user):
             if a is None or b is None:
                 skipped.append(op.id)
                 continue
-            if Relationship.objects.filter(tree=cr.tree, type=snap["type"], person_a=a, person_b=b).exists():
+            if Relationship.objects.filter(tree=cr.tree, type=snap["type"]).filter(
+                rules.pair_q(a.pk, b.pk, snap["type"])
+            ).exists():
                 continue  # re-added since; don't duplicate it
             try:
                 Relationship.objects.create(

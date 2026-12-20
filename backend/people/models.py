@@ -3,6 +3,7 @@ import uuid
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.functions import Greatest, Least
 
 from trees.models import Tree
 
@@ -235,6 +236,17 @@ class Relationship(models.Model):
             models.CheckConstraint(
                 check=~models.Q(person_a=models.F("person_b")),
                 name="no_self_relationship",
+            ),
+            # One row per couple and per parent and child, whichever way round
+            # it was written. people/rules.py refuses it first, with the same code.
+            models.UniqueConstraint(
+                models.F("tree"),
+                models.F("type"),
+                Least("person_a", "person_b"),
+                Greatest("person_a", "person_b"),
+                name="one_link_per_pair",
+                violation_error_code="duplicate_link",
+                violation_error_message="Mereka sudah terhubung seperti ini.",
             ),
         ]
 
