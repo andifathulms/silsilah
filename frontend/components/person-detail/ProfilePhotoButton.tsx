@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Camera } from "lucide-react";
 import { api, isPlanLimit } from "@/lib/api";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { useFeedback } from "@/components/ui/Feedback";
 
@@ -34,7 +35,7 @@ export default function ProfilePhotoButton({
       onChanged();
       toast({ tone: "success", message: t("photo.saved") });
     } catch (err) {
-      if (!isPlanLimit(err)) toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
+      if (!isPlanLimit(err)) toast({ tone: "error", message: humanizeError(err, t) });
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";

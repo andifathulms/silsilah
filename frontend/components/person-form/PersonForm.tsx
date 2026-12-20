@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import type { DatePrecision, Person } from "@/lib/types";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import GenderSwitch from "./GenderSwitch";
 
@@ -121,7 +122,7 @@ export default function PersonForm({ initial, submitLabel, proposing, onSubmit, 
         note.trim()
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save");
+      setError(humanizeError(err, t));
     } finally {
       setBusy(false);
     }

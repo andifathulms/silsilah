@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Truck } from "lucide-react";
 import { api } from "@/lib/api";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { formatIDR } from "@/lib/money";
 import type { Product } from "@/lib/types";
@@ -49,7 +50,7 @@ export default function OrderPrintForm({ treeId, products, onCancel }: Props) {
       const order = await api.createPrintOrder(treeId, { product, quantity, ...form });
       window.location.href = order.redirect_url;
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("feedback.failed"));
+      setError(humanizeError(err, t));
       setBusy(false);
     }
   }

@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { ChangeSet, commit } from "@/lib/changes";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 
 type Step = "me" | "parents" | "fatherParents" | "motherParents" | "done";
@@ -81,7 +82,7 @@ export default function GuidedStart({ treeId, onSaved, onFinish }: { treeId: num
       }
       go(after(step, ids));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("feedback.failed"));
+      setError(humanizeError(err, t));
     } finally {
       setBusy(false);
     }

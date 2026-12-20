@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { BadgeCheck, Hourglass, UserCheck } from "lucide-react";
 import { api } from "@/lib/api";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import type { Person, Tree } from "@/lib/types";
 import { useFeedback } from "@/components/ui/Feedback";
@@ -34,7 +35,7 @@ export default function ClaimStrip({
       onChanged();
       toast({ tone: "success", message });
     } catch (err) {
-      toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
+      toast({ tone: "error", message: humanizeError(err, t) });
     } finally {
       setBusy(false);
     }

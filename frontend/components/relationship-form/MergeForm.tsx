@@ -4,6 +4,7 @@ import { useId, useMemo, useState } from "react";
 import { AlertTriangle, BadgeCheck } from "lucide-react";
 import { ChangeSet, commit, type CommitResult, type PersonField, type PersonValues } from "@/lib/changes";
 import { likelyDuplicates, normName } from "@/lib/duplicates";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { mediaUrl } from "@/lib/api";
 import { formatPersonDate, genderClass, initials } from "@/lib/people";
@@ -182,7 +183,7 @@ export default function MergeForm({
       const changes = new ChangeSet().updatePerson(keep, values).merge(drop.id, keep.id, takePhoto);
       onDone(await commit(treeId, changes, note.trim()), keep.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("feedback.failed"));
+      setError(humanizeError(err, t));
       setBusy(false);
     }
   }

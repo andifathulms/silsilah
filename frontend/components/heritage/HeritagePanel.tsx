@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import { BookOpen, Gem, Mic, Plus, Trash2, UtensilsCrossed } from "lucide-react";
 import { api, isPlanLimit, mediaUrl } from "@/lib/api";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { formatDate } from "@/lib/people";
 import type { HeritageItem } from "@/lib/types";
@@ -65,7 +66,7 @@ export default function HeritagePanel({
       load();
     } catch (err) {
       if (!isPlanLimit(err))
-        toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
+        toast({ tone: "error", message: humanizeError(err, t) });
     } finally {
       setBusy(false);
     }
@@ -83,7 +84,7 @@ export default function HeritagePanel({
       await api.deleteHeritage(treeId, personId, item.id);
       load();
     } catch (err) {
-      toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
+      toast({ tone: "error", message: humanizeError(err, t) });
     }
   }
 

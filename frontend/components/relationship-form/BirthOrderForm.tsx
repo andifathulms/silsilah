@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, GripVertical } from "lucide-react";
 import { ChangeSet, commit, type CommitResult } from "@/lib/changes";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { genderClass, initials, year } from "@/lib/people";
 import type { Person, Relationship } from "@/lib/types";
@@ -97,7 +98,7 @@ export default function BirthOrderForm({
       order.forEach((p, i) => changes.updatePerson(p, { birth_order: i + 1 }));
       onDone(await commit(treeId, changes));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("feedback.failed"));
+      setError(humanizeError(err, t));
       setBusy(false);
     }
   }

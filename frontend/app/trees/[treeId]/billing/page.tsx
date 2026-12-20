@@ -7,6 +7,7 @@ import { Check, Copy, Crown, Infinity as InfinityIcon, MessageCircle, Sparkles, 
 import { api } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
 import { num } from "@/lib/format";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { formatBytes, formatIDR } from "@/lib/money";
 import { formatDate } from "@/lib/people";
@@ -40,7 +41,7 @@ export default function BillingPage() {
       setBilling(b);
       setCatalog(c);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load billing");
+      setError(humanizeError(err, t));
     }
   }, [treeId]);
 
@@ -70,7 +71,7 @@ export default function BillingPage() {
       const { redirect_url } = await api.checkout(treeId, code);
       window.location.href = redirect_url;
     } catch (err) {
-      toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
+      toast({ tone: "error", message: humanizeError(err, t) });
       setBusy(null);
     }
   }

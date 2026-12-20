@@ -7,6 +7,7 @@ import { CalendarPlus, Check, MapPin, Minus, Plus, Trash2, Users } from "lucide-
 import { api } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
 import { MONTHS, event } from "@/lib/format";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import type { Reunion, RsvpStatus, Tree } from "@/lib/types";
 import TopBar from "@/components/TopBar";
@@ -295,7 +296,7 @@ function ReunionForm({
         try {
           await onSave({ title, location, description, starts_at: new Date(`${date}T${time}`).toISOString() });
         } catch (err) {
-          setError(err instanceof Error ? err.message : t("feedback.failed"));
+          setError(humanizeError(err, t));
           setBusy(false);
         }
       }}

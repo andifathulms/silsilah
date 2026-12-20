@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { AlertTriangle, Check, Layers, MessageCircle, Pencil, RotateCcw, Send, Undo2, X } from "lucide-react";
 import { api, isPlanLimit } from "@/lib/api";
 import { day } from "@/lib/format";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { editableOp, proposalTitle, refName, relativeTime } from "@/lib/proposals";
 import type { ChangeOp, ChangeRequest, Person } from "@/lib/types";
@@ -88,7 +89,7 @@ export default function ProposalCard({ treeId, cr, people, canReview, treeName, 
       done?.(next);
     } catch (err) {
       if (!isPlanLimit(err)) {
-        toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
+        toast({ tone: "error", message: humanizeError(err, t) });
       }
       // A stale proposal changed status on the server: refresh it.
       try {

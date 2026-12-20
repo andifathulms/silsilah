@@ -31,6 +31,7 @@ import LifeTimeline from "@/components/timeline/LifeTimeline";
 import Comments from "@/components/comments/Comments";
 import Menu, { MenuItem, MenuSeparator } from "@/components/ui/Menu";
 import Tabs, { TabPanel } from "@/components/ui/Tabs";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { useFeedback } from "@/components/ui/Feedback";
 import { genderLabel } from "@/components/person-detail/PersonDetailPanel";
@@ -140,7 +141,7 @@ export default function PersonDetailPage() {
       }
       api.listFacts(treeId, personId).then(setFacts).catch(() => setFacts([]));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load person");
+      setError(humanizeError(err, t));
     }
   }, [treeId, personId]);
 
@@ -167,7 +168,7 @@ export default function PersonDetailPage() {
       const result = await commit(treeId, new ChangeSet().archive(personId));
       if (sentForApproval(result?.applied)) return;
     } catch (err) {
-      toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
+      toast({ tone: "error", message: humanizeError(err, t) });
       return;
     }
     toast({
@@ -190,7 +191,7 @@ export default function PersonDetailPage() {
       await load();
       if (sentForApproval(result?.applied)) return;
     } catch (err) {
-      toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
+      toast({ tone: "error", message: humanizeError(err, t) });
       return;
     }
     toast({

@@ -7,6 +7,7 @@ import { Check, Hourglass } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
 import type { InvitePreview, JoinMatch, JoinResult } from "@/lib/types";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import Logo from "@/components/Logo";
 
@@ -45,7 +46,7 @@ export default function JoinPage() {
         setPreview(p);
         if (p.for_person) setPerson(p.for_person.id);
       })
-      .catch((err) => setError(err instanceof ApiError ? err.message : t("join.invalid")));
+      .catch((err) => setError(humanizeError(err, t)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
@@ -99,7 +100,7 @@ export default function JoinPage() {
         router.push(`/trees/${res.tree}`);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("join.error"));
+      setError(humanizeError(err, t));
       setBusy(false);
     }
   }

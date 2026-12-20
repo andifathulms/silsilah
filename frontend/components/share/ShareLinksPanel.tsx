@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { Person, ShareLink } from "@/lib/types";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { useFeedback } from "@/components/ui/Feedback";
 import { Check, Copy, GitBranch, Link2, Network } from "lucide-react";
@@ -37,7 +38,7 @@ export default function ShareLinksPanel({ treeId, people }: Props) {
     try {
       setLinks(await api.listShareLinks(treeId));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load links");
+      setError(humanizeError(err, t));
     }
   }
 
@@ -61,7 +62,7 @@ export default function ShareLinksPanel({ treeId, people }: Props) {
       setRootPerson("");
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create link");
+      setError(humanizeError(err, t));
     }
   }
 

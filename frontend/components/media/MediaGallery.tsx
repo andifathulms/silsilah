@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, mediaUrl } from "@/lib/api";
 import type { MediaItem } from "@/lib/types";
 import { ImagePlus, Lock, X } from "lucide-react";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import LockedFeature from "@/components/billing/LockedFeature";
 import { useFeedback } from "@/components/ui/Feedback";
@@ -68,7 +69,7 @@ export default function MediaGallery({
       if (fileRef.current) fileRef.current.value = "";
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed");
+      setError(humanizeError(err, t));
     } finally {
       setBusy(false);
     }

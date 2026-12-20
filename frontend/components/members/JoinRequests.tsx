@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Check, X } from "lucide-react";
 import { api, isPlanLimit } from "@/lib/api";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { relativeTime } from "@/lib/proposals";
 import type { JoinRequest, Tree } from "@/lib/types";
@@ -39,7 +40,7 @@ export default function JoinRequests({ treeId, tree, onChanged }: { treeId: numb
       await load();
       onChanged?.();
     } catch (err) {
-      if (!isPlanLimit(err)) toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
+      if (!isPlanLimit(err)) toast({ tone: "error", message: humanizeError(err, t) });
     } finally {
       setBusy(null);
     }

@@ -3,6 +3,7 @@
 import { useId, useMemo, useState } from "react";
 import { Copy, MapPin, Navigation } from "lucide-react";
 import { api } from "@/lib/api";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { formatDate } from "@/lib/people";
 import { milestoneDays, nextHaul } from "@/lib/remembrance";
@@ -107,7 +108,7 @@ export function ContactCard({
       onChanged();
       toast({ tone: "success", message: t("feedback.saved") });
     } catch (err) {
-      toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
+      toast({ tone: "error", message: humanizeError(err, t) });
     } finally {
       setBusy(false);
     }

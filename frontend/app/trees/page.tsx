@@ -11,6 +11,7 @@ import TopBar from "@/components/TopBar";
 import CodeEntry from "@/components/join/CodeEntry";
 import MyJoinRequests from "@/components/join/MyJoinRequests";
 import Modal from "@/components/Modal";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { genderClass, initials } from "@/lib/people";
 
@@ -28,7 +29,7 @@ export default function HomePage() {
       return;
     }
     api.me().then(setUser).catch(() => {});
-    api.listTrees().then(setTrees).catch((err) => setError(err.message));
+    api.listTrees().then(setTrees).catch((err) => setError(humanizeError(err, t)));
   }, [router]);
 
   const h = new Date().getHours();
@@ -188,7 +189,7 @@ function CreateTreeForm({
         try {
           await onCreate(name.trim());
         } catch (err) {
-          setError(err instanceof Error ? err.message : "Failed to create tree");
+          setError(humanizeError(err, t));
           setBusy(false);
         }
       }}

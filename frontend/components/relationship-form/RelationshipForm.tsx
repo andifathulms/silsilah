@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { Person, RelationshipType } from "@/lib/types";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 
 interface Props {
@@ -64,7 +65,7 @@ export default function RelationshipForm({
         is_biological: type === "parent_child" ? isBiological : true,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save");
+      setError(humanizeError(err, t));
     } finally {
       setBusy(false);
     }

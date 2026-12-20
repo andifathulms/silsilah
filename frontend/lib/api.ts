@@ -1,6 +1,7 @@
 "use client";
 
-import { getToken } from "./auth";
+import { clearToken, getToken } from "./auth";
+import { stripChangePrefix } from "./errors";
 import type {
   ChangeLogEntry,
   ChangeOpInput,
@@ -73,15 +74,51 @@ export function fetchPublicShare(token: string): Promise<PublicShare> {
   });
 }
 
-/** An API error that keeps the HTTP status and response body. */
+/** An API error: HTTP status, the server's `code` and `params`, and per-field problems (CONTRACTS §4.1, §6.2). Show it
+ * with humanizeError(err, t) or fieldErrors(err, t) from lib/errors.ts; `message` is for logs. */
 export class ApiError extends Error {
   status: number;
   data: unknown;
+  code: string | null;
+  params: Record<string, unknown>;
+  /** Field name → codes or messages, from DRF validation errors. */
+  fields: Record<string, string[]>;
+  /** Index of the refused op in a change request. */
+  op: number | null;
   constructor(message: string, status: number, data: unknown) {
     super(message);
+    this.name = "ApiError";
     this.status = status;
     this.data = data;
+    const body = data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
+    this.code = typeof body.code === "string" ? body.code : null;
+    this.params = body.params && typeof body.params === "object" ? (body.params as Record<string, unknown>) : {};
+    this.op = typeof body.op === "number" ? body.op : null;
+    this.fields = {};
+    if (!this.code) {
+      for (const [k, v] of Object.entries(body)) {
+        if (["detail", "ops", "non_field_errors"].includes(k)) continue;
+        if (typeof v === "string") this.fields[k] = [v];
+        else if (Array.isArray(v) && v.every((x) => typeof x === "string")) this.fields[k] = v as string[];
+      }
+    }
   }
+}
+
+/** The first text of an error body ("Change 2: " removed), for logs and the staff pages. */
+function errorText(v: unknown): string {
+  if (typeof v === "string") return stripChangePrefix(v);
+  if (Array.isArray(v)) return errorText(v[0]);
+  if (v && typeof v === "object") return errorText((v as Record<string, unknown>).detail ?? Object.values(v)[0]);
+  return "";
+}
+
+/** The session is over: back to the login page, then back here (the banner text is `session.ended`). */
+function endSession(hadToken: boolean) {
+  if (typeof window === "undefined" || window.location.pathname.startsWith("/login")) return;
+  clearToken();
+  const next = encodeURIComponent(window.location.pathname + window.location.search);
+  window.location.assign(`/login?next=${next}${hadToken ? "&sesi=berakhir" : ""}`);
 }
 
 /** Fired on window whenever the server rejects a write for plan reasons, so
@@ -121,13 +158,16 @@ async function request<T>(
   if (res.status === 204) return undefined as T;
 
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    if (res.ok) throw new ApiError("Unreadable response", 502, null); // a proxy's HTML page
+  }
 
   if (!res.ok) {
-    const message =
-      (data && (data.detail || JSON.stringify(data))) ||
-      `Request failed: ${res.status}`;
-    const err = new ApiError(typeof message === "string" ? message : JSON.stringify(message), res.status, data);
+    const err = new ApiError(errorText(data) || `Request failed: ${res.status}`, res.status, data);
+    if (res.status === 401) endSession(!!token);
     if (isPlanLimit(err) && typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent(PLAN_LIMIT_EVENT, { detail: data }));
     }

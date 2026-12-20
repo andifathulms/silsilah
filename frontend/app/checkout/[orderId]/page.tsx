@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { CheckCircle2, Clock, Copy, FlaskConical, XCircle } from "lucide-react";
 import { api } from "@/lib/api";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { formatIDR } from "@/lib/money";
 import type { PaymentStatus } from "@/lib/types";
@@ -28,7 +29,7 @@ export default function CheckoutPage() {
     try {
       setP(await api.paymentStatus(orderId));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Not found");
+      setError(humanizeError(err, t));
     }
   }, [orderId]);
 

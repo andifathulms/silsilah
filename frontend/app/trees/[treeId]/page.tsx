@@ -35,6 +35,7 @@ import { depthAfterAdding, generationIndex } from "@/lib/generations";
 import { openUpgradeSheet } from "@/components/billing/UpgradeSheet";
 import PlanMeter from "@/components/billing/PlanMeter";
 import TreeSwitcher from "@/components/tree-view/TreeSwitcher";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { genderClass, initials } from "@/lib/people";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
@@ -153,7 +154,7 @@ export default function TreePage() {
         cur != null && (ppl.some((p) => p.id === cur) || ghostIds.has(cur)) ? cur : ppl[0]?.id ?? null
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load tree");
+      setError(humanizeError(err, t));
     } finally {
       setLoaded(true);
     }
@@ -312,7 +313,7 @@ export default function TreePage() {
     } catch (err) {
       // Plan limits already get their own toast (with an upgrade action).
       if (isPlanLimit(err)) return;
-      toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
+      toast({ tone: "error", message: humanizeError(err, t) });
     }
   }
 

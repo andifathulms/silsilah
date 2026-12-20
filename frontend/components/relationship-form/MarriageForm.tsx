@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { ChangeSet, commit, type CommitResult } from "@/lib/changes";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import type { Relationship } from "@/lib/types";
 
@@ -43,7 +44,7 @@ export default function MarriageForm({
       });
       onDone(await commit(treeId, changes));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("feedback.failed"));
+      setError(humanizeError(err, t));
       setBusy(false);
     }
   }

@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { api, downloadGedcom } from "@/lib/api";
 import { CheckCircle2, Download, Upload } from "lucide-react";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 
 interface Props {
@@ -26,7 +27,7 @@ export default function DataPanel({ treeId, treeName, onImported, canImport = tr
     try {
       await downloadGedcom(treeId, treeName);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Export failed");
+      setError(humanizeError(err, t));
     }
   }
 
@@ -52,7 +53,7 @@ export default function DataPanel({ treeId, treeName, onImported, canImport = tr
       if (fileRef.current) fileRef.current.value = "";
       onImported();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Import failed");
+      setError(humanizeError(err, t));
     } finally {
       setBusy(false);
     }

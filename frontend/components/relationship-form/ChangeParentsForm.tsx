@@ -2,6 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 import { ChangeSet, commit, type CommitResult } from "@/lib/changes";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import type { Person, Relationship } from "@/lib/types";
 
@@ -72,7 +73,7 @@ export default function ChangeParentsForm({
       for (const id of picked.ids) if (!have.has(id)) changes.link("parent_child", id, child.id, { is_biological: biological });
       onDone(await commit(treeId, changes));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("feedback.failed"));
+      setError(humanizeError(err, t));
       setBusy(false);
     }
   }

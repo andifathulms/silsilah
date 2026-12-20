@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import { setToken } from "@/lib/auth";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { ArrowRight, Eye, EyeOff, GitFork, Lock, Users } from "lucide-react";
 import GoogleButton from "@/components/GoogleButton";
@@ -42,7 +43,7 @@ export default function LoginPage() {
           : await api.register({ username, email, password });
       enter(res.token);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(humanizeError(err, t));
     } finally {
       setBusy(false);
     }

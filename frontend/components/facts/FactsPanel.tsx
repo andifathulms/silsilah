@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { FileText, Plus, Trash2 } from "lucide-react";
 import { api, isPlanLimit, mediaUrl } from "@/lib/api";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import type { FactField, PersonFact } from "@/lib/types";
 import { useFeedback } from "@/components/ui/Feedback";
@@ -70,7 +71,7 @@ export default function FactsPanel({
       onChanged();
     } catch (err) {
       if (!isPlanLimit(err))
-        toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
+        toast({ tone: "error", message: humanizeError(err, t) });
     } finally {
       setBusy(false);
     }
@@ -83,7 +84,7 @@ export default function FactsPanel({
       await api.deleteFact(treeId, personId, f.id);
       onChanged();
     } catch (err) {
-      toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
+      toast({ tone: "error", message: humanizeError(err, t) });
     }
   }
 

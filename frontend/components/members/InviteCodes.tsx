@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import QRCode from "qrcode";
 import { Check, Copy, Maximize2, MessageCircle, Plus, X } from "lucide-react";
 import { api, isPlanLimit } from "@/lib/api";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { formatDate } from "@/lib/people";
 import type { Invitation, Person, Tree } from "@/lib/types";
@@ -85,7 +86,7 @@ export default function InviteCodes({
       await load();
       setBig(inv);
     } catch (err) {
-      if (!isPlanLimit(err)) toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
+      if (!isPlanLimit(err)) toast({ tone: "error", message: humanizeError(err, t) });
     } finally {
       setBusy(false);
     }

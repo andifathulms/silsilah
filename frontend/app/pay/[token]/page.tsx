@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { HeartHandshake, Lock, PartyPopper } from "lucide-react";
 import { api } from "@/lib/api";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { formatIDR } from "@/lib/money";
 import type { Patungan } from "@/lib/types";
@@ -46,7 +47,7 @@ export default function PatunganPage() {
       const { redirect_url } = await api.contribute(token, { name: name.trim(), email: email.trim() || undefined, amount });
       window.location.href = redirect_url;
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("feedback.failed"));
+      setError(humanizeError(err, t));
       setBusy(false);
     }
   }

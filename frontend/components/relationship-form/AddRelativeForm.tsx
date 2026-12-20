@@ -8,6 +8,7 @@ import { ChangeSet, commit, type CommitResult } from "@/lib/changes";
 import { lifespan } from "@/lib/people";
 import type { Person, PersonRef, Relatives } from "@/lib/types";
 import PersonForm from "@/components/person-form/PersonForm";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 
 export type RelativeKind = "parent" | "child" | "spouse" | "sibling";
@@ -178,7 +179,7 @@ export default function AddRelativeForm({ treeId, anchor, kind, side, people, pr
       const id = result?.applied && ref ? result.refs[ref] ?? null : null;
       onDone(result, id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("addrel.linkError"));
+      setError(humanizeError(err, t));
       setBusy(false);
     }
   }

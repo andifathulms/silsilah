@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { Membership, Person, Tree } from "@/lib/types";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { formatDate } from "@/lib/people";
 import { Send, UserMinus } from "lucide-react";
@@ -42,7 +43,7 @@ export default function MembersPanel({
     try {
       setMembers(await api.listMembers(treeId));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load members");
+      setError(humanizeError(err, t));
     }
   }
 
@@ -71,7 +72,7 @@ export default function MembersPanel({
       await load();
       setCodesKey((k) => k + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Invite failed");
+      setError(humanizeError(err, t));
     } finally {
       setBusy(false);
     }
@@ -84,7 +85,7 @@ export default function MembersPanel({
       setMembers((list) => list.map((x) => (x.id === m.id ? { ...x, ...updated } : x)));
       onTreeChanged?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("feedback.failed"));
+      setError(humanizeError(err, t));
     }
   }
 
@@ -101,7 +102,7 @@ export default function MembersPanel({
       await load();
       onTreeChanged?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("feedback.failed"));
+      setError(humanizeError(err, t));
     }
   }
 
@@ -113,7 +114,7 @@ export default function MembersPanel({
       onTreeChanged?.();
     } catch (err) {
       setApproval(!on);
-      setError(err instanceof Error ? err.message : t("feedback.failed"));
+      setError(humanizeError(err, t));
     }
   }
 
@@ -126,7 +127,7 @@ export default function MembersPanel({
       onTreeChanged?.();
     } catch (err) {
       setBackup(prev);
-      setError(err instanceof Error ? err.message : t("feedback.failed"));
+      setError(humanizeError(err, t));
     }
   }
 
@@ -138,7 +139,7 @@ export default function MembersPanel({
       onTreeChanged?.();
     } catch (err) {
       setKinStyle(prev);
-      setError(err instanceof Error ? err.message : t("feedback.failed"));
+      setError(humanizeError(err, t));
     }
   }
 
@@ -148,7 +149,7 @@ export default function MembersPanel({
       const updated = await api.updateMember(treeId, m.id, { is_trusted: !m.is_trusted });
       setMembers((list) => list.map((x) => (x.id === m.id ? { ...x, ...updated } : x)));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("feedback.failed"));
+      setError(humanizeError(err, t));
     }
   }
 

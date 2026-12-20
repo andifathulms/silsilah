@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { touchesPerson } from "@/lib/proposals";
 import type { ChangeRequest, Person } from "@/lib/types";
@@ -43,7 +44,7 @@ export default function ProposalsPanel({
       });
       setItems(list);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("feedback.failed"));
+      setError(humanizeError(err, t));
     }
   }, [treeId, tab, personId, t]);
 
