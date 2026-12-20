@@ -7,7 +7,7 @@ import { ArrowLeft, Package, Printer, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 import { byName } from "@/lib/people";
 import { isAuthenticated } from "@/lib/auth";
-import type { Catalog, Person, PrintOrder, Relationship, Tree } from "@/lib/types";
+import type { Catalog, Coparent, Person, PrintOrder, Relationship, Tree } from "@/lib/types";
 import TreeView from "@/components/tree-view/TreeView";
 import { useI18n } from "@/lib/i18n";
 import { dayLong, todayIso } from "@/lib/format";
@@ -30,6 +30,7 @@ export default function PrintPage() {
   const [tree, setTree] = useState<Tree | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
   const [rels, setRels] = useState<Relationship[]>([]);
+  const [coparents, setCoparents] = useState<Coparent[]>([]);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [orders, setOrders] = useState<PrintOrder[]>([]);
   const [ordering, setOrdering] = useState(false);
@@ -45,6 +46,7 @@ export default function PrintPage() {
     ]).then(([tr, graph]) => {
       setTree(tr);
       setPeople(byName(graph.people));
+      setCoparents(graph.coparents);
       setRels(graph.relationships);
     });
     api.catalog().then(setCatalog).catch(() => {});
@@ -124,7 +126,7 @@ export default function PrintPage() {
         </header>
 
         <div className="print-canvas">
-          <TreeView people={people} relationships={rels} chrome={false} />
+          <TreeView people={people} relationships={rels} chrome={false} coparents={coparents} privateMarks={canOrder} />
         </div>
 
         <footer className="print-foot muted row gap-xs">

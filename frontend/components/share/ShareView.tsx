@@ -242,6 +242,8 @@ export default function ShareView({
               onSelect={select}
               insetRight={isPhone ? 0 : PANEL_W + PANEL_GAP * 2}
               insetBottom={isPhone ? SHEET_PEEK : 0}
+              coparents={share.coparents ?? []}
+              privateMarks={false}
             />
           )}
         </div>

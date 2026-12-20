@@ -1843,8 +1843,29 @@ table.history tr:last-child td { border-bottom: none; }
   box-shadow: 0 0 0 2px var(--surface);
 }
 .link-couple.pending, .link-parent.pending { stroke: var(--pending); stroke-dasharray: 5 4; }
-/* A child taken in (is_biological = false): a dashed drop from the family bar. */
-.link-parent.adopted { stroke-dasharray: 4 4; }
+/* tree-layout v2: "=" couples and brackets under the row, co-parents, references (DECISIONS §8.3) */
+/* "=": a 5 px line with a 2 px canvas-coloured casing over it; the same path for brackets. Never faded. */
+.link-couple { stroke-width: 5px; }
+.link-couple-casing { stroke: var(--bg); stroke-width: 2px; pointer-events: none; }
+/* Co-parents (V6): solid, in the descent colour; dashed is only "not real yet", dotted only "raised". */
+.link-union { stroke: var(--link-parent); stroke-width: 1.5px; fill: none; }
+/* Adopted (V9, members only): an open ring where the drop leaves the bar. */
+.link-ring { stroke: var(--link-parent); stroke-width: 1.5px; fill: var(--bg); }
+/* Divorced (members only): two ticks across the couple line. */
+.link-divorce { stroke: var(--link-couple); stroke-width: 1.5px; }
+.link-mno rect { fill: var(--surface); stroke: var(--border); stroke-width: 1px; }
+.link-mno text { font-size: 11px; font-weight: 600; fill: var(--muted); }
+/* Reference card "sudah tampil" (DECISIONS §12.1): the normal card size, an outline on the canvas colour (fill
+   --bg), 1.5 px solid --border-control (the repo's --muted until tokens.css lands), radius 10; no gender glyph,
+   no double frame, no state slot, never dashed. Name 16/700 --ink-soft (2 lines), then arrow-up-right 16 +
+   "sudah tampil" 14/500 --muted. Border + padding 9 / 12 as the kit's card, so 2 name lines + the line fit 76 exactly
+   (TreeView clamps the name to 1 line on a shorter card). */
+.tree-ref { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 0; box-sizing: border-box; padding: 7.5px 10.5px; overflow: hidden; text-align: left; border: 1.5px solid var(--border-control, var(--muted)); border-radius: 10px; background: var(--bg); color: var(--muted); font: inherit; cursor: pointer; }
+.tree-ref b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; color: var(--ink-soft); font-size: 1rem; line-height: 1.25rem; font-weight: 700; }
+.tree-ref span { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 0.875rem; line-height: 1.125rem; font-weight: 500; white-space: nowrap; }
+.tree-ref span svg { flex: none; }
+.tree-chip { position: absolute; transform: translateX(-50%); padding: 1px 8px; border-radius: 99px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--muted); font-size: 11px; white-space: nowrap; cursor: pointer; }
+.tree-chip.static { pointer-events: none; cursor: default; }
 
 /* Detail panel */
 .panel-proposal { display: grid; gap: 0.6rem; }

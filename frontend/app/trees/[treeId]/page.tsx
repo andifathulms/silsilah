@@ -39,7 +39,7 @@ import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { byName, genderClass, initials } from "@/lib/people";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
-import type { ChangeRequest, Person, Relationship, Tree } from "@/lib/types";
+import type { ChangeRequest, Coparent, Person, Relationship, Tree } from "@/lib/types";
 import TopBar from "@/components/TopBar";
 import TreeView from "@/components/tree-view/TreeView";
 import CommandPalette, { type PaletteAction } from "@/components/tree-view/CommandPalette";
@@ -99,6 +99,7 @@ export default function TreePage() {
   const [tree, setTree] = useState<Tree | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
   const [relationships, setRelationships] = useState<Relationship[]>([]);
+  const [coparents, setCoparents] = useState<Coparent[]>([]);
   const [archived, setArchived] = useState<Person[]>([]);
   // Pending proposals the requester can see (drawn on the tree as ghosts).
   const [pending, setPending] = useState<ChangeRequest[]>([]);
@@ -144,6 +145,7 @@ export default function TreePage() {
       setTree(tr);
       const ppl = byName(graph.people);
       setPeople(ppl);
+      setCoparents(graph.coparents);
       setRelationships(graph.relationships);
       setArchived(graph.archived);
       setPending(prs);
@@ -726,6 +728,8 @@ export default function TreePage() {
               rootStorageKey={`silsilah_line_${treeId}`}
               mainRootId={tree?.main_root ?? null}
               addLocked={(id, kind) => addBlockedBy(id, kind) !== null}
+              coparents={coparents}
+              privateMarks={canEdit}
             />
           )}
         </div>
