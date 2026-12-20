@@ -99,7 +99,7 @@ the session runs, in `frontend/`; it must print `Gate passed.` unless the table 
 | 07 C | Anggota and Usulan | `redesign/07-members` | 13-16 | L | 4 | at 06 in full, then 07 on the finished rows |
 | 07 D | Paket, patungan, checkout | `redesign/07-billing` | 17-21 | L | 5 | at 06 in full, then 07 on the finished rows |
 | 07 E | The person page | `redesign/07-person` | 22-28 | L | 7 | at 06 in full, then 07 on the finished rows |
-| 07 F | Poster and print orders | `redesign/07-print` | 29-33 | L | 5 | `QA_PHASE=07 npm run qa` |
+| 07 F | Poster studio | `redesign/07-print` | 29, 30, 32, 33 | L | 4 | `QA_PHASE=07 npm run qa` |
 | 08 A | Backend fields and GEDCOM | `redesign/08-data-gated-cues` | 1-6 | M | 6 | `QA_PHASE=08 npm run qa` |
 | 08 B | The kinship engine | `redesign/08-kinship-engine` | 7-9 | L | 3 | `QA_PHASE=08 npm run qa` |
 | 08 C | The family views | `redesign/08-family-views` | 10-12 | L | 3 | `QA_PHASE=08 npm run qa` |
@@ -263,12 +263,12 @@ no pictures, and 10 B uses the longer description in its Task 12.
 
 ## 8. Owner decisions and values
 
-> **Before you merge 06 D (`redesign/06-legal-seo`), supply the legal and payment values: OWNER-INPUTS.md B1-B15 and B23.
-> Until every one is in, CI builds no production image, so nothing new can be deployed, urgent fixes included.** The live
+> **B1-B15 and B23 in OWNER-INPUTS.md were answered on 20 December 2026, and 06 D (`redesign/06-legal-seo`) copies them in. Have
+> the legal pages reviewed (C2) before you merge it. While any value is missing, CI builds no production image, so nothing new can be deployed, urgent fixes included.** The live
 > site keeps running its last version.
 
-**Values (open).** [`OWNER-INPUTS.md`](OWNER-INPUTS.md) Part B lists what only the owner knows. Have the legal pages reviewed
-(C2) before that merge too. The bank, QRIS and WhatsApp settings (B16-B20) go on the server after 07 A is deployed, never into a
+**Values.** [`OWNER-INPUTS.md`](OWNER-INPUTS.md) Part B lists what only the owner knows. 
+The bank, QRIS and WhatsApp settings (B16-B20) go on the server after 07 A is deployed, never into a
 file here.
 
 **Decisions (accepted).** All 24 defaults of DECISIONS §10 were accepted with the canvas on 20 December 2026. None waits for an
@@ -829,7 +829,7 @@ Read fully before editing, in this order:
 3. docs/redesign/README.md, sections 4 to 7
 4. docs/redesign/CONTRACTS.md (it wins on every shared name, prop, key, path and command)
 5. docs/redesign/05-share-join-login.md: its header, "Before you start" with its rules, your part with its "Read" line and tasks, "Compare with the canvas" to "Hand-off notes", and both appendices
-6. docs/redesign/DECISIONS.md §9.1, §11.1 (the spec-share rows), §11.12, §11.13, §12.7, §12.9, §12.12, §12.16-§12.18; for this part also §4.5, §9 (rows 1, 3, 6, 11, 30), §11.8, §11.19, §11.21, §11.22
+6. docs/redesign/DECISIONS.md §9.1, §11.1 (the spec-share rows), §11.12, §11.13, §12.7, §12.9, §12.12, §12.16-§12.19; for this part also §4.5, §9 (rows 1, 3, 6, 11, 30), §11.8, §11.19, §11.21, §11.22
 7. docs/redesign/specs/spec-share.md §1.1 (the OG paragraph), §4, §5.1 (last paragraph), §5.5
 8. docs/redesign/reference/canvas/BOARDS.md §4.3, §8.4; today's login page, GoogleButton and backend/accounts
 9. the Next.js 16 docs the phase file names, in frontend/node_modules/next/dist/docs/, before you use any Next API
@@ -856,7 +856,7 @@ Read fully before editing, in this order:
 3. docs/redesign/README.md, sections 4 to 7
 4. docs/redesign/CONTRACTS.md (it wins on every shared name, prop, key, path and command)
 5. docs/redesign/05-share-join-login.md: its header, "Before you start" with its rules, your part with its "Read" line and tasks, "Compare with the canvas" to "Hand-off notes", and both appendices
-6. docs/redesign/DECISIONS.md §9.1, §11.1 (the spec-share rows), §11.12, §11.13, §12.7, §12.9, §12.12, §12.16-§12.18; for this part also §10 (10, 16, 17), §11.15, §11.16, §11.18
+6. docs/redesign/DECISIONS.md §9.1, §11.1 (the spec-share rows), §11.12, §11.13, §12.7, §12.9, §12.12, §12.16-§12.19; for this part also §10 (10, 16, 17), §11.15, §11.16, §11.18
 7. docs/redesign/specs/spec-kinship.md §3.1, §3.2, §3.4, §6.4; spec-share.md §1.1, §1.2, §1.8.2-§1.8.5, §1.9 A
 8. docs/redesign/reference/canvas/BOARDS.md §1.5, §7.3; docs/redesign/reference/share/lib/ and reference/backend/ (the files your tasks name)
 9. the Next.js 16 docs the phase file names, in frontend/node_modules/next/dist/docs/, before you use any Next API
@@ -883,7 +883,7 @@ Read fully before editing, in this order:
 3. docs/redesign/README.md, sections 4 to 7
 4. docs/redesign/CONTRACTS.md (it wins on every shared name, prop, key, path and command)
 5. docs/redesign/05-share-join-login.md: its header, "Before you start" with its rules, your part with its "Read" line and tasks, "Compare with the canvas" to "Hand-off notes", and both appendices
-6. docs/redesign/DECISIONS.md §9.1, §11.1 (the spec-share rows), §11.12, §11.13, §12.7, §12.9, §12.12, §12.16-§12.18; for this part also §3.1, §7.2, §7.3, §8.6, §9 (rows 5, 14, 15, 24, 26, 28, 29), §11.11, §12.10
+6. docs/redesign/DECISIONS.md §9.1, §11.1 (the spec-share rows), §11.12, §11.13, §12.7, §12.9, §12.12, §12.16-§12.19; for this part also §3.1, §7.2, §7.3, §8.6, §9 (rows 5, 14, 15, 24, 26, 28, 29), §11.11, §12.10
 7. docs/redesign/specs/spec-share.md §1.1-§1.5, §1.10, §1.12, §1.13, §2, §5.2, §5.4, §5.5 (with the voids of §11.1)
 8. docs/redesign/reference/canvas/BOARDS.md §8.1, §8.2; the recipes shareCover, garisKeluarga and wordmark
 9. "Hand-off notes" of docs/redesign/02-tree.md and Task B4 of docs/redesign/03-workspace.md
@@ -909,7 +909,7 @@ Read fully before editing, in this order:
 3. docs/redesign/README.md, sections 4 to 7
 4. docs/redesign/CONTRACTS.md (it wins on every shared name, prop, key, path and command)
 5. docs/redesign/05-share-join-login.md: its header, "Before you start" with its rules, your part with its "Read" line and tasks, "Compare with the canvas" to "Hand-off notes", and both appendices
-6. docs/redesign/DECISIONS.md §9.1, §11.1 (the spec-share rows), §11.12, §11.13, §12.7, §12.9, §12.12, §12.16-§12.18; for this part also §9 (rows 7, 12-18, 27, 34, 35), §10 (10, 16, 17), §11.5, §11.16-§11.18, §12.2, §12.3
+6. docs/redesign/DECISIONS.md §9.1, §11.1 (the spec-share rows), §11.12, §11.13, §12.7, §12.9, §12.12, §12.16-§12.19; for this part also §9 (rows 7, 12-18, 27, 34, 35), §10 (10, 16, 17), §11.5, §11.16-§11.18, §12.2, §12.3
 7. docs/redesign/specs/spec-share.md §1.6-§1.9, §1.11, §5.5 (with the voids of §11.1)
 8. docs/redesign/reference/canvas/BOARDS.md §7.3, §8.1 (4-6, 8), §8.2 (2, 3); the recipes sheet, lightbox and personRow
 9. Task 10 of docs/redesign/04-editor.md (PersonPicker); frontend/lib/panel-family.ts
@@ -935,7 +935,7 @@ Read fully before editing, in this order:
 3. docs/redesign/README.md, sections 4 to 7
 4. docs/redesign/CONTRACTS.md (it wins on every shared name, prop, key, path and command)
 5. docs/redesign/05-share-join-login.md: its header, "Before you start" with its rules, your part with its "Read" line and tasks, "Compare with the canvas" to "Hand-off notes", and both appendices
-6. docs/redesign/DECISIONS.md §9.1, §11.1 (the spec-share rows), §11.12, §11.13, §12.7, §12.9, §12.12, §12.16-§12.18; for this part also §3.6, §9 (rows 3, 4, 30, 33), §11.16
+6. docs/redesign/DECISIONS.md §9.1, §11.1 (the spec-share rows), §11.12, §11.13, §12.7, §12.9, §12.12, §12.16-§12.19; for this part also §3.6, §9 (rows 3, 4, 30, 33), §11.16
 7. docs/redesign/specs/spec-share.md §3
 8. docs/redesign/reference/canvas/BOARDS.md §1.5, §4.3 (cards 3, 4), §8.3; today's join page
 9. the Next.js 16 docs the phase file names, in frontend/node_modules/next/dist/docs/, before you use any Next API
@@ -962,7 +962,7 @@ Read fully before editing, in this order:
 3. docs/redesign/README.md, sections 4 to 7
 4. docs/redesign/CONTRACTS.md (it wins on every shared name, prop, key, path and command)
 5. docs/redesign/06-landing-seo-og-legal.md: all of it, every part
-6. docs/redesign/DECISIONS.md §3.1, §4.5, §4.6, §5.5-§5.7, §6.1-§6.3, §7.2, §7.3, §7.4 ("First reveal"), §7.5, §9.1 (the OG bullet), §10 (7, 17-23), §11.1 (the spec-landing and spec-pages rows), §11.8, §11.14, §11.16, §11.18-§11.21, §11.23, §11.24, §11.26, §11.28-§11.30, §12.7, §12.11, §12.12, §12.16-§12.18
+6. docs/redesign/DECISIONS.md §3.1, §4.5, §4.6, §5.5-§5.7, §6.1-§6.3, §7.2, §7.3, §7.4 ("First reveal"), §7.5, §9.1 (the OG bullet), §10 (7, 17-23), §11.1 (the spec-landing and spec-pages rows), §11.8, §11.14, §11.16, §11.18-§11.21, §11.23, §11.24, §11.26, §11.28-§11.30, §12.7, §12.11, §12.12, §12.16-§12.19
 7. docs/redesign/specs/spec-landing.md (all); spec-pages.md §0.1 (public), §1.12, §1.14, §5
 8. docs/redesign/reference/canvas/BOARDS.md §0.7, §1, §4, §12 (G7, G9, G14, G15, G16, G29); the renders Landing, Landing-akhir, Landing-phone and OG
 9. docs/redesign/reference/landing/ (the code your tasks copy), the sections of reference/kit/RECIPES.md that the phase file lists, and "API" in reference/engine/ENGINE.md
@@ -991,7 +991,7 @@ Read fully before editing, in this order:
 3. docs/redesign/README.md, sections 4 to 7
 4. docs/redesign/CONTRACTS.md (it wins on every shared name, prop, key, path and command)
 5. docs/redesign/06-landing-seo-og-legal.md: all of it, every part
-6. docs/redesign/DECISIONS.md §3.1, §4.5, §4.6, §5.5-§5.7, §6.1-§6.3, §7.2, §7.3, §7.4 ("First reveal"), §7.5, §9.1 (the OG bullet), §10 (7, 17-23), §11.1 (the spec-landing and spec-pages rows), §11.8, §11.14, §11.16, §11.18-§11.21, §11.23, §11.24, §11.26, §11.28-§11.30, §12.7, §12.11, §12.12, §12.16-§12.18
+6. docs/redesign/DECISIONS.md §3.1, §4.5, §4.6, §5.5-§5.7, §6.1-§6.3, §7.2, §7.3, §7.4 ("First reveal"), §7.5, §9.1 (the OG bullet), §10 (7, 17-23), §11.1 (the spec-landing and spec-pages rows), §11.8, §11.14, §11.16, §11.18-§11.21, §11.23, §11.24, §11.26, §11.28-§11.30, §12.7, §12.11, §12.12, §12.16-§12.19
 7. docs/redesign/specs/spec-landing.md (all); spec-pages.md §0.1 (public), §1.12, §1.14, §5
 8. docs/redesign/reference/canvas/BOARDS.md §0.7, §1, §4, §12 (G7, G9, G14, G15, G16, G29); the renders Landing, Landing-akhir, Landing-phone and OG
 9. docs/redesign/reference/landing/ (the code your tasks copy), the sections of reference/kit/RECIPES.md that the phase file lists, and "API" in reference/engine/ENGINE.md
@@ -1019,7 +1019,7 @@ Read fully before editing, in this order:
 3. docs/redesign/README.md, sections 4 to 7
 4. docs/redesign/CONTRACTS.md (it wins on every shared name, prop, key, path and command)
 5. docs/redesign/06-landing-seo-og-legal.md: all of it, every part
-6. docs/redesign/DECISIONS.md §3.1, §4.5, §4.6, §5.5-§5.7, §6.1-§6.3, §7.2, §7.3, §7.4 ("First reveal"), §7.5, §9.1 (the OG bullet), §10 (7, 17-23), §11.1 (the spec-landing and spec-pages rows), §11.8, §11.14, §11.16, §11.18-§11.21, §11.23, §11.24, §11.26, §11.28-§11.30, §12.7, §12.11, §12.12, §12.16-§12.18
+6. docs/redesign/DECISIONS.md §3.1, §4.5, §4.6, §5.5-§5.7, §6.1-§6.3, §7.2, §7.3, §7.4 ("First reveal"), §7.5, §9.1 (the OG bullet), §10 (7, 17-23), §11.1 (the spec-landing and spec-pages rows), §11.8, §11.14, §11.16, §11.18-§11.21, §11.23, §11.24, §11.26, §11.28-§11.30, §12.7, §12.11, §12.12, §12.16-§12.19
 7. docs/redesign/specs/spec-landing.md (all); spec-pages.md §0.1 (public), §1.12, §1.14, §5
 8. docs/redesign/reference/canvas/BOARDS.md §0.7, §1, §4, §12 (G7, G9, G14, G15, G16, G29); the renders Landing, Landing-akhir, Landing-phone and OG
 9. docs/redesign/reference/landing/ (the code your tasks copy), the sections of reference/kit/RECIPES.md that the phase file lists, and "API" in reference/engine/ENGINE.md
@@ -1049,7 +1049,7 @@ Read fully before editing, in this order:
 3. docs/redesign/README.md, sections 4 to 7
 4. docs/redesign/CONTRACTS.md (it wins on every shared name, prop, key, path and command)
 5. docs/redesign/06-landing-seo-og-legal.md: all of it, every part
-6. docs/redesign/DECISIONS.md §3.1, §4.5, §4.6, §5.5-§5.7, §6.1-§6.3, §7.2, §7.3, §7.4 ("First reveal"), §7.5, §9.1 (the OG bullet), §10 (7, 17-23), §11.1 (the spec-landing and spec-pages rows), §11.8, §11.14, §11.16, §11.18-§11.21, §11.23, §11.24, §11.26, §11.28-§11.30, §12.7, §12.11, §12.12, §12.16-§12.18
+6. docs/redesign/DECISIONS.md §3.1, §4.5, §4.6, §5.5-§5.7, §6.1-§6.3, §7.2, §7.3, §7.4 ("First reveal"), §7.5, §9.1 (the OG bullet), §10 (7, 17-23), §11.1 (the spec-landing and spec-pages rows), §11.8, §11.14, §11.16, §11.18-§11.21, §11.23, §11.24, §11.26, §11.28-§11.30, §12.7, §12.11, §12.12, §12.16-§12.19
 7. docs/redesign/specs/spec-landing.md (all); spec-pages.md §0.1 (public), §1.12, §1.14, §5
 8. docs/redesign/reference/canvas/BOARDS.md §0.7, §1, §4, §12 (G7, G9, G14, G15, G16, G29); the renders Landing, Landing-akhir, Landing-phone and OG
 9. docs/redesign/reference/landing/ (the code your tasks copy), the sections of reference/kit/RECIPES.md that the phase file lists, and "API" in reference/engine/ENGINE.md
@@ -1080,7 +1080,7 @@ Read fully before editing, in this order:
 3. docs/redesign/README.md, sections 4 to 7
 4. docs/redesign/CONTRACTS.md (it wins on every shared name, prop, key, path and command)
 5. docs/redesign/07-app-pages.md: its header, "Before you start" with "The gate per part" and its rules, your part with its "Read" line and tasks, and "Compare with the canvas" to the end
-6. docs/redesign/DECISIONS.md §3.1, §3.4, §3.6, §3.8, §4.5-§4.8, §5.1-§5.8, §6.4, §7.1-§7.3, §9, §10, §11.1 (the spec-pages rows), §11.8, §11.10, §11.11, §11.13, §11.16-§11.20, §11.22, §11.28, §11.29, §12.7, §12.9, §12.16-§12.18
+6. docs/redesign/DECISIONS.md §3.1, §3.4, §3.6, §3.8, §4.5-§4.8, §5.1-§5.8, §6.4, §7.1-§7.3, §9, §10, §11.1 (the spec-pages rows), §11.8, §11.10, §11.11, §11.13, §11.16-§11.20, §11.22, §11.28, §11.29, §12.7, §12.9, §12.16-§12.19
 7. docs/redesign/specs/spec-pages.md §0 (skip what is marked VOID)
 8. docs/redesign/reference/canvas/BOARDS.md §1; the RECIPES.md section of each primitive you use
 9. docs/redesign/specs/spec-pages.md §1.1, §1.5-§1.8, §1.10, §1.15, as its "Read" line says; CONTRACTS §6.1, §6.3, §6.5, §8.3, §8.4, §9
@@ -1108,7 +1108,7 @@ Read fully before editing, in this order:
 3. docs/redesign/README.md, sections 4 to 7
 4. docs/redesign/CONTRACTS.md (it wins on every shared name, prop, key, path and command)
 5. docs/redesign/07-app-pages.md: its header, "Before you start" with "The gate per part" and its rules, your part with its "Read" line and tasks, and "Compare with the canvas" to the end
-6. docs/redesign/DECISIONS.md §3.1, §3.4, §3.6, §3.8, §4.5-§4.8, §5.1-§5.8, §6.4, §7.1-§7.3, §9, §10, §11.1 (the spec-pages rows), §11.8, §11.10, §11.11, §11.13, §11.16-§11.20, §11.22, §11.28, §11.29, §12.7, §12.9, §12.16-§12.18
+6. docs/redesign/DECISIONS.md §3.1, §3.4, §3.6, §3.8, §4.5-§4.8, §5.1-§5.8, §6.4, §7.1-§7.3, §9, §10, §11.1 (the spec-pages rows), §11.8, §11.10, §11.11, §11.13, §11.16-§11.20, §11.22, §11.28, §11.29, §12.7, §12.9, §12.16-§12.19
 7. docs/redesign/specs/spec-pages.md §0 (skip what is marked VOID)
 8. docs/redesign/reference/canvas/BOARDS.md §1; the RECIPES.md section of each primitive you use
 9. docs/redesign/specs/spec-pages.md §0.1 (app), §0.7, §1.1, §1.12, §1.15
@@ -1135,7 +1135,7 @@ Read fully before editing, in this order:
 3. docs/redesign/README.md, sections 4 to 7
 4. docs/redesign/CONTRACTS.md (it wins on every shared name, prop, key, path and command)
 5. docs/redesign/07-app-pages.md: its header, "Before you start" with "The gate per part" and its rules, your part with its "Read" line and tasks, and "Compare with the canvas" to the end
-6. docs/redesign/DECISIONS.md §3.1, §3.4, §3.6, §3.8, §4.5-§4.8, §5.1-§5.8, §6.4, §7.1-§7.3, §9, §10, §11.1 (the spec-pages rows), §11.8, §11.10, §11.11, §11.13, §11.16-§11.20, §11.22, §11.28, §11.29, §12.7, §12.9, §12.16-§12.18
+6. docs/redesign/DECISIONS.md §3.1, §3.4, §3.6, §3.8, §4.5-§4.8, §5.1-§5.8, §6.4, §7.1-§7.3, §9, §10, §11.1 (the spec-pages rows), §11.8, §11.10, §11.11, §11.13, §11.16-§11.20, §11.22, §11.28, §11.29, §12.7, §12.9, §12.16-§12.19
 7. docs/redesign/specs/spec-pages.md §0 (skip what is marked VOID)
 8. docs/redesign/reference/canvas/BOARDS.md §1; the RECIPES.md section of each primitive you use
 9. docs/redesign/specs/spec-pages.md §1.2 ("Riwayat tab"), §1.3, §1.4
@@ -1162,7 +1162,7 @@ Read fully before editing, in this order:
 3. docs/redesign/README.md, sections 4 to 7
 4. docs/redesign/CONTRACTS.md (it wins on every shared name, prop, key, path and command)
 5. docs/redesign/07-app-pages.md: its header, "Before you start" with "The gate per part" and its rules, your part with its "Read" line and tasks, and "Compare with the canvas" to the end
-6. docs/redesign/DECISIONS.md §3.1, §3.4, §3.6, §3.8, §4.5-§4.8, §5.1-§5.8, §6.4, §7.1-§7.3, §9, §10, §11.1 (the spec-pages rows), §11.8, §11.10, §11.11, §11.13, §11.16-§11.20, §11.22, §11.28, §11.29, §12.7, §12.9, §12.16-§12.18
+6. docs/redesign/DECISIONS.md §3.1, §3.4, §3.6, §3.8, §4.5-§4.8, §5.1-§5.8, §6.4, §7.1-§7.3, §9, §10, §11.1 (the spec-pages rows), §11.8, §11.10, §11.11, §11.13, §11.16-§11.20, §11.22, §11.28, §11.29, §12.7, §12.9, §12.16-§12.19
 7. docs/redesign/specs/spec-pages.md §0 (skip what is marked VOID)
 8. docs/redesign/reference/canvas/BOARDS.md §1; the RECIPES.md section of each primitive you use
 9. docs/redesign/specs/spec-pages.md §1.5-§1.7
@@ -1189,7 +1189,7 @@ Read fully before editing, in this order:
 3. docs/redesign/README.md, sections 4 to 7
 4. docs/redesign/CONTRACTS.md (it wins on every shared name, prop, key, path and command)
 5. docs/redesign/07-app-pages.md: its header, "Before you start" with "The gate per part" and its rules, your part with its "Read" line and tasks, and "Compare with the canvas" to the end
-6. docs/redesign/DECISIONS.md §3.1, §3.4, §3.6, §3.8, §4.5-§4.8, §5.1-§5.8, §6.4, §7.1-§7.3, §9, §10, §11.1 (the spec-pages rows), §11.8, §11.10, §11.11, §11.13, §11.16-§11.20, §11.22, §11.28, §11.29, §12.7, §12.9, §12.16-§12.18
+6. docs/redesign/DECISIONS.md §3.1, §3.4, §3.6, §3.8, §4.5-§4.8, §5.1-§5.8, §6.4, §7.1-§7.3, §9, §10, §11.1 (the spec-pages rows), §11.8, §11.10, §11.11, §11.13, §11.16-§11.20, §11.22, §11.28, §11.29, §12.7, §12.9, §12.16-§12.19
 7. docs/redesign/specs/spec-pages.md §0 (skip what is marked VOID)
 8. docs/redesign/reference/canvas/BOARDS.md §1; the RECIPES.md section of each primitive you use
 9. docs/redesign/specs/spec-pages.md §1.2, §1.10
@@ -1205,10 +1205,10 @@ The dev database holds real families: never open, query, seed or photograph it. 
 Finish with the "Done when" items of this part and the end check: in frontend/, QA_PHASE=06 npm run qa, then QA_PHASE=07 npm run qa -- --only trees,akun,anggota,usulan,billing,pay,checkout,person,person-citra; the last line of both must be "Gate passed.". Never change a threshold or an exemption to get there. Then push the branch and open a PR against main with the description of README section 7; never push to main.
 ```
 
-#### 07 F: Poster studio and print orders
+#### 07 F: Poster studio
 
 ```text
-You are executing Part F ("Poster studio and print orders") of docs/redesign/07-app-pages.md in this repo, and only that part. Part 07 E must already be merged into main; if it is not, stop and say so.
+You are executing Part F ("Poster studio") of docs/redesign/07-app-pages.md in this repo, and only that part. Part 07 E must already be merged into main; if it is not, stop and say so.
 
 Read fully before editing, in this order:
 1. CLAUDE.md
@@ -1216,7 +1216,7 @@ Read fully before editing, in this order:
 3. docs/redesign/README.md, sections 4 to 7
 4. docs/redesign/CONTRACTS.md (it wins on every shared name, prop, key, path and command)
 5. docs/redesign/07-app-pages.md: its header, "Before you start" with "The gate per part" and its rules, your part with its "Read" line and tasks, and "Compare with the canvas" to the end
-6. docs/redesign/DECISIONS.md §3.1, §3.4, §3.6, §3.8, §4.5-§4.8, §5.1-§5.8, §6.4, §7.1-§7.3, §9, §10, §11.1 (the spec-pages rows), §11.8, §11.10, §11.11, §11.13, §11.16-§11.20, §11.22, §11.28, §11.29, §12.7, §12.9, §12.16-§12.18; for this part also §8.1, §8.6
+6. docs/redesign/DECISIONS.md §3.1, §3.4, §3.6, §3.8, §4.5-§4.8, §5.1-§5.8, §6.4, §7.1-§7.3, §9, §10, §11.1 (the spec-pages rows), §11.8, §11.10, §11.11, §11.13, §11.16-§11.20, §11.22, §11.28, §11.29, §12.7, §12.9, §12.16-§12.19; for this part also §8.1, §8.6
 7. docs/redesign/specs/spec-pages.md §0 (skip what is marked VOID)
 8. docs/redesign/reference/canvas/BOARDS.md §1; the RECIPES.md section of each primitive you use
 9. docs/redesign/specs/spec-pages.md §1.8 (its "Gaya", Klasik/Bersih and poster colours are void)
@@ -1225,7 +1225,9 @@ Read fully before editing, in this order:
 
 Work on branch redesign/07-print, created from an up-to-date main. Run the baseline of "Before you start" before your first edit.
 
-Do every task in order: Tasks 29 to 33. Commit after each task, with the subjects of the phase file's "Commits" section, which also says where tasks share a commit. Do not make design decisions. If something is ambiguous or missing, stop and write the question in the PR description (a draft PR with the work so far).
+Prints are not sold (DECISIONS §12.19): the note at the top of Part F wins over its tasks.
+
+Do every task in order: Tasks 29, 30, 32 and 33; skip Task 31. Commit after each task, with the subjects of the phase file's "Commits" section, which also says where tasks share a commit. Do not make design decisions. If something is ambiguous or missing, stop and write the question in the PR description (a draft PR with the work so far).
 
 The dev database holds real families: never open, query, seed or photograph it. Use only the QA stack and the fictional families.
 

@@ -3,7 +3,7 @@
 Every name, path, prop, key, endpoint, field, storage key, route, command and selector that more than one phase
 uses is fixed here. Where a phase file and `CONTRACTS.md` disagree on a name, a prop, a key, a path or a command,
 **`CONTRACTS.md` wins**. Where `CONTRACTS.md` and `DECISIONS.md` disagree on a design value (colour, size, copy,
-motion), `DECISIONS.md` wins (its §11 and §12 included; the newest ruling is §12.18). If a name your phase file adds (its list
+motion), `DECISIONS.md` wins (its §11 and §12 included; the newest ruling is §12.19). If a name your phase file adds (its list
 "Names this file adds") is missing here, use the phase file's; if neither has it, stop and write the question in the PR
 description. Never invent a second name for something listed here.
 
@@ -302,7 +302,7 @@ Phase 00 adds `"allowImportingTsExtensions": true` to `frontend/tsconfig.json` (
 | `lib/owner-values.ts` | 07 | `OWNER = { shippingRule, deliveryEstimate, refundPolicy, paymentMethods }`, each `{ id, en }`, moved out of `lib/legal-copy.ts`, whose own `OWNER` spreads them. App code imports this file, never `legal-copy` |
 | `lib/legal.ts` | 06 | `LEGAL_PAGES` (slug, ID route, EN route, §8.3) and `legalReady(slug): boolean` (no `{{OWNER_` left in that page's copy; gates its footer link, §11.23); `legalRoute(slug: LegalSlug, locale: Locale): string`. `lib/seo.ts` gains `legalMetadata(slug, locale)` |
 | `lib/changes.ts` (edit) | 07 | `FIELD_LABELS: Record<string, string>` (field → i18n key `cr.field.<field>`; unknown → `cr.field.other` "Data lain"), covering every `PERSON_FIELDS` and `TRACKED_FIELDS` key (spec-pages §1.2) |
-| `lib/{plan-rows, life-events, image-resize, poster, provinces, greeting}.ts` | 07 | page logic of `07-app-pages.md`; no other phase imports them |
+| `lib/{plan-rows, life-events, image-resize, poster, greeting}.ts` | 07 | page logic of `07-app-pages.md`; no other phase imports them |
 | `lib/auth.ts` (edit) | 07 | `setToken` and `clearToken` dispatch the window event `silsilah:auth` in every case (07's `useMe` and 08's `useFamily` listen) |
 | `lib/{family-tab, useFamily, share-panel, family-rules, gedcom, i18n-family}.ts` | 08 | `familyTab`, `familyCount` · `useFamily(treeId, personId, graph)` (forgets its answers on `silsilah:auth`) · `sharePanelFamily`, `SharePanelInput` (no `centredId`), `SharePanel` (no `centred`, `relation`): 03's panel logic for the share page and the full support view · `linkKey`, `raisedLinks`, `bornTogether`, `twinSets`, `twinGroupFor`, `twinTokens`, `numberWithTwins` · `countGedcomPeople`, `treeNameFromFile` · `familyEn`, `familyId` (`family.*`, new `panel.*`) |
 | `lib/{blog-share, staff-format, reunion}.ts` | 09 | page logic of `09-p2-and-docs.md`; Part D, if built: `lib/palette-actions.ts` |

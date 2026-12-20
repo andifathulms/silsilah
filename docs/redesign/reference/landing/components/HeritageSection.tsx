@@ -7,7 +7,7 @@ import { Fragment, Point, Sample, SectionHead, StartLink, type SectionProps } fr
 const ICON = { size: 24, strokeWidth: 1.75, "aria-hidden": true } as const;
 
 /** Heritage and print: what families lose, what they keep here, and the poster. */
-export default function HeritageSection({ c, f, locale }: SectionProps) {
+export default function HeritageSection({ c, locale }: SectionProps) {
   const s = c.heritage;
   const p = c.print;
   const poster = buildPoster();
@@ -60,7 +60,7 @@ export default function HeritageSection({ c, f, locale }: SectionProps) {
           <div className="ld-print-body">
             <p>{p.lede}</p>
             <ul className="ld-prices tnum">
-              {p.items.map((x) => <li key={x.label}><span>{x.label}</span><b>{f(x.price)}</b>{x.note && <small>{f(x.note)}</small>}</li>)}
+              {p.items.map((x) => <li key={x}>{x}</li>)}
             </ul>
             <StartLink locale={locale} className="btn btn-text ld-flush">{p.link} <ArrowRight size={20} strokeWidth={1.75} aria-hidden="true" /></StartLink>
           </div>

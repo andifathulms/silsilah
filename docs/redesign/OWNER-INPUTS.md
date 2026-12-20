@@ -5,7 +5,7 @@ For the owner of Jejak Silsilah. Tick a box when it is done, and write answers s
 | Part | What it is | State |
 |---|---|---|
 | A · Decisions | the 24 decisions of the design | **Accepted with the canvas on 20 Dec 2026.** Nothing to answer; change one whenever you like |
-| B · Values | legal, contact and payment facts only you know | **Open.** Needed before the last pull request of phase 06 |
+| B · Values | legal, contact and payment facts only you know | B1-B15 and B23 **answered on 20 Dec 2026**; phase 06 Part D copies them. B16-B22 open |
 | C · Reviews | three checks by a person | Open; only C2 has a date |
 | D · Per phase | what you do for each pull request | Starts when the plan is committed |
 
@@ -55,12 +55,12 @@ The specs also asked these. They are not among the 24, so check them once. No an
 
 | # | Question | Default the plan uses | Alternative | Affects | Your answer |
 |---|---|---|---|---|---|
-| S1 | How the product speaks to people | "Anda" everywhere | "kamu" on the landing, as today | 00, 06 | [ ] |
-| S2 | The landing promises "Tanpa iklan, selamanya." and "Kami tidak menjual data keluarga atau memakainya untuk iklan." Is that a lasting promise? | Kept; today's landing already says it | Softer words, or no promise | 06 | [ ] |
-| S3 | May the landing say "Dicadangkan setiap hari."? | Not said. Backups run every night, but the server guide says they are kept on the same server only | Say it, best after a copy is also kept somewhere else | 06 | [ ] |
-| S4 | "Alm." or "Almh." added to names automatically | Never; a name shows exactly as the family wrote it | A setting per tree, as later work | 02 | [ ] |
-| S5 | "Untuk 1.000 keluarga pertama" on the Warisan card | Kept, with no counter; it matches the real limit | Drop the line | 06 | [ ] |
-| S6 | Two extras: a "Mengenang" preview card per person, and commands inside the tree's search box | Not built. They are phase 09 Part D; skip that part | Write "yes" here, then run phase 09 Part D | 09 | [ ] |
+| S1 | How the product speaks to people | "Anda" everywhere | "kamu" on the landing, as today | 00, 06 | [x] default, 20 Dec 2026 |
+| S2 | The landing promises "Tanpa iklan, selamanya." and "Kami tidak menjual data keluarga atau memakainya untuk iklan." Is that a lasting promise? | Kept; today's landing already says it | Softer words, or no promise | 06 | [x] default, 20 Dec 2026 |
+| S3 | May the landing say "Dicadangkan setiap hari."? | Not said. Backups run every night, but the server guide says they are kept on the same server only | Say it, best after a copy is also kept somewhere else | 06 | [x] default, 20 Dec 2026 |
+| S4 | "Alm." or "Almh." added to names automatically | Never; a name shows exactly as the family wrote it | A setting per tree, as later work | 02 | [x] default, 20 Dec 2026 |
+| S5 | "Untuk 1.000 keluarga pertama" on the Warisan card | Kept, with no counter; it matches the real limit | Drop the line | 06 | [x] default, 20 Dec 2026 |
+| S6 | Two extras: a "Mengenang" preview card per person, and commands inside the tree's search box | Not built. They are phase 09 Part D; skip that part | Write "yes" here, then run phase 09 Part D | 09 | [x] default, 20 Dec 2026 |
 
 ---
 
@@ -74,6 +74,12 @@ The session that runs phase 06 Part D copies B1-B15 and B23 into the app.
 
 ### B.1 Legal, contact and policy values (the production build waits for these)
 
+B1-B5 are the owner's own answers (B2 with the province, B4 with the country code, B5 made to fit its sentence). B6-B15
+and B23 were drafted for the owner, who asked for a recommendation; **they are not legal advice and still need review
+C2.** Prints are not sold for now (DECISIONS §12.19), so B14 and B15 say so. If photos move to Cloudflare R2, name
+Cloudflare in B7. B8, B9, B10 and B13 are promises the owner keeps by hand: the app sends no such emails, makes no refunds, has no account
+deletion, and leaves a deleted tree's photo files on the server.
+
 All of them go into the `OWNER` object in `frontend/lib/legal-copy.ts`; phase 07 Part A moves B13-B15 and B23 to
 `frontend/lib/owner-values.ts`. **Until all are filled, no production image is built once phase 06 Part D is merged.** In
 local and test builds the page shows the placeholder text, and the legal pages carry the banner "Draf: wajib ditinjau
@@ -81,22 +87,22 @@ pemilik dan penasihat hukum sebelum terbit."; the footer hides the link to any p
 
 | # | Value | What to write | Where people see it | Your answer |
 |---|---|---|---|---|
-| B1 | `{{OWNER_LEGAL_NAME}}` | The person or company that runs Jejak Silsilah | Kebijakan privasi, "Siapa kami" | [ ] |
-| B2 | `{{OWNER_ADDRESS}}` | A postal address you are willing to publish | Kebijakan privasi, Hubungi kami | [ ] |
-| B3 | `{{OWNER_EMAIL}}` | A public contact address | Kebijakan privasi, Syarat dan ketentuan, Hubungi kami | [ ] |
-| B4 | `{{OWNER_WA}}` | The WhatsApp number, digits only with country code (62812…) | Hubungi kami, "Chat lewat WhatsApp" | [ ] |
-| B5 | `{{OWNER_HOURS}}` | When you answer, ID + EN. It completes "Kami membalas pada …" | Hubungi kami | [ ] |
-| B6 | `{{OWNER_EFFECTIVE_DATE}}` | The date the policies start, ID + EN. It completes "Berlaku sejak …" | The legal pages | [ ] |
-| B7 | `{{OWNER_PROCESSORS}}` | Who else handles the data, ID + EN: payment provider, server, email, photo storage | Kebijakan privasi, "Pihak lain yang memproses data" | [ ] |
-| B8 | `{{OWNER_PDP_STATEMENT}}` | How someone uses their rights under UU No. 27 Tahun 2022, and how fast you answer, ID + EN | Kebijakan privasi, "Hak Anda" | [ ] |
-| B9 | `{{OWNER_RETENTION_POLICY}}` | How long data and backups stay after a tree or account is deleted, ID + EN | Kebijakan privasi, "Penyimpanan dan penghapusan" | [ ] |
-| B10 | `{{OWNER_CHANGE_NOTICE}}` | How you tell people the policy changed, ID + EN | Kebijakan privasi, "Perubahan kebijakan" | [ ] |
-| B11 | `{{OWNER_LIABILITY}}` | The limit of your responsibility, ID + EN | Syarat dan ketentuan, "Batas tanggung jawab" | [ ] |
-| B12 | `{{OWNER_GOVERNING_LAW}}` | Which law and court apply, ID + EN | Syarat dan ketentuan, "Hukum yang berlaku" | [ ] |
-| B13 | `{{OWNER_REFUND_POLICY}}` | Refunds for plans, a cancelled patungan and prints, ID + EN | Kebijakan pengembalian dana, Syarat dan ketentuan, cancelling a patungan (07) | [ ] |
-| B14 | `{{OWNER_SHIPPING_RULE}}` | Is shipping a print included or extra, ID + EN. It follows "Ongkos kirim:" | Syarat dan ketentuan, the print order form (07) | [ ] |
-| B15 | `{{OWNER_DELIVERY_ESTIMATE}}` | How long a print takes to arrive, ID + EN. It follows "Perkiraan tiba:" | Syarat dan ketentuan, the print order form (07) | [ ] |
-| B23 | `{{OWNER_PAYMENT_METHODS}}` | How people really pay in production, ID + EN: Midtrans (QRIS, transfer, card) or manual transfer. It follows "Cara bayar:" | Landing price section, the print order form (07). It also decides the landing's eighth question, "Bagaimana cara membayar?", which stays out until you answer | [ ] |
+| B1 | `{{OWNER_LEGAL_NAME}}` | The person or company that runs Jejak Silsilah | Kebijakan privasi, "Siapa kami" | [x] Andi Fathul Mukminin |
+| B2 | `{{OWNER_ADDRESS}}` | A postal address you are willing to publish | Kebijakan privasi, Hubungi kami | [x] Rusun ASN 3 T3, Sepaku, Kabupaten Penajam Paser Utara, Kalimantan Timur |
+| B3 | `{{OWNER_EMAIL}}` | A public contact address | Kebijakan privasi, Syarat dan ketentuan, Hubungi kami | [x] officialandifathul@gmail.com |
+| B4 | `{{OWNER_WA}}` | The WhatsApp number, digits only with country code (62812…) | Hubungi kami, "Chat lewat WhatsApp" | [x] 6281355056456 |
+| B5 | `{{OWNER_HOURS}}` | When you answer, ID + EN. It completes "Kami membalas pada …" | Hubungi kami | [x] ID: hari yang sama, biasanya dalam beberapa jam<br>EN: the same day, usually within a few hours |
+| B6 | `{{OWNER_EFFECTIVE_DATE}}` | The date the policies start, ID + EN. It completes "Berlaku sejak …" | The legal pages | [x] ID: the day the 06 D session runs, written like "20 Desember 2026"<br>EN: the same day, written like "20 December 2026" |
+| B7 | `{{OWNER_PROCESSORS}}` | Who else handles the data, ID + EN: payment provider, server, email, photo storage | Kebijakan privasi, "Pihak lain yang memproses data" | [x] ID: Kami memakai penyedia server untuk menyimpan basis data dan foto, Brevo untuk mengirim email, Google jika Anda memilih masuk dengan akun Google, serta Midtrans atau bank untuk memproses pembayaran. Masing-masing hanya menerima data yang diperlukan untuk tugasnya. Kami tidak menjual data keluarga Anda.<br>EN: We use a server provider to store the database and photos, Brevo to send email, Google if you choose to sign in with a Google account, and Midtrans or a bank to process payments. Each receives only the data its task needs. We do not sell your family's data. |
+| B8 | `{{OWNER_PDP_STATEMENT}}` | How someone uses their rights under UU No. 27 Tahun 2022, and how fast you answer, ID + EN | Kebijakan privasi, "Hak Anda" | [x] ID: Untuk memakai hak Anda, kirim email ke officialandifathul@gmail.com dari alamat email akun Anda. Kami menanggapi paling lambat 3 x 24 jam. Kami bisa meminta bukti bahwa permintaan itu benar dari Anda. Jika Anda tercatat di pohon yang dibuat kerabat, Anda juga bisa meminta data Anda diperbaiki atau dihapus.<br>EN: To use your rights, email officialandifathul@gmail.com from your account's email address. We respond within 3 x 24 hours. We may ask you to show that the request is really yours. If a relative has recorded you in their tree, you can also ask us to correct or delete your data. |
+| B9 | `{{OWNER_RETENTION_POLICY}}` | How long data and backups stay after a tree or account is deleted, ID + EN | Kebijakan privasi, "Penyimpanan dan penghapusan" | [x] ID: Data disimpan selama akun atau pohon masih ada. Jika Pemilik menghapus pohon, datanya langsung dihapus dari aplikasi, lalu berkas foto, dokumen, dan rekamannya kami hapus dari server paling lambat 30 hari. Permintaan penghapusan akun juga kami selesaikan paling lambat 30 hari. Salinan cadangan terhapus sendiri setelah sekitar 14 hari. Catatan pembayaran bisa kami simpan lebih lama jika diwajibkan hukum.<br>EN: We keep data for as long as the account or tree exists. When an owner deletes a tree, its data is removed from the app at once, and we delete its photo, document and recording files from the server within 30 days. We also complete account deletion requests within 30 days. Backup copies delete themselves after about 14 days. We may keep payment records longer where the law requires it. |
+| B10 | `{{OWNER_CHANGE_NOTICE}}` | How you tell people the policy changed, ID + EN | Kebijakan privasi, "Perubahan kebijakan" | [x] ID: Jika kebijakan ini berubah, kami memperbarui tanggal di atas halaman ini. Perubahan penting kami beritahukan lewat email paling lambat 7 hari sebelum berlaku.<br>EN: If this policy changes, we update the date at the top of this page. We announce important changes by email at least 7 days before they take effect. |
+| B11 | `{{OWNER_LIABILITY}}` | The limit of your responsibility, ID + EN | Syarat dan ketentuan, "Batas tanggung jawab" | [x] ID: Kami menjaga layanan ini sebaik mungkin, tetapi tidak menjamin layanan selalu tersedia tanpa gangguan. Ketepatan isi pohon adalah tanggung jawab orang yang mengisinya. Simpan salinan GEDCOM secara berkala. Sejauh diizinkan hukum, tanggung jawab kami atas kerugian dibatasi sebesar biaya yang Anda bayarkan dalam 12 bulan terakhir. Batas ini tidak mengurangi hak Anda yang dijamin undang-undang.<br>EN: We look after the service as well as we can, but do not guarantee that it is always available without interruption. The people who fill in a tree are responsible for its accuracy. Keep a GEDCOM copy from time to time. As far as the law allows, our liability for losses is limited to what you paid in the last 12 months. This limit does not reduce any right the law guarantees you. |
+| B12 | `{{OWNER_GOVERNING_LAW}}` | Which law and court apply, ID + EN | Syarat dan ketentuan, "Hukum yang berlaku" | [x] ID: Ketentuan ini tunduk pada hukum Republik Indonesia. Perselisihan diselesaikan lebih dulu secara musyawarah. Jika tidak tercapai kesepakatan, perselisihan diselesaikan melalui pengadilan yang berwenang di Indonesia.<br>EN: These terms are governed by the laws of the Republic of Indonesia. We first try to settle any dispute by talking it through. If that fails, the competent court in Indonesia decides. |
+| B13 | `{{OWNER_REFUND_POLICY}}` | Refunds for plans, a cancelled patungan and prints, ID + EN | Kebijakan pengembalian dana, Syarat dan ketentuan, cancelling a patungan (07) | [x] ID: Dana paket dikembalikan penuh jika Anda memintanya dalam 7 hari setelah membayar. Setelah itu, dana dikembalikan jika terjadi pembayaran ganda atau kesalahan dari pihak kami. Jika patungan dibatalkan sebelum paket aktif, setiap kontribusi dikembalikan penuh kepada pembayarnya. Pengembalian kami proses paling lambat 14 hari kerja setelah permintaan atau pembatalan.<br>EN: A plan is refunded in full if you ask within 7 days of paying. After that, we refund double payments and mistakes on our side. If a patungan is cancelled before the plan starts, every contribution is returned in full to the person who paid it. We process refunds within 14 working days of the request or cancellation. |
+| B14 | `{{OWNER_SHIPPING_RULE}}` | Is shipping a print included or extra, ID + EN. It follows "Ongkos kirim:" | Syarat dan ketentuan, the print order form (07) | [x] ID: Saat ini kami tidak menerima pesanan cetak dan tidak mengirim barang. Poster diunduh sebagai PDF, lalu bisa Anda cetak sendiri.<br>EN: We do not take print orders or ship goods at the moment. Posters are downloaded as a PDF that you can print yourself. |
+| B15 | `{{OWNER_DELIVERY_ESTIMATE}}` | How long a print takes to arrive, ID + EN. It follows "Perkiraan tiba:" | Syarat dan ketentuan, the print order form (07) | [x] ID: Poster PDF bisa diunduh langsung dari halaman poster, tanpa waktu pengiriman.<br>EN: The PDF poster can be downloaded straight from the poster page, with no delivery time. |
+| B23 | `{{OWNER_PAYMENT_METHODS}}` | How people really pay in production, ID + EN: Midtrans (QRIS, transfer, card) or manual transfer. It follows "Cara bayar:" | Landing price section, the print order form (07). It also decides the landing's eighth question, "Bagaimana cara membayar?", which stays out until you answer | [x] ID: Transfer bank atau QRIS. Petunjuknya muncul setelah Anda memilih paket.<br>EN: Bank transfer or QRIS. The instructions appear after you choose a plan. |
 
 ### B.2 Payment settings (on the server)
 

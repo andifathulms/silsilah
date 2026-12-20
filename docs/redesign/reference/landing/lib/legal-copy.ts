@@ -62,7 +62,7 @@ export const LEGAL: Record<LegalSlug, Record<Locale, LegalDoc>> = {
         },
         {
           id: "kegunaan", h: "Untuk apa data dipakai", p: ["Data dipakai untuk:"],
-          list: ["menampilkan dan menjalankan pohon keluarga Anda;", "mengirim email undangan dan pemberitahuan usulan;", "memproses pembayaran dan pengiriman cetakan;", "menjaga keamanan layanan."],
+          list: ["menampilkan dan menjalankan pohon keluarga Anda;", "mengirim email undangan dan pemberitahuan usulan;", "memproses pembayaran;", "menjaga keamanan layanan."],
         },
         { id: "kerabat-hidup", h: "Kerabat yang masih hidup", p: ["Tanggal lahir, foto, dan kontak orang yang masih hidup disembunyikan dari Pembaca dan dari tautan berbagi. Nama tetap terlihat di tautan berbagi."] },
         {
@@ -98,7 +98,7 @@ export const LEGAL: Record<LegalSlug, Record<Locale, LegalDoc>> = {
         },
         {
           id: "use", h: "What the data is for", p: ["We use it to:"],
-          list: ["show and run your family tree;", "send invitation emails and notices about suggestions;", "process payments and ship prints;", "keep the service secure."],
+          list: ["show and run your family tree;", "send invitation emails and notices about suggestions;", "process payments;", "keep the service secure."],
         },
         { id: "living-relatives", h: "Living relatives", p: ["Birth dates, photos, and contact details of living people are hidden from viewers and from share links. Names stay visible on share links."] },
         {
@@ -122,13 +122,13 @@ export const LEGAL: Record<LegalSlug, Record<Locale, LegalDoc>> = {
     id: {
       title: "Syarat dan ketentuan",
       subtitle: `Berlaku sejak ${O.effectiveDate.id}`,
-      description: "Aturan memakai Jejak Silsilah: akun, isi pohon keluarga, paket dan pembayaran, serta pesanan cetak.",
+      description: "Aturan memakai Jejak Silsilah: akun, isi pohon keluarga, paket dan pembayaran, serta poster.",
       sections: [
-        { id: "layanan", h: "Layanan", p: ["Jejak Silsilah adalah aplikasi web untuk mencatat silsilah keluarga, membagikannya kepada kerabat, dan mencetaknya."] },
+        { id: "layanan", h: "Layanan", p: ["Jejak Silsilah adalah aplikasi web untuk mencatat silsilah keluarga, membagikannya kepada kerabat, dan mengunduhnya sebagai poster."] },
         { id: "akun", h: "Akun Anda", p: ["Gunakan nama dan email yang benar, dan jaga kerahasiaan kata sandi Anda. Melihat pohon lewat tautan berbagi tidak memerlukan akun."] },
         { id: "isi-pohon", h: "Isi pohon keluarga dan tanggung jawab", p: ["Data pohon adalah milik keluarga Anda. Pemilik pohon menentukan siapa yang diundang, peran setiap orang, dan usulan mana yang diterima.", "Isi data kerabat dengan benar dan dengan sepengetahuan keluarga."] },
         { id: "paket", h: "Paket dan pembayaran", p: ["Paket dibeli per pohon, dengan satu pembayaran untuk seluruh keluarga. Kerabat bisa ikut membayar lewat patungan. Jika paket berakhir, tidak ada data yang dihapus.", O.refundPolicy.id] },
-        { id: "cetak", h: "Pesanan cetak", p: [O.shippingRule.id, O.deliveryEstimate.id] },
+        { id: "cetak", h: "Poster dan cetakan", p: [O.shippingRule.id, O.deliveryEstimate.id] },
         {
           id: "larangan", h: "Yang tidak boleh dilakukan", p: ["Jangan memakai Jejak Silsilah untuk:"],
           list: ["menyebarkan data pribadi orang lain tanpa hak;", "mengisi data palsu untuk menipu atau melecehkan;", "mengganggu layanan atau mencoba membuka pohon yang bukan hak Anda."],
@@ -142,13 +142,13 @@ export const LEGAL: Record<LegalSlug, Record<Locale, LegalDoc>> = {
     en: {
       title: "Terms of service",
       subtitle: `In force since ${O.effectiveDate.en}`,
-      description: "The rules for using Jejak Silsilah: accounts, what goes into a family tree, plans and payments, and print orders.",
+      description: "The rules for using Jejak Silsilah: accounts, what goes into a family tree, plans and payments, and posters.",
       sections: [
-        { id: "service", h: "The service", p: ["Jejak Silsilah is a web app for recording a family tree, sharing it with relatives, and printing it."] },
+        { id: "service", h: "The service", p: ["Jejak Silsilah is a web app for recording a family tree, sharing it with relatives, and downloading it as a poster."] },
         { id: "account", h: "Your account", p: ["Use a correct name and email, and keep your password secret. Viewing a tree through a share link needs no account."] },
         { id: "tree-content", h: "What goes into a tree, and who is responsible", p: ["The data in a tree belongs to your family. The tree's owner decides who is invited, what role each person has, and which suggestions are accepted.", "Enter relatives' details truthfully and with the family's knowledge."] },
         { id: "plans", h: "Plans and payments", p: ["Plans are bought per tree, one payment for the whole family. Relatives can chip in through a patungan. If a plan lapses, no data is deleted.", O.refundPolicy.en] },
-        { id: "prints", h: "Print orders", p: [O.shippingRule.en, O.deliveryEstimate.en] },
+        { id: "prints", h: "Posters and prints", p: [O.shippingRule.en, O.deliveryEstimate.en] },
         {
           id: "not-allowed", h: "What is not allowed", p: ["Do not use Jejak Silsilah to:"],
           list: ["spread other people's personal data without the right to;", "enter false data to deceive or harass;", "disrupt the service or try to open trees you have no right to see."],
@@ -164,9 +164,9 @@ export const LEGAL: Record<LegalSlug, Record<Locale, LegalDoc>> = {
     id: {
       title: "Kebijakan pengembalian dana",
       subtitle: `Berlaku sejak ${O.effectiveDate.id}`,
-      description: "Kapan dan bagaimana dana untuk paket, patungan, dan pesanan cetak Jejak Silsilah dikembalikan.",
+      description: "Kapan dan bagaimana dana untuk paket dan patungan Jejak Silsilah dikembalikan.",
       sections: [
-        { id: "kebijakan", h: "Paket, patungan, dan cetakan", p: [O.refundPolicy.id] },
+        { id: "kebijakan", h: "Paket dan patungan", p: [O.refundPolicy.id] },
         { id: "cara", h: "Cara mengajukan", p: [`Kirim email ke ${O.email} dengan ID pesanan (diawali SIL-) dan alasannya.`] },
         { id: "data", h: "Data Anda", p: ["Pengembalian dana tidak menghapus data pohon."] },
       ],
@@ -174,9 +174,9 @@ export const LEGAL: Record<LegalSlug, Record<Locale, LegalDoc>> = {
     en: {
       title: "Refund policy",
       subtitle: `In force since ${O.effectiveDate.en}`,
-      description: "When and how payments for Jejak Silsilah plans, patungan, and print orders are refunded.",
+      description: "When and how payments for Jejak Silsilah plans and patungan are refunded.",
       sections: [
-        { id: "policy", h: "Plans, patungan, and prints", p: [O.refundPolicy.en] },
+        { id: "policy", h: "Plans and patungan", p: [O.refundPolicy.en] },
         { id: "how", h: "How to ask", p: [`Email ${O.email} with the order ID (it starts with SIL-) and your reason.`] },
         { id: "data", h: "Your data", p: ["A refund does not delete the tree's data."] },
       ],

@@ -392,10 +392,30 @@ pages show. Nothing on screen changes yet.
 
 New: `backend/billing/management/commands/export_catalog.py`, `backend/billing/tests/test_catalog_export.py`,
 `frontend/lib/catalog.json` (generated), `frontend/lib/catalog-data.ts`, `frontend/lib/prices.ts`,
-`frontend/lib/prices.test.mjs`.
+`frontend/lib/prices.test.mjs`. Changed: `backend/billing/plans.py`, `backend/billing/tests/test_print_orders.py`.
 
 ### 2.3 How
 
+0. **Prints are off** (DECISIONS §12.19). If `backend/billing/plans.py` does not have it yet, add above `PRODUCTS`:
+
+   ```python
+   # Printed posters and books are not sold for now; families download the PDF.
+   PRINTS_AVAILABLE = False
+   ```
+
+   and `available=PRINTS_AVAILABLE` to the four `kind="print"` products. `quote_print` then answers 400 for them. The
+   order code stays, so its tests turn the products on for themselves, in `PrintOrderTests.setUp`
+   (`backend/billing/tests/test_print_orders.py`) and in any other test that orders a print:
+
+   ```python
+   on = {c: replace(p, available=True) for c, p in PRODUCTS.items() if p.kind == "print"}
+   patcher = patch.dict(PRODUCTS, on)
+   patcher.start()
+   self.addCleanup(patcher.stop)
+   ```
+
+   (`from dataclasses import replace`, `from unittest.mock import patch`, `from billing.plans import PRODUCTS`.) Add a
+   test class without the patch: an order for `poster_a2` with a full address answers 400 and creates no `PrintOrder`.
 1. `export_catalog.py`:
 
    ```python
@@ -936,14 +956,18 @@ New: `frontend/components/landing/LegalPage.tsx`;
    `NEXT_PUBLIC_DEMO_SHARE_URL=$NEXT_PUBLIC_DEMO_SHARE_URL \` to the build stage's `ENV` list (05's login page reads the second;
    CONTRACTS §8.4).
 
+7. **Owner values.** Fill `OWNER` in `lib/legal-copy.ts` from `OWNER-INPUTS.md` B1-B15 and B23, word for word: "ID:" is
+   `id`, "EN:" is `en`. B6 is the date of this session, written out in each language. If one of them is still "[ ]",
+   leave its placeholder and say so in the PR. Never reword them.
+
 ### 9.4 Acceptance
 
 - The build table lists the eight routes as `○`.
 - With the QA stack running each answers 200; `/privasi` has `<html lang="id"`, `/en/privacy` `lang="en"`, both
   `data-theme="light"`, one canonical and three `hreflang` links.
-- The footer has no "Legal" group and no "Kontak" while placeholders remain. Put test values in every field of `OWNER`:
+- Check before step 7: the footer has no "Legal" group and no "Kontak" while placeholders remain. After step 7:
   the group, "Kontak", "atau hubungi kami" and "Belum terjawab? Hubungi kami" appear, the draft banner goes, and the
-  check exits 0 with `REQUIRE_OWNER_VALUES=1`. Undo the test values before committing.
+  check exits 0 with `REQUIRE_OWNER_VALUES=1`.
 - `git diff .github/workflows/ci.yml` touches only the `images` job.
 
 ### 9.5 Verify (commands)
@@ -1173,8 +1197,8 @@ Compare the full-page shots in `frontend/qa/out/shots/` with the renders in `doc
 | `/` at 390 x 844, scrolled to "Cara kerja" | `Landing-phone.jpg`, "setelah hero, dok bawah" | the dock |
 | the landing's OG image | `OG.jpg`, card 1 | name, title, domain |
 
-Differences that are right: the "Legal" links, "Kontak" and "hubungi kami" links are missing until the owner's values
-are in; "Cara bayar." shows its placeholder (the board shows "[CARA BAYAR]"); Gita's line uses the fallback until phase
+Differences that are right: "Cara bayar." shows the owner's answer (the board shows "[CARA BAYAR]"); the print row
+offers a PDF to print yourself, without the board's prices, and no plan names a print discount (DECISIONS §12.19); Gita's line uses the fallback until phase
 08; on a narrow (fluid) Landing board the lede is the desktop one, the app shows the phone lede (DECISIONS §12.17). The
 legal pages and the 404 with header and footer have no board: spec-pages §1.12 and §1.14 and Tasks 5 and 9 define them
 (the 404's message block is board Kesalahan's StateScreen).

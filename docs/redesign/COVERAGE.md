@@ -171,6 +171,7 @@ built. Accessibility, contrast, text size and targets are also checked on every 
 | 12.16 | Rulings on the part-1 board update | 00 TA9 (`StateScreen`, named `Tabs`); 02 T17; 04 T14, T15, T24; 07 T9, T14 |
 | 12.17 | Rulings on the finished boards | 02 T12, T13, T17; 04 T16 (the camera after an add); 05 T14, T17, T18; 06 T3 (phone lede); board sizes: no code |
 | 12.18 | Rulings on the consistency pass | 02 T17; 05 T4, T5, T17; 07 T10; canvas points: no code |
+| 12.19 | No printed products for now | 06 T2 (catalog), T3, T7 (landing copy); 07 T30, T32 · 07 T31 is not built |
 
 ### The 24 owner decisions (§10, all accepted with the canvas on 20 Dec 2026)
 

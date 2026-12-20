@@ -2132,3 +2132,17 @@ these win.
 - **Paket's 402 frame:** the top bar's "Usulan" carries the count badge that its pending card implies.
 - **Accepted:** Paket's stepper without a reason line (its value says why), Blog's 48/52 article titles (display),
   the Profil and Ubah timestamp placements (different components).
+
+### 12.19 No printed products for now (owner, 20 Dec 2026; binding)
+
+Jejak Silsilah does not print or ship. Families download the poster as a PDF and print it themselves; shipped prints may
+come later. This overrides every earlier line about ordering prints (§11.22, §11.29, §10 #21, spec-pages §1.8,
+spec-landing's print offer, the boards Paket 8-12 and the print row of Landing):
+
+- The four print products (`poster_a2`, `poster_a1`, `poster_a1_framed`, `book`) stay in the catalog with
+  `available: false` (`PRINTS_AVAILABLE = False` in `billing/plans.py`). The server already refuses an order for them.
+- The poster studio stays whole; "Unduh PDF" is its one filled button. There is no "Pesan cetak", no order dialog and no
+  address form. Orders that already exist stay visible, and `/staf/cetak` keeps working for them.
+- The landing's print row keeps its place, its eyebrow and its poster, and offers the PDF: no prices, frames, books or
+  shipping. No page names a print discount.
+- Bringing prints back is its own piece of work: the constant, 07 Task 31, the landing copy, B14 and B15.

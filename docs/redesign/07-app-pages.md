@@ -18,7 +18,7 @@ The phase is too big for one session. It ships in six parts; each part is one se
 | C | Anggota and Usulan | `redesign/07-members` | 13-16 | L, 1.5 days | 4 |
 | D | Paket, patungan, checkout | `redesign/07-billing` | 17-21 | L, 1.5 days | 5 |
 | E | The person page | `redesign/07-person` | 22-28 | L, 2 days | 7 |
-| F | Poster studio and print orders | `redesign/07-print` | 29-33 | L, 1.5 days | 5 |
+| F | Poster studio | `redesign/07-print` | 29, 30, 32, 33 (31 is not built: DECISIONS §12.19) | L, 1.5 days | 4 |
 
 - **Depends on:** phases 00 to 06 merged. Used by name: the primitives, `PageHeader`, `DateText`, states,
   `lib/format.ts`, `lib/errors.ts`, `lib/theme.ts`, the QA kit and seed (00); `/graph/` and `api.getGraph` (01);
@@ -1296,10 +1296,9 @@ WhatsApp without an account. Unlimited never shows a bar, a missing feature says
    | `generations` | Generasi | null "Tanpa batas", else "Hingga {n}" |
    | `editors` | Kontributor yang ikut mengisi | null "Tanpa batas"; 0 "Tidak termasuk" (off); else "Hingga {n}" |
    | `gallery` | Galeri foto, dokumen & rekaman | gallery false "Foto profil saja"; else "{storage_mb / 1024} GB" |
-   | `watermark` | Poster & buku tanpa tanda air | "Termasuk" / "Tidak termasuk" (off) |
+   | `watermark` | Poster tanpa tanda air | "Termasuk" / "Tidak termasuk" (off) |
    | `reunions` | Reuni & RSVP | same |
-   | `branding` | Nama paguyuban di hasil cetak | same |
-   | `printDiscount` | Diskon buku cetak | "{n}%" / 0 "Tidak termasuk" (off) |
+   | `branding` | Nama paguyuban di poster | same |
    | `duration` | Masa berlaku | Gratis "Selamanya"; `days` null "Seumur hidup"; 365 "1 tahun"; 30 "1 bulan" |
 
 2. `UsageCard` (card, padding 24; from 760 two columns: plan left, meters right, gap 48; stacked below). Left: 14/600
@@ -1894,13 +1893,25 @@ cd frontend && QA_PHASE=06 npm run qa && QA_PHASE=07 npm run qa -- --only trees,
 
 ---
 
-# Part F: Poster studio and print orders
+# Part F: Poster studio
+
+**Prints are not sold (DECISIONS §12.19, owner, 20 Dec 2026). This wins over the tasks below:**
+
+- **Task 31 is not built.** Skip it and its commit. `PrintOrderDialog.tsx` and `lib/provinces.ts` are not created.
+- **Task 30:** "Unduh PDF" is the one filled button (icon `download`); no "Pesan cetak" anywhere, so no disabled reason
+  for it either. The page's sentence is "Atur isi dan ukuran, lalu unduh PDF untuk dicetak sendiri." The watermark note
+  is "Poster di paket Gratis memakai tanda air tipis." + "Lihat paket" (owner). The phone's fixed bar holds the one
+  button at full width.
+- **Task 32:** delete `components/print/OrderPrintForm.tsx` here. The order card still shows for trees with old orders;
+  for its check create five `PrintOrder` rows, one per status, in the QA stack's `manage.py shell`. The
+  `?ordered=1` toast is not needed.
+- The order fields of Part A (Task 5) and the `printorder.*` names that `PrintOrders` uses stay.
 
 **Goal.** A poster the family can trust before paying: choose what is on it and how big, see the exact paper, read
 whether the names will be legible, save a PDF, or order a print in three steps. The tree on paper is the tree on
 screen.
 
-- **Branch:** `redesign/07-print`. **Size:** L, 5 commits. **Boards:** Paket 8-12, Kesalahan 9 ("Poster").
+- **Branch:** `redesign/07-print`. **Size:** L, 4 commits. **Boards:** Paket 8-12, Kesalahan 9 ("Poster").
 - **Read:** spec-pages §1.8 (its "Gaya", its `Klasik`/`Bersih` and its poster colours are void); DECISIONS §8.1, §8.6,
   §11.22, §10 #4 and #21; BOARDS §10.1 frames 8-12; `02-tree.md` Tasks 10, 11 (step 11, the print page), 15, 16;
   `lib/lineage.ts` (`familyGraph`, `lineageSet`, `descendantSet`, `rootFor`, `defaultRoot`);
@@ -2096,7 +2107,7 @@ cd frontend && npm test && npm run typecheck && QA_PHASE=06 npm run qa -- --only
 cd frontend && npm test && npm run typecheck && QA_PHASE=07 npm run qa -- --only print
 ```
 
-## Task 31: Ordering in three steps (commit 3)
+## Task 31: Ordering in three steps (NOT BUILT: DECISIONS §12.19; kept for later)
 
 ### 31.1 What
 `PrintOrderDialog` as Paket frames 9 to 11.
@@ -2145,7 +2156,7 @@ on every change; values survive going back; the dirty guard asks before closing 
 cd frontend && npm test && npm run typecheck && cd ../backend && .venv/bin/python manage.py test billing
 ```
 
-## Task 32: "Pesanan cetak Anda" and the clean-up (commit 4)
+## Task 32: "Pesanan cetak Anda" and the clean-up (commit 3)
 
 ### 32.1 What
 The order list with words for every status, and the legacy styles of this phase's pages removed.
@@ -2181,7 +2192,7 @@ the other legacy files of CONTRACTS §11.1 that lost their last importer.
 cd frontend && npm test && npm run typecheck && npm run build && QA_PHASE=07 npm run qa -- --only print,billing
 ```
 
-## Task 33: The whole gate and the last screenshots (commit 5)
+## Task 33: The whole gate and the last screenshots (commit 4)
 
 ### 33.1 What
 The phase ends with every row green.
@@ -2215,7 +2226,7 @@ width; text, order, spacing, icons and states must agree, live data (relative ti
 | D | `/billing` | Paket 1-5 (3 is phase 03's sheet; its non-owner crop is this phase) | 1440 |
 | D | `/pay`, `/checkout` | Paket 6, 7 | 390 |
 | E | person page | Profil 1, 3-7 (2 waits for phase 08); Kesalahan 9 | 1440, 390 |
-| F | `/print` | Paket 8-12 | 1440, 390 |
+| F | `/print` | Paket 8 and 12 (without "Pesan cetak"; 9-11 are not built, DECISIONS §12.19) | 1440, 390 |
 
 Differences that are intended: the dashboard's card titles are `h2`, not the board's `h3`; the Usulan empty state
 speaks of a daily summary; on the QA stack `demo` also owns Uji 1-9 and Pohon QA kosong, whose cards follow the board's
@@ -2250,7 +2261,7 @@ each message with the attribution lines your session requires.
 | C | 13 `feat(history): changes read as sentences` · 14 `feat(members): the Anggota page with invites and settings` · 15 `feat(proposals): the Usulan page with diffs and history` · 16 `docs(redesign): phase 07 part C screenshots` |
 | D | 17 `feat(billing): honest meters and a plan table from the catalog` · 18 `feat(billing): Paket & pembayaran for owners and everyone else` · 19 `feat(pay): the patungan page` · 20 `feat(checkout): transfer details that can be copied` · 21 `docs(redesign): phase 07 part D screenshots` |
 | E | 22 `feat(person): hero, facts and five tabs` · 23 `feat(person): the Ringkasan cards` · 24 `feat(person): close family and comparing two people` · 25 `feat(person): a life line that fills itself` · 26 `feat(person): photos, recordings and stories in Kenangan` · 27 `feat(person): one history feed` · 28 `docs(redesign): phase 07 part E screenshots` |
-| F | 29 `feat(poster): paper sizes and legibility` · 30 `feat(poster): the poster studio` · 31 `feat(print): order a print in three steps` · 32 `feat(print): print orders with a word for every status` · 33 `docs(redesign): phase 07 screenshots` |
+| F | 29 `feat(poster): paper sizes and legibility` · 30 `feat(poster): the poster studio` · 32 `feat(print): print orders with a word for every status` · 33 `docs(redesign): phase 07 screenshots` |
 
 ## Hand-off notes
 
