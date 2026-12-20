@@ -1,26 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Moon, Sun } from "lucide-react";
+import { isAlwaysLight, setThemeChoice } from "@/lib/theme";
 
-/** Light/dark toggle. Persists to localStorage; layout applies it pre-paint. */
+/** Light/dark button of the pages the redesign has not rebuilt yet. Renders nothing on always-light pages
+ *  (CONTRACTS §2.5). New code uses ThemeChoice (phase 03). */
 export default function ThemeToggle() {
+  const pathname = usePathname();
   const [dark, setDark] = useState(false);
 
   useEffect(() => {
     setDark(document.documentElement.getAttribute("data-theme") === "dark");
-  }, []);
+  }, [pathname]);
+
+  if (isAlwaysLight(pathname)) return null;
 
   function toggle() {
-    const next = dark ? "light" : "dark";
+    setThemeChoice(dark ? "light" : "dark");
     setDark(!dark);
-    // Always explicit: removing the attribute would fall back to the OS theme.
-    document.documentElement.setAttribute("data-theme", next);
-    try {
-      localStorage.setItem("silsilah_theme", next);
-    } catch {
-      /* ignore */
-    }
   }
 
   const label = dark ? "Switch to light theme" : "Switch to dark theme";

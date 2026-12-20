@@ -7,6 +7,7 @@ import "./ui.css";
 import { fontVariables } from "./fonts";
 import Providers from "@/components/Providers";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { THEME_SCRIPT } from "@/lib/theme";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -44,13 +45,8 @@ export default async function RootLayout({
   return (
     <html lang={lang} className={fontVariables} suppressHydrationWarning>
       <head>
-        <script
-          dangerouslySetInnerHTML={{
-            // Stored choice wins; otherwise follow the OS. Always set an
-            // explicit value so CSS needs only one dark-theme block.
-            __html: `(function(){var t;try{t=localStorage.getItem('silsilah_theme')}catch(e){}if(t!=='dark'&&t!=='light'){t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)})()`,
-          }}
-        />
+        {/* Before paint: 01-app/02-guides/preventing-flash-before-hydration.md */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
         <Providers>{children}</Providers>
