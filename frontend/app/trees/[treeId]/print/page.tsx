@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Package, Printer, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
+import { byName } from "@/lib/people";
 import { isAuthenticated } from "@/lib/auth";
 import type { Catalog, Person, PrintOrder, Relationship, Tree } from "@/lib/types";
 import TreeView from "@/components/tree-view/TreeView";
@@ -40,12 +41,11 @@ export default function PrintPage() {
     }
     Promise.all([
       api.getTree(treeId),
-      api.listPeople(treeId),
-      api.listRelationships(treeId),
-    ]).then(([tr, p, r]) => {
+      api.getGraph(treeId),
+    ]).then(([tr, graph]) => {
       setTree(tr);
-      setPeople(p);
-      setRels(r);
+      setPeople(byName(graph.people));
+      setRels(graph.relationships);
     });
     api.catalog().then(setCatalog).catch(() => {});
     api.listPrintOrders(treeId).then(setOrders).catch(() => setOrders([]));

@@ -33,6 +33,7 @@ import type {
   Relatives,
   ShareLink,
   Tree,
+  TreeGraph,
   User,
 } from "./types";
 
@@ -140,10 +141,8 @@ interface Paginated<T> {
   results: T[];
 }
 
-async function request<T>(
-  path: string,
-  options: RequestInit = {}
-): Promise<T> {
+/** One API call with the signed-in account's token. */
+function send(path: string, options: RequestInit = {}): Promise<Response> {
   const token = getToken();
   const headers: Record<string, string> = {
     ...(options.body && !(options.body instanceof FormData)
@@ -153,8 +152,11 @@ async function request<T>(
   };
   if (token) headers["Authorization"] = `Token ${token}`;
 
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  return fetch(`${API_BASE}${path}`, { ...options, headers });
+}
 
+/** The JSON body of a response, or an ApiError. */
+async function read<T>(res: Response): Promise<T> {
   if (res.status === 204) return undefined as T;
 
   const text = await res.text();
@@ -167,7 +169,7 @@ async function request<T>(
 
   if (!res.ok) {
     const err = new ApiError(errorText(data) || `Request failed: ${res.status}`, res.status, data);
-    if (res.status === 401) endSession(!!token);
+    if (res.status === 401) endSession(!!getToken());
     if (isPlanLimit(err) && typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent(PLAN_LIMIT_EVENT, { detail: data }));
     }
@@ -176,9 +178,39 @@ async function request<T>(
   return data as T;
 }
 
-function unwrap<T>(data: Paginated<T> | T[]): T[] {
-  if (Array.isArray(data)) return data;
-  return data.results;
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  return read<T>(await send(path, options));
+}
+
+/** Every item of a list endpoint: follows `next` to the last page. */
+async function listAll<T>(path: string): Promise<T[]> {
+  const items: T[] = [];
+  let next: string | null = path;
+  for (let page = 0; next && page < 50; page++) {
+    const data: Paginated<T> | T[] = await request<Paginated<T> | T[]>(next);
+    if (Array.isArray(data)) return data;
+    items.push(...data.results);
+    // `next` is absolute and may name an internal host: keep path and query.
+    const url: URL | null = data.next ? new URL(data.next, "http://localhost") : null;
+    next = url && url.pathname.replace(/^\/api(?=\/)/, "") + url.search;
+  }
+  return items;
+}
+
+/** The last graph of each tree, reused when the server answers 304. */
+const graphs = new Map<number, { etag: string; data: TreeGraph }>();
+
+async function getGraph(treeId: number): Promise<TreeGraph> {
+  const known = graphs.get(treeId);
+  const res = await send(`/trees/${treeId}/graph/`, {
+    cache: "no-store",
+    headers: known ? { "If-None-Match": known.etag } : {},
+  });
+  if (res.status === 304 && known) return known.data;
+  const data = await read<TreeGraph>(res);
+  const etag = res.headers.get("ETag");
+  if (etag) graphs.set(treeId, { etag, data });
+  return data;
 }
 
 // --- Auth -----------------------------------------------------------------
@@ -213,7 +245,7 @@ export const api = {
 
   // --- Trees --------------------------------------------------------------
   listTrees: () =>
-    request<Paginated<Tree> | Tree[]>("/trees/").then(unwrap),
+    listAll<Tree>("/trees/"),
 
   getTree: (treeId: number) => request<Tree>(`/trees/${treeId}/`),
 
@@ -262,8 +294,7 @@ export const api = {
 
   // --- Invite links -------------------------------------------------------
   listInvitations: (treeId: number) =>
-    // The server pages this list ({count, results}); unwrap it like the others.
-    request<Paginated<Invitation> | Invitation[]>(`/trees/${treeId}/invitations/`).then(unwrap),
+    listAll<Invitation>(`/trees/${treeId}/invitations/`),
 
   createInvitation: (
     treeId: number,
@@ -335,10 +366,13 @@ export const api = {
     }),
 
   // --- People -------------------------------------------------------------
+  /** Everyone, every link and the ranks, in one unpaginated response. */
+  getGraph,
+
   listPeople: (treeId: number, includeArchived = false) =>
-    request<Paginated<Person> | Person[]>(
+    listAll<Person>(
       `/trees/${treeId}/people/${includeArchived ? "?include_archived=1" : ""}`
-    ).then(unwrap),
+    ),
 
   getPerson: (treeId: number, personId: number) =>
     request<Person>(`/trees/${treeId}/people/${personId}/`),
@@ -384,9 +418,9 @@ export const api = {
 
   // --- Relationships ------------------------------------------------------
   listRelationships: (treeId: number) =>
-    request<Paginated<Relationship> | Relationship[]>(
+    listAll<Relationship>(
       `/trees/${treeId}/relationships/`
-    ).then(unwrap),
+    ),
 
   createRelationship: (treeId: number, body: Partial<Relationship>) =>
     request<Relationship>(`/trees/${treeId}/relationships/`, {
@@ -444,7 +478,7 @@ export const api = {
 
   // --- Sources and alternative versions of facts ----------------------------
   listFacts: (treeId: number, personId: number) =>
-    request<Paginated<PersonFact> | PersonFact[]>(`/trees/${treeId}/people/${personId}/facts/`).then(unwrap),
+    listAll<PersonFact>(`/trees/${treeId}/people/${personId}/facts/`),
 
   createFact: (
     treeId: number,
@@ -460,7 +494,7 @@ export const api = {
 
   // --- Heritage (recordings, stories, recipes, heirlooms) ------------------
   listHeritage: (treeId: number, personId: number) =>
-    request<Paginated<HeritageItem> | HeritageItem[]>(`/trees/${treeId}/people/${personId}/heritage/`).then(unwrap),
+    listAll<HeritageItem>(`/trees/${treeId}/people/${personId}/heritage/`),
 
   createHeritage: (
     treeId: number,
@@ -518,9 +552,9 @@ export const api = {
 
   // --- Media (per-person / life-event photos) -----------------------------
   listMedia: (treeId: number, personId: number) =>
-    request<Paginated<MediaItem> | MediaItem[]>(
+    listAll<MediaItem>(
       `/trees/${treeId}/people/${personId}/media/`
-    ).then(unwrap),
+    ),
 
   uploadMedia: (
     treeId: number,
@@ -546,9 +580,9 @@ export const api = {
 
   // --- Life events (timeline) ---------------------------------------------
   listEvents: (treeId: number, personId: number) =>
-    request<Paginated<LifeEvent> | LifeEvent[]>(
+    listAll<LifeEvent>(
       `/trees/${treeId}/people/${personId}/events/`
-    ).then(unwrap),
+    ),
 
   createEvent: (treeId: number, personId: number, body: Partial<LifeEvent>) =>
     request<LifeEvent>(`/trees/${treeId}/people/${personId}/events/`, {
@@ -563,9 +597,9 @@ export const api = {
 
   // --- Comments / stories -------------------------------------------------
   listComments: (treeId: number, personId: number) =>
-    request<Paginated<Comment> | Comment[]>(
+    listAll<Comment>(
       `/trees/${treeId}/people/${personId}/comments/`
-    ).then(unwrap),
+    ),
 
   createComment: (treeId: number, personId: number, body: string) =>
     request<Comment>(`/trees/${treeId}/people/${personId}/comments/`, {
@@ -591,9 +625,9 @@ export const api = {
 
   // --- Share links --------------------------------------------------------
   listShareLinks: (treeId: number) =>
-    request<Paginated<ShareLink> | ShareLink[]>(
+    listAll<ShareLink>(
       `/trees/${treeId}/share-links/`
-    ).then(unwrap),
+    ),
 
   createShareLink: (
     treeId: number,

@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 
+from corsheaders.defaults import default_headers
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -188,6 +189,10 @@ CORS_ALLOWED_ORIGINS = env(
     "CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
 ).split(",")
 CORS_ALLOW_CREDENTIALS = True
+# Dev and QA serve the app and the API on different ports: the tree graph's
+# conditional requests need these two (production is same-origin).
+CORS_ALLOW_HEADERS = (*default_headers, "if-none-match")
+CORS_EXPOSE_HEADERS = ["ETag"]
 
 # --- Billing / payments ---
 # Where the frontend lives (checkout return URLs, patungan links).

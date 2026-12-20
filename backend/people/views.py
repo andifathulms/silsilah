@@ -1,10 +1,15 @@
+import hashlib
+
 from django.db import transaction
+from django.http import HttpResponse, HttpResponseNotModified
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.cache import patch_vary_headers
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -94,7 +99,7 @@ class PersonViewSet(TreeScopedMixin, viewsets.ModelViewSet):
             "include_archived"
         ) not in ("1", "true"):
             qs = qs.filter(is_archived=False)
-        return qs
+        return qs.order_by("id")
 
     def perform_create(self, serializer):
         tree = self.get_tree()
@@ -256,6 +261,57 @@ class RelationshipViewSet(TreeScopedMixin, viewsets.ModelViewSet):
             before = entitlements.generations_before(tree)
             serializer.save(tree=tree)
             entitlements.check_generations(tree, before)
+
+
+class TreeGraphView(APIView):
+    """The whole tree in one response: every person, every link and the ranks
+    the tree engine orders them with, as this requester may see them. Not
+    paginated. The body is hashed into an ETag, so an unchanged tree costs the
+    client an empty 304."""
+
+    permission_classes = [AllowAny, IsTreeMember]
+
+    def get(self, request, tree_id=None):
+        tree = get_object_or_404(Tree, pk=tree_id)
+        role = tree.role_for(request.user)
+        audience = privacy.audience_for(tree, request.user)
+        full = audience == privacy.FULL
+        me = privacy.self_person_id(tree, request.user) if audience == privacy.VIEWER else None
+        people = list(
+            Person.objects.filter(tree=tree, is_archived=False).select_related("claimed_by").order_by("id")
+        )
+        relationships, coparents, sibling_ranks = privacy.ranked_view(
+            tree_links(tree), privacy.person_facts(people), audience, me
+        )
+        archived = (
+            Person.objects.filter(tree=tree, is_archived=True).select_related("claimed_by").order_by("name", "id")
+            if full
+            else []
+        )
+        ctx = {"role": role, "tree": tree, "request": request}
+        archived = PersonSerializer(archived, many=True, context=ctx).data
+        body = JSONRenderer().render(
+            {
+                "tree": tree.id,
+                "audience": audience,
+                "people": with_sibling_ranks(PersonSerializer(people, many=True, context=ctx).data, sibling_ranks),
+                "archived": archived,
+                "relationships": relationships,
+                "coparents": coparents,
+                "counts": {
+                    "people": len(people),
+                    "relationships": len(relationships),
+                    "archived": len(archived),
+                },
+            }
+        )
+        etag = f'W/"{hashlib.sha1(body).hexdigest()[:20]}"'
+        known = [tag.strip() for tag in request.headers.get("If-None-Match", "").split(",")]
+        response = HttpResponseNotModified() if etag in known else HttpResponse(body, content_type="application/json")
+        response["ETag"] = etag
+        response["Cache-Control"] = "private, no-cache"
+        patch_vary_headers(response, ["Authorization", "Cookie"])
+        return response
 
 
 class MediaItemViewSet(TreeScopedMixin, viewsets.ModelViewSet):
@@ -560,8 +616,6 @@ class GedcomView(APIView):
     approval_gated = True
 
     def get(self, request, tree_id=None):
-        from django.http import HttpResponse
-
         from .gedcom import export_gedcom
 
         tree = get_object_or_404(Tree, pk=tree_id)

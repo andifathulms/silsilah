@@ -16,6 +16,7 @@ from .views import (
     PublicShareView,
     RelationshipViewSet,
     ShareLinkViewSet,
+    TreeGraphView,
 )
 
 person_list = PersonViewSet.as_view({"get": "list", "post": "create"})
@@ -158,6 +159,8 @@ urlpatterns = [
         share_detail,
         name="sharelink-detail",
     ),
+    # The whole tree at once (people, links, ranks), with an ETag
+    path("trees/<int:tree_id>/graph/", TreeGraphView.as_view(), name="tree-graph"),
     # Family occasions
     path("trees/<int:tree_id>/on-this-day/", OnThisDayView.as_view(), name="on-this-day"),
     # GEDCOM import/export

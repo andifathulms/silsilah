@@ -153,6 +153,19 @@ export interface Coparent {
   marriage_rank: Record<number, number>;
 }
 
+/** GET /trees/{id}/graph/: the whole tree as this requester may see it. */
+export interface TreeGraph {
+  tree: number;
+  audience: "full" | "viewer" | "public";
+  /** By id, without the archived ones. */
+  people: Person[];
+  /** By name; empty unless audience is "full". */
+  archived: Person[];
+  relationships: Relationship[];
+  coparents: Coparent[];
+  counts: { people: number; relationships: number; archived: number };
+}
+
 export interface Relatives {
   parents: Person[];
   children: Person[];

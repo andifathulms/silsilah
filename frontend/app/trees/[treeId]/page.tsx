@@ -37,7 +37,7 @@ import PlanMeter from "@/components/billing/PlanMeter";
 import TreeSwitcher from "@/components/tree-view/TreeSwitcher";
 import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
-import { genderClass, initials } from "@/lib/people";
+import { byName, genderClass, initials } from "@/lib/people";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import type { ChangeRequest, Person, Relationship, Tree } from "@/lib/types";
 import TopBar from "@/components/TopBar";
@@ -136,17 +136,16 @@ export default function TreePage() {
 
   const reload = useCallback(async () => {
     try {
-      const [tr, ppl, rels, all, prs] = await Promise.all([
+      const [tr, graph, prs] = await Promise.all([
         api.getTree(treeId),
-        api.listPeople(treeId),
-        api.listRelationships(treeId),
-        api.listPeople(treeId, true),
+        api.getGraph(treeId),
         api.listChangeRequests(treeId, { status: "pending" }).catch(() => [] as ChangeRequest[]),
       ]);
       setTree(tr);
+      const ppl = byName(graph.people);
       setPeople(ppl);
-      setRelationships(rels);
-      setArchived(all.filter((p) => p.is_archived));
+      setRelationships(graph.relationships);
+      setArchived(graph.archived);
       setPending(prs);
       // Ghost ids are negative; keep a ghost selected only while it's pending.
       const ghostIds = new Set(buildGhosts(prs, treeId).people.map((g) => g.id));

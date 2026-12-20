@@ -64,3 +64,8 @@ export function fullName(p: { name: string; title_prefix?: string; title_suffix?
   const core = [p.title_prefix?.trim(), p.name].filter(Boolean).join(" ");
   return p.title_suffix?.trim() ? `${core}, ${p.title_suffix.trim()}` : core;
 }
+
+/** A copy of the list in name order (the graph comes by id). */
+export function byName<P extends { name: string }>(people: P[]): P[] {
+  return [...people].sort((a, b) => a.name.localeCompare(b.name));
+}

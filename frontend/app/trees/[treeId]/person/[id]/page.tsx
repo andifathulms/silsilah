@@ -126,16 +126,16 @@ export default function PersonDetailPage() {
 
   const load = useCallback(async () => {
     try {
-      const [tr, p, r, rels] = await Promise.all([
+      const [tr, p, r, graph] = await Promise.all([
         api.getTree(treeId),
         api.getPerson(treeId, personId),
         api.getRelatives(treeId, personId),
-        api.listRelationships(treeId),
+        api.getGraph(treeId),
       ]);
       setTree(tr);
       setPerson(p);
       setRelatives(r);
-      setRelationships(rels);
+      setRelationships(graph.relationships);
       if (tr.my_role === "owner" || tr.my_role === "editor") {
         api.getChangelog(treeId, personId).then(setChangelog).catch(() => setChangelog([]));
       }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { byName } from "@/lib/people";
 import type { Person } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
 import { kinSentence, regionalTerm, type KinshipStyle } from "@/lib/kinship";
@@ -24,7 +25,7 @@ export default function RelationshipCalculator({ treeId, person, kinshipStyle }:
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api.listPeople(treeId).then(setPeople).catch(() => setPeople([]));
+    api.getGraph(treeId).then((graph) => setPeople(byName(graph.people))).catch(() => setPeople([]));
   }, [treeId]);
 
   async function compute(id: number) {
