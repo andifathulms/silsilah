@@ -314,7 +314,7 @@ export default function Landing({ locale }: { locale: LandingLocale }) {
       <footer className="lp-footer">
         <div className="lp-wrap lp-footer-grid">
           <div className="lp-footer-about">
-            <span className="brand"><Logo size={22} /> Jejak Silsilah</span>
+            <span className="brand"><Logo size={22} className="on-dark" /> Jejak Silsilah</span>
             <p>{c.footer.about}</p>
           </div>
           <nav aria-label={c.footer.product}>

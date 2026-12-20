@@ -5,6 +5,7 @@ import "./tokens.css";
 import "./tokens-legacy.css";
 import "./ui.css";
 import { fontVariables } from "./fonts";
+import { THEME_COLOR } from "@/components/brand/colors";
 import Providers from "@/components/Providers";
 import { DEFAULT_LOCALE, LOCALE_HEADER, isLocale } from "@/lib/locale";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
@@ -22,6 +23,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
+      { url: "/favicon.ico", sizes: "32x32" },
       { url: "/icon.svg", type: "image/svg+xml" },
       { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
     ],
@@ -32,7 +34,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#14503a",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: THEME_COLOR.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLOR.dark },
+  ],
   width: "device-width",
   initialScale: 1,
 };

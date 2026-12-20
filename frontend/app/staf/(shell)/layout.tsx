@@ -43,7 +43,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
       <div className="bo">
         <aside className="bo-side">
           <Link href="/staf" className="bo-brand">
-            <Logo size={20} /> Jejak Silsilah <small>Staf</small>
+            <Logo size={20} className="on-dark" /> Jejak Silsilah <small>Staf</small>
           </Link>
           <nav aria-label="Backoffice">
             {NAV.map((item) => {

@@ -46,7 +46,7 @@ export function BlogFooter() {
     <footer className="lp-footer">
       <div className="lp-wrap lp-footer-grid">
         <div className="lp-footer-about">
-          <span className="brand"><Logo size={22} /> Jejak Silsilah</span>
+          <span className="brand"><Logo size={22} className="on-dark" /> Jejak Silsilah</span>
           <p>Aplikasi pohon keluarga online untuk keluarga Indonesia. Dibuat di Indonesia.</p>
         </div>
         <nav aria-label="Produk">
