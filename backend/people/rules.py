@@ -13,6 +13,9 @@ from rest_framework.exceptions import APIException
 
 PC, SP = "parent_child", "spouse"
 
+# Parents per child and kind. "raised" (asuh) exists from phase 04 on.
+LIMITS = {"bio": 2, "adopted": 2, "raised": 4}
+
 OTHER_TREE = "Kedua orang harus berada di pohon yang sama."
 
 
@@ -73,6 +76,13 @@ def error_payload(exc):
             "params": {},
         }
     return {"detail": str(exc), "code": "invalid", "params": {}}
+
+
+def parent_bucket(is_biological, nonbio_kind=""):
+    """Which of the three parent kinds a parent edge is."""
+    if is_biological:
+        return "bio"
+    return "raised" if nonbio_kind == "raised" else "adopted"
 
 
 # --- Links -------------------------------------------------------------------
