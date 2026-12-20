@@ -15,7 +15,8 @@ import Modal from "@/components/Modal";
 import OrderPrintForm from "@/components/print/OrderPrintForm";
 
 /** A print/PDF-friendly poster of the whole tree. Save it yourself via the
- *  browser's Print dialog, or order a professionally printed poster/book.
+ *  browser's Print dialog. Ordering a printed poster/book shows only while the
+ *  catalog offers prints (PRINTS_AVAILABLE in billing/plans.py).
  *  On the free plan the exported poster carries a light watermark. */
 export default function PrintPage() {
   const params = useParams();
@@ -55,7 +56,9 @@ export default function PrintPage() {
     day: "numeric",
   });
 
-  const canOrder = tree?.my_role === "owner" || tree?.my_role === "editor";
+  const canOrder =
+    (tree?.my_role === "owner" || tree?.my_role === "editor") &&
+    !!catalog?.products.some((p) => p.kind === "print" && p.available);
   const watermark = tree ? !tree.entitlements?.hd_export : false;
   const justOrdered = search.get("ordered") === "1";
 
@@ -70,7 +73,7 @@ export default function PrintPage() {
           <button onClick={() => window.print()}>
             <Printer size={16} /> <span className="hide-sm">{t("print.printSave")}</span>
           </button>
-          {canOrder && catalog && (
+          {canOrder && (
             <button className="primary" onClick={() => setOrdering(true)}>
               <Package size={16} /> {t("printorder.cta")}
             </button>

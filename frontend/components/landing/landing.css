@@ -170,7 +170,6 @@
 .lp-print-copy { display: grid; gap: 1.1rem; }
 .lp-price-list { list-style: none; margin: 0.25rem 0 0.5rem; padding: 0; border-top: 1px solid var(--border); }
 .lp-price-list li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid var(--border); font-size: var(--t-md); color: var(--ink-soft); }
-.lp-price-list li span:last-child { color: var(--ink); font-weight: 500; white-space: nowrap; }
 .lp-poster-stage { position: relative; min-height: 400px; padding: 2.5rem 1rem; display: grid; place-items: center; background: var(--surface-2); border-radius: var(--r-xl); overflow: hidden; }
 .lp-poster { width: min(260px, 62%); aspect-ratio: 0.72; background: #fbf8f0; border: 10px solid #3b2f22; box-shadow: var(--shadow-lg); padding: 1.4rem 1.1rem; display: grid; grid-template-rows: auto auto 1fr auto; gap: 4px; text-align: center; transform: rotate(-2deg); color: #2c2a22; }
 .lp-poster-eyebrow { font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; color: #8a6420; }
@@ -181,8 +180,6 @@
 .lp-poster circle.f { fill: #b0664c; }
 .lp-poster circle.g { fill: #c19a45; }
 .lp-poster-foot { font-size: 8px; color: #8a8270; letter-spacing: 0.1em; }
-.lp-book { position: absolute; right: 8%; bottom: 10%; width: 120px; aspect-ratio: 0.74; background: linear-gradient(90deg, #0b2a1e, #16563d 14%, #14503a); border-radius: 3px 8px 8px 3px; box-shadow: var(--shadow-lg); transform: rotate(5deg); color: #e8d9ad; display: grid; align-content: center; justify-items: center; gap: 4px; font: 500 9px var(--font-sans); letter-spacing: 0.14em; text-transform: uppercase; padding: 10px; text-align: center; }
-.lp-book b { font: italic 400 1.05rem var(--font-serif); letter-spacing: 0; text-transform: none; color: #f5ecd6; }
 
 /* Testimonials */
 .lp-voices { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.25rem; }

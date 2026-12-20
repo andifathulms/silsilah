@@ -232,9 +232,7 @@ export default function Landing({ locale }: { locale: LandingLocale }) {
               <h2 id="lp-print" className="lp-h2">{c.print.title}</h2>
               <p className="lp-lede">{c.print.sub}</p>
               <ul className="lp-price-list">
-                {c.print.items.map(([label, value]) => (
-                  <li key={label}><span>{label}</span><span className="num">{value}</span></li>
-                ))}
+                {c.print.items.map((x) => <li key={x}>{x}</li>)}
               </ul>
               <div><StartLink className="btn primary">{c.print.cta} <ArrowRight size={16} aria-hidden="true" /></StartLink></div>
             </div>
@@ -364,7 +362,7 @@ function Feature({ icon, f }: { icon: React.ReactNode; f: { t: string; d: string
   );
 }
 
-function PosterMock({ p }: { p: { eyebrow: string; title: string; foot: string; book: string } }) {
+function PosterMock({ p }: { p: { eyebrow: string; title: string; foot: string } }) {
   const gen2: [number, string][] = [[40, "f"], [100, "m"], [160, "f"]];
   const gen3: [number, string][] = [[22, "m"], [58, "f"], [100, "g"], [142, "m"], [178, "f"]];
   return (
@@ -386,10 +384,6 @@ function PosterMock({ p }: { p: { eyebrow: string; title: string; foot: string; 
           <circle cx="58" cy="124" r="4" className="m" />
         </svg>
         <span className="lp-poster-foot">{p.foot}</span>
-      </div>
-      <div className="lp-book">
-        <span>{p.book}</span>
-        <b>{p.title}</b>
       </div>
     </div>
   );

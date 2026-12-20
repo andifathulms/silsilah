@@ -74,7 +74,7 @@ index ca6215d..98a9084 100644
        <div className="st-bars" role="img" aria-label={`Pembaca per hari selama ${days} hari`}>
          {data.daily.map((d) => (
 diff --git a/frontend/app/trees/[treeId]/billing/page.tsx b/frontend/app/trees/[treeId]/billing/page.tsx
-index b43cdf8..810c40f 100644
+index a50f00d..3606c74 100644
 --- a/frontend/app/trees/[treeId]/billing/page.tsx
 +++ b/frontend/app/trees/[treeId]/billing/page.tsx
 @@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
@@ -145,7 +145,7 @@ index 19b9ad8..aac499b 100644
            {person._private_redacted && (
              <p className="legacy-note mb-0"><Lock size={15} /> {t("person.privacyHidden")}</p>
 diff --git a/frontend/app/trees/[treeId]/print/page.tsx b/frontend/app/trees/[treeId]/print/page.tsx
-index f6a6081..3388479 100644
+index 9233315..8e1f920 100644
 --- a/frontend/app/trees/[treeId]/print/page.tsx
 +++ b/frontend/app/trees/[treeId]/print/page.tsx
 @@ -9,6 +9,7 @@ import { isAuthenticated } from "@/lib/auth";
@@ -156,7 +156,7 @@ index f6a6081..3388479 100644
  import { formatIDR } from "@/lib/money";
  import Logo from "@/components/Logo";
  import Modal from "@/components/Modal";
-@@ -21,7 +22,7 @@ export default function PrintPage() {
+@@ -22,7 +23,7 @@ export default function PrintPage() {
    const params = useParams();
    const router = useRouter();
    const search = useSearchParams();
@@ -165,7 +165,7 @@ index f6a6081..3388479 100644
    const treeId = Number(params.treeId);
  
    const [tree, setTree] = useState<Tree | null>(null);
-@@ -49,11 +50,7 @@ export default function PrintPage() {
+@@ -50,11 +51,7 @@ export default function PrintPage() {
      api.listPrintOrders(treeId).then(setOrders).catch(() => setOrders([]));
    }, [treeId, router]);
  
@@ -176,8 +176,8 @@ index f6a6081..3388479 100644
 -  });
 +  const today = dayLong(todayIso(), locale);
  
-   const canOrder = tree?.my_role === "owner" || tree?.my_role === "editor";
-   const watermark = tree ? !tree.entitlements?.hd_export : false;
+   const canOrder =
+     (tree?.my_role === "owner" || tree?.my_role === "editor") &&
 diff --git a/frontend/app/trees/[treeId]/reunions/page.tsx b/frontend/app/trees/[treeId]/reunions/page.tsx
 index d3d5f03..e481754 100644
 --- a/frontend/app/trees/[treeId]/reunions/page.tsx

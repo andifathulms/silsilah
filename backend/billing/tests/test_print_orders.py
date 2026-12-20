@@ -1,8 +1,12 @@
+from dataclasses import replace
+from unittest.mock import patch
+
 from django.contrib.auth.models import User
 from django.test import override_settings
 from rest_framework.test import APITestCase
 
 from billing.models import PrintOrder
+from billing.plans import PRODUCTS
 from trees.models import Tree, TreeMembership
 
 ADDRESS = {
@@ -14,6 +18,11 @@ ADDRESS = {
 @override_settings(DEBUG=True, MIDTRANS_SERVER_KEY="")
 class PrintOrderTests(APITestCase):
     def setUp(self):
+        # Prints are off (PRINTS_AVAILABLE); the order code is kept and tested.
+        on = {c: replace(p, available=True) for c, p in PRODUCTS.items() if p.kind == "print"}
+        patcher = patch.dict(PRODUCTS, on)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.owner = User.objects.create_user("owner", "o@example.com", "pass12345")
         self.tree = Tree.objects.create(name="Keluarga Uji", owner=self.owner)
         TreeMembership.objects.create(tree=self.tree, user=self.owner, role="owner")
@@ -55,3 +64,15 @@ class PrintOrderTests(APITestCase):
     def test_plan_products_are_not_printable(self):
         res = self.client.post(self.url, {"product": "keluarga_year", **ADDRESS})
         self.assertEqual(res.status_code, 400)
+
+
+class PrintsOffTests(APITestCase):
+    def test_orders_are_refused(self):
+        owner = User.objects.create_user("owner", "o@example.com", "pass12345")
+        tree = Tree.objects.create(name="Keluarga Uji", owner=owner)
+        TreeMembership.objects.create(tree=tree, user=owner, role="owner")
+        self.client.force_authenticate(owner)
+        url = f"/api/trees/{tree.id}/print-orders/"
+        self.assertEqual(self.client.post(url, {"product": "poster_a2", "quantity": 1, **ADDRESS}).status_code, 400)
+        self.assertEqual(PrintOrder.objects.count(), 0)
+        self.assertEqual(self.client.get(url).status_code, 200)

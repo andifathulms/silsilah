@@ -85,6 +85,9 @@ class Product:
     extra: dict = field(default_factory=dict)
 
 
+# Printed posters and books are not sold for now; families download the PDF.
+PRINTS_AVAILABLE = False
+
 PRODUCTS = {
     p.code: p
     for p in [
@@ -99,11 +102,13 @@ PRODUCTS = {
         Product("paguyuban_plus_year", "Paguyuban Plus · 1 year", "plan", 5_000_000,
                 plan="paguyuban_plus", days=365),
         # Printed keepsakes — fulfilled by a print partner.
-        Product("poster_a2", "Family tree poster · A2", "print", 149_000),
-        Product("poster_a1", "Family tree poster · A1", "print", 249_000),
-        Product("poster_a1_framed", "Family tree poster · A1, framed", "print", 349_000),
+        Product("poster_a2", "Family tree poster · A2", "print", 149_000, available=PRINTS_AVAILABLE),
+        Product("poster_a1", "Family tree poster · A1", "print", 249_000, available=PRINTS_AVAILABLE),
+        Product("poster_a1_framed", "Family tree poster · A1, framed", "print", 349_000,
+                available=PRINTS_AVAILABLE),
         Product("book", "Family book · hardcover", "print", 175_000, bulk_min=25,
-                bulk_discount_pct=10, note="We prepare the layout and send a proof first."),
+                bulk_discount_pct=10, available=PRINTS_AVAILABLE,
+                note="We prepare the layout and send a proof first."),
     ]
 }
 

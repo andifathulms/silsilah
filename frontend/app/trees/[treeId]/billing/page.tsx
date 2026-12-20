@@ -223,7 +223,7 @@ export default function BillingPage() {
                   icon={<Users size={18} />}
                   price={pag.price}
                   per={t("billing.perYear")}
-                  features={[t("billing.p1"), t("billing.p2"), t("billing.p3"), t("billing.p4")]}
+                  features={[t("billing.p1"), t("billing.p2"), t("billing.p4")]}
                   isCurrent={current.family === "paguyuban" && current.code === pag.plan}
                   busy={busy === pag.code}
                   onPay={() => pay(pag.code)}

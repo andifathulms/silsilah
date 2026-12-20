@@ -322,7 +322,7 @@ index 4c5931a..9746cb4 100644
          </div>
        </div>
 diff --git a/frontend/components/landing/Landing.tsx b/frontend/components/landing/Landing.tsx
-index 88fd8ed..6b35085 100644
+index b15b146..b78adeb 100644
 --- a/frontend/components/landing/Landing.tsx
 +++ b/frontend/components/landing/Landing.tsx
 @@ -31,8 +31,8 @@ export default function Landing({ locale }: { locale: LandingLocale }) {
@@ -336,7 +336,7 @@ index 88fd8ed..6b35085 100644
            </Link>
            <nav className="lp-links" aria-label={c.nav.main}>
              <a href="#how">{c.nav.how}</a>
-@@ -316,7 +316,7 @@ export default function Landing({ locale }: { locale: LandingLocale }) {
+@@ -314,7 +314,7 @@ export default function Landing({ locale }: { locale: LandingLocale }) {
        <footer className="lp-footer">
          <div className="lp-wrap lp-footer-grid">
            <div className="lp-footer-about">
@@ -345,7 +345,7 @@ index 88fd8ed..6b35085 100644
              <p>{c.footer.about}</p>
            </div>
            <nav aria-label={c.footer.product}>
-@@ -345,7 +345,7 @@ export default function Landing({ locale }: { locale: LandingLocale }) {
+@@ -343,7 +343,7 @@ export default function Landing({ locale }: { locale: LandingLocale }) {
              </ul>
            </nav>
            <div className="lp-footer-legal">
@@ -513,7 +513,7 @@ index d77516c..dd2ed41 100644
    "joincode.waiting": "Menunggu admin {tree}",
    "joincode.as": "sebagai {name}",
 diff --git a/frontend/lib/i18n.tsx b/frontend/lib/i18n.tsx
-index 8b2b6a2..ca10fdb 100644
+index 3ffbf6e..4f35071 100644
 --- a/frontend/lib/i18n.tsx
 +++ b/frontend/lib/i18n.tsx
 @@ -1,17 +1,15 @@
@@ -561,7 +561,7 @@ index 8b2b6a2..ca10fdb 100644
    "printorder.thanks": "Thank you for your order! We'll message you on WhatsApp when it ships.",
 -  "printorder.watermark": "Silsilah · Gratis",
 +  "printorder.watermark": "Jejak Silsilah · Gratis",
-   "printorder.watermarkNote": "On the free plan, poster exports carry a light watermark. Ordered prints never do.",
+   "printorder.watermarkNote": "On the free plan, poster exports carry a light watermark.",
    "printorder.yourOrders": "Your print orders",
    "printorder.s.awaiting_payment": "Awaiting payment",
 @@ -210,7 +208,7 @@ const en: Dict = {
@@ -573,7 +573,7 @@ index 8b2b6a2..ca10fdb 100644
    "billing.storage": "Photo storage",
    "billing.unlimited": "Unlimited",
    "billing.ownerOnly": "Only the tree owner can change the plan. Everyone in the tree benefits from it.",
-@@ -247,7 +245,7 @@ const en: Dict = {
+@@ -246,7 +244,7 @@ const en: Dict = {
    "billing.copyLink": "Copy link",
    "billing.shareWa": "Share on WhatsApp",
    "billing.cancel": "Cancel patungan",
@@ -582,7 +582,7 @@ index 8b2b6a2..ca10fdb 100644
    "billing.history": "Payment history",
    "billing.noHistory": "No payments yet.",
    "billing.status.pending": "Pending",
-@@ -310,8 +308,6 @@ const en: Dict = {
+@@ -309,8 +307,6 @@ const en: Dict = {
    "timeline.dateLabel": "Event date",
    "gender.male": "Male",
    "gender.female": "Female",
@@ -591,7 +591,7 @@ index 8b2b6a2..ca10fdb 100644
  
    "tree.addPersonSub": "Only a name is required — connect them to others anytime.",
    "tree.connectSub": "Parent → child, or spouse. Direction matters for parent-child.",
-@@ -475,7 +471,7 @@ const en: Dict = {
+@@ -474,7 +470,7 @@ const en: Dict = {
    "members.inviteLink": "Invite with a link",
    "members.generateLink": "Generate invite link",
    "members.viewer": "Viewer",
@@ -600,7 +600,7 @@ index 8b2b6a2..ca10fdb 100644
    "members.copyLink": "Copy link",
    "members.copied": "Copied",
    "members.revoke": "Revoke",
-@@ -626,7 +622,7 @@ const en: Dict = {
+@@ -625,7 +621,7 @@ const en: Dict = {
    "print.printSave": "Print / Save PDF",
    "print.familyTree": "Family Tree",
    "print.generated": "{count} people · generated {date}",
@@ -609,7 +609,7 @@ index 8b2b6a2..ca10fdb 100644
  
    "pub.readonly": "Read-only",
    "pub.branch": " · branch",
-@@ -638,19 +634,57 @@ const en: Dict = {
+@@ -637,19 +633,57 @@ const en: Dict = {
    "pub.madeWith": "Made with",
    "pub.startFree": "— start your family's tree free.",
    "pub.invalidLink": "This share link is invalid or has been revoked.",
@@ -670,7 +670,7 @@ index 8b2b6a2..ca10fdb 100644
    "login.heroSub":
      "Pohon keluarga yang hidup untuk orang-orang tersayang — petakan generasi, simpan foto dan kenangan, dan temukan kembali hubungan kalian.",
    "login.f1t": "Setiap cabang, dalam satu tempat",
-@@ -658,11 +692,11 @@ const id: Dict = {
+@@ -657,11 +691,11 @@ const id: Dict = {
    "login.f2t": "Bangun bersama",
    "login.f2x": "Undang kerabat untuk melihat atau berkontribusi. Peran menjaga semua tetap selaras.",
    "login.f3t": "Privat secara bawaan",
@@ -685,7 +685,7 @@ index 8b2b6a2..ca10fdb 100644
    "login.subRegister": "Kurang dari semenit untuk memulai.",
    "login.tabLogin": "Masuk",
    "login.tabSignup": "Daftar",
-@@ -684,7 +718,7 @@ const id: Dict = {
+@@ -683,7 +717,7 @@ const id: Dict = {
    "home.greetMorning": "Selamat pagi",
    "home.greetAfternoon": "Selamat siang",
    "home.greetEvening": "Selamat malam",
@@ -694,7 +694,7 @@ index 8b2b6a2..ca10fdb 100644
    "home.subtitle":
      "Setiap pohon adalah ruang privat untuk satu keluarga. Buka untuk terus menumbuhkannya, atau tanam yang baru di bawah.",
    "home.plantNew": "Tanam pohon baru",
-@@ -698,7 +732,7 @@ const id: Dict = {
+@@ -697,7 +731,7 @@ const id: Dict = {
    "home.membersCount": "{n} anggota",
    "role.owner": "Pemilik",
    "role.editor": "Kontributor",
@@ -703,7 +703,7 @@ index 8b2b6a2..ca10fdb 100644
    "home.creating": "Membuat…",
    "home.member": "anggota",
    "home.members": "anggota",
-@@ -706,7 +740,7 @@ const id: Dict = {
+@@ -705,7 +739,7 @@ const id: Dict = {
    "home.openTree": "Buka pohon",
    "home.emptyTitle": "Belum ada pohon",
    "home.emptyText":
@@ -712,7 +712,7 @@ index 8b2b6a2..ca10fdb 100644
    "home.loading": "Memuat…",
  
    "tree.crumbMyTrees": "Pohon saya",
-@@ -770,7 +804,7 @@ const id: Dict = {
+@@ -769,7 +803,7 @@ const id: Dict = {
    "reunion.title": "Reuni",
    "reunion.sub": "Rencanakan acara keluarga — halal bihalal, arisan, reuni trah tahunan — dan lihat siapa yang datang.",
    "reunion.plan": "Rencanakan reuni",
@@ -721,7 +721,7 @@ index 8b2b6a2..ca10fdb 100644
    "reunion.upsellTitle": "Reuni adalah bagian dari paket Paguyuban",
    "reunion.upsellText": "Rencanakan acara, kumpulkan RSVP beserta jumlah tamu untuk konsumsi, dan simpan semua reuni di satu tempat untuk seluruh paguyuban.",
    "reunion.emptyTitle": "Belum ada reuni mendatang",
-@@ -779,7 +813,7 @@ const id: Dict = {
+@@ -778,7 +812,7 @@ const id: Dict = {
    "reunion.attended": "{n} hadir",
    "reunion.headcount": "orang diperkirakan hadir, termasuk tamu",
    "reunion.countLine": "{yes} datang · {maybe} mungkin · {no} tidak bisa",
@@ -730,7 +730,7 @@ index 8b2b6a2..ca10fdb 100644
    "reunion.rsvp.yes": "Datang",
    "reunion.rsvp.maybe": "Mungkin",
    "reunion.rsvp.no": "Tidak bisa",
-@@ -797,13 +831,13 @@ const id: Dict = {
+@@ -796,13 +830,13 @@ const id: Dict = {
    "reunion.deleteBody": "Semua RSVP untuk reuni ini juga akan dihapus.",
    "printorder.cta": "Pesan cetak",
    "printorder.title": "Pesan cetakan kenang-kenangan",
@@ -746,7 +746,7 @@ index 8b2b6a2..ca10fdb 100644
    "printorder.bulk": "Diskon {pct}% mulai {n} eksemplar",
    "printorder.quantity": "Jumlah",
    "printorder.total": "Total",
-@@ -815,17 +849,17 @@ const id: Dict = {
+@@ -814,17 +848,17 @@ const id: Dict = {
    "printorder.postal": "Kode pos",
    "printorder.notes": "Catatan untuk percetakan (opsional)",
    "printorder.pay": "Lanjut ke pembayaran · {amount}",
@@ -754,7 +754,7 @@ index 8b2b6a2..ca10fdb 100644
 -  "printorder.watermark": "Silsilah · Gratis",
 +  "printorder.thanks": "Terima kasih atas pesanan Anda! Kami kabari lewat WhatsApp saat pesanan dikirim.",
 +  "printorder.watermark": "Jejak Silsilah · Gratis",
-   "printorder.watermarkNote": "Pada paket gratis, ekspor poster memiliki watermark tipis. Hasil cetak pesanan tidak pernah memakai watermark.",
+   "printorder.watermarkNote": "Pada paket gratis, ekspor poster memiliki watermark tipis.",
 -  "printorder.yourOrders": "Pesanan cetak kamu",
 +  "printorder.yourOrders": "Pesanan cetak Anda",
    "printorder.s.awaiting_payment": "Menunggu pembayaran",
@@ -768,7 +768,7 @@ index 8b2b6a2..ca10fdb 100644
    "limit.generations": "Pohon gratis sampai {n} generasi. Tingkatkan paket untuk menelusuri sampai buyut dan seterusnya. Tidak ada data yang dihapus.",
    "limit.gallery": "Galeri foto, dokumen, dan rekaman ada di paket berbayar. Foto profil setiap orang tetap gratis.",
    "limit.storage": "Penyimpanan foto pohon ini sudah penuh. Tingkatkan paket untuk ruang lebih.",
-@@ -843,7 +877,7 @@ const id: Dict = {
+@@ -842,7 +876,7 @@ const id: Dict = {
    "billing.unlimited": "Tanpa batas",
    "billing.ownerOnly": "Hanya pemilik pohon yang bisa mengubah paket. Semua anggota pohon ikut menikmatinya.",
    "billing.choose": "Pilih paket untuk pohon ini",
@@ -777,9 +777,9 @@ index 8b2b6a2..ca10fdb 100644
    "billing.yearly": "Tahunan",
    "billing.monthly": "Bulanan",
    "billing.perYear": "/ tahun",
-@@ -869,13 +903,13 @@ const id: Dict = {
-   "billing.p2": "Nama paguyuban di hasil cetak",
-   "billing.p3": "Diskon 15–20% buku cetak",
+@@ -867,13 +901,13 @@ const id: Dict = {
+   "billing.p1": "Reuni dengan RSVP dan jumlah tamu",
+   "billing.p2": "Nama paguyuban di poster",
    "billing.p4": "Penyimpanan 50–250 GB",
 -  "billing.alwaysFree": "Selalu gratis di semua paket: mengundang penonton, privasi kerabat yang masih hidup, dan ekspor data (GEDCOM).",
 +  "billing.alwaysFree": "Selalu gratis di semua paket: mengundang Pembaca, privasi kerabat yang masih hidup, dan ekspor data (GEDCOM).",
@@ -793,7 +793,7 @@ index 8b2b6a2..ca10fdb 100644
    "billing.history": "Riwayat pembayaran",
    "billing.noHistory": "Belum ada pembayaran.",
    "billing.status.pending": "Menunggu",
-@@ -907,7 +941,7 @@ const id: Dict = {
+@@ -905,7 +939,7 @@ const id: Dict = {
    "pay.raised": "{raised} dari {target} terkumpul",
    "pay.contributors": "Yang sudah patungan",
    "pay.noneYet": "Jadilah yang pertama ikut patungan.",
@@ -802,7 +802,7 @@ index 8b2b6a2..ca10fdb 100644
    "pay.email": "Email (opsional, untuk bukti bayar)",
    "pay.amount": "Jumlah",
    "pay.remaining": "Sisanya",
-@@ -917,7 +951,7 @@ const id: Dict = {
+@@ -915,7 +949,7 @@ const id: Dict = {
    "pay.closed": "Patungan ini sudah ditutup.",
    "pay.min": "Minimal {amount}.",
    "pay.notFound": "Tautan patungan ini tidak valid.",
@@ -811,7 +811,7 @@ index 8b2b6a2..ca10fdb 100644
    "confirm.typeToConfirm": "Untuk konfirmasi, ketik",
    "feedback.failed": "Terjadi kesalahan. Silakan coba lagi.",
    "feedback.archived": "{name} diarsipkan",
-@@ -932,32 +966,30 @@ const id: Dict = {
+@@ -930,32 +964,30 @@ const id: Dict = {
    "comments.deleteTitle": "Hapus kenangan ini?",
    "media.deleteTitle": "Hapus foto ini?",
    "share.revokeTitle": "Cabut tautan ini?",
@@ -854,7 +854,7 @@ index 8b2b6a2..ca10fdb 100644
    "tree.searchPlaceholder": "Cari orang…",
    "tree.rename": "Ganti nama pohon",
    "tree.nameLabel": "Nama pohon",
-@@ -987,7 +1019,7 @@ const id: Dict = {
+@@ -985,7 +1017,7 @@ const id: Dict = {
    "person.family": "Keluarga",
    "person.editDetails": "Ubah detail",
    "person.saveChanges": "Simpan perubahan",
@@ -863,7 +863,7 @@ index 8b2b6a2..ca10fdb 100644
    "person.noRelationships": "Belum ada hubungan yang dicatat.",
    "person.timeline": "Lini masa kehidupan",
    "person.photos": "Foto & kenangan",
-@@ -1010,7 +1042,7 @@ const id: Dict = {
+@@ -1008,7 +1040,7 @@ const id: Dict = {
    "feedback.saved": "Perubahan disimpan",
  
    "panel.private": "Privat",
@@ -872,7 +872,7 @@ index 8b2b6a2..ca10fdb 100644
    "panel.parents": "Orang tua",
    "panel.spouses": "Pasangan",
    "panel.children": "Anak",
-@@ -1102,7 +1134,7 @@ const id: Dict = {
+@@ -1100,7 +1132,7 @@ const id: Dict = {
  
    "members.inviteLink": "Undang dengan tautan",
    "members.generateLink": "Buat tautan undangan",
@@ -881,7 +881,7 @@ index 8b2b6a2..ca10fdb 100644
    "members.editor": "Kontributor",
    "members.copyLink": "Salin tautan",
    "members.copied": "Tersalin",
-@@ -1137,7 +1169,7 @@ const id: Dict = {
+@@ -1135,7 +1167,7 @@ const id: Dict = {
    "places.loading": "Memuat tempat…",
    "places.empty": "Belum ada tempat. Tambahkan tempat ke peristiwa hidup orang (lahir, tempat tinggal, migrasi…) dan mereka akan berkumpul di sini.",
  
@@ -890,7 +890,7 @@ index 8b2b6a2..ca10fdb 100644
    "media.none": "Belum ada foto.",
    "media.addStart": " Tambahkan di bawah untuk memulai album.",
    "media.addPhoto": "Tambah foto (keterangan + tanggal peristiwa opsional)",
-@@ -1160,7 +1192,7 @@ const id: Dict = {
+@@ -1158,7 +1190,7 @@ const id: Dict = {
    "timeline.died": "Wafat",
    "timeline.none": "Belum ada peristiwa hidup yang dicatat.",
    "timeline.add": "Tambah peristiwa hidup",
@@ -899,7 +899,7 @@ index 8b2b6a2..ca10fdb 100644
    "timeline.titlePh": "Judul (mis. Lulus kuliah)",
    "timeline.placePh": "Tempat (mis. Jakarta, Indonesia)",
    "timeline.notesPh": "Catatan (opsional)",
-@@ -1238,9 +1270,9 @@ const id: Dict = {
+@@ -1236,9 +1268,9 @@ const id: Dict = {
    "join.unavailable": "Undangan tidak tersedia",
    "join.invalid": "Tautan undangan tidak valid atau sudah kedaluwarsa.",
    "join.loading": "Memuat undangan…",
@@ -912,7 +912,7 @@ index 8b2b6a2..ca10fdb 100644
    "join.toJoinAs": "untuk bergabung sebagai",
    "join.openTree": "Buka pohon",
    "join.acceptJoin": "Terima & gabung",
-@@ -1254,18 +1286,56 @@ const id: Dict = {
+@@ -1252,18 +1284,56 @@ const id: Dict = {
    "print.printSave": "Cetak / Simpan PDF",
    "print.familyTree": "Pohon Keluarga",
    "print.generated": "{count} orang · dibuat {date}",
@@ -972,7 +972,7 @@ index 8b2b6a2..ca10fdb 100644
  };
  
  const DICTS: Record<Locale, Dict> = {
-@@ -1288,27 +1358,27 @@ function interpolate(str: string, vars?: Record<string, string | number>) {
+@@ -1286,27 +1356,27 @@ function interpolate(str: string, vars?: Record<string, string | number>) {
    return str.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? `{${k}}`));
  }
  
@@ -1012,7 +1012,7 @@ index 8b2b6a2..ca10fdb 100644
    }, []);
  
    const t = useCallback(
-@@ -1325,9 +1395,9 @@ export function useI18n(): I18nValue {
+@@ -1323,9 +1393,9 @@ export function useI18n(): I18nValue {
    if (!ctx) {
      // Fallback so components render even outside a provider (e.g. tests).
      return {
