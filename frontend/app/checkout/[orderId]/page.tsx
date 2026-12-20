@@ -97,7 +97,7 @@ export default function CheckoutPage() {
             </dl>
 
             {p.status === "pending" && p.bank_transfer && (
-              <div className="notice">
+              <div className="legacy-note">
                 <div>
                   <strong>{t("checkout.bank")}</strong>
                   <p className="mb-0">{p.bank_transfer}</p>

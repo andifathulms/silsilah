@@ -83,9 +83,9 @@ export default function PrintPage() {
 
       {(justOrdered || orders.length > 0 || watermark) && (
         <div className="print-notes no-print">
-          {justOrdered && <p className="notice mb-0">{t("printorder.thanks")}</p>}
+          {justOrdered && <p className="legacy-note mb-0">{t("printorder.thanks")}</p>}
           {watermark && (
-            <p className="notice mb-0">
+            <p className="legacy-note mb-0">
               <Sparkles size={15} />
               <span>
                 {t("printorder.watermarkNote")}{" "}

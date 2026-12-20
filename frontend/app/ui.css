@@ -1,0 +1,2 @@
+/* Primitive classes that tokens.css lacks (CONTRACTS §2.1). Values only through var(--…) tokens; no literal
+   colours, durations, easings or radii. Later phases append one block per primitive they own. */

@@ -1,23 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import { Fraunces, Inter } from "next/font/google";
 import "./globals.css";
+import "./tokens.css";
+import "./tokens-legacy.css";
+import "./ui.css";
+import { fontVariables } from "./fonts";
 import Providers from "@/components/Providers";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
-
-// Display serif with soft, editorial character for headings; humanist sans for UI.
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  variable: "--font-display",
-  display: "swap",
-  axes: ["SOFT"],
-  style: ["normal", "italic"],
-});
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-body",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -53,7 +42,7 @@ export default async function RootLayout({
 }) {
   const lang = (await headers()).get("x-silsilah-lang") ?? "en";
   return (
-    <html lang={lang} className={`${fraunces.variable} ${inter.variable}`} suppressHydrationWarning>
+    <html lang={lang} className={fontVariables} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{

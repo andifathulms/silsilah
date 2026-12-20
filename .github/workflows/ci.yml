@@ -54,6 +54,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npx tsc --noEmit
+      - run: npm test
 
   # Images for the shared VPS: it only pulls, it never builds (deploy/SHARED-VPS.md).
   images:

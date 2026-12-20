@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test": "node --experimental-strip-types --test \"lib/**/*.test.mjs\"",
+    "typecheck": "tsc --noEmit --incremental false"
   },
   "dependencies": {
     "lucide-react": "0.460.0",

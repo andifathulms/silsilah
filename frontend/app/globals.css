@@ -1,178 +1,4 @@
-/* ============================================================
-   Silsilah — "Heritage" design system (v2)
-   Evergreen roots + brass heirloom accent on calm warm neutrals.
-   Every color is a token; components never hard-code a color
-   that only works in one theme.
-   ============================================================ */
-
-:root {
-  /* Brand — evergreen. Used as TEXT/link colors (lightened in dark). */
-  --forest-900: #0a2a1e;
-  --forest-800: #0f3d2b;
-  --forest-700: #16563d;
-  --forest-600: #1d7150;
-  --forest-500: #2c9068;
-  --forest-400: #58ad86;
-  --forest-tint: #e4efe8;
-
-  /* Brand fills — stay deep in both themes so white text passes AA. */
-  --accent-fill: #16563d;
-  --accent-fill-hover: #1d7150;
-  --on-accent: #ffffff;
-
-  /* Accent — antique brass. 600 is text-safe (4.9:1), 400/500 are fills. */
-  --gold-600: #8a6420;
-  --gold-500: #c19a45;
-  --gold-400: #d8b566;
-  --gold-100: #f5ecd6;
-  --gold-border: #e8d9ad;
-
-  /* Neutrals — slightly less yellow than v1 */
-  --cream: #faf9f5;
-  --parchment: #f2f0ea;
-  --sand: #ebe7dd;
-
-  --ink: #1b1f1a;
-  --ink-soft: #454b43;
-  --muted: #696459;            /* 4.9:1 on --bg (v1 was 3.3:1) */
-  --placeholder: #8f8a7e;
-  --danger: #b0412a;
-  --danger-soft: #f8e6e0;
-  --danger-border: #ecc5b9;
-  /* Pending (proposals waiting for the admin) — amber, distinct from brass */
-  --pending: #9a5a00;
-  --pending-tint: #fff3dc;
-  --pending-border: #e9c37a;
-
-  /* Surfaces */
-  --bg: #f6f5f0;
-  --surface: #ffffff;
-  --surface-2: #f2f0ea;
-  --surface-raised: rgba(255, 255, 255, 0.94);
-  --border: #e6e2d8;
-  --border-strong: #d4cec0;
-  --topbar-bg: rgba(255, 255, 255, 0.86);
-  --input-bg: #ffffff;
-  --input-glass: rgba(255, 255, 255, 0.94);
-  --overlay: rgba(14, 22, 18, 0.45);
-  --canvas-dot: rgba(27, 31, 26, 0.08);
-
-  /* People — used for avatar rings only, never as a node fill */
-  --person-male: #3f7d68;
-  --person-female: #b0664c;
-  --person-neutral: #7d786c;
-
-  /* Tree links */
-  --link-parent: #c4bca9;
-  --link-couple: #c19a45;
-  --link-hi: #1d7150;
-
-  /* Effects */
-  --grad-hero: radial-gradient(120% 120% at 0% 0%, #1a6b4c 0%, #14503a 45%, #0b241a 100%);
-  --grad-gold: linear-gradient(135deg, var(--gold-400), var(--gold-500));
-  --grad-forest: linear-gradient(135deg, var(--accent-fill-hover), var(--accent-fill));
-
-  --shadow-sm: 0 1px 2px rgba(20, 30, 24, 0.06);
-  --shadow: 0 8px 24px -12px rgba(20, 30, 24, 0.22), 0 1px 2px rgba(20, 30, 24, 0.06);
-  --shadow-lg: 0 24px 56px -20px rgba(10, 30, 22, 0.32), 0 4px 12px -6px rgba(10, 30, 22, 0.12);
-  --ring: 0 0 0 3px rgba(29, 113, 80, 0.28);
-
-  /* Radius — controls 8, cards 16; pills only for chips/badges */
-  --r-xs: 6px;
-  --r-sm: 8px;
-  --r: 12px;
-  --r-lg: 16px;
-  --r-xl: 22px;
-  --r-full: 999px;
-
-  /* Type — 1.25 scale on a 16px base. Use these, not ad-hoc sizes. */
-  --t-2xs: 0.6875rem;  /* 11 */
-  --t-xs: 0.75rem;     /* 12 */
-  --t-sm: 0.8125rem;   /* 13 */
-  --t-md: 0.9375rem;   /* 15 */
-  --t-base: 1rem;      /* 16 */
-  --t-lg: 1.125rem;    /* 18 */
-  --t-xl: 1.375rem;    /* 22 */
-  --t-2xl: 1.75rem;    /* 28 */
-  --t-3xl: 2.25rem;    /* 36 */
-  --t-4xl: 2.75rem;    /* 44 */
-
-  --font-serif: var(--font-display), "Iowan Old Style", Palatino, Georgia, serif;
-  --font-sans: var(--font-body), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-
-  /* Layout rhythm */
-  --content-max: 1200px;
-  --gutter: clamp(1rem, 4vw, 2rem);
-  --appbar-h: 56px;
-
-  --ease: cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* ---------- Dark theme ----------
-   layout.tsx sets data-theme before paint (stored choice, else the OS
-   preference), so a single block covers both. */
-:root[data-theme="dark"] {
-  color-scheme: dark;
-
-  --forest-900: #d7efe2;
-  --forest-800: #b5e0c9;
-  --forest-700: #8ccfac;
-  --forest-600: #7cc6a1;
-  --forest-500: #5fb38a;
-  --forest-400: #4c9d77;
-  --forest-tint: #1a2f25;
-
-  --accent-fill: #23764f;
-  --accent-fill-hover: #2a8a5d;
-
-  --gold-600: #d9b467;
-  --gold-500: #c9a24f;
-  --gold-400: #e0c079;
-  --gold-100: #30281a;
-  --gold-border: #57481f;
-
-  --cream: #141b16;
-  --parchment: #18201a;
-  --sand: #232d26;
-
-  --ink: #e9eee6;
-  --ink-soft: #c3cbbf;
-  --muted: #9aa496;
-  --placeholder: #727c70;
-  --danger: #ec8b72;
-  --danger-soft: #3a221c;
-  --danger-border: #5c3328;
-  --pending: #f0b45a;
-  --pending-tint: #33260f;
-  --pending-border: #6e5320;
-
-  --bg: #0f1411;
-  --surface: #171e1a;
-  --surface-2: #1e2722;
-  --surface-raised: rgba(28, 37, 32, 0.94);
-  --border: #2a352e;
-  --border-strong: #3a473f;
-  --topbar-bg: rgba(18, 25, 21, 0.86);
-  --input-bg: #141a17;
-  --input-glass: rgba(26, 35, 30, 0.94);
-  --overlay: rgba(0, 0, 0, 0.6);
-  --canvas-dot: rgba(233, 238, 230, 0.07);
-
-  --person-male: #6fb39a;
-  --person-female: #d99178;
-  --person-neutral: #9aa496;
-
-  --link-parent: #45534a;
-  --link-couple: #b8954a;
-  --link-hi: #7cc6a1;
-
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.7), 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 28px 60px -20px rgba(0, 0, 0, 0.8), 0 6px 16px -8px rgba(0, 0, 0, 0.5);
-  --ring: 0 0 0 3px rgba(124, 198, 161, 0.32);
-}
-
+/* Legacy styles. Tokens: tokens.css (aliases: tokens-legacy.css). Surface phases delete the rules they replace. */
 * {
   box-sizing: border-box;
 }
@@ -216,7 +42,6 @@ a {
   transition: color 0.15s var(--ease);
 }
 a:hover { color: var(--forest-500); }
-a:focus-visible { outline: none; box-shadow: var(--ring); border-radius: var(--r-xs); }
 
 ::selection {
   background: var(--gold-100);
@@ -257,8 +82,6 @@ button:hover,
 }
 button:active,
 .btn:active { transform: scale(0.98); }
-button:focus-visible,
-.btn:focus-visible { outline: none; box-shadow: var(--ring); }
 
 button.primary,
 .btn.primary {
@@ -336,13 +159,6 @@ textarea {
 }
 input::placeholder,
 textarea::placeholder { color: var(--placeholder); }
-input:focus,
-select:focus,
-textarea:focus {
-  outline: none;
-  border-color: var(--forest-500);
-  box-shadow: var(--ring);
-}
 textarea { resize: vertical; }
 input:disabled,
 select:disabled,
@@ -460,7 +276,7 @@ textarea:disabled { background: var(--surface-2); color: var(--muted); cursor: n
   padding: 0.5rem 0.75rem;
   margin: 0.5rem 0;
 }
-.notice {
+.legacy-note {
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
@@ -472,7 +288,7 @@ textarea:disabled { background: var(--surface-2); color: var(--muted); cursor: n
   padding: 0.55rem 0.75rem;
   margin: 0 0 1rem;
 }
-.notice .lucide { margin-top: 2px; color: var(--muted); }
+.legacy-note .lucide { margin-top: 2px; color: var(--muted); }
 
 /* Badges: sentence case, readable size */
 .badge {
@@ -2096,7 +1912,7 @@ table.history tr:last-child td { border-bottom: none; }
 
 /* ---------- Print orders + watermark ---------- */
 .print-notes { max-width: 1100px; margin: 1rem auto 0; padding: 0 var(--gutter); display: grid; gap: 0.75rem; }
-.print-notes .notice { align-items: center; }
+.print-notes .legacy-note { align-items: center; }
 .print-orders ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
 .print-orders li { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; font-size: var(--t-md); }
 .print-sheet { position: relative; overflow: hidden; }

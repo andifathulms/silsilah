@@ -89,7 +89,7 @@ export default function MediaGallery({
   return (
     <div>
       {redacted && (
-        <p className="notice"><Lock size={15} /> {t("media.privacyHidden")}</p>
+        <p className="legacy-note"><Lock size={15} /> {t("media.privacyHidden")}</p>
       )}
 
       {items.length === 0 ? (

@@ -287,7 +287,7 @@ export default function PersonDetailPanel({
 
       {person._private_redacted && (
         <div className="pd-section">
-          <p className="notice mb-0"><Lock size={15} /> {t("panel.privacyNote")}</p>
+          <p className="legacy-note mb-0"><Lock size={15} /> {t("panel.privacyNote")}</p>
         </div>
       )}
 

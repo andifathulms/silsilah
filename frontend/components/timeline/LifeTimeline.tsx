@@ -102,7 +102,7 @@ export default function LifeTimeline({ treeId, person, canEdit, redacted }: Prop
   return (
     <div>
       {redacted && (
-        <p className="notice"><Lock size={15} /> {t("timeline.privacyHidden")}</p>
+        <p className="legacy-note"><Lock size={15} /> {t("timeline.privacyHidden")}</p>
       )}
 
       {rows.length === 0 ? (

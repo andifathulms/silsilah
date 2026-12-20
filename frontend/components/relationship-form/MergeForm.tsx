@@ -289,7 +289,7 @@ export default function MergeForm({
           </ul>
 
           {parentsAfter.length > 2 && (
-            <p className="notice text-sm">
+            <p className="legacy-note text-sm">
               <AlertTriangle size={15} /> {t("merge.manyParents", { name: keep.name, n: parentsAfter.length, names: parentsAfter.join(", ") })}
             </p>
           )}

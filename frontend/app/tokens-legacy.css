@@ -1,0 +1,66 @@
+/* Legacy aliases (CONTRACTS §2.4). Old names used by globals.css, landing.css, blog.css and staff.css, mapped
+   to Buku Terang tokens so every legacy page renders. New code never uses these names. Deleted in phase 10. */
+:root,
+[data-theme] {
+  --accent-fill: var(--accent);
+  --accent-fill-hover: var(--accent-hover);
+  --forest-900: var(--link);
+  --forest-800: var(--link);
+  --forest-700: var(--link);
+  --forest-600: var(--link);
+  --forest-500: var(--link);
+  --forest-400: var(--link);
+  --forest-tint: var(--accent-tint);
+  --gold-600: var(--ink-soft);
+  --gold-500: var(--border-control);
+  --gold-400: var(--on-deep-soft);
+  --gold-100: var(--surface-2);
+  --gold-border: var(--border);
+  --cream: var(--surface);
+  --parchment: var(--surface-2);
+  --sand: var(--surface-2);
+  --danger-soft: var(--danger-tint);
+  --danger-border: var(--danger-edge);
+  --pending-border: var(--pending-edge);
+  --surface-raised: var(--float-surface);
+  --topbar-bg: var(--surface);
+  --input-bg: var(--surface);
+  --input-glass: var(--surface);
+  --border-strong: var(--border-control);
+  --overlay: var(--scrim);
+  --canvas-dot: transparent;
+  --person-male: var(--male-edge);
+  --person-female: var(--female-edge);
+  --person-neutral: var(--none-edge);
+  --link-parent: var(--line);
+  --link-couple: var(--line);
+  --link-hi: var(--path);
+  --grad-hero: var(--deep);
+  --grad-gold: var(--surface-2);
+  --grad-forest: var(--accent);
+  --shadow-sm: 0 0 #0000;
+  --shadow: 0 0 #0000;
+  --shadow-md: 0 0 #0000;
+  --shadow-lg: var(--shadow-float);
+  --ring: 0 0 0 3px var(--focus);
+  --r-xs: var(--r-sm);
+  --r: var(--r-md);
+  --r-xl: var(--r-lg);
+  --r-full: var(--r-pill);
+  --t-2xs: var(--t-small);
+  --t-xs: var(--t-small);
+  --t-sm: var(--t-small);
+  --t-md: var(--t-body);
+  --t-base: var(--t-body);
+  --t-lg: var(--t-read);
+  --t-xl: var(--t-h3);
+  --t-2xl: var(--t-h2);
+  --t-3xl: var(--t-h1);
+  --t-4xl: var(--t-display);
+  --ease: var(--ease-standard);
+  --ease-out: var(--ease-enter);
+  --gutter: var(--page-pad);
+  --content-max: var(--w-content);
+  --appbar-h: var(--h-topbar);
+  --font-mono: var(--font-code);
+}

@@ -95,7 +95,7 @@ export default function PatunganPage() {
                 </div>
               </div>
             ) : p.status === "cancelled" ? (
-              <p className="notice mb-0">{t("pay.closed")}</p>
+              <p className="legacy-note mb-0">{t("pay.closed")}</p>
             ) : (
               <form onSubmit={submit} className="pay-form">
                 <div className="field">

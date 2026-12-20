@@ -273,7 +273,7 @@ export default function PersonDetailPage() {
             <p className="profile-life num">{lifeLine(person, t, locale)}</p>
           </div>
           {person._private_redacted && (
-            <p className="notice mb-0"><Lock size={15} /> {t("person.privacyHidden")}</p>
+            <p className="legacy-note mb-0"><Lock size={15} /> {t("person.privacyHidden")}</p>
           )}
           {tree && <ClaimStrip treeId={treeId} tree={tree} person={person} onChanged={load} />}
           <dl className="pd-facts profile-facts">

@@ -152,7 +152,7 @@ export default function BillingPage() {
               format={formatBytes}
             />
           </div>
-          {!isOwner && <p className="notice mb-0">{t("billing.ownerOnly")}</p>}
+          {!isOwner && <p className="legacy-note mb-0">{t("billing.ownerOnly")}</p>}
         </section>
 
         {/* Open patungan */}
