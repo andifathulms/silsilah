@@ -17,8 +17,16 @@ PC, SP = "parent_child", "spouse"
 # Parents per child and kind. "raised" (asuh) exists from phase 04 on.
 LIMITS = {"bio": 2, "adopted": 2, "raised": 4}
 
+FIELD_WORDS = {
+    "start_date": "Tanggal mulai",
+    "end_date": "Tanggal berakhir",
+    "end_reason": "Alasan berakhir",
+    "is_biological": "Jenis hubungan orang tua",
+}
+TYPE_WORDS = {SP: "pernikahan", PC: "hubungan orang tua dan anak"}
 DUPLICATE_LINK = "Mereka sudah terhubung seperti ini."
 OTHER_TREE = "Kedua orang harus berada di pohon yang sama."
+IMMUTABLE_LINK = "Hubungan ini tidak bisa dipindah. Hapus, lalu buat hubungan baru."
 
 
 class RuleError(ValidationError):
@@ -110,6 +118,8 @@ def check_relationship(rel):
     def changed(*fields):
         return before is None or any(before[f] != getattr(rel, f) for f in fields)
 
+    if changed("type", *rel.DATA_FIELDS):
+        _check_fields_for_type(rel)
     if changed("type", "person_a_id", "person_b_id"):
         _check_duplicate(rel)
         above = _ancestor_ids({rel.person_a_id})
@@ -125,6 +135,33 @@ def _check_identity(rel):
         raise RuleError("self_link", "Pilih dua orang yang berbeda.")
     if rel.person_a.tree_id != rel.person_b.tree_id or (rel.tree_id and rel.tree_id != rel.person_a.tree_id):
         raise RuleError("other_tree", OTHER_TREE)
+
+
+def _check_fields_for_type(rel):
+    """A marriage has no parent kind; a parent link has no end and, for a
+    birth parent, no dates (the birth is on the person)."""
+    if rel.type == SP:
+        wrong, belongs_to = [] if rel.is_biological else ["is_biological"], PC
+    elif rel.type == PC:
+        wrong, belongs_to = [f for f in ("end_reason", "end_date") if getattr(rel, f)], SP
+        if rel.is_biological and rel.start_date:
+            wrong.append("start_date")
+    else:
+        return
+    if wrong:
+        field = wrong[0]
+        raise RuleError(
+            "field_not_for_type",
+            f"{FIELD_WORDS[field]} hanya berlaku untuk {TYPE_WORDS[belongs_to]}.",
+            field=field, field_word=FIELD_WORDS[field], type=belongs_to, type_word=TYPE_WORDS[belongs_to],
+        )
+
+
+def check_same_link(rel, attrs):
+    """The plain endpoint edits a link's details, never whom it connects."""
+    for field in ("type", "person_a", "person_b"):
+        if field in attrs and attrs[field] != getattr(rel, field):
+            raise RuleError("immutable_link", IMMUTABLE_LINK, field=field)
 
 
 def pair_q(a_id, b_id, type_):

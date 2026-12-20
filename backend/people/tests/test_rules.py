@@ -268,3 +268,38 @@ class MergeCapTests(RuleCase):
         copy.refresh_from_db()
         self.assertFalse(copy.is_archived)
         self.assertEqual(Relationship.objects.filter(person_b=copy).count(), 2)
+
+
+class LinkFieldRuleTests(RuleCase):
+    def edit(self, row, **data):
+        return self.propose({"action": "update_relationship", "payload": {"relationship": row.pk, **data}})
+
+    def refuse(self, res, field, field_word, type_, type_word, op=0):
+        self.assertRefused(
+            res, "field_not_for_type", f"{field_word} hanya berlaku untuk {type_word}.",
+            {"field": field, "field_word": field_word, "type": type_, "type_word": type_word}, op=op,
+        )
+
+    def test_marriage_fields_on_a_parent_link(self):
+        row, marriage = self.edge(PC, "Eka", "Fikri"), (SP, "pernikahan")
+        self.refuse(self.edit(row, end_reason="divorce"), "end_reason", "Alasan berakhir", *marriage)
+        self.refuse(self.edit(row, start_date="2010-01-01"), "start_date", "Tanggal mulai", *marriage)
+        self.refuse(self.edit(row, is_biological=False, end_date="2010-01-01"), "end_date", "Tanggal berakhir", *marriage)
+        # "Diangkat sejak" is a fact about an adoption.
+        self.assertEqual(self.edit(row, is_biological=False, start_date="2010-01-01").status_code, 201)
+
+    def test_parent_kind_on_a_marriage(self):
+        parent = ("is_biological", "Jenis hubungan orang tua", PC, "hubungan orang tua dan anak")
+        self.refuse(self.edit(self.edge(SP, "Dimas", "Eka"), is_biological=False), *parent)
+        self.refuse(self.post_rel(SP, "Bambang", "Lina", is_biological=False), *parent, op=None)
+
+    def test_a_link_cannot_be_moved(self):
+        row = self.edge(PC, "Eka", "Fikri")
+        url = f"{self.base}/relationships/{row.pk}/"
+        res = self.client.patch(url, {"person_b": self.t.id["Dimas"]}, format="json")
+        self.assertRefused(
+            res, "immutable_link", "Hubungan ini tidak bisa dipindah. Hapus, lalu buat hubungan baru.",
+            {"field": "person_b"},
+        )
+        res = self.client.patch(url, {"person_b": self.t.id["Fikri"], "is_biological": False}, format="json")
+        self.assertEqual((res.status_code, res.data["is_biological"]), (200, False))

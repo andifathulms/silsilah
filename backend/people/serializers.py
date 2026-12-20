@@ -170,6 +170,8 @@ class RelationshipSerializer(serializers.ModelSerializer):
             },
         )
         try:
+            if self.instance:
+                rules.check_same_link(self.instance, attrs)
             instance.clean()
         except rules.RuleError as exc:
             raise rules.Refused(rules.error_payload(exc))
