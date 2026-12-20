@@ -22,8 +22,8 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
         <p className="muted">
           {reloading
             ? en
-              ? "Silsilah was just updated. Loading the new version."
-              : "Silsilah baru saja diperbarui. Memuat versi terbaru."
+              ? "Jejak Silsilah was just updated. Loading the new version."
+              : "Jejak Silsilah baru saja diperbarui. Memuat versi terbaru."
             : en
               ? "This page hit an error. We've been told about it. Try again; your data is safe."
               : "Halaman ini mengalami galat dan sudah kami catat. Coba lagi; data Anda aman."}

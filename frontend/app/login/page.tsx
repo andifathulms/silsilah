@@ -88,7 +88,7 @@ export default function LoginPage() {
         <div className="auth-hero-inner">
           <div className="brand-lockup">
             <Logo size={28} className="on-dark" />
-            <span>Silsilah</span>
+            <span>Jejak Silsilah</span>
           </div>
           <div className="brand-gloss">{t("login.gloss")}</div>
 
@@ -123,7 +123,7 @@ export default function LoginPage() {
         <div className="auth-card animate-in">
           <div className="brand-lockup mobile-brand">
             <Logo size={26} />
-            <span>Silsilah</span>
+            <span>Jejak Silsilah</span>
           </div>
 
           <h2 className="auth-heading">

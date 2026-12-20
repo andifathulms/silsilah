@@ -64,7 +64,7 @@ export default function StaffBlogPage() {
       <div className="st-page">
         <header className="st-head">
           <div>
-            <span className="eyebrow">Staf Silsilah</span>
+            <span className="eyebrow">Staf Jejak Silsilah</span>
             <h1 className="st-title">Artikel blog</h1>
           </div>
           <div className="st-head-actions">

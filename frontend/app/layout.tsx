@@ -6,17 +6,18 @@ import "./tokens-legacy.css";
 import "./ui.css";
 import { fontVariables } from "./fonts";
 import Providers from "@/components/Providers";
+import { DEFAULT_LOCALE, LOCALE_HEADER, isLocale } from "@/lib/locale";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { THEME_SCRIPT } from "@/lib/theme";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Silsilah: Your family's story, beautifully mapped",
-    template: "%s · Silsilah",
+    default: "Jejak Silsilah · Pohon keluarga besar Anda",
+    template: "%s · Jejak Silsilah",
   },
   description:
-    "Build a living family tree with the people you love. Add relatives, preserve photos and stories, and explore generations in an interactive, elegant view.",
+    "Susun pohon keluarga besar bersama kerabat. Tambahkan orang, simpan foto dan kisahnya, dan lihat bagaimana semuanya terhubung.",
   applicationName: SITE_NAME,
   manifest: "/manifest.webmanifest",
   icons: {
@@ -41,7 +42,8 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const lang = (await headers()).get("x-silsilah-lang") ?? "en";
+  const header = (await headers()).get(LOCALE_HEADER);
+  const lang = isLocale(header) ? header : DEFAULT_LOCALE;
   return (
     <html lang={lang} className={fontVariables} suppressHydrationWarning>
       <head>
@@ -49,7 +51,7 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
-        <Providers>{children}</Providers>
+        <Providers initialLocale={lang}>{children}</Providers>
       </body>
     </html>
   );

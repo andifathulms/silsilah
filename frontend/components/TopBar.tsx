@@ -50,11 +50,11 @@ export default function TopBar({ context, actions, wide }: Props) {
           <Link
             href="/trees"
             className={`brand ${context ? "brand-compact" : ""}`}
-            title={`Silsilah — ${t("brand.gloss")}`}
-            aria-label="Silsilah"
+            title={`Jejak Silsilah · ${t("brand.gloss")}`}
+            aria-label="Jejak Silsilah"
           >
             <Logo size={context ? 22 : 24} />
-            <span className={context ? "brand-word hide-md" : "brand-word"}>Silsilah</span>
+            <span className={context ? "brand-word hide-md" : "brand-word"}>Jejak Silsilah</span>
           </Link>
           {context && <div className="topbar-context">{context}</div>}
         </div>

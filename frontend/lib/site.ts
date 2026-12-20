@@ -4,7 +4,9 @@
  * Set NEXT_PUBLIC_SITE_URL in each environment. */
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3100").replace(/\/$/, "");
 
-export const SITE_NAME = "Silsilah";
+export const SITE_NAME = "Jejak Silsilah";
+/** Home-screen label only (public/manifest.webmanifest). */
+export const SITE_SHORT_NAME = "Silsilah";
 
 /** Fallback prices for when the catalog API is unreachable (and for the
  * server render). Keep in sync with backend/billing/plans.py, which is the

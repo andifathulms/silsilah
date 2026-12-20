@@ -31,8 +31,8 @@ export default function Landing({ locale }: { locale: LandingLocale }) {
       <JsonLd locale={locale} />
       <header className="lp-nav">
         <div className="lp-wrap lp-nav-inner">
-          <Link href={LANDING_PATH[locale]} className="brand" aria-label="Silsilah">
-            <Logo size={24} /> Silsilah
+          <Link href={LANDING_PATH[locale]} className="brand" aria-label="Jejak Silsilah">
+            <Logo size={24} /> Jejak Silsilah
           </Link>
           <nav className="lp-links" aria-label={c.nav.main}>
             <a href="#how">{c.nav.how}</a>
@@ -314,7 +314,7 @@ export default function Landing({ locale }: { locale: LandingLocale }) {
       <footer className="lp-footer">
         <div className="lp-wrap lp-footer-grid">
           <div className="lp-footer-about">
-            <span className="brand"><Logo size={22} /> Silsilah</span>
+            <span className="brand"><Logo size={22} /> Jejak Silsilah</span>
             <p>{c.footer.about}</p>
           </div>
           <nav aria-label={c.footer.product}>
@@ -343,7 +343,7 @@ export default function Landing({ locale }: { locale: LandingLocale }) {
             </ul>
           </nav>
           <div className="lp-footer-legal">
-            <span>© {new Date().getFullYear()} Silsilah</span>
+            <span>© {new Date().getFullYear()} Jejak Silsilah</span>
             <span>{c.footer.tagline}</span>
           </div>
         </div>

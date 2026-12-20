@@ -321,7 +321,7 @@ export default function ArticleEditorPage({ params }: { params: Promise<{ id: st
             <input id="st-seo" value={form.seo_title} onChange={(e) => set("seo_title", e.target.value)} maxLength={70} placeholder={form.title} />
             <div className="st-serp" aria-label="Contoh di hasil pencarian">
               <span className="st-serp-url">jejaksilsilah.id › blog › {form.slug}</span>
-              <span className="st-serp-title">{(form.seo_title || form.title)} · Silsilah</span>
+              <span className="st-serp-title">{(form.seo_title || form.title)} · Jejak Silsilah</span>
               <span className="st-serp-desc">{form.excerpt || "Tulis ringkasan supaya deskripsi di Google rapi."}</span>
             </div>
           </section>

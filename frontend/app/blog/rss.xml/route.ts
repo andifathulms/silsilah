@@ -22,7 +22,7 @@ export async function GET() {
     .join("");
   const xml =
     `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>` +
-    `<title>Blog Silsilah</title><link>${SITE_URL}/blog</link>` +
+    `<title>Blog Jejak Silsilah</title><link>${SITE_URL}/blog</link>` +
     `<atom:link href="${SITE_URL}/blog/rss.xml" rel="self" type="application/rss+xml"/>` +
     `<description>Cerita keluarga, adat dan kekerabatan, dan cara menelusuri leluhur.</description><language>id</language>` +
     `${items}</channel></rss>\n`;

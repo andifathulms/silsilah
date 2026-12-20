@@ -4,7 +4,7 @@ import ArticleCard from "@/components/blog/ArticleCard";
 import { BlogCta, BlogFooter, BlogNav } from "@/components/blog/BlogChrome";
 import { fetchArticles } from "@/lib/blog-server";
 
-const TITLE = "Blog Silsilah: cerita keluarga, adat, dan menelusuri leluhur";
+const TITLE = "Blog Jejak Silsilah: cerita keluarga, adat, dan menelusuri leluhur";
 const DESCRIPTION =
   "Kisah keluarga, istilah kekerabatan Nusantara, cara menelusuri leluhur, dan panduan menyusun pohon keluarga bersama.";
 
@@ -19,10 +19,10 @@ export async function generateMetadata({ searchParams }: { searchParams: Search 
     description: DESCRIPTION,
     alternates: {
       canonical: "/blog",
-      types: { "application/rss+xml": [{ url: "/blog/rss.xml", title: "Blog Silsilah" }] },
+      types: { "application/rss+xml": [{ url: "/blog/rss.xml", title: "Blog Jejak Silsilah" }] },
     },
     robots: filtered ? { index: false, follow: true } : undefined,
-    openGraph: { type: "website", siteName: "Silsilah", url: "/blog", locale: "id_ID", title: TITLE, description: DESCRIPTION },
+    openGraph: { type: "website", siteName: "Jejak Silsilah", url: "/blog", locale: "id_ID", title: TITLE, description: DESCRIPTION },
     twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
   };
 }
@@ -54,7 +54,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Search 
           <h1 className="lp-h1">Cerita keluarga, adat, dan <em>leluhur</em></h1>
           <p className="lp-lede">
             Cara menelusuri leluhur, makna istilah kekerabatan di Nusantara, kisah keluarga, dan panduan menyusun pohon
-            keluarga bersama. Ditulis tim Silsilah.
+            keluarga bersama. Ditulis tim Jejak Silsilah.
           </p>
         </div>
       </header>
@@ -76,7 +76,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Search 
         {!data && <p className="bl-empty">Blog tidak bisa dimuat. Coba muat ulang halaman sebentar lagi.</p>}
         {data && !articles.length && (
           <p className="bl-empty">
-            Belum ada artikel di sini. Sementara itu, <Link href="/">lihat cara kerja Silsilah</Link>.
+            Belum ada artikel di sini. Sementara itu, <Link href="/">lihat cara kerja Jejak Silsilah</Link>.
           </p>
         )}
 

@@ -173,7 +173,7 @@ export default function ShareView({
       )}
       {!support && (
         <p className="ws-foot share-foot text-xs">
-          {t("pub.madeWith")} <strong>Silsilah</strong> {t("pub.startFree")}{" "}
+          {t("pub.madeWith")} <strong>Jejak Silsilah</strong> {t("pub.startFree")}{" "}
           <a href="/">{t("spub.cta")} →</a>
         </p>
       )}
@@ -188,7 +188,7 @@ export default function ShareView({
             {support ? (
               <a href={support.backHref} className="btn ghost sm" aria-label="Kembali ke pohon"><ArrowLeft size={16} /></a>
             ) : (
-              <a href="/" className="brand brand-compact" aria-label="Silsilah">
+              <a href="/" className="brand brand-compact" aria-label="Jejak Silsilah">
                 <Logo size={22} />
               </a>
             )}
@@ -281,12 +281,12 @@ export default function ShareView({
 }
 
 /** A revoked or mistyped link is still opened by a relative: tell them how
- * to get a working one, and where Silsilah is if they want their own. */
+ * to get a working one, and where Jejak Silsilah is if they want their own. */
 function DeadLink({ kind, onRetry }: { kind: "gone" | "failed"; onRetry: () => void }) {
   const { t } = useI18n();
   return (
     <div className="share-dead">
-      <a href="/" className="brand" aria-label="Silsilah"><Logo size={26} /></a>
+      <a href="/" className="brand" aria-label="Jejak Silsilah"><Logo size={26} /></a>
       <div className="share-dead-card">
         <div className="share-dead-icon" aria-hidden>
           {kind === "gone" ? <Sprout size={26} /> : <RotateCw size={24} />}

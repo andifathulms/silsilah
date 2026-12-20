@@ -1,14 +1,27 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, LOCALE_HEADER, isLocale, type Locale } from "./lib/locale";
 
-/** Next 16 "proxy" (formerly middleware). Tells the root layout which language a page is in, so <html lang> is
- * right in the server-rendered HTML. Indonesian landing at "/", English at
- * "/en"; the blog is Indonesian; app pages keep the app's default ("en", switched on the client). */
+/** Next 16 "proxy" (formerly middleware; 01-app/03-api-reference/03-file-conventions/proxy.md). Decides the language of
+ *  each page before it renders, so <html lang> and the first paint are right (CONTRACTS §7.1): the English landing is
+ *  English, the Indonesian landing and the blog are Indonesian, every other page follows ?lang=, then the cookie,
+ *  then Indonesian. */
 export function proxy(req: NextRequest) {
-  const { pathname } = req.nextUrl;
-  const lang = pathname === "/" || pathname === "/blog" || pathname.startsWith("/blog/") ? "id" : "en";
+  const { pathname, searchParams } = req.nextUrl;
+  const asked = searchParams.get("lang");
+  const saved = req.cookies.get(LOCALE_COOKIE)?.value;
+  let lang: Locale = DEFAULT_LOCALE;
+  if (pathname === "/en" || pathname.startsWith("/en/")) lang = "en";
+  else if (pathname === "/" || pathname === "/blog" || pathname.startsWith("/blog/")) lang = "id";
+  else if (isLocale(asked)) lang = asked;
+  else if (isLocale(saved)) lang = saved;
+
   const headers = new Headers(req.headers);
-  headers.set("x-silsilah-lang", lang);
-  return NextResponse.next({ request: { headers } });
+  headers.set(LOCALE_HEADER, lang);
+  const res = NextResponse.next({ request: { headers } });
+  if (isLocale(asked) && asked !== saved) {
+    res.cookies.set(LOCALE_COOKIE, asked, { path: "/", maxAge: LOCALE_COOKIE_MAX_AGE, sameSite: "lax" });
+  }
+  return res;
 }
 
 export const config = {

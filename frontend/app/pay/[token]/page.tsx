@@ -58,7 +58,7 @@ export default function PatunganPage() {
   return (
     <div className="center-page">
       <header className="center-head">
-        <Link href="/" className="brand brand-compact" aria-label="Silsilah"><Logo size={22} /> Silsilah</Link>
+        <Link href="/" className="brand brand-compact" aria-label="Jejak Silsilah"><Logo size={22} /> Jejak Silsilah</Link>
         <LangToggle />
       </header>
       <main className="card pay-card">

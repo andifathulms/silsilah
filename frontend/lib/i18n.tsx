@@ -1,17 +1,15 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { LOCALE_COOKIE, isLocale, writeLocale, type Locale } from "./locale";
 import { collabEn, collabId } from "./i18n-collab";
 import { shareEn, shareId } from "./i18n-share";
 
-export type Locale = "en" | "id";
-
-const STORAGE_KEY = "silsilah_locale";
+export type { Locale } from "./locale";
 
 type Dict = Record<string, string>;
 
-// Flat dot-keyed dictionaries. Only high-visibility surfaces are translated so
-// far — this is the groundwork; deeper panels can be filled in incrementally.
+// Flat dot-keyed dictionaries. Indonesian is the source and the default; every key exists in both languages.
 const en: Dict = {
   "brand.gloss": "your family lineage",
 
@@ -20,7 +18,7 @@ const en: Dict = {
   "nav.logout": "Log out",
   "nav.account": "Account",
 
-  "login.gloss": "Silsilah · your family lineage",
+  "login.gloss": "Jejak Silsilah · your family lineage",
   "login.heroTitle": "Every family has a story.",
   "login.heroAccent": "Start telling yours.",
   "login.heroSub":
@@ -69,7 +67,7 @@ const en: Dict = {
   "home.generations": "{n} generations",
   "home.membersCount": "{n} members",
   "role.owner": "Owner",
-  "role.editor": "Contributor",
+  "role.editor": "Editor",
   "role.viewer": "Viewer",
   "home.creating": "Creating…",
   "home.member": "member",
@@ -188,7 +186,7 @@ const en: Dict = {
   "printorder.notes": "Notes for the printer (optional)",
   "printorder.pay": "Continue to payment · {amount}",
   "printorder.thanks": "Thank you for your order! We'll message you on WhatsApp when it ships.",
-  "printorder.watermark": "Silsilah · Gratis",
+  "printorder.watermark": "Jejak Silsilah · Gratis",
   "printorder.watermarkNote": "On the free plan, poster exports carry a light watermark.",
   "printorder.yourOrders": "Your print orders",
   "printorder.s.awaiting_payment": "Awaiting payment",
@@ -210,7 +208,7 @@ const en: Dict = {
   "billing.freeForever": "Free forever",
   "billing.usage": "Usage",
   "billing.people": "People",
-  "billing.editors": "Contributors",
+  "billing.editors": "Editors",
   "billing.storage": "Photo storage",
   "billing.unlimited": "Unlimited",
   "billing.ownerOnly": "Only the tree owner can change the plan. Everyone in the tree benefits from it.",
@@ -246,7 +244,7 @@ const en: Dict = {
   "billing.copyLink": "Copy link",
   "billing.shareWa": "Share on WhatsApp",
   "billing.cancel": "Cancel patungan",
-  "billing.waText": "Let's chip in for our family tree “{tree}” on Silsilah: {url}",
+  "billing.waText": "Let's chip in for our family tree “{tree}” on Jejak Silsilah: {url}",
   "billing.history": "Payment history",
   "billing.noHistory": "No payments yet.",
   "billing.status.pending": "Pending",
@@ -309,8 +307,6 @@ const en: Dict = {
   "timeline.dateLabel": "Event date",
   "gender.male": "Male",
   "gender.female": "Female",
-  "gender.other": "Other",
-  "gender.unspecified": "Unspecified",
 
   "tree.addPersonSub": "Only a name is required — connect them to others anytime.",
   "tree.connectSub": "Parent → child, or spouse. Direction matters for parent-child.",
@@ -474,7 +470,7 @@ const en: Dict = {
   "members.inviteLink": "Invite with a link",
   "members.generateLink": "Generate invite link",
   "members.viewer": "Viewer",
-  "members.editor": "Contributor",
+  "members.editor": "Editor",
   "members.copyLink": "Copy link",
   "members.copied": "Copied",
   "members.revoke": "Revoke",
@@ -625,7 +621,7 @@ const en: Dict = {
   "print.printSave": "Print / Save PDF",
   "print.familyTree": "Family Tree",
   "print.generated": "{count} people · generated {date}",
-  "print.madeWith": "Made with Silsilah",
+  "print.madeWith": "Made with Jejak Silsilah",
 
   "pub.readonly": "Read-only",
   "pub.branch": " · branch",
@@ -637,19 +633,57 @@ const en: Dict = {
   "pub.madeWith": "Made with",
   "pub.startFree": "— start your family's tree free.",
   "pub.invalidLink": "This share link is invalid or has been revoked.",
+
+  // Shared words (phase 00, CONTRACTS §7.2)
+  "common.retry": "Try again",
+  "common.learnMore": "Learn more",
+  "common.review": "Review",
+  "common.add": "Add",
+  "common.none": "None yet",
+  "common.dismiss": "Dismiss notification",
+  "gender.unknown": "Not known yet",
+  "gender.empty": "Gender not added",
+  "status.failed": "Not saved",
+  "status.pending": "Waiting for approval",
+  "status.proposal": "Proposal",
+  "status.saved": "Saved",
+  "status.approved": "Approved",
+  "status.selected": "Selected",
+  "status.sample": "Sample",
+  "theme.label": "Theme",
+  "theme.system": "Match device",
+  "theme.light": "Light",
+  "theme.dark": "Dark",
+  "theme.toLight": "Use the light theme",
+  "theme.toDark": "Use the dark theme",
+  "lang.label": "Language",
+  "lang.id": "Indonesia",
+  "lang.en": "English",
+  "session.ended": "Your session has ended. Please continue.",
+  "discard.title": "Discard changes?",
+  "discard.body": "What you typed and did not save will be lost.",
+  "discard.keep": "Keep editing",
+  "discard.confirm": "Discard",
+  "sheet.expand": "Open fully",
+  "sheet.collapse": "Make smaller",
+  "state.loadFailed": "Sorry, this page could not be loaded",
+  "state.loadFailedBody": "We have recorded the problem. Your family's data is safe.",
+  "state.sectionFailed": "This section could not be loaded",
+  "state.offline": "No internet connection",
+  "state.offlineBody": "Check your signal or Wi-Fi, then try again.",
 };
 
 const id: Dict = {
-  "brand.gloss": "kisah keluargamu",
+  "brand.gloss": "kisah keluarga Anda",
 
   "nav.myTrees": "Pohon saya",
   "nav.staff": "Backoffice",
   "nav.logout": "Keluar",
   "nav.account": "Akun",
 
-  "login.gloss": "Silsilah · kisah keluargamu",
+  "login.gloss": "Jejak Silsilah · kisah keluarga Anda",
   "login.heroTitle": "Setiap keluarga punya cerita.",
-  "login.heroAccent": "Mulai ceritakan milikmu.",
+  "login.heroAccent": "Mulailah menuliskan kisah keluarga Anda.",
   "login.heroSub":
     "Pohon keluarga yang hidup untuk orang-orang tersayang — petakan generasi, simpan foto dan kenangan, dan temukan kembali hubungan kalian.",
   "login.f1t": "Setiap cabang, dalam satu tempat",
@@ -657,11 +691,11 @@ const id: Dict = {
   "login.f2t": "Bangun bersama",
   "login.f2x": "Undang kerabat untuk melihat atau berkontribusi. Peran menjaga semua tetap selaras.",
   "login.f3t": "Privat secara bawaan",
-  "login.f3x": "Detail kerabat yang masih hidup tetap tersembunyi kecuali kamu memilih membagikannya.",
+  "login.f3x": "Detail kerabat yang masih hidup tetap tersembunyi, kecuali Anda memilih membagikannya.",
   "login.heroFoot": "Untuk keluarga 2 hingga 500+ orang · Pohon privat, khusus undangan",
   "login.welcome": "Selamat datang kembali",
-  "login.createAccount": "Buat akun kamu",
-  "login.subLogin": "Lanjutkan dari mana keluargamu berhenti.",
+  "login.createAccount": "Buat akun Anda",
+  "login.subLogin": "Lanjutkan menyusun pohon keluarga Anda.",
   "login.subRegister": "Kurang dari semenit untuk memulai.",
   "login.tabLogin": "Masuk",
   "login.tabSignup": "Daftar",
@@ -683,7 +717,7 @@ const id: Dict = {
   "home.greetMorning": "Selamat pagi",
   "home.greetAfternoon": "Selamat siang",
   "home.greetEvening": "Selamat malam",
-  "home.title": "Pohon keluarga kamu",
+  "home.title": "Pohon keluarga Anda",
   "home.subtitle":
     "Setiap pohon adalah ruang privat untuk satu keluarga. Buka untuk terus menumbuhkannya, atau tanam yang baru di bawah.",
   "home.plantNew": "Tanam pohon baru",
@@ -697,7 +731,7 @@ const id: Dict = {
   "home.membersCount": "{n} anggota",
   "role.owner": "Pemilik",
   "role.editor": "Kontributor",
-  "role.viewer": "Penonton",
+  "role.viewer": "Pembaca",
   "home.creating": "Membuat…",
   "home.member": "anggota",
   "home.members": "anggota",
@@ -705,7 +739,7 @@ const id: Dict = {
   "home.openTree": "Buka pohon",
   "home.emptyTitle": "Belum ada pohon",
   "home.emptyText":
-    "Buat pohon pertamamu di atas dan tambahkan orang-orang tersayang — kamu bisa menghubungkan mereka nanti.",
+    "Mulai dari diri Anda, lalu orang tua dan kakek-nenek. Kerabat bisa ikut mengisi nanti.",
   "home.loading": "Memuat…",
 
   "tree.crumbMyTrees": "Pohon saya",
@@ -769,7 +803,7 @@ const id: Dict = {
   "reunion.title": "Reuni",
   "reunion.sub": "Rencanakan acara keluarga — halal bihalal, arisan, reuni trah tahunan — dan lihat siapa yang datang.",
   "reunion.plan": "Rencanakan reuni",
-  "reunion.planSub": "Semua anggota pohon bisa RSVP, termasuk penonton.",
+  "reunion.planSub": "Semua anggota pohon bisa mengisi RSVP, termasuk Pembaca.",
   "reunion.upsellTitle": "Reuni adalah bagian dari paket Paguyuban",
   "reunion.upsellText": "Rencanakan acara, kumpulkan RSVP beserta jumlah tamu untuk konsumsi, dan simpan semua reuni di satu tempat untuk seluruh paguyuban.",
   "reunion.emptyTitle": "Belum ada reuni mendatang",
@@ -778,7 +812,7 @@ const id: Dict = {
   "reunion.attended": "{n} hadir",
   "reunion.headcount": "orang diperkirakan hadir, termasuk tamu",
   "reunion.countLine": "{yes} datang · {maybe} mungkin · {no} tidak bisa",
-  "reunion.areYouComing": "Kamu datang?",
+  "reunion.areYouComing": "Anda datang?",
   "reunion.rsvp.yes": "Datang",
   "reunion.rsvp.maybe": "Mungkin",
   "reunion.rsvp.no": "Tidak bisa",
@@ -796,13 +830,13 @@ const id: Dict = {
   "reunion.deleteBody": "Semua RSVP untuk reuni ini juga akan dihapus.",
   "printorder.cta": "Pesan cetak",
   "printorder.title": "Pesan cetakan kenang-kenangan",
-  "printorder.sub": "Dicetak dan dikirim oleh mitra percetakan kami. Selalu versi terbaru pohonmu.",
+  "printorder.sub": "Dicetak dan dikirim oleh mitra percetakan kami, selalu dari versi terbaru pohon Anda.",
   "printorder.product": "Produk",
   "printorder.p.poster_a2": "Poster A2 (42 × 59 cm)",
   "printorder.p.poster_a1": "Poster A1 (59 × 84 cm)",
   "printorder.p.poster_a1_framed": "Poster A1 dengan bingkai",
   "printorder.p.book": "Buku silsilah, sampul keras",
-  "printorder.note.book": "Kami menyusun tata letak buku dari pohonmu dan mengirim contoh untuk disetujui sebelum dicetak.",
+  "printorder.note.book": "Kami menyusun tata letak buku dari pohon Anda dan mengirim contohnya untuk Anda setujui sebelum dicetak.",
   "printorder.bulk": "Diskon {pct}% mulai {n} eksemplar",
   "printorder.quantity": "Jumlah",
   "printorder.total": "Total",
@@ -814,17 +848,17 @@ const id: Dict = {
   "printorder.postal": "Kode pos",
   "printorder.notes": "Catatan untuk percetakan (opsional)",
   "printorder.pay": "Lanjut ke pembayaran · {amount}",
-  "printorder.thanks": "Terima kasih atas pesananmu! Kami akan mengabari lewat WhatsApp saat dikirim.",
-  "printorder.watermark": "Silsilah · Gratis",
+  "printorder.thanks": "Terima kasih atas pesanan Anda! Kami kabari lewat WhatsApp saat pesanan dikirim.",
+  "printorder.watermark": "Jejak Silsilah · Gratis",
   "printorder.watermarkNote": "Pada paket gratis, ekspor poster memiliki watermark tipis.",
-  "printorder.yourOrders": "Pesanan cetak kamu",
+  "printorder.yourOrders": "Pesanan cetak Anda",
   "printorder.s.awaiting_payment": "Menunggu pembayaran",
   "printorder.s.paid": "Lunas",
   "printorder.s.in_production": "Sedang dicetak",
   "printorder.s.shipped": "Dikirim",
   "printorder.s.cancelled": "Dibatalkan",
   "limit.people": "Pohon ini sudah mencapai batas {n} orang pada paket gratis. Tidak ada data yang dihapus — tingkatkan paket untuk terus menambah kerabat.",
-  "limit.editors": "Kerabat bisa ikut mengedit pohon pada paket berbayar. Di paket gratis, undang mereka sebagai penonton: mereka tetap bisa menyarankan koreksi.",
+  "limit.editors": "Kerabat bisa ikut mengisi pohon pada paket berbayar. Di paket Gratis, undang mereka sebagai Pembaca: mereka tetap bisa menyarankan koreksi.",
   "limit.generations": "Pohon gratis sampai {n} generasi. Tingkatkan paket untuk menelusuri sampai buyut dan seterusnya. Tidak ada data yang dihapus.",
   "limit.gallery": "Galeri foto, dokumen, dan rekaman ada di paket berbayar. Foto profil setiap orang tetap gratis.",
   "limit.storage": "Penyimpanan foto pohon ini sudah penuh. Tingkatkan paket untuk ruang lebih.",
@@ -842,7 +876,7 @@ const id: Dict = {
   "billing.unlimited": "Tanpa batas",
   "billing.ownerOnly": "Hanya pemilik pohon yang bisa mengubah paket. Semua anggota pohon ikut menikmatinya.",
   "billing.choose": "Pilih paket untuk pohon ini",
-  "billing.chooseSub": "Satu pembayaran untuk seluruh keluarga. Penonton dan kontributor tidak pernah membayar.",
+  "billing.chooseSub": "Satu pembayaran untuk seluruh keluarga. Pembaca dan Kontributor tidak pernah membayar.",
   "billing.yearly": "Tahunan",
   "billing.monthly": "Bulanan",
   "billing.perYear": "/ tahun",
@@ -867,13 +901,13 @@ const id: Dict = {
   "billing.p1": "Reuni dengan RSVP dan jumlah tamu",
   "billing.p2": "Nama paguyuban di poster",
   "billing.p4": "Penyimpanan 50–250 GB",
-  "billing.alwaysFree": "Selalu gratis di semua paket: mengundang penonton, privasi kerabat yang masih hidup, dan ekspor data (GEDCOM).",
+  "billing.alwaysFree": "Selalu gratis di semua paket: mengundang Pembaca, privasi kerabat yang masih hidup, dan ekspor data (GEDCOM).",
   "billing.patunganOpen": "Patungan yang berjalan",
   "billing.patunganSub": "Bagikan tautan di grup WhatsApp keluarga. Paket aktif begitu target tercapai.",
   "billing.copyLink": "Salin tautan",
   "billing.shareWa": "Bagikan ke WhatsApp",
   "billing.cancel": "Batalkan patungan",
-  "billing.waText": "Ayo patungan untuk pohon keluarga “{tree}” di Silsilah: {url}",
+  "billing.waText": "Ayo patungan untuk pohon keluarga “{tree}” di Jejak Silsilah: {url}",
   "billing.history": "Riwayat pembayaran",
   "billing.noHistory": "Belum ada pembayaran.",
   "billing.status.pending": "Menunggu",
@@ -905,7 +939,7 @@ const id: Dict = {
   "pay.raised": "{raised} dari {target} terkumpul",
   "pay.contributors": "Yang sudah patungan",
   "pay.noneYet": "Jadilah yang pertama ikut patungan.",
-  "pay.yourName": "Nama kamu",
+  "pay.yourName": "Nama Anda",
   "pay.email": "Email (opsional, untuk bukti bayar)",
   "pay.amount": "Jumlah",
   "pay.remaining": "Sisanya",
@@ -915,7 +949,7 @@ const id: Dict = {
   "pay.closed": "Patungan ini sudah ditutup.",
   "pay.min": "Minimal {amount}.",
   "pay.notFound": "Tautan patungan ini tidak valid.",
-  "pay.privacy": "Hanya nama dan jumlahmu yang ditampilkan ke keluarga.",
+  "pay.privacy": "Hanya nama dan jumlah patungan Anda yang terlihat oleh keluarga.",
   "confirm.typeToConfirm": "Untuk konfirmasi, ketik",
   "feedback.failed": "Terjadi kesalahan. Silakan coba lagi.",
   "feedback.archived": "{name} diarsipkan",
@@ -930,32 +964,30 @@ const id: Dict = {
   "comments.deleteTitle": "Hapus kenangan ini?",
   "media.deleteTitle": "Hapus foto ini?",
   "share.revokeTitle": "Cabut tautan ini?",
-  "share.revokeBody": "Siapa pun yang memakai tautan ini akan langsung kehilangan akses. Kamu bisa membuat tautan baru kapan saja.",
+  "share.revokeBody": "Siapa pun yang memakai tautan ini langsung kehilangan akses. Anda bisa membuat tautan baru kapan saja.",
   "media.dateLabel": "Tanggal foto",
   "timeline.typeLabel": "Jenis peristiwa",
   "timeline.dateLabel": "Tanggal peristiwa",
   "gender.male": "Laki-laki",
   "gender.female": "Perempuan",
-  "gender.other": "Lainnya",
-  "gender.unspecified": "Tidak ditentukan",
 
-  "tree.addPersonSub": "Cukup nama saja — kamu bisa menghubungkannya kapan saja.",
+  "tree.addPersonSub": "Cukup nama saja. Hubungannya bisa diatur kapan saja.",
   "tree.connectSub": "Orang tua → anak, atau pasangan. Arah penting untuk orang tua-anak.",
-  "tree.membersSub": "Undang kerabat sebagai kontributor atau penonton.",
+  "tree.membersSub": "Undang kerabat sebagai Kontributor atau Pembaca.",
   "tree.shareSub": "Buat tautan hanya-baca — untuk seluruh pohon atau satu cabang.",
   "tree.dataTitle": "Impor & ekspor",
   "tree.dataSub": "Pindahkan pohon ini masuk atau keluar dengan GEDCOM — standar silsilah.",
   "tree.placesTitle": "Tempat & asal",
-  "tree.placesSub": "Tempat keluargamu tinggal, menikah, dan bermigrasi.",
+  "tree.placesSub": "Tempat keluarga Anda lahir, tinggal, menikah, dan merantau.",
   "tree.deleteConfirm": "Hapus \"{name}\"? Tindakan ini tidak bisa dibatalkan.",
-  "tree.onboardTitle": "Mari tanam pohonmu",
-  "tree.onboardText": "Cara termudah adalah mulai dari dirimu sendiri. Lalu tambahkan orang tuamu, dan berkembang dari sana.",
-  "tree.startSelf": "Mulai dari dirimu",
-  "tree.step1": "Tambahkan dirimu",
-  "tree.step2": "Pilih dirimu, lalu + Orang tua / + Pasangan",
+  "tree.onboardTitle": "Mari mulai pohon Anda",
+  "tree.onboardText": "Cara termudah: mulai dari diri Anda sendiri, lalu tambahkan orang tua, dan lanjutkan dari sana.",
+  "tree.startSelf": "Mulai dari diri saya",
+  "tree.step1": "Tambahkan diri Anda",
+  "tree.step2": "Pilih kartu Anda, lalu + Orang tua atau + Pasangan",
   "tree.step3": "Undang kerabat untuk membantu mengisi",
   "tree.selectEmpty": "Pilih seseorang di pohon untuk melihat detail dan kerabatnya.",
-  "tree.addFirstEmpty": "Tambahkan orang pertamamu untuk mulai membangun pohon ini.",
+  "tree.addFirstEmpty": "Tambahkan orang pertama untuk mulai menyusun pohon ini.",
   "tree.searchPlaceholder": "Cari orang…",
   "tree.rename": "Ganti nama pohon",
   "tree.nameLabel": "Nama pohon",
@@ -985,7 +1017,7 @@ const id: Dict = {
   "person.family": "Keluarga",
   "person.editDetails": "Ubah detail",
   "person.saveChanges": "Simpan perubahan",
-  "person.privacyHidden": "Beberapa detail disembunyikan untuk orang yang masih hidup pada level aksesmu.",
+  "person.privacyHidden": "Beberapa detail disembunyikan karena orang ini masih hidup dan Anda melihat sebagai Pembaca.",
   "person.noRelationships": "Belum ada hubungan yang dicatat.",
   "person.timeline": "Lini masa kehidupan",
   "person.photos": "Foto & kenangan",
@@ -1008,7 +1040,7 @@ const id: Dict = {
   "feedback.saved": "Perubahan disimpan",
 
   "panel.private": "Privat",
-  "panel.privacyNote": "Beberapa detail disembunyikan untuk kerabat yang masih hidup pada level aksesmu.",
+  "panel.privacyNote": "Beberapa detail kerabat yang masih hidup disembunyikan untuk Pembaca.",
   "panel.parents": "Orang tua",
   "panel.spouses": "Pasangan",
   "panel.children": "Anak",
@@ -1100,7 +1132,7 @@ const id: Dict = {
 
   "members.inviteLink": "Undang dengan tautan",
   "members.generateLink": "Buat tautan undangan",
-  "members.viewer": "Penonton",
+  "members.viewer": "Pembaca",
   "members.editor": "Kontributor",
   "members.copyLink": "Salin tautan",
   "members.copied": "Tersalin",
@@ -1135,7 +1167,7 @@ const id: Dict = {
   "places.loading": "Memuat tempat…",
   "places.empty": "Belum ada tempat. Tambahkan tempat ke peristiwa hidup orang (lahir, tempat tinggal, migrasi…) dan mereka akan berkumpul di sini.",
 
-  "media.privacyHidden": "Foto disembunyikan untuk orang yang masih hidup pada level aksesmu.",
+  "media.privacyHidden": "Foto orang yang masih hidup hanya terlihat oleh Kontributor dan Pemilik.",
   "media.none": "Belum ada foto.",
   "media.addStart": " Tambahkan di bawah untuk memulai album.",
   "media.addPhoto": "Tambah foto (keterangan + tanggal peristiwa opsional)",
@@ -1158,7 +1190,7 @@ const id: Dict = {
   "timeline.died": "Wafat",
   "timeline.none": "Belum ada peristiwa hidup yang dicatat.",
   "timeline.add": "Tambah peristiwa hidup",
-  "timeline.privacyHidden": "Lini masa disembunyikan untuk orang yang masih hidup pada level aksesmu.",
+  "timeline.privacyHidden": "Lini masa orang yang masih hidup hanya terlihat oleh Kontributor dan Pemilik.",
   "timeline.titlePh": "Judul (mis. Lulus kuliah)",
   "timeline.placePh": "Tempat (mis. Jakarta, Indonesia)",
   "timeline.notesPh": "Catatan (opsional)",
@@ -1236,9 +1268,9 @@ const id: Dict = {
   "join.unavailable": "Undangan tidak tersedia",
   "join.invalid": "Tautan undangan tidak valid atau sudah kedaluwarsa.",
   "join.loading": "Memuat undangan…",
-  "join.invited": "Kamu diundang",
-  "join.invitedBy": "{who} mengundangmu",
-  "join.invitedGeneric": "Kamu telah diundang",
+  "join.invited": "Anda diundang",
+  "join.invitedBy": "{who} mengundang Anda",
+  "join.invitedGeneric": "Anda mendapat undangan",
   "join.toJoinAs": "untuk bergabung sebagai",
   "join.openTree": "Buka pohon",
   "join.acceptJoin": "Terima & gabung",
@@ -1252,18 +1284,56 @@ const id: Dict = {
   "print.printSave": "Cetak / Simpan PDF",
   "print.familyTree": "Pohon Keluarga",
   "print.generated": "{count} orang · dibuat {date}",
-  "print.madeWith": "Dibuat dengan Silsilah",
+  "print.madeWith": "Dibuat dengan Jejak Silsilah",
 
   "pub.readonly": "Hanya-baca",
   "pub.branch": " · cabang",
-  "pub.buildYours": "Buat milikmu",
+  "pub.buildYours": "Buat pohon keluarga Anda",
   "pub.eyebrow": "Pohon keluarga yang dibagikan",
   "pub.explore": "Jelajahi keluarga di bawah. Detail kerabat yang masih hidup tetap privat.",
   "pub.selectPerson": "Pilih seseorang untuk melihat detail.",
   "pub.hidden": "Detail disembunyikan untuk kerabat yang masih hidup ini.",
   "pub.madeWith": "Dibuat dengan",
-  "pub.startFree": "— mulai pohon keluargamu gratis.",
+  "pub.startFree": "— mulai pohon keluarga Anda, gratis.",
   "pub.invalidLink": "Tautan berbagi ini tidak valid atau telah dicabut.",
+
+  // Shared words (phase 00, CONTRACTS §7.2)
+  "common.retry": "Coba lagi",
+  "common.learnMore": "Selengkapnya",
+  "common.review": "Tinjau",
+  "common.add": "Tambah",
+  "common.none": "Belum ada",
+  "common.dismiss": "Tutup pemberitahuan",
+  "gender.unknown": "Belum tahu",
+  "gender.empty": "Jenis kelamin belum diisi",
+  "status.failed": "Gagal disimpan",
+  "status.pending": "Menunggu persetujuan",
+  "status.proposal": "Usulan",
+  "status.saved": "Tersimpan",
+  "status.approved": "Disetujui",
+  "status.selected": "Dipilih",
+  "status.sample": "Contoh",
+  "theme.label": "Tema",
+  "theme.system": "Ikuti perangkat",
+  "theme.light": "Terang",
+  "theme.dark": "Gelap",
+  "theme.toLight": "Pakai tema terang",
+  "theme.toDark": "Pakai tema gelap",
+  "lang.label": "Bahasa",
+  "lang.id": "Indonesia",
+  "lang.en": "English",
+  "session.ended": "Sesi Anda berakhir. Silakan lanjutkan.",
+  "discard.title": "Buang perubahan?",
+  "discard.body": "Isian yang belum disimpan akan hilang.",
+  "discard.keep": "Lanjut mengisi",
+  "discard.confirm": "Buang",
+  "sheet.expand": "Buka penuh",
+  "sheet.collapse": "Kecilkan",
+  "state.loadFailed": "Maaf, halaman ini gagal dimuat",
+  "state.loadFailedBody": "Kami sudah mencatat masalahnya. Data keluarga Anda aman.",
+  "state.sectionFailed": "Bagian ini belum bisa dimuat",
+  "state.offline": "Tidak ada koneksi internet",
+  "state.offlineBody": "Periksa sinyal atau Wi-Fi Anda, lalu coba lagi.",
 };
 
 const DICTS: Record<Locale, Dict> = {
@@ -1286,27 +1356,27 @@ function interpolate(str: string, vars?: Record<string, string | number>) {
   return str.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? `{${k}}`));
 }
 
-export function I18nProvider({ children }: { children: React.ReactNode }) {
-  // Start "en" to match SSR, then adopt the stored locale on mount.
-  const [locale, setLocaleState] = useState<Locale>("en");
+/** `initialLocale` is what the server rendered <html lang> with (app/layout.tsx), so the first client render matches. */
+export function I18nProvider({ initialLocale, children }: { initialLocale: Locale; children: React.ReactNode }) {
+  const [locale, setLocaleState] = useState<Locale>(initialLocale);
 
+  // A choice made before the cookie existed lives only in localStorage: adopt it once and give the server the cookie.
+  // Pages with a fixed language ("/", "/en", the blog) keep theirs.
   useEffect(() => {
+    if (document.cookie.includes(`${LOCALE_COOKIE}=`) || /^\/(en)?$|^\/blog(\/|$)/.test(window.location.pathname)) return;
     try {
-      const saved = localStorage.getItem(STORAGE_KEY) as Locale | null;
-      if (saved === "en" || saved === "id") setLocaleState(saved);
+      const saved = window.localStorage.getItem(LOCALE_COOKIE);
+      if (!isLocale(saved)) return;
+      writeLocale(saved);
+      setLocaleState(saved);
     } catch {
-      /* ignore */
+      /* storage blocked */
     }
   }, []);
 
   const setLocale = useCallback((l: Locale) => {
     setLocaleState(l);
-    try {
-      localStorage.setItem(STORAGE_KEY, l);
-    } catch {
-      /* ignore */
-    }
-    if (typeof document !== "undefined") document.documentElement.lang = l;
+    writeLocale(l);
   }, []);
 
   const t = useCallback(
@@ -1323,9 +1393,9 @@ export function useI18n(): I18nValue {
   if (!ctx) {
     // Fallback so components render even outside a provider (e.g. tests).
     return {
-      locale: "en",
+      locale: "id",
       setLocale: () => {},
-      t: (key, vars) => interpolate(DICTS.en[key] ?? key, vars),
+      t: (key, vars) => interpolate(DICTS.id[key] ?? key, vars),
     };
   }
   return ctx;
