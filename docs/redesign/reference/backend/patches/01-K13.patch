@@ -1,0 +1,340 @@
+diff --git a/backend/people/models.py b/backend/people/models.py
+index 66322c754858e726eea05b44ad14a08f03e5695d..a9bf1f0ae356407be0445fb512abe2fef38b1000 100644
+--- a/backend/people/models.py
++++ b/backend/people/models.py
+@@ -91,19 +91,21 @@ class Person(models.Model):
+ 
+     # --- Derived relationship queries -----------------------------------
+     # These are always computed on read (never stored) so they can't drift
+-    # out of sync with the underlying Relationship edges.
++    # out of sync with the underlying Relationship edges. Archived people are
++    # left out. One query per person: code that walks a family should read
++    # people/privacy.py or people/kinship/ instead.
+ 
+     def parents(self):
+         parent_ids = self.relationships_as_b.filter(
+             type=Relationship.TYPE_PARENT_CHILD
+         ).values_list("person_a_id", flat=True)
+-        return Person.objects.filter(pk__in=parent_ids)
++        return Person.objects.filter(pk__in=parent_ids, is_archived=False)
+ 
+     def children(self):
+         child_ids = self.relationships_as_a.filter(
+             type=Relationship.TYPE_PARENT_CHILD
+         ).values_list("person_b_id", flat=True)
+-        return Person.objects.filter(pk__in=child_ids)
++        return Person.objects.filter(pk__in=child_ids, is_archived=False)
+ 
+     def spouses(self):
+         as_a = self.relationships_as_a.filter(
+@@ -112,7 +114,7 @@ class Person(models.Model):
+         as_b = self.relationships_as_b.filter(
+             type=Relationship.TYPE_SPOUSE
+         ).values_list("person_a_id", flat=True)
+-        return Person.objects.filter(pk__in=set(as_a) | set(as_b))
++        return Person.objects.filter(pk__in=set(as_a) | set(as_b), is_archived=False)
+ 
+     def siblings(self):
+         """Return (full_siblings, half_siblings) querysets.
+@@ -134,7 +136,7 @@ class Person(models.Model):
+         )
+ 
+         full, half = [], []
+-        for person in Person.objects.filter(pk__in=candidate_ids):
++        for person in Person.objects.filter(pk__in=candidate_ids, is_archived=False):
+             their_parent_ids = set(person.parents().values_list("id", flat=True))
+             shared = my_parent_ids & their_parent_ids
+             if len(shared) >= 2 and len(my_parent_ids) >= 2:
+@@ -261,22 +263,7 @@ class Relationship(models.Model):
+ 
+     def save(self, *args, **kwargs):
+         self.full_clean(exclude=None, validate_unique=False)
+-        creating = self._state.adding
+         super().save(*args, **kwargs)
+-        if creating and self.type == self.TYPE_SPOUSE:
+-            self._match_spouse_gender()
+-
+-    OPPOSITE = {"male": "female", "female": "male"}
+-
+-    def _match_spouse_gender(self):
+-        """A new marriage where only one spouse's gender is known fills in
+-        the other (suami ↔ istri), whichever way the couple was added."""
+-        a, b = self.person_a, self.person_b
+-        for known, other in ((a, b), (b, a)):
+-            if known.gender in self.OPPOSITE and not other.gender:
+-                other.gender = self.OPPOSITE[known.gender]
+-                other.save(update_fields=["gender"])
+-                return
+ 
+ 
+ class PersonChangeLog(models.Model):
+diff --git a/backend/people/tests/test_derived.py b/backend/people/tests/test_derived.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..42ba0a6ea433fbc922e25f8eba0b89d9c52b064b
+--- /dev/null
++++ b/backend/people/tests/test_derived.py
+@@ -0,0 +1,29 @@
++"""Archived people drop out of the derived relatives."""
++from rest_framework.test import APITestCase
++
++from people import structures
++from people.models import Person
++from people.tests.factory import build
++
++
++class ArchivedRelativesTests(APITestCase):
++    def names(self, person, kind):
++        base = f"/api/trees/{self.t.tree.id}/people/{self.t.id[person]}"
++        return {p["name"] for p in self.client.get(f"{base}/relatives/").data[kind]}
++
++    def test_relatives_and_siblings(self):
++        self.t = build(structures.uji6())
++        self.client.force_authenticate(self.t.owner)
++        cases = [
++            ("Dimas", "parents", "Lina"), ("Anton", "children", "Dimas"), ("Eka", "spouses", "Dimas"),
++            ("Anton", "siblings_full", "Bambang"), ("Fikri", "grandparents", "Lina"),
++        ]
++        for person, kind, relative in cases:
++            with self.subTest(kind):
++                self.assertIn(relative, self.names(person, kind))
++                Person.objects.filter(pk=self.t.id[relative]).update(is_archived=True)
++                self.assertNotIn(relative, self.names(person, kind))
++                Person.objects.filter(pk=self.t.id[relative]).update(is_archived=False)
++        Person.objects.filter(pk=self.t.id["Bambang"]).update(is_archived=True)
++        res = self.client.get(f"/api/trees/{self.t.tree.id}/people/{self.t.id['Anton']}/siblings/")
++        self.assertEqual(res.data, {"full": [], "half": []})
+diff --git a/backend/people/tests/test_on_this_day.py b/backend/people/tests/test_on_this_day.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..8402eb3dca6666a57493d31718b67d87e8eb1195
+--- /dev/null
++++ b/backend/people/tests/test_on_this_day.py
+@@ -0,0 +1,35 @@
++"""Wedding anniversaries: ongoing marriages of two living people, for editors."""
++from datetime import timedelta
++
++from django.utils import timezone
++from rest_framework.test import APITestCase
++
++from people import structures
++from people.models import Relationship
++from people.tests.factory import build, link, member
++
++
++class AnniversaryTests(APITestCase):
++    def setUp(self):
++        self.t = build(structures.uji2())
++        # Every marriage in the tree has its anniversary tomorrow.
++        day = timezone.localdate() + timedelta(days=1)
++        self.day = day.replace(year=2000, day=28 if (day.month, day.day) == (2, 29) else day.day)
++        Relationship.objects.filter(tree=self.t.tree, type="spouse").update(start_date=self.day)
++
++    def names(self, user):
++        self.client.force_authenticate(user)
++        res = self.client.get(f"/api/trees/{self.t.tree.id}/on-this-day/")
++        return sorted(o["name"] for o in res.data["occasions"] if o["kind"] == "anniversary")
++
++    def test_only_ongoing_marriages_of_living_people(self):
++        """Not Budi and Ani (divorced) nor Dodi and Ina (she died)."""
++        self.assertEqual(self.names(self.t.owner), ["Ani Wulandari & Dodi Hermawan", "Budi Santoso & Citra Dewi"])
++
++    def test_ended_without_a_date(self):
++        row = link(self.t.tree, self.t.p["Budi Santoso"], self.t.p["Citra Dewi"], "spouse")
++        Relationship.objects.filter(pk=row.pk).update(end_reason="divorce")
++        self.assertEqual(self.names(self.t.owner), ["Ani Wulandari & Dodi Hermawan"])
++
++    def test_viewers_get_none(self):
++        self.assertEqual(self.names(member(self.t.tree, "pembaca", "viewer")), [])
+diff --git a/backend/people/views.py b/backend/people/views.py
+index 7eb7f5b6273b4b32149806aa47ade4ceb8ab8327..3d1e583055085bdfb32c80eefc8d021e76d950da 100644
+--- a/backend/people/views.py
++++ b/backend/people/views.py
+@@ -664,8 +664,8 @@ class OnThisDayView(APIView):
+     """Upcoming family occasions in the next ~45 days: birthdays of living
+     people, wedding anniversaries, and memorial (death) anniversaries.
+ 
+-    Living-people birthdays are only included for Editor+ (they're private to
+-    Viewers), matching the field-level privacy rule.
++    Living people's birthdays and wedding anniversaries are only included for
++    Editor+ (they're private to Viewers), matching the field-level privacy rule.
+     """
+ 
+     permission_classes = [AllowAny, IsTreeMember]
+@@ -720,9 +720,13 @@ class OnThisDayView(APIView):
+                         "years_ago": today.year - p.death_date.year,
+                     })
+ 
++        # Ongoing marriages of two living people; their date is as private as
++        # a birthday.
+         spouse_rels = tree.relationships.filter(
+-            type=Relationship.TYPE_SPOUSE, end_date__isnull=True, start_date__isnull=False
+-        ).select_related("person_a", "person_b")
++            type=Relationship.TYPE_SPOUSE, end_date__isnull=True, end_reason="", start_date__isnull=False,
++            person_a__is_living=True, person_b__is_living=True,
++            person_a__is_archived=False, person_b__is_archived=False,
++        ).select_related("person_a", "person_b") if is_editor else []
+         for r in spouse_rels:
+             du = days_until(r.start_date)
+             if du <= window:
+diff --git a/backend/proposals/services.py b/backend/proposals/services.py
+index abad167544e7a511554d696f6a037273bfee66b5..93655422339f3352b9174a1c2d189662dcc8462d 100644
+--- a/backend/proposals/services.py
++++ b/backend/proposals/services.py
+@@ -201,6 +201,53 @@ def _relationship_snapshot(rel):
+     return {f: _json_value(getattr(rel, f)) for f in RELATIONSHIP_FIELDS} | {"id": rel.id}
+ 
+ 
++OPPOSITE_GENDER = {"male": "female", "female": "male"}
++
++
++def _spouse_gender_ops(tree, ops):
++    """A new marriage where only one gender is known fills in the other
++    (suami ↔ istri). Visible in the proposal and undone with it: a new
++    person's op gets the gender, an existing person gets an update_person op.
++    Returns those extra ops; they go last, so "Change N" still counts what
++    the client sent."""
++    created = {op["temp_ref"]: op["payload"] for op in ops if op["action"] == ChangeOp.CREATE_PERSON}
++    sent = {
++        op["target_person"].pk: op["payload"]
++        for op in ops
++        if op["action"] == ChangeOp.UPDATE_PERSON and op["payload"].get("gender")
++    }
++    extra = {}
++
++    def gender(ref):
++        if ref in created:
++            return created[ref].get("gender") or ""
++        if ref in extra or ref in sent:
++            return (extra.get(ref) or {"payload": sent.get(ref)})["payload"]["gender"]
++        return Person.objects.get(pk=ref).gender
++
++    for op in ops:
++        if op["action"] != ChangeOp.CREATE_RELATIONSHIP or op["payload"].get("type") != Relationship.TYPE_SPOUSE:
++            continue
++        a, b = op["payload"]["person_a"], op["payload"]["person_b"]
++        for known, other in ((a, b), (b, a)):
++            fill = OPPOSITE_GENDER.get(gender(known))
++            if not fill or gender(other):
++                continue
++            if other in created:
++                created[other]["gender"] = fill
++            else:
++                person = Person.objects.get(pk=other)
++                extra[other] = {
++                    "action": ChangeOp.UPDATE_PERSON,
++                    "payload": {"gender": fill},
++                    "temp_ref": "",
++                    "target_person": person,
++                    "base": _person_snapshot(person, ["gender"]),
++                }
++            break
++    return list(extra.values())
++
++
+ def normalize_ops(tree, raw_ops):
+     """Check the shape of incoming ops and capture the ``base`` values they
+     were made against. Returns a list of dicts ready to become ChangeOps."""
+@@ -303,7 +350,7 @@ def normalize_ops(tree, raw_ops):
+             op["base"] = _relationship_snapshot(rel)
+ 
+         out.append(op)
+-    return out
++    return out + _spouse_gender_ops(tree, out)
+ 
+ 
+ # --- Applying ---------------------------------------------------------------
+diff --git a/backend/proposals/test_spouse_gender.py b/backend/proposals/test_spouse_gender.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..b0e501e78490bc0408ad755947a7936584d4d439
+--- /dev/null
++++ b/backend/proposals/test_spouse_gender.py
+@@ -0,0 +1,48 @@
++"""Filling in a spouse's gender is part of the proposal: shown, and undone
++with it."""
++from rest_framework.test import APITestCase
++
++from people import structures
++from people.models import Person
++from people.tests.factory import build
++from proposals.models import ChangeRequest
++
++
++class SpouseGenderOpTests(APITestCase):
++    """Uji 7: Ade's gender is not recorded."""
++
++    def setUp(self):
++        self.t = build(structures.uji7())
++        self.client.force_authenticate(self.t.owner)
++        self.url = f"/api/trees/{self.t.tree.id}/change-requests/"
++        self.ade = self.t.p["Ade"]
++
++    def marry(self, a, b, *before):
++        rel = {"action": "create_relationship", "payload": {"type": "spouse", "person_a": a, "person_b": b}}
++        res = self.client.post(self.url, {"ops": [*before, rel]}, format="json")
++        self.assertEqual(res.status_code, 201, res.data)
++        ops = ChangeRequest.objects.get(pk=res.data["id"]).ops.order_by("order")
++        return res.data, [(op.action, op.payload) for op in ops]
++
++    def new(self, **payload):
++        return {"action": "create_person", "temp_ref": "new:1", "payload": {"name": "Rina", **payload}}
++
++    def test_an_existing_spouse_gets_a_visible_op_and_a_revert_undoes_it(self):
++        data, ops = self.marry(self.ade.pk, "new:1", self.new(gender="female"))
++        self.assertEqual([a for a, _ in ops], ["create_person", "create_relationship", "update_person"])
++        self.assertEqual(ops[2][1], {"gender": "male"})
++        self.ade.refresh_from_db()
++        self.assertEqual(self.ade.gender, "male")
++        self.assertEqual(self.client.post(f"{self.url}{data['id']}/revert/").status_code, 200)
++        self.ade.refresh_from_db()
++        self.assertEqual(self.ade.gender, "")
++
++    def test_a_new_spouse_gets_it_in_their_own_op(self):
++        _, ops = self.marry("new:1", self.t.id["Ayu"], self.new())
++        self.assertEqual([a for a, _ in ops], ["create_person", "create_relationship"])
++        self.assertEqual(ops[0][1]["gender"], "male")
++
++    def test_nothing_is_filled_when_both_or_neither_are_known(self):
++        self.assertEqual(len(self.marry(self.ade.pk, "new:1", self.new())[1]), 2)
++        self.assertEqual(len(self.marry(self.t.id["Salsa"], self.t.id["Ilham"])[1]), 1)
++        self.assertEqual(Person.objects.get(pk=self.ade.pk).gender, "")
+diff --git a/backend/trees/joining.py b/backend/trees/joining.py
+index 125592d78a3021dd01be8cc4731f19f5082aa15a..0319c3986b3cd2157c5c840e7d32516fb805d3fd 100644
+--- a/backend/trees/joining.py
++++ b/backend/trees/joining.py
+@@ -133,6 +133,7 @@ def clean_new_person(tree, raw):
+     two parents already in this tree."""
+     from rest_framework.exceptions import ValidationError
+ 
++    from people.genders import normalize_gender
+     from people.models import Person
+ 
+     if not raw:
+@@ -142,9 +143,10 @@ def clean_new_person(tree, raw):
+     name = str(raw.get("name") or "").strip()[:200]
+     if not name:
+         raise ValidationError({"new_person": "Type your name."})
+-    gender = raw.get("gender") or ""
+-    if gender not in ("", "male", "female", "other"):
+-        gender = ""
++    try:
++        gender = normalize_gender(raw.get("gender"))
++    except ValidationError:
++        gender = ""  # a third value: join anyway, gender not recorded
+     parent_ids = [p for p in (raw.get("parents") or []) if isinstance(p, int)][:2]
+     parents = list(Person.objects.filter(tree=tree, pk__in=parent_ids, is_archived=False).values_list("id", flat=True))
+     return {"name": name, "gender": gender, "parents": parents}
+diff --git a/backend/trees/tests/test_join_requests.py b/backend/trees/tests/test_join_requests.py
+index 3f69d6afd1012c722fd5260baa4caddfe0594ef2..988623407b465dc6c5882d90ccc8db73b1bbd1d9 100644
+--- a/backend/trees/tests/test_join_requests.py
++++ b/backend/trees/tests/test_join_requests.py
+@@ -183,3 +183,11 @@ class AddMeTests(APITestCase):
+ 
+     def test_name_is_required(self):
+         self.assertEqual(self.join(self.code(role="editor"), {"name": "  "}).status_code, 400)
++
++    def test_a_third_gender_value_joins_with_none_recorded(self):
++        res = self.join(self.code(role="viewer"), {"name": "Kirana", "gender": "other", "parents": [self.rina.id]})
++        self.assertEqual(res.status_code, 200, res.data)
++        from proposals.models import ChangeRequest
++
++        op = ChangeRequest.objects.get(tree=self.tree, status="pending").ops.get(action="create_person")
++        self.assertEqual(op.payload["gender"], "")

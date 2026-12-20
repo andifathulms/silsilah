@@ -1,0 +1,360 @@
+diff --git a/backend/people/migrations/0016_dedupe_relationships.py b/backend/people/migrations/0016_dedupe_relationships.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..af58ea0a396faa12dfb6308209a6313ccfc1b7dc
+--- /dev/null
++++ b/backend/people/migrations/0016_dedupe_relationships.py
+@@ -0,0 +1,34 @@
++"""Fold duplicate links into one row, before the one_link_per_pair constraint.
++
++Two rows for one couple (either way round), or for the same two people in a
++parent link, become the oldest row; a detail only a newer row knew (a date,
++how the marriage ended) is kept."""
++from django.db import migrations
++
++# Relationship.DATA_DEFAULTS as they were when this migration was written.
++DEFAULTS = {"start_date": None, "end_date": None, "end_reason": "", "is_biological": True}
++
++
++def dedupe(apps, schema_editor):
++    Relationship = apps.get_model("people", "Relationship")
++    first, removed = {}, 0
++    rows = Relationship.objects.order_by("id").values("id", "tree_id", "type", "person_a_id", "person_b_id", *DEFAULTS)
++    for row in list(rows):
++        a, b = sorted((row["person_a_id"], row["person_b_id"]))
++        kept = first.setdefault((row["tree_id"], row["type"], a, b), row)
++        if kept is row:
++            continue
++        missing = {f: row[f] for f, empty in DEFAULTS.items() if kept[f] == empty and row[f] != empty}
++        if missing:
++            Relationship.objects.filter(pk=kept["id"]).update(**missing)
++            kept.update(missing)
++        Relationship.objects.filter(pk=row["id"]).delete()
++        removed += 1
++    if removed:
++        print(f" deduplicated {removed} relationships", end="")
++
++
++class Migration(migrations.Migration):
++    dependencies = [("people", "0015_two_genders")]
++
++    operations = [migrations.RunPython(dedupe, migrations.RunPython.noop)]
+diff --git a/backend/people/migrations/0017_relationship_unique_pair.py b/backend/people/migrations/0017_relationship_unique_pair.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..fd27d3528325b35ff8579967657a63f3c1354eac
+--- /dev/null
++++ b/backend/people/migrations/0017_relationship_unique_pair.py
+@@ -0,0 +1,22 @@
++"""At most one link of a type between two people, whichever way round."""
++from django.db import migrations, models
++from django.db.models.functions import Greatest, Least
++
++
++class Migration(migrations.Migration):
++    dependencies = [("people", "0016_dedupe_relationships")]
++
++    operations = [
++        migrations.AddConstraint(
++            model_name="relationship",
++            constraint=models.UniqueConstraint(
++                models.F("tree"),
++                models.F("type"),
++                Least("person_a", "person_b"),
++                Greatest("person_a", "person_b"),
++                name="one_link_per_pair",
++                violation_error_code="duplicate_link",
++                violation_error_message="Mereka sudah terhubung seperti ini.",
++            ),
++        ),
++    ]
+diff --git a/backend/people/models.py b/backend/people/models.py
+index 22132c9240214ff8e112df0838fb1e9874d6c2ce..66322c754858e726eea05b44ad14a08f03e5695d 100644
+--- a/backend/people/models.py
++++ b/backend/people/models.py
+@@ -3,6 +3,7 @@ import uuid
+ from django.contrib.auth.models import User
+ from django.core.exceptions import ValidationError
+ from django.db import models
++from django.db.models.functions import Greatest, Least
+ 
+ from trees.models import Tree
+ 
+@@ -236,6 +237,17 @@ class Relationship(models.Model):
+                 check=~models.Q(person_a=models.F("person_b")),
+                 name="no_self_relationship",
+             ),
++            # One row per couple and per parent and child, whichever way round
++            # it was written. people/rules.py refuses it first, with the same code.
++            models.UniqueConstraint(
++                models.F("tree"),
++                models.F("type"),
++                Least("person_a", "person_b"),
++                Greatest("person_a", "person_b"),
++                name="one_link_per_pair",
++                violation_error_code="duplicate_link",
++                violation_error_message="Mereka sudah terhubung seperti ini.",
++            ),
+         ]
+ 
+     def __str__(self):
+diff --git a/backend/people/rules.py b/backend/people/rules.py
+index ca0ba99343173bb8e6d54ceac14e95a4e5b13f50..0c530eaaae8d3425eb5fd60aaa57259f948ede52 100644
+--- a/backend/people/rules.py
++++ b/backend/people/rules.py
+@@ -8,6 +8,7 @@ body {"detail", "code", "params"}, and Refused carries that body through DRF
+ unchanged. The codes and texts are mirrored in frontend/lib/errors.ts.
+ """
+ from django.core.exceptions import ValidationError
++from django.db.models import Q
+ from rest_framework import serializers, status
+ from rest_framework.exceptions import APIException
+ 
+@@ -16,6 +17,7 @@ PC, SP = "parent_child", "spouse"
+ # Parents per child and kind. "raised" (asuh) exists from phase 04 on.
+ LIMITS = {"bio": 2, "adopted": 2, "raised": 4}
+ 
++DUPLICATE_LINK = "Mereka sudah terhubung seperti ini."
+ OTHER_TREE = "Kedua orang harus berada di pohon yang sama."
+ 
+ 
+@@ -87,11 +89,31 @@ def parent_bucket(is_biological, nonbio_kind=""):
+ 
+ # --- Links -------------------------------------------------------------------
+ 
++def _original(rel):
++    """The stored row as it is now, or None for a new link."""
++    from .models import Relationship
++
++    if rel.pk is None:
++        return None
++    fields = ["type", "person_a_id", "person_b_id", *Relationship.DATA_FIELDS]
++    return Relationship.objects.filter(pk=rel.pk).values(*fields).first()
++
++
+ def check_relationship(rel):
+-    """Refuse an impossible link. Called by Relationship.clean()."""
++    """Refuse an impossible link. Called by Relationship.clean().
++
++    A rule runs only when a value it reads is new or changed, so an old row
++    that breaks a rule can still be edited, and so be put right."""
+     _check_identity(rel)
+-    if rel.type == PC:
+-        _check_no_cycle(rel)
++    before = _original(rel)
++
++    def changed(*fields):
++        return before is None or any(before[f] != getattr(rel, f) for f in fields)
++
++    if changed("type", "person_a_id", "person_b_id"):
++        _check_duplicate(rel)
++        if rel.type == PC:
++            _check_no_cycle(rel)
+ 
+ 
+ def _check_identity(rel):
+@@ -101,6 +123,25 @@ def _check_identity(rel):
+         raise RuleError("other_tree", OTHER_TREE)
+ 
+ 
++def pair_q(a_id, b_id, type_):
++    """The rows that already connect these two this way: a marriage in either
++    order, a parent link in this order only."""
++    q = Q(person_a_id=a_id, person_b_id=b_id)
++    return q | Q(person_a_id=b_id, person_b_id=a_id) if type_ == SP else q
++
++
++def _check_duplicate(rel):
++    from .models import Relationship
++
++    same = Relationship.objects.filter(tree_id=rel.person_a.tree_id, type=rel.type).filter(
++        pair_q(rel.person_a_id, rel.person_b_id, rel.type)
++    )
++    if same.exclude(pk=rel.pk).exists():
++        raise RuleError(
++            "duplicate_link", DUPLICATE_LINK, a_id=rel.person_a_id, b_id=rel.person_b_id, type=rel.type
++        )
++
++
+ def _walk(start_ids, up):
+     """Everyone above (up) or below these people, the start not included
+     unless it is reached again. Archived people count: a link through them is
+diff --git a/backend/people/tests/test_audit_command.py b/backend/people/tests/test_audit_command.py
+index e05a4c8601b35910473d7659206d3c56bb41c0c8..7a3d7a10fdf77b655f8b6da6981a2c28dd7f2238 100644
+--- a/backend/people/tests/test_audit_command.py
++++ b/backend/people/tests/test_audit_command.py
+@@ -62,14 +62,3 @@ class AuditRelationshipsTests(TestCase):
+         call_command("audit_relationships", stdout=text)
+         self.assertIn("direct_line_spouses: 1", text.getvalue())
+         self.assertNotIn("Suparman", text.getvalue())
+-
+-    def test_duplicate_links(self):
+-        t = build(structures.uji7())
+-        rows = Relationship.objects.bulk_create([
+-            Relationship(tree=t.tree, type=SP, person_a=t.p["Suparmi"], person_b=t.p["Suparman"]),
+-            Relationship(tree=t.tree, type=PC, person_a=t.p["Siti Rohmah"], person_b=t.p["Ilham"]),
+-        ])
+-        self.assertEqual(
+-            audit()["trees"],
+-            [{"tree": t.tree.id, "findings": {"duplicate_links": [rows[1].pk], "reversed_spouses": [rows[0].pk]}}],
+-        )
+diff --git a/backend/people/tests/test_migrations.py b/backend/people/tests/test_migrations.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..745bdc9fb50be7438c136a214ca5ac4e88f89fd7
+--- /dev/null
++++ b/backend/people/tests/test_migrations.py
+@@ -0,0 +1,51 @@
++"""Data migrations, run against the schema they were written for."""
++from django.db import IntegrityError, connection, transaction
++from django.db.migrations.executor import MigrationExecutor
++from django.test import TransactionTestCase
++
++BEFORE = [("people", "0015_two_genders")]
++AFTER = [("people", "0017_relationship_unique_pair")]
++
++
++def migrate_to(target):
++    """Migrate, then the models of every app as the database now is."""
++    MigrationExecutor(connection).migrate(target)
++    loader = MigrationExecutor(connection).loader
++    return loader.project_state(list(loader.applied_migrations)).apps
++
++
++class DedupeRelationshipsTests(TransactionTestCase):
++    def setUp(self):
++        self.addCleanup(self.migrate_to_latest)
++        self.apps = migrate_to(BEFORE)
++
++    def migrate_to_latest(self):
++        migrate_to(MigrationExecutor(connection).loader.graph.leaf_nodes())
++
++    def test_one_row_per_pair_keeps_every_detail(self):
++        User, Tree = self.apps.get_model("auth", "User"), self.apps.get_model("trees", "Tree")
++        Person, Relationship = (self.apps.get_model("people", m) for m in ("Person", "Relationship"))
++        tree = Tree.objects.create(name="Keluarga Uji", owner=User.objects.create(username="dewi"))
++        a, b, child = (Person.objects.create(tree=tree, name=n) for n in ("Sekar", "Damar", "Laras"))
++
++        def rel(type_, x, y, **data):
++            return Relationship.objects.create(tree=tree, type=type_, person_a=x, person_b=y, **data).pk
++
++        kept = rel("spouse", a, b, start_date="1990-01-01")
++        rel("spouse", b, a, start_date="1991-01-01", end_reason="divorce")
++        rel("spouse", a, b, end_date="2001-01-01")
++        parent = rel("parent_child", a, child)
++        rel("parent_child", a, child)
++        other = rel("parent_child", b, child, is_biological=False)
++
++        Relationship = migrate_to(AFTER).get_model("people", "Relationship")
++        rows = {r.pk: r for r in Relationship.objects.all()}
++        self.assertEqual(set(rows), {kept, parent, other})
++        couple = rows[kept]
++        self.assertEqual(
++            (couple.person_a_id, str(couple.start_date), str(couple.end_date), couple.end_reason),
++            (a.pk, "1990-01-01", "2001-01-01", "divorce"),
++        )
++        self.assertFalse(rows[other].is_biological)
++        with self.assertRaises(IntegrityError), transaction.atomic():
++            Relationship.objects.create(tree_id=tree.pk, type="spouse", person_a_id=b.pk, person_b_id=a.pk)
+diff --git a/backend/people/tests/test_rules.py b/backend/people/tests/test_rules.py
+index 8e5a55ab9e9b3768a5b6f80032d6978e95b7ec44..90c6bc8a3d24dff055ae034152f03838b4b21bf5 100644
+--- a/backend/people/tests/test_rules.py
++++ b/backend/people/tests/test_rules.py
+@@ -105,3 +105,32 @@ class ErrorPayloadTests(RuleCase):
+             (res.status_code, res.data["code"], res.data["params"], res.data["op"]),
+             (400, "required", {"field": "name"}, 0),
+         )
++
++
++class DuplicateRuleTests(RuleCase):
++    TEXT = "Mereka sudah terhubung seperti ini."
++
++    def test_a_marriage_in_either_order(self):
++        for a, b in (("Dimas", "Eka"), ("Eka", "Dimas")):
++            params = {"a_id": self.t.id[a], "b_id": self.t.id[b], "type": SP}
++            self.assertRefused(self.propose(self.rel(SP, a, b)), "duplicate_link", self.TEXT, params, op=0)
++            self.assertRefused(self.post_rel(SP, a, b), "duplicate_link", self.TEXT, params)
++
++    def test_a_parent_link_twice(self):
++        self.assertRefused(self.post_rel(PC, "Eka", "Fikri"), "duplicate_link", self.TEXT)
++        self.assertRefused(self.post_rel(PC, "Eka", "Fikri", is_biological=False), "duplicate_link", self.TEXT)
++
++    def test_editing_a_link_is_not_a_duplicate(self):
++        row = self.edge(SP, "Dimas", "Eka")
++        res = self.propose(
++            {"action": "update_relationship", "payload": {"relationship": row.pk, "start_date": "2006-07-01"}}
++        )
++        self.assertEqual(res.status_code, 201, res.data)
++
++    def test_reverting_an_unlink_does_not_double_a_link_added_since(self):
++        row = self.edge(SP, "Dimas", "Eka")
++        unlink = self.propose({"action": "delete_relationship", "payload": {"relationship": row.pk}})
++        self.assertEqual(self.post_rel(SP, "Eka", "Dimas").status_code, 201)
++        res = self.client.post(f"{self.base}/change-requests/{unlink.data['id']}/revert/")
++        self.assertEqual(res.status_code, 200, res.data)
++        self.assertEqual(self.edge(SP, "Dimas", "Eka").person_a_id, self.t.id["Eka"])
+diff --git a/backend/proposals/merge.py b/backend/proposals/merge.py
+index 9562f9d2d987289b5a72c1a765935ab5c0e15d61..2f9c8cf6807597efa22cf824e50b4a044e280b99 100644
+--- a/backend/proposals/merge.py
++++ b/backend/proposals/merge.py
+@@ -15,6 +15,7 @@ from django.db.models import Q
+ from rest_framework import serializers
+ 
+ from people.models import Comment, HeritageItem, LifeEvent, MediaItem, Person, PersonFact, Relationship, ShareLink
++from people.rules import pair_q
+ from trees.models import Invitation, JoinRequest, Tree
+ 
+ # (label in op.base, model, field pointing at the person)
+@@ -60,13 +61,9 @@ def _snapshot(rel):
+ 
+ def _same_link_exists(tree, rel, keep, side):
+     """Does the kept person already have this link (to the same relative)?"""
+-    other = rel.person_b_id if side == "person_a" else rel.person_a_id
+-    if rel.type == Relationship.TYPE_SPOUSE:
+-        return Relationship.objects.filter(tree=tree, type=rel.type).filter(
+-            person_a_id__in=(keep.pk, other), person_b_id__in=(keep.pk, other)
+-        ).exclude(pk=rel.pk).exists()
+-    a, b = (keep.pk, other) if side == "person_a" else (other, keep.pk)
+-    return Relationship.objects.filter(tree=tree, type=rel.type, person_a_id=a, person_b_id=b).exists()
++    a, b = (keep.pk, rel.person_b_id) if side == "person_a" else (rel.person_a_id, keep.pk)
++    same = Relationship.objects.filter(tree=tree, type=rel.type).filter(pair_q(a, b, rel.type))
++    return same.exclude(pk=rel.pk).exists()
+ 
+ 
+ def merge(tree, drop, keep, actor, *, take_photo=False):
+@@ -175,7 +172,9 @@ def unmerge(tree, drop_id, record, actor):
+         if a is None or b is None:
+             complete = False
+             continue
+-        if Relationship.objects.filter(tree=tree, type=snap["type"], person_a=a, person_b=b).exists():
++        if Relationship.objects.filter(tree=tree, type=snap["type"]).filter(
++            pair_q(a.pk, b.pk, snap["type"])
++        ).exists():
+             continue
+         try:
+             Relationship.objects.create(
+diff --git a/backend/proposals/services.py b/backend/proposals/services.py
+index d73f645ddc7d30cfc730828a97a2070d846245a2..83a825968e23e0a1256ae016582597597a507138 100644
+--- a/backend/proposals/services.py
++++ b/backend/proposals/services.py
+@@ -377,11 +377,7 @@ def apply_ops(tree, ops, actor, *, check_limits=True):
+                     person_b=resolve(p.get("person_b")),
+                     **{**Relationship.DATA_DEFAULTS, **ser.validated_data},
+                 )
+-                if Relationship.objects.filter(
+-                    tree=tree, type=rel.type, person_a=rel.person_a, person_b=rel.person_b
+-                ).exists():
+-                    raise serializers.ValidationError("These two people are already connected this way.")
+-                rel.save()  # runs full_clean → cycle prevention
++                rel.save()  # runs full_clean → people/rules.py
+                 op.result_id = rel.id
+ 
+             elif op.action == ChangeOp.CLAIM_PERSON:
+@@ -785,7 +781,9 @@ def revert(cr, user):
+             if a is None or b is None:
+                 skipped.append(op.id)
+                 continue
+-            if Relationship.objects.filter(tree=cr.tree, type=snap["type"], person_a=a, person_b=b).exists():
++            if Relationship.objects.filter(tree=cr.tree, type=snap["type"]).filter(
++                rules.pair_q(a.pk, b.pk, snap["type"])
++            ).exists():
+                 continue  # re-added since; don't duplicate it
+             try:
+                 Relationship.objects.create(

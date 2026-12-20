@@ -1,0 +1,1332 @@
+diff --git a/frontend/app/checkout/[orderId]/page.tsx b/frontend/app/checkout/[orderId]/page.tsx
+index 8bfd1d1..ff09a1b 100644
+--- a/frontend/app/checkout/[orderId]/page.tsx
++++ b/frontend/app/checkout/[orderId]/page.tsx
+@@ -5,6 +5,7 @@ import Link from "next/link";
+ import { useParams } from "next/navigation";
+ import { CheckCircle2, Clock, Copy, FlaskConical, XCircle } from "lucide-react";
+ import { api } from "@/lib/api";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import { formatIDR } from "@/lib/money";
+ import type { PaymentStatus } from "@/lib/types";
+@@ -28,7 +29,7 @@ export default function CheckoutPage() {
+     try {
+       setP(await api.paymentStatus(orderId));
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : "Not found");
++      setError(humanizeError(err, t));
+     }
+   }, [orderId]);
+ 
+diff --git a/frontend/app/join/[token]/page.tsx b/frontend/app/join/[token]/page.tsx
+index 39fe783..6b54cb7 100644
+--- a/frontend/app/join/[token]/page.tsx
++++ b/frontend/app/join/[token]/page.tsx
+@@ -7,6 +7,7 @@ import { Check, Hourglass } from "lucide-react";
+ import { api, ApiError } from "@/lib/api";
+ import { isAuthenticated } from "@/lib/auth";
+ import type { InvitePreview, JoinMatch, JoinResult } from "@/lib/types";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import Logo from "@/components/Logo";
+ 
+@@ -45,7 +46,7 @@ export default function JoinPage() {
+         setPreview(p);
+         if (p.for_person) setPerson(p.for_person.id);
+       })
+-      .catch((err) => setError(err instanceof ApiError ? err.message : t("join.invalid")));
++      .catch((err) => setError(humanizeError(err, t)));
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [token]);
+ 
+@@ -99,7 +100,7 @@ export default function JoinPage() {
+         router.push(`/trees/${res.tree}`);
+       }
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : t("join.error"));
++      setError(humanizeError(err, t));
+       setBusy(false);
+     }
+   }
+diff --git a/frontend/app/login/page.tsx b/frontend/app/login/page.tsx
+index d129c62..4327d1a 100644
+--- a/frontend/app/login/page.tsx
++++ b/frontend/app/login/page.tsx
+@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
+ import { useRouter } from "next/navigation";
+ import { api, ApiError } from "@/lib/api";
+ import { setToken } from "@/lib/auth";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import { ArrowRight, Eye, EyeOff, GitFork, Lock, Users } from "lucide-react";
+ import GoogleButton from "@/components/GoogleButton";
+@@ -42,7 +43,7 @@ export default function LoginPage() {
+           : await api.register({ username, email, password });
+       enter(res.token);
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : "Something went wrong");
++      setError(humanizeError(err, t));
+     } finally {
+       setBusy(false);
+     }
+diff --git a/frontend/app/pay/[token]/page.tsx b/frontend/app/pay/[token]/page.tsx
+index ea9dd63..16cac94 100644
+--- a/frontend/app/pay/[token]/page.tsx
++++ b/frontend/app/pay/[token]/page.tsx
+@@ -5,6 +5,7 @@ import Link from "next/link";
+ import { useParams } from "next/navigation";
+ import { HeartHandshake, Lock, PartyPopper } from "lucide-react";
+ import { api } from "@/lib/api";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import { formatIDR } from "@/lib/money";
+ import type { Patungan } from "@/lib/types";
+@@ -46,7 +47,7 @@ export default function PatunganPage() {
+       const { redirect_url } = await api.contribute(token, { name: name.trim(), email: email.trim() || undefined, amount });
+       window.location.href = redirect_url;
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : t("feedback.failed"));
++      setError(humanizeError(err, t));
+       setBusy(false);
+     }
+   }
+diff --git a/frontend/app/trees/[treeId]/billing/page.tsx b/frontend/app/trees/[treeId]/billing/page.tsx
+index 810c40f..83d6d2f 100644
+--- a/frontend/app/trees/[treeId]/billing/page.tsx
++++ b/frontend/app/trees/[treeId]/billing/page.tsx
+@@ -7,6 +7,7 @@ import { Check, Copy, Crown, Infinity as InfinityIcon, MessageCircle, Sparkles,
+ import { api } from "@/lib/api";
+ import { isAuthenticated } from "@/lib/auth";
+ import { num } from "@/lib/format";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import { formatBytes, formatIDR } from "@/lib/money";
+ import { formatDate } from "@/lib/people";
+@@ -40,7 +41,7 @@ export default function BillingPage() {
+       setBilling(b);
+       setCatalog(c);
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : "Failed to load billing");
++      setError(humanizeError(err, t));
+     }
+   }, [treeId]);
+ 
+@@ -70,7 +71,7 @@ export default function BillingPage() {
+       const { redirect_url } = await api.checkout(treeId, code);
+       window.location.href = redirect_url;
+     } catch (err) {
+-      toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
++      toast({ tone: "error", message: humanizeError(err, t) });
+       setBusy(null);
+     }
+   }
+diff --git a/frontend/app/trees/[treeId]/page.tsx b/frontend/app/trees/[treeId]/page.tsx
+index 0bb837f..26c6880 100644
+--- a/frontend/app/trees/[treeId]/page.tsx
++++ b/frontend/app/trees/[treeId]/page.tsx
+@@ -35,6 +35,7 @@ import { depthAfterAdding, generationIndex } from "@/lib/generations";
+ import { openUpgradeSheet } from "@/components/billing/UpgradeSheet";
+ import PlanMeter from "@/components/billing/PlanMeter";
+ import TreeSwitcher from "@/components/tree-view/TreeSwitcher";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import { genderClass, initials } from "@/lib/people";
+ import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
+@@ -153,7 +154,7 @@ export default function TreePage() {
+         cur != null && (ppl.some((p) => p.id === cur) || ghostIds.has(cur)) ? cur : ppl[0]?.id ?? null
+       );
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : "Failed to load tree");
++      setError(humanizeError(err, t));
+     } finally {
+       setLoaded(true);
+     }
+@@ -312,7 +313,7 @@ export default function TreePage() {
+     } catch (err) {
+       // Plan limits already get their own toast (with an upgrade action).
+       if (isPlanLimit(err)) return;
+-      toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
++      toast({ tone: "error", message: humanizeError(err, t) });
+     }
+   }
+ 
+diff --git a/frontend/app/trees/[treeId]/person/[id]/page.tsx b/frontend/app/trees/[treeId]/person/[id]/page.tsx
+index aac499b..3ffb8e1 100644
+--- a/frontend/app/trees/[treeId]/person/[id]/page.tsx
++++ b/frontend/app/trees/[treeId]/person/[id]/page.tsx
+@@ -31,6 +31,7 @@ import LifeTimeline from "@/components/timeline/LifeTimeline";
+ import Comments from "@/components/comments/Comments";
+ import Menu, { MenuItem, MenuSeparator } from "@/components/ui/Menu";
+ import Tabs, { TabPanel } from "@/components/ui/Tabs";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import { useFeedback } from "@/components/ui/Feedback";
+ import { genderLabel } from "@/components/person-detail/PersonDetailPanel";
+@@ -140,7 +141,7 @@ export default function PersonDetailPage() {
+       }
+       api.listFacts(treeId, personId).then(setFacts).catch(() => setFacts([]));
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : "Failed to load person");
++      setError(humanizeError(err, t));
+     }
+   }, [treeId, personId]);
+ 
+@@ -167,7 +168,7 @@ export default function PersonDetailPage() {
+       const result = await commit(treeId, new ChangeSet().archive(personId));
+       if (sentForApproval(result?.applied)) return;
+     } catch (err) {
+-      toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
++      toast({ tone: "error", message: humanizeError(err, t) });
+       return;
+     }
+     toast({
+@@ -190,7 +191,7 @@ export default function PersonDetailPage() {
+       await load();
+       if (sentForApproval(result?.applied)) return;
+     } catch (err) {
+-      toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
++      toast({ tone: "error", message: humanizeError(err, t) });
+       return;
+     }
+     toast({
+diff --git a/frontend/app/trees/[treeId]/reunions/page.tsx b/frontend/app/trees/[treeId]/reunions/page.tsx
+index e481754..7e64910 100644
+--- a/frontend/app/trees/[treeId]/reunions/page.tsx
++++ b/frontend/app/trees/[treeId]/reunions/page.tsx
+@@ -7,6 +7,7 @@ import { CalendarPlus, Check, MapPin, Minus, Plus, Trash2, Users } from "lucide-
+ import { api } from "@/lib/api";
+ import { isAuthenticated } from "@/lib/auth";
+ import { MONTHS, event } from "@/lib/format";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import type { Reunion, RsvpStatus, Tree } from "@/lib/types";
+ import TopBar from "@/components/TopBar";
+@@ -295,7 +296,7 @@ function ReunionForm({
+         try {
+           await onSave({ title, location, description, starts_at: new Date(`${date}T${time}`).toISOString() });
+         } catch (err) {
+-          setError(err instanceof Error ? err.message : t("feedback.failed"));
++          setError(humanizeError(err, t));
+           setBusy(false);
+         }
+       }}
+diff --git a/frontend/app/trees/page.tsx b/frontend/app/trees/page.tsx
+index 6d0a4d7..ecbcc0d 100644
+--- a/frontend/app/trees/page.tsx
++++ b/frontend/app/trees/page.tsx
+@@ -11,6 +11,7 @@ import TopBar from "@/components/TopBar";
+ import CodeEntry from "@/components/join/CodeEntry";
+ import MyJoinRequests from "@/components/join/MyJoinRequests";
+ import Modal from "@/components/Modal";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import { genderClass, initials } from "@/lib/people";
+ 
+@@ -28,7 +29,7 @@ export default function HomePage() {
+       return;
+     }
+     api.me().then(setUser).catch(() => {});
+-    api.listTrees().then(setTrees).catch((err) => setError(err.message));
++    api.listTrees().then(setTrees).catch((err) => setError(humanizeError(err, t)));
+   }, [router]);
+ 
+   const h = new Date().getHours();
+@@ -188,7 +189,7 @@ function CreateTreeForm({
+         try {
+           await onCreate(name.trim());
+         } catch (err) {
+-          setError(err instanceof Error ? err.message : "Failed to create tree");
++          setError(humanizeError(err, t));
+           setBusy(false);
+         }
+       }}
+diff --git a/frontend/components/data/DataPanel.tsx b/frontend/components/data/DataPanel.tsx
+index 20c7a8f..5de70ad 100644
+--- a/frontend/components/data/DataPanel.tsx
++++ b/frontend/components/data/DataPanel.tsx
+@@ -3,6 +3,7 @@
+ import { useRef, useState } from "react";
+ import { api, downloadGedcom } from "@/lib/api";
+ import { CheckCircle2, Download, Upload } from "lucide-react";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ 
+ interface Props {
+@@ -26,7 +27,7 @@ export default function DataPanel({ treeId, treeName, onImported, canImport = tr
+     try {
+       await downloadGedcom(treeId, treeName);
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : "Export failed");
++      setError(humanizeError(err, t));
+     }
+   }
+ 
+@@ -52,7 +53,7 @@ export default function DataPanel({ treeId, treeName, onImported, canImport = tr
+       if (fileRef.current) fileRef.current.value = "";
+       onImported();
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : "Import failed");
++      setError(humanizeError(err, t));
+     } finally {
+       setBusy(false);
+     }
+diff --git a/frontend/components/facts/FactsPanel.tsx b/frontend/components/facts/FactsPanel.tsx
+index 06ca252..416a2a7 100644
+--- a/frontend/components/facts/FactsPanel.tsx
++++ b/frontend/components/facts/FactsPanel.tsx
+@@ -3,6 +3,7 @@
+ import { useId, useState } from "react";
+ import { FileText, Plus, Trash2 } from "lucide-react";
+ import { api, isPlanLimit, mediaUrl } from "@/lib/api";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import type { FactField, PersonFact } from "@/lib/types";
+ import { useFeedback } from "@/components/ui/Feedback";
+@@ -70,7 +71,7 @@ export default function FactsPanel({
+       onChanged();
+     } catch (err) {
+       if (!isPlanLimit(err))
+-        toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
++        toast({ tone: "error", message: humanizeError(err, t) });
+     } finally {
+       setBusy(false);
+     }
+@@ -83,7 +84,7 @@ export default function FactsPanel({
+       await api.deleteFact(treeId, personId, f.id);
+       onChanged();
+     } catch (err) {
+-      toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
++      toast({ tone: "error", message: humanizeError(err, t) });
+     }
+   }
+ 
+diff --git a/frontend/components/heritage/HeritagePanel.tsx b/frontend/components/heritage/HeritagePanel.tsx
+index 22442e9..007b4d2 100644
+--- a/frontend/components/heritage/HeritagePanel.tsx
++++ b/frontend/components/heritage/HeritagePanel.tsx
+@@ -3,6 +3,7 @@
+ import { useCallback, useEffect, useId, useState } from "react";
+ import { BookOpen, Gem, Mic, Plus, Trash2, UtensilsCrossed } from "lucide-react";
+ import { api, isPlanLimit, mediaUrl } from "@/lib/api";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import { formatDate } from "@/lib/people";
+ import type { HeritageItem } from "@/lib/types";
+@@ -65,7 +66,7 @@ export default function HeritagePanel({
+       load();
+     } catch (err) {
+       if (!isPlanLimit(err))
+-        toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
++        toast({ tone: "error", message: humanizeError(err, t) });
+     } finally {
+       setBusy(false);
+     }
+@@ -83,7 +84,7 @@ export default function HeritagePanel({
+       await api.deleteHeritage(treeId, personId, item.id);
+       load();
+     } catch (err) {
+-      toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
++      toast({ tone: "error", message: humanizeError(err, t) });
+     }
+   }
+ 
+diff --git a/frontend/components/media/MediaGallery.tsx b/frontend/components/media/MediaGallery.tsx
+index 87109b1..196a7e4 100644
+--- a/frontend/components/media/MediaGallery.tsx
++++ b/frontend/components/media/MediaGallery.tsx
+@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
+ import { api, mediaUrl } from "@/lib/api";
+ import type { MediaItem } from "@/lib/types";
+ import { ImagePlus, Lock, X } from "lucide-react";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import LockedFeature from "@/components/billing/LockedFeature";
+ import { useFeedback } from "@/components/ui/Feedback";
+@@ -68,7 +69,7 @@ export default function MediaGallery({
+       if (fileRef.current) fileRef.current.value = "";
+       await load();
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : "Upload failed");
++      setError(humanizeError(err, t));
+     } finally {
+       setBusy(false);
+     }
+diff --git a/frontend/components/members/InviteCodes.tsx b/frontend/components/members/InviteCodes.tsx
+index 3b84e59..88a9623 100644
+--- a/frontend/components/members/InviteCodes.tsx
++++ b/frontend/components/members/InviteCodes.tsx
+@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
+ import QRCode from "qrcode";
+ import { Check, Copy, Maximize2, MessageCircle, Plus, X } from "lucide-react";
+ import { api, isPlanLimit } from "@/lib/api";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import { formatDate } from "@/lib/people";
+ import type { Invitation, Person, Tree } from "@/lib/types";
+@@ -85,7 +86,7 @@ export default function InviteCodes({
+       await load();
+       setBig(inv);
+     } catch (err) {
+-      if (!isPlanLimit(err)) toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
++      if (!isPlanLimit(err)) toast({ tone: "error", message: humanizeError(err, t) });
+     } finally {
+       setBusy(false);
+     }
+diff --git a/frontend/components/members/JoinRequests.tsx b/frontend/components/members/JoinRequests.tsx
+index 3262e92..d40065e 100644
+--- a/frontend/components/members/JoinRequests.tsx
++++ b/frontend/components/members/JoinRequests.tsx
+@@ -3,6 +3,7 @@
+ import { useEffect, useState } from "react";
+ import { AlertTriangle, Check, X } from "lucide-react";
+ import { api, isPlanLimit } from "@/lib/api";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import { relativeTime } from "@/lib/proposals";
+ import type { JoinRequest, Tree } from "@/lib/types";
+@@ -39,7 +40,7 @@ export default function JoinRequests({ treeId, tree, onChanged }: { treeId: numb
+       await load();
+       onChanged?.();
+     } catch (err) {
+-      if (!isPlanLimit(err)) toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
++      if (!isPlanLimit(err)) toast({ tone: "error", message: humanizeError(err, t) });
+     } finally {
+       setBusy(null);
+     }
+diff --git a/frontend/components/members/MembersPanel.tsx b/frontend/components/members/MembersPanel.tsx
+index a3a368f..038839d 100644
+--- a/frontend/components/members/MembersPanel.tsx
++++ b/frontend/components/members/MembersPanel.tsx
+@@ -3,6 +3,7 @@
+ import { useEffect, useState } from "react";
+ import { api } from "@/lib/api";
+ import type { Membership, Person, Tree } from "@/lib/types";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import { formatDate } from "@/lib/people";
+ import { Send, UserMinus } from "lucide-react";
+@@ -42,7 +43,7 @@ export default function MembersPanel({
+     try {
+       setMembers(await api.listMembers(treeId));
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : "Failed to load members");
++      setError(humanizeError(err, t));
+     }
+   }
+ 
+@@ -71,7 +72,7 @@ export default function MembersPanel({
+       await load();
+       setCodesKey((k) => k + 1);
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : "Invite failed");
++      setError(humanizeError(err, t));
+     } finally {
+       setBusy(false);
+     }
+@@ -84,7 +85,7 @@ export default function MembersPanel({
+       setMembers((list) => list.map((x) => (x.id === m.id ? { ...x, ...updated } : x)));
+       onTreeChanged?.();
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : t("feedback.failed"));
++      setError(humanizeError(err, t));
+     }
+   }
+ 
+@@ -101,7 +102,7 @@ export default function MembersPanel({
+       await load();
+       onTreeChanged?.();
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : t("feedback.failed"));
++      setError(humanizeError(err, t));
+     }
+   }
+ 
+@@ -113,7 +114,7 @@ export default function MembersPanel({
+       onTreeChanged?.();
+     } catch (err) {
+       setApproval(!on);
+-      setError(err instanceof Error ? err.message : t("feedback.failed"));
++      setError(humanizeError(err, t));
+     }
+   }
+ 
+@@ -126,7 +127,7 @@ export default function MembersPanel({
+       onTreeChanged?.();
+     } catch (err) {
+       setBackup(prev);
+-      setError(err instanceof Error ? err.message : t("feedback.failed"));
++      setError(humanizeError(err, t));
+     }
+   }
+ 
+@@ -138,7 +139,7 @@ export default function MembersPanel({
+       onTreeChanged?.();
+     } catch (err) {
+       setKinStyle(prev);
+-      setError(err instanceof Error ? err.message : t("feedback.failed"));
++      setError(humanizeError(err, t));
+     }
+   }
+ 
+@@ -148,7 +149,7 @@ export default function MembersPanel({
+       const updated = await api.updateMember(treeId, m.id, { is_trusted: !m.is_trusted });
+       setMembers((list) => list.map((x) => (x.id === m.id ? { ...x, ...updated } : x)));
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : t("feedback.failed"));
++      setError(humanizeError(err, t));
+     }
+   }
+ 
+diff --git a/frontend/components/onboarding/GuidedStart.tsx b/frontend/components/onboarding/GuidedStart.tsx
+index d5eefc6..fd34d29 100644
+--- a/frontend/components/onboarding/GuidedStart.tsx
++++ b/frontend/components/onboarding/GuidedStart.tsx
+@@ -2,6 +2,7 @@
+ 
+ import { useId, useState } from "react";
+ import { ChangeSet, commit } from "@/lib/changes";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ 
+ type Step = "me" | "parents" | "fatherParents" | "motherParents" | "done";
+@@ -81,7 +82,7 @@ export default function GuidedStart({ treeId, onSaved, onFinish }: { treeId: num
+       }
+       go(after(step, ids));
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : t("feedback.failed"));
++      setError(humanizeError(err, t));
+     } finally {
+       setBusy(false);
+     }
+diff --git a/frontend/components/person-detail/ProfileCards.tsx b/frontend/components/person-detail/ProfileCards.tsx
+index 0535215..e92c1f5 100644
+--- a/frontend/components/person-detail/ProfileCards.tsx
++++ b/frontend/components/person-detail/ProfileCards.tsx
+@@ -3,6 +3,7 @@
+ import { useId, useMemo, useState } from "react";
+ import { Copy, MapPin, Navigation } from "lucide-react";
+ import { api } from "@/lib/api";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import { formatDate } from "@/lib/people";
+ import { milestoneDays, nextHaul } from "@/lib/remembrance";
+@@ -107,7 +108,7 @@ export function ContactCard({
+       onChanged();
+       toast({ tone: "success", message: t("feedback.saved") });
+     } catch (err) {
+-      toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
++      toast({ tone: "error", message: humanizeError(err, t) });
+     } finally {
+       setBusy(false);
+     }
+diff --git a/frontend/components/person-detail/ProfilePhotoButton.tsx b/frontend/components/person-detail/ProfilePhotoButton.tsx
+index bc42d20..0e48d86 100644
+--- a/frontend/components/person-detail/ProfilePhotoButton.tsx
++++ b/frontend/components/person-detail/ProfilePhotoButton.tsx
+@@ -3,6 +3,7 @@
+ import { useRef, useState } from "react";
+ import { Camera } from "lucide-react";
+ import { api, isPlanLimit } from "@/lib/api";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import { useFeedback } from "@/components/ui/Feedback";
+ 
+@@ -34,7 +35,7 @@ export default function ProfilePhotoButton({
+       onChanged();
+       toast({ tone: "success", message: t("photo.saved") });
+     } catch (err) {
+-      if (!isPlanLimit(err)) toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
++      if (!isPlanLimit(err)) toast({ tone: "error", message: humanizeError(err, t) });
+     } finally {
+       setBusy(false);
+       if (input.current) input.current.value = "";
+diff --git a/frontend/components/person-form/PersonForm.tsx b/frontend/components/person-form/PersonForm.tsx
+index de63de7..fc3dbdf 100644
+--- a/frontend/components/person-form/PersonForm.tsx
++++ b/frontend/components/person-form/PersonForm.tsx
+@@ -3,6 +3,7 @@
+ import { useCallback, useEffect, useId, useMemo, useState } from "react";
+ import { Loader2 } from "lucide-react";
+ import type { DatePrecision, Person } from "@/lib/types";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import GenderSwitch from "./GenderSwitch";
+ 
+@@ -121,7 +122,7 @@ export default function PersonForm({ initial, submitLabel, proposing, onSubmit,
+         note.trim()
+       );
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : "Failed to save");
++      setError(humanizeError(err, t));
+     } finally {
+       setBusy(false);
+     }
+diff --git a/frontend/components/print/OrderPrintForm.tsx b/frontend/components/print/OrderPrintForm.tsx
+index 6dfe26a..1eff218 100644
+--- a/frontend/components/print/OrderPrintForm.tsx
++++ b/frontend/components/print/OrderPrintForm.tsx
+@@ -3,6 +3,7 @@
+ import { useEffect, useState } from "react";
+ import { Truck } from "lucide-react";
+ import { api } from "@/lib/api";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import { formatIDR } from "@/lib/money";
+ import type { Product } from "@/lib/types";
+@@ -49,7 +50,7 @@ export default function OrderPrintForm({ treeId, products, onCancel }: Props) {
+       const order = await api.createPrintOrder(treeId, { product, quantity, ...form });
+       window.location.href = order.redirect_url;
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : t("feedback.failed"));
++      setError(humanizeError(err, t));
+       setBusy(false);
+     }
+   }
+diff --git a/frontend/components/proposals/ClaimStrip.tsx b/frontend/components/proposals/ClaimStrip.tsx
+index 12980e8..28e52b5 100644
+--- a/frontend/components/proposals/ClaimStrip.tsx
++++ b/frontend/components/proposals/ClaimStrip.tsx
+@@ -3,6 +3,7 @@
+ import { useState } from "react";
+ import { BadgeCheck, Hourglass, UserCheck } from "lucide-react";
+ import { api } from "@/lib/api";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import type { Person, Tree } from "@/lib/types";
+ import { useFeedback } from "@/components/ui/Feedback";
+@@ -34,7 +35,7 @@ export default function ClaimStrip({
+       onChanged();
+       toast({ tone: "success", message });
+     } catch (err) {
+-      toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
++      toast({ tone: "error", message: humanizeError(err, t) });
+     } finally {
+       setBusy(false);
+     }
+diff --git a/frontend/components/proposals/ProposalCard.tsx b/frontend/components/proposals/ProposalCard.tsx
+index 5122d5b..023192f 100644
+--- a/frontend/components/proposals/ProposalCard.tsx
++++ b/frontend/components/proposals/ProposalCard.tsx
+@@ -5,6 +5,7 @@ import { useId, useState } from "react";
+ import { AlertTriangle, Check, Layers, MessageCircle, Pencil, RotateCcw, Send, Undo2, X } from "lucide-react";
+ import { api, isPlanLimit } from "@/lib/api";
+ import { day } from "@/lib/format";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import { editableOp, proposalTitle, refName, relativeTime } from "@/lib/proposals";
+ import type { ChangeOp, ChangeRequest, Person } from "@/lib/types";
+@@ -88,7 +89,7 @@ export default function ProposalCard({ treeId, cr, people, canReview, treeName,
+       done?.(next);
+     } catch (err) {
+       if (!isPlanLimit(err)) {
+-        toast({ tone: "error", message: err instanceof Error ? err.message : t("feedback.failed") });
++        toast({ tone: "error", message: humanizeError(err, t) });
+       }
+       // A stale proposal changed status on the server: refresh it.
+       try {
+diff --git a/frontend/components/proposals/ProposalsPanel.tsx b/frontend/components/proposals/ProposalsPanel.tsx
+index 5406f97..083d1f3 100644
+--- a/frontend/components/proposals/ProposalsPanel.tsx
++++ b/frontend/components/proposals/ProposalsPanel.tsx
+@@ -2,6 +2,7 @@
+ 
+ import { useCallback, useEffect, useState } from "react";
+ import { api } from "@/lib/api";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import { touchesPerson } from "@/lib/proposals";
+ import type { ChangeRequest, Person } from "@/lib/types";
+@@ -43,7 +44,7 @@ export default function ProposalsPanel({
+       });
+       setItems(list);
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : t("feedback.failed"));
++      setError(humanizeError(err, t));
+     }
+   }, [treeId, tab, personId, t]);
+ 
+diff --git a/frontend/components/relationship-form/AddRelativeForm.tsx b/frontend/components/relationship-form/AddRelativeForm.tsx
+index 8d59340..d1c739b 100644
+--- a/frontend/components/relationship-form/AddRelativeForm.tsx
++++ b/frontend/components/relationship-form/AddRelativeForm.tsx
+@@ -8,6 +8,7 @@ import { ChangeSet, commit, type CommitResult } from "@/lib/changes";
+ import { lifespan } from "@/lib/people";
+ import type { Person, PersonRef, Relatives } from "@/lib/types";
+ import PersonForm from "@/components/person-form/PersonForm";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ 
+ export type RelativeKind = "parent" | "child" | "spouse" | "sibling";
+@@ -178,7 +179,7 @@ export default function AddRelativeForm({ treeId, anchor, kind, side, people, pr
+       const id = result?.applied && ref ? result.refs[ref] ?? null : null;
+       onDone(result, id);
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : t("addrel.linkError"));
++      setError(humanizeError(err, t));
+       setBusy(false);
+     }
+   }
+diff --git a/frontend/components/relationship-form/BirthOrderForm.tsx b/frontend/components/relationship-form/BirthOrderForm.tsx
+index 1b7d7aa..7ef3e50 100644
+--- a/frontend/components/relationship-form/BirthOrderForm.tsx
++++ b/frontend/components/relationship-form/BirthOrderForm.tsx
+@@ -3,6 +3,7 @@
+ import { useMemo, useRef, useState } from "react";
+ import { ChevronDown, ChevronUp, GripVertical } from "lucide-react";
+ import { ChangeSet, commit, type CommitResult } from "@/lib/changes";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import { genderClass, initials, year } from "@/lib/people";
+ import type { Person, Relationship } from "@/lib/types";
+@@ -97,7 +98,7 @@ export default function BirthOrderForm({
+       order.forEach((p, i) => changes.updatePerson(p, { birth_order: i + 1 }));
+       onDone(await commit(treeId, changes));
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : t("feedback.failed"));
++      setError(humanizeError(err, t));
+       setBusy(false);
+     }
+   }
+diff --git a/frontend/components/relationship-form/ChangeParentsForm.tsx b/frontend/components/relationship-form/ChangeParentsForm.tsx
+index ba5e35a..4127ec5 100644
+--- a/frontend/components/relationship-form/ChangeParentsForm.tsx
++++ b/frontend/components/relationship-form/ChangeParentsForm.tsx
+@@ -2,6 +2,7 @@
+ 
+ import { useId, useMemo, useState } from "react";
+ import { ChangeSet, commit, type CommitResult } from "@/lib/changes";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import type { Person, Relationship } from "@/lib/types";
+ 
+@@ -72,7 +73,7 @@ export default function ChangeParentsForm({
+       for (const id of picked.ids) if (!have.has(id)) changes.link("parent_child", id, child.id, { is_biological: biological });
+       onDone(await commit(treeId, changes));
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : t("feedback.failed"));
++      setError(humanizeError(err, t));
+       setBusy(false);
+     }
+   }
+diff --git a/frontend/components/relationship-form/MarriageForm.tsx b/frontend/components/relationship-form/MarriageForm.tsx
+index 7d0841c..6848804 100644
+--- a/frontend/components/relationship-form/MarriageForm.tsx
++++ b/frontend/components/relationship-form/MarriageForm.tsx
+@@ -2,6 +2,7 @@
+ 
+ import { useId, useState } from "react";
+ import { ChangeSet, commit, type CommitResult } from "@/lib/changes";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import type { Relationship } from "@/lib/types";
+ 
+@@ -43,7 +44,7 @@ export default function MarriageForm({
+       });
+       onDone(await commit(treeId, changes));
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : t("feedback.failed"));
++      setError(humanizeError(err, t));
+       setBusy(false);
+     }
+   }
+diff --git a/frontend/components/relationship-form/MergeForm.tsx b/frontend/components/relationship-form/MergeForm.tsx
+index a438f2b..54b3efb 100644
+--- a/frontend/components/relationship-form/MergeForm.tsx
++++ b/frontend/components/relationship-form/MergeForm.tsx
+@@ -4,6 +4,7 @@ import { useId, useMemo, useState } from "react";
+ import { AlertTriangle, BadgeCheck } from "lucide-react";
+ import { ChangeSet, commit, type CommitResult, type PersonField, type PersonValues } from "@/lib/changes";
+ import { likelyDuplicates, normName } from "@/lib/duplicates";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import { mediaUrl } from "@/lib/api";
+ import { formatPersonDate, genderClass, initials } from "@/lib/people";
+@@ -182,7 +183,7 @@ export default function MergeForm({
+       const changes = new ChangeSet().updatePerson(keep, values).merge(drop.id, keep.id, takePhoto);
+       onDone(await commit(treeId, changes, note.trim()), keep.id);
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : t("feedback.failed"));
++      setError(humanizeError(err, t));
+       setBusy(false);
+     }
+   }
+diff --git a/frontend/components/relationship-form/RelationshipForm.tsx b/frontend/components/relationship-form/RelationshipForm.tsx
+index cc79d43..0e78481 100644
+--- a/frontend/components/relationship-form/RelationshipForm.tsx
++++ b/frontend/components/relationship-form/RelationshipForm.tsx
+@@ -2,6 +2,7 @@
+ 
+ import { useState } from "react";
+ import type { Person, RelationshipType } from "@/lib/types";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ 
+ interface Props {
+@@ -64,7 +65,7 @@ export default function RelationshipForm({
+         is_biological: type === "parent_child" ? isBiological : true,
+       });
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : "Failed to save");
++      setError(humanizeError(err, t));
+     } finally {
+       setBusy(false);
+     }
+diff --git a/frontend/components/share/ShareLinksPanel.tsx b/frontend/components/share/ShareLinksPanel.tsx
+index 6759e1a..932ad9c 100644
+--- a/frontend/components/share/ShareLinksPanel.tsx
++++ b/frontend/components/share/ShareLinksPanel.tsx
+@@ -3,6 +3,7 @@
+ import { useEffect, useState } from "react";
+ import { api } from "@/lib/api";
+ import type { Person, ShareLink } from "@/lib/types";
++import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import { useFeedback } from "@/components/ui/Feedback";
+ import { Check, Copy, GitBranch, Link2, Network } from "lucide-react";
+@@ -37,7 +38,7 @@ export default function ShareLinksPanel({ treeId, people }: Props) {
+     try {
+       setLinks(await api.listShareLinks(treeId));
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : "Failed to load links");
++      setError(humanizeError(err, t));
+     }
+   }
+ 
+@@ -61,7 +62,7 @@ export default function ShareLinksPanel({ treeId, people }: Props) {
+       setRootPerson("");
+       await load();
+     } catch (err) {
+-      setError(err instanceof Error ? err.message : "Failed to create link");
++      setError(humanizeError(err, t));
+     }
+   }
+ 
+diff --git a/frontend/lib/api.ts b/frontend/lib/api.ts
+index 877eb6b..642cda2 100644
+--- a/frontend/lib/api.ts
++++ b/frontend/lib/api.ts
+@@ -1,6 +1,7 @@
+ "use client";
+ 
+-import { getToken } from "./auth";
++import { clearToken, getToken } from "./auth";
++import { stripChangePrefix } from "./errors";
+ import type {
+   ChangeLogEntry,
+   ChangeOpInput,
+@@ -73,17 +74,53 @@ export function fetchPublicShare(token: string): Promise<PublicShare> {
+   });
+ }
+ 
+-/** An API error that keeps the HTTP status and response body. */
++/** An API error: HTTP status, the server's `code` and `params`, and per-field problems (CONTRACTS §4.1, §6.2). Show it
++ * with humanizeError(err, t) or fieldErrors(err, t) from lib/errors.ts; `message` is for logs. */
+ export class ApiError extends Error {
+   status: number;
+   data: unknown;
++  code: string | null;
++  params: Record<string, unknown>;
++  /** Field name → codes or messages, from DRF validation errors. */
++  fields: Record<string, string[]>;
++  /** Index of the refused op in a change request. */
++  op: number | null;
+   constructor(message: string, status: number, data: unknown) {
+     super(message);
++    this.name = "ApiError";
+     this.status = status;
+     this.data = data;
++    const body = data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
++    this.code = typeof body.code === "string" ? body.code : null;
++    this.params = body.params && typeof body.params === "object" ? (body.params as Record<string, unknown>) : {};
++    this.op = typeof body.op === "number" ? body.op : null;
++    this.fields = {};
++    if (!this.code) {
++      for (const [k, v] of Object.entries(body)) {
++        if (["detail", "ops", "non_field_errors"].includes(k)) continue;
++        if (typeof v === "string") this.fields[k] = [v];
++        else if (Array.isArray(v) && v.every((x) => typeof x === "string")) this.fields[k] = v as string[];
++      }
++    }
+   }
+ }
+ 
++/** The first text of an error body ("Change 2: " removed), for logs and the staff pages. */
++function errorText(v: unknown): string {
++  if (typeof v === "string") return stripChangePrefix(v);
++  if (Array.isArray(v)) return errorText(v[0]);
++  if (v && typeof v === "object") return errorText((v as Record<string, unknown>).detail ?? Object.values(v)[0]);
++  return "";
++}
++
++/** The session is over: back to the login page, then back here (the banner text is `session.ended`). */
++function endSession(hadToken: boolean) {
++  if (typeof window === "undefined" || window.location.pathname.startsWith("/login")) return;
++  clearToken();
++  const next = encodeURIComponent(window.location.pathname + window.location.search);
++  window.location.assign(`/login?next=${next}${hadToken ? "&sesi=berakhir" : ""}`);
++}
++
+ /** Fired on window whenever the server rejects a write for plan reasons, so
+  * one listener can offer an upgrade anywhere in the app. */
+ export const PLAN_LIMIT_EVENT = "silsilah:plan-limit";
+@@ -121,13 +158,16 @@ async function request<T>(
+   if (res.status === 204) return undefined as T;
+ 
+   const text = await res.text();
+-  const data = text ? JSON.parse(text) : null;
++  let data: unknown = null;
++  try {
++    data = text ? JSON.parse(text) : null;
++  } catch {
++    if (res.ok) throw new ApiError("Unreadable response", 502, null); // a proxy's HTML page
++  }
+ 
+   if (!res.ok) {
+-    const message =
+-      (data && (data.detail || JSON.stringify(data))) ||
+-      `Request failed: ${res.status}`;
+-    const err = new ApiError(typeof message === "string" ? message : JSON.stringify(message), res.status, data);
++    const err = new ApiError(errorText(data) || `Request failed: ${res.status}`, res.status, data);
++    if (res.status === 401) endSession(!!token);
+     if (isPlanLimit(err) && typeof window !== "undefined") {
+       window.dispatchEvent(new CustomEvent(PLAN_LIMIT_EVENT, { detail: data }));
+     }
+diff --git a/frontend/lib/errors.test.mjs b/frontend/lib/errors.test.mjs
+new file mode 100644
+index 0000000..95c6ab5
+--- /dev/null
++++ b/frontend/lib/errors.test.mjs
+@@ -0,0 +1,83 @@
++// lib/errors.test.mjs: every code of CONTRACTS §6.4 has a sentence in both languages, and humanizeError picks it.
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { ERROR_KEYS, fieldErrors, humanizeError, stripChangePrefix } from "./errors.ts";
++import { loadDicts } from "../qa/dicts.mjs";
++
++const dicts = loadDicts();
++const tOf = (l) => (key, vars = {}) => {
++  assert.ok(dicts[l][key], `${l}: no key ${key}`);
++  return dicts[l][key].replace(/\{(\w+)\}/g, (_, k) => {
++    assert.ok(vars[k] !== undefined, `${key}: no value for {${k}}`);
++    return String(vars[k]);
++  });
++};
++const t = tOf("id");
++const api = (status, data = null, extra = {}) => ({
++  status, data, message: "x", code: data?.code ?? null, params: data?.params ?? {}, fields: {}, ...extra,
++});
++const PARAMS = {
++  cycle: { a: "Budi", b: "Ahmad Rahman" }, direct_line_spouse: { a: "Budi", b: "Hana" },
++  too_many_parents: { child: "Hana", kind: "bio", kind_word: "kandung" },
++  field_not_for_type: { field: "end_reason", type: "spouse" }, date_order: { field: "end_date" },
++};
++
++test("errors: every code has a sentence without gaps, in both languages", () => {
++  assert.equal(Object.keys(ERROR_KEYS).length, 30);
++  for (const [code, key] of Object.entries(ERROR_KEYS)) {
++    for (const l of ["id", "en"]) {
++      assert.ok(dicts[l][key], `${l}: ${key}`);
++      const s = humanizeError(api(400, { code, plan: "keluarga", params: PARAMS[code] }), tOf(l));
++      assert.doesNotMatch(s, /[{}]|undefined/, code);
++    }
++  }
++});
++
++test("errors: variants by parameter and status", () => {
++  assert.equal(humanizeError(api(400, { code: "cycle", params: PARAMS.cycle }), t),
++    "Budi tidak bisa menjadi orang tua Ahmad Rahman, karena Ahmad Rahman sudah tercatat sebagai leluhur Budi.");
++  assert.equal(humanizeError(api(400, { code: "too_many_parents", params: { child: "Hana", kind: "raised" } }), t), "Hana sudah punya empat orang tua asuh.");
++  assert.equal(humanizeError(api(400, { code: "too_many_parents", params: { child: "Hana", kind: "adopted" } }), tOf("en")), "Hana already has two adoptive parents.");
++  assert.equal(humanizeError(api(400, { code: "date_order", params: { field: "death_date" } }), t), "Tanggal wafat tidak boleh sebelum tanggal lahir.");
++  assert.match(humanizeError(api(409, { code: "email_taken" }), t), /^Email Google ini/);
++  assert.equal(humanizeError(api(402, { code: "plan_limit", plan: "gratis" }), t), "Batas paket Gratis tercapai.");
++});
++
++test("errors: status fallbacks", () => {
++  const want = { 403: "error.forbidden", 404: "error.notFound", 409: "error.stale", 429: "error.rateLimited", 500: "error.unknown", 502: "error.unknown" };
++  for (const [s, key] of Object.entries(want)) assert.equal(humanizeError(api(Number(s)), t), t(key));
++  assert.equal(humanizeError(api(413), t), "Berkas terlalu besar (maks. 5 MB).");
++  assert.equal(humanizeError(api(400, { name: ["x"] }, { fields: { name: ["x"] } }), t), t("error.form"));
++  assert.equal(humanizeError(api(400, { non_field_errors: ["Invalid credentials."] }), t), t("error.invalid_credentials"));
++  assert.equal(humanizeError(new TypeError("Failed to fetch"), t), t("error.network"));
++  assert.equal(humanizeError("boom", t), t("error.unknown"));
++});
++
++test("errors: today's English messages", () => {
++  const cases = {
++    "Change 2: relationship not found.": "relationship_gone", "Change 1: person not found.": "person_gone",
++    "Too many changes in one proposal.": "too_many_ops", "Viewers can suggest corrections to a person's details.": "viewer_structural",
++    "You aren't a member of this tree.": "not_member", "Someone has already claimed this profile.": "claim_taken",
++    "This is already your profile.": "claim_own", "You've already claimed a profile in this tree.": "claim_one",
++    "Your profile claim is already waiting for the admin.": "claim_waiting", "This proposal is already approved.": "proposal_decided",
++    "Someone else has to review your own proposal.": "review_own", "Tell the contributor why.": "reject_reason",
++    "Only applied changes can be reverted.": "revert_unapplied",
++  };
++  for (const [detail, key] of Object.entries(cases)) {
++    assert.equal(humanizeError(api(400, { detail }), t), t(`error.msg.${key}`), detail);
++    assert.equal(humanizeError(api(400, { ops: [detail] }), t), t(`error.msg.${key}`), detail);
++  }
++  assert.equal(stripChangePrefix("Change 12: Pilih dua orang."), "Pilih dua orang.");
++});
++
++test("errors: fieldErrors maps codes and DRF messages", () => {
++  const fields = {
++    name: ["This field may not be blank."], note: ["Ensure this field has no more than 200 characters."],
++    username: ["A user with that username already exists."], birth_date: ["Date has wrong format."], email: ["email_taken"],
++  };
++  assert.deepEqual(fieldErrors(api(400, fields, { fields }), t), {
++    name: "Wajib diisi.", note: "Terlalu panjang (maks. 200 karakter).", username: "Sudah dipakai.",
++    birth_date: "Format tidak sesuai.", email: t("error.email_taken"),
++  });
++  assert.deepEqual(fieldErrors(new Error("x"), t), {});
++});
+diff --git a/frontend/lib/errors.ts b/frontend/lib/errors.ts
+new file mode 100644
+index 0000000..4e13ef2
+--- /dev/null
++++ b/frontend/lib/errors.ts
+@@ -0,0 +1,187 @@
++// lib/errors.ts: every error a person may see, as one calm sentence (CONTRACTS §6.4, spec-editor §6.7, spec-pages
++// §0.7). Order: the server's `code`, then the known English messages that carry no code yet, then the HTTP status.
++// No static import of lib/api.ts (it pulls in the browser client), so node tests can load this file: an ApiError is
++// recognised by its shape.
++
++export type T = (key: string, vars?: Record<string, string | number>) => string;
++
++interface ApiErrorLike {
++  status: number;
++  data?: unknown;
++  code?: string | null;
++  params?: Record<string, unknown>;
++  fields?: Record<string, string[]>;
++  message?: string;
++}
++
++/** Server code → i18n key. Variants by parameter or status are chosen in `codeKey`. */
++export const ERROR_KEYS: Record<string, string> = {
++  self_link: "error.self_link",
++  other_tree: "error.other_tree",
++  cycle: "error.cycle",
++  duplicate_link: "error.duplicate_link",
++  direct_line_spouse: "error.direct_line_spouse",
++  too_many_parents: "error.too_many_parents",
++  field_not_for_type: "error.field_not_for_type",
++  immutable_link: "error.immutable_link",
++  date_order: "error.date_order.end_date",
++  living_with_death_date: "error.living_with_death_date",
++  placeholder_claim: "error.placeholder_claim",
++  merge_keep_placeholder: "error.merge_keep_placeholder",
++  invalid_choice: "error.unknown",
++  plan_limit: "error.plan_limit",
++  approval_required: "error.approval_required",
++  support_closed: "error.support_closed",
++  stale: "error.stale",
++  too_many_attempts: "error.too_many_attempts",
++  revoked: "error.code_revoked",
++  expired: "error.code_expired",
++  used_up: "error.code_used_up",
++  join_closed: "error.join_closed",
++  too_many_requests: "error.too_many_requests",
++  invalid_credentials: "error.invalid_credentials",
++  inactive: "error.inactive",
++  email_taken: "error.email_taken",
++  link_invalid: "error.link_invalid",
++  password_too_short: "error.password_too_short",
++  password_too_common: "error.password_too_common",
++  password_entirely_numeric: "error.password_entirely_numeric",
++};
++
++/** DRF field codes and their English messages → i18n key. */
++const FIELD_RULES: [RegExp, string][] = [
++  [/^(required|blank|null)$|^This field (is required|may not be (blank|null))/, "error.field.required"],
++  [/^max_length$|no more than \d+ characters/, "error.field.max_length"],
++  [/^unique$|already exists|must be unique|must make a unique set/, "error.field.unique"],
++];
++
++/** Known English messages without a code (DRF details of today's backend) → i18n key. */
++const MESSAGES: [RegExp, string][] = [
++  [/relationship not found/i, "error.msg.relationship_gone"],
++  [/person not found/i, "error.msg.person_gone"],
++  [/Too many changes in one proposal/i, "error.msg.too_many_ops"],
++  [/Viewers can suggest corrections/i, "error.msg.viewer_structural"],
++  [/You (aren't|are not) a member of this tree/i, "error.msg.not_member"],
++  [/Someone has already claimed this profile/i, "error.msg.claim_taken"],
++  [/This is already your profile/i, "error.msg.claim_own"],
++  [/You've already claimed a profile/i, "error.msg.claim_one"],
++  [/profile claim is already waiting/i, "error.msg.claim_waiting"],
++  [/This proposal is already/i, "error.msg.proposal_decided"],
++  [/Someone else has to review your own proposal/i, "error.msg.review_own"],
++  [/Tell the contributor why/i, "error.msg.reject_reason"],
++  [/Only applied changes can be reverted/i, "error.msg.revert_unapplied"],
++  [/cannot relate to themselves/i, "error.self_link"],
++  [/already connected this way/i, "error.duplicate_link"],
++  [/Invalid credentials/i, "error.invalid_credentials"],
++];
++
++const PLAN_NAMES: Record<string, string> = {
++  gratis: "Gratis",
++  keluarga: "Keluarga",
++  paguyuban_500: "Paguyuban 500",
++  paguyuban_2000: "Paguyuban 2000",
++  paguyuban_plus: "Paguyuban Plus",
++};
++/** Upload limit named by 413 responses (backend `DATA_UPLOAD_MAX`-style limits are per photo). */
++const MAX_UPLOAD_MB = 5;
++
++/** "Change 2: This person…" → "This person…" (change-requests number their ops). */
++export function stripChangePrefix(detail: string): string {
++  return detail.replace(/^\s*Change \d+:\s*/, "");
++}
++
++function isApiError(err: unknown): err is ApiErrorLike {
++  return !!err && typeof err === "object" && typeof (err as ApiErrorLike).status === "number";
++}
++
++/** A request that never got an answer: fetch throws a TypeError; a timeout or abort a DOMException. */
++function isNetwork(err: unknown): boolean {
++  const name = (err as { name?: string } | null)?.name;
++  const message = String((err as { message?: string } | null)?.message ?? "");
++  if (name === "AbortError" || name === "TimeoutError") return true;
++  return name === "TypeError" && /fetch|load failed|network/i.test(message);
++}
++
++function codeKey(code: string, err: ApiErrorLike): string | undefined {
++  const p = err.params ?? {};
++  if (code === "too_many_parents" && p.kind === "raised") return "error.too_many_parents.raised";
++  if (code === "date_order" && p.field === "death_date") return "error.date_order.death_date";
++  if (code === "email_taken" && err.status === 409) return "error.email_taken.google";
++  return ERROR_KEYS[code];
++}
++
++/** Parameters ready for the sentence: names as sent, the rule words in the reader's language. */
++function vars(code: string | null, err: ApiErrorLike, t: T): Record<string, string | number> {
++  const out: Record<string, string | number> = {};
++  for (const [k, v] of Object.entries(err.params ?? {})) {
++    if (typeof v === "string" || typeof v === "number") out[k] = v;
++  }
++  if (code === "too_many_parents") out.kind_word = t(`error.word.${out.kind === "adopted" ? "adopted" : "bio"}`);
++  if (code === "field_not_for_type") {
++    out.field_word = t(`error.word.${out.field}`);
++    out.type_word = t(`error.word.${out.type}`);
++  }
++  if (code === "plan_limit") {
++    const plan = String((err.data as { plan?: string } | null)?.plan ?? "");
++    out.plan = PLAN_NAMES[plan] ?? plan;
++  }
++  return out;
++}
++
++function firstText(v: unknown): string {
++  if (typeof v === "string") return v;
++  if (Array.isArray(v)) return firstText(v[0]);
++  if (v && typeof v === "object") return firstText(Object.values(v)[0]);
++  return "";
++}
++
++function report(err: unknown): void {
++  if (typeof window === "undefined") return;
++  const error = err instanceof Error ? err : new Error(firstText(err) || "Unknown error");
++  import("./report-error").then((m) => m.reportError(error)).catch(() => {});
++}
++
++/** The sentence to show for any caught value. Never raw JSON, never a server's English. */
++export function humanizeError(err: unknown, t: T): string {
++  if (!isApiError(err)) {
++    if (isNetwork(err) || (typeof navigator !== "undefined" && navigator.onLine === false)) return t("error.network");
++    report(err);
++    return t("error.unknown");
++  }
++  const code = err.code ?? null;
++  const key = code ? codeKey(code, err) : undefined;
++  if (code && key && key !== "error.unknown") return t(key, vars(code, err, t));
++
++  if (err.status < 500) {
++    const detail = stripChangePrefix(firstText(err.data) || err.message || "");
++    for (const [re, k] of MESSAGES) if (re.test(detail)) return t(k);
++  }
++  switch (err.status) {
++    case 0: return t("error.network");
++    case 400: return t("error.form");
++    case 401: return t("session.ended");
++    case 402: return t("error.plan_limit", vars("plan_limit", err, t));
++    case 403: return t("error.forbidden");
++    case 404: return t("error.notFound");
++    case 409: return t("error.stale");
++    case 413: return t("error.tooLarge", { n: MAX_UPLOAD_MB });
++    case 429: return t("error.rateLimited");
++  }
++  report(err);
++  return t("error.unknown");
++}
++
++/** Field name → the sentence under that field. Reads `fields` (name → codes or DRF messages). */
++export function fieldErrors(err: unknown, t: T): Record<string, string> {
++  if (!isApiError(err)) return {};
++  const out: Record<string, string> = {};
++  for (const [field, list] of Object.entries(err.fields ?? {})) {
++    const first = list[0] ?? "";
++    const known = codeKey(first, err);
++    const rule = FIELD_RULES.find(([re]) => re.test(first));
++    if (known && known !== "error.unknown") out[field] = t(known, vars(first, err, t));
++    else if (rule) out[field] = t(rule[1], { n: /no more than (\d+)/.exec(first)?.[1] ?? "" });
++    else out[field] = MESSAGES.find(([re]) => re.test(first)) ? t(MESSAGES.find(([re]) => re.test(first))![1]) : t("error.field.invalid");
++  }
++  return out;
++}
+diff --git a/frontend/lib/i18n.tsx b/frontend/lib/i18n.tsx
+index ca10fdb..efc0e37 100644
+--- a/frontend/lib/i18n.tsx
++++ b/frontend/lib/i18n.tsx
+@@ -672,6 +672,75 @@ const en: Dict = {
+   "state.sectionFailed": "This section could not be loaded",
+   "state.offline": "No internet connection",
+   "state.offlineBody": "Check your signal or Wi-Fi, then try again.",
++
++  // Errors (phase 00, CONTRACTS §6.4; lib/errors.ts)
++  "error.self_link": "Choose two different people.",
++  "error.other_tree": "Both people must be in the same tree.",
++  "error.cycle": "{a} can't be a parent of {b}, because {b} is already recorded as an ancestor of {a}.",
++  "error.duplicate_link": "They are already connected this way.",
++  "error.direct_line_spouse": "{a} and {b} are in one direct line of descent, so they can't be recorded as married.",
++  "error.too_many_parents": "{child} already has two {kind_word} parents.",
++  "error.too_many_parents.raised": "{child} already has four foster parents.",
++  "error.field_not_for_type": "{field_word} only applies to a {type_word}.",
++  "error.immutable_link": "This link can't be moved. Delete it, then make a new one.",
++  "error.date_order.end_date": "The end date can't be before the start date.",
++  "error.date_order.death_date": "The date of death can't be before the date of birth.",
++  "error.living_with_death_date": "A living person can't have a date of death.",
++  "error.placeholder_claim": "A \"not known\" profile can't be claimed. First fill in who it is.",
++  "error.merge_keep_placeholder": "Keep the person who is known, then merge \"not known\" into them.",
++  "error.plan_limit": "Your {plan} plan limit is reached.",
++  "error.approval_required": "Your change needs the admin's approval. Send it as a proposal?",
++  "error.support_closed": "Open it for support first (with a reason).",
++  "error.stale": "Someone else just changed this. Reload to see the latest version.",
++  "error.too_many_attempts": "Too many wrong codes. Try again in an hour, or ask the admin to send the link.",
++  "error.code_revoked": "The tree's admin cancelled this code. Ask for a new one.",
++  "error.code_expired": "This code has expired. Ask the admin for a new one.",
++  "error.code_used_up": "This code has been used up. Ask the admin for a new one.",
++  "error.join_closed": "This link doesn't take requests to join. Ask for an invite code in the family group.",
++  "error.too_many_requests": "Too many requests. Try again in an hour.",
++  "error.invalid_credentials": "That email/username and password don't match. Check them, or reset your password.",
++  "error.inactive": "This account is switched off. Contact Jejak Silsilah by email.",
++  "error.email_taken": "This email already has an account. Sign in, or reset your password.",
++  "error.email_taken.google": "This Google email belongs to an account that signs in with a password. Sign in with the email and password, or reset the password by email; after that Google works too.",
++  "error.link_invalid": "This link has expired or was already used.",
++  "error.password_too_short": "Use at least 8 characters.",
++  "error.password_too_common": "This password is too easy to guess. Try a few words you will remember.",
++  "error.password_entirely_numeric": "Don't use only numbers.",
++  "error.field.required": "Required.",
++  "error.field.invalid": "The format isn't right.",
++  "error.field.max_length": "Too long (max. {n} characters).",
++  "error.field.unique": "Already in use.",
++  "error.auth.required": "{field} is required.",
++  "error.auth.email_invalid": "That email doesn't look right, for example: name@gmail.com.",
++  "error.network": "No internet connection. Check your signal or Wi-Fi and try again.",
++  "error.form": "Check the highlighted fields.",
++  "error.forbidden": "You don't have access to this.",
++  "error.notFound": "This wasn't found. It may have been removed or archived.",
++  "error.tooLarge": "The file is too large (max. {n} MB).",
++  "error.rateLimited": "Too many tries. Try again in a few minutes.",
++  "error.unknown": "Sorry, something went wrong on our side. Try again shortly.",
++  "error.msg.relationship_gone": "This link no longer exists. Someone may have just changed it.",
++  "error.msg.person_gone": "This person is no longer in the tree. They may have just been archived.",
++  "error.msg.too_many_ops": "Too many changes at once (50 at most). Save some of them first.",
++  "error.msg.viewer_structural": "You can only suggest corrections in this tree.",
++  "error.msg.not_member": "You are no longer a member of this tree.",
++  "error.msg.claim_taken": "Someone else has already claimed this profile.",
++  "error.msg.claim_own": "This is already your profile.",
++  "error.msg.claim_one": "You have already claimed a profile in this tree. Release it first to change it.",
++  "error.msg.claim_waiting": "Your claim is still waiting for the admin.",
++  "error.msg.proposal_decided": "This proposal has already been decided. Reload to see the result.",
++  "error.msg.review_own": "Another admin has to review your own proposal.",
++  "error.msg.reject_reason": "Write the reason. The person who proposed it will see it.",
++  "error.msg.revert_unapplied": "This change has not been applied, so it can't be reverted.",
++  "error.word.bio": "birth",
++  "error.word.adopted": "adoptive",
++  "error.word.end_reason": "The reason it ended",
++  "error.word.is_biological": "The kind of parent link",
++  "error.word.nonbio_kind": "Adopted or fostered",
++  "error.word.start_date": "The start date",
++  "error.word.end_date": "The end date",
++  "error.word.spouse": "marriage",
++  "error.word.parent_child": "parent and child link",
+ };
+ 
+ const id: Dict = {
+@@ -1336,6 +1405,75 @@ const id: Dict = {
+   "state.sectionFailed": "Bagian ini belum bisa dimuat",
+   "state.offline": "Tidak ada koneksi internet",
+   "state.offlineBody": "Periksa sinyal atau Wi-Fi Anda, lalu coba lagi.",
++
++  // Errors (phase 00, CONTRACTS §6.4; lib/errors.ts)
++  "error.self_link": "Pilih dua orang yang berbeda.",
++  "error.other_tree": "Kedua orang harus berada di pohon yang sama.",
++  "error.cycle": "{a} tidak bisa menjadi orang tua {b}, karena {b} sudah tercatat sebagai leluhur {a}.",
++  "error.duplicate_link": "Mereka sudah terhubung seperti ini.",
++  "error.direct_line_spouse": "{a} dan {b} satu garis keturunan langsung, jadi tidak bisa dicatat menikah.",
++  "error.too_many_parents": "{child} sudah punya dua orang tua {kind_word}.",
++  "error.too_many_parents.raised": "{child} sudah punya empat orang tua asuh.",
++  "error.field_not_for_type": "{field_word} hanya berlaku untuk {type_word}.",
++  "error.immutable_link": "Hubungan ini tidak bisa dipindah. Hapus, lalu buat hubungan baru.",
++  "error.date_order.end_date": "Tanggal berakhir tidak boleh sebelum tanggal mulai.",
++  "error.date_order.death_date": "Tanggal wafat tidak boleh sebelum tanggal lahir.",
++  "error.living_with_death_date": "Orang yang masih hidup tidak bisa punya tanggal wafat.",
++  "error.placeholder_claim": "Profil \"belum diketahui\" tidak bisa diakui. Isi dulu siapa orangnya.",
++  "error.merge_keep_placeholder": "Pertahankan orang yang sudah dikenal, lalu gabungkan \"belum diketahui\" ke dalamnya.",
++  "error.plan_limit": "Batas paket {plan} tercapai.",
++  "error.approval_required": "Perubahan Anda perlu disetujui admin. Kirim sebagai usulan?",
++  "error.support_closed": "Buka dulu untuk bantuan (dengan alasan).",
++  "error.stale": "Data ini baru saja diubah orang lain. Muat ulang untuk melihat versi terbaru.",
++  "error.too_many_attempts": "Terlalu banyak kode yang salah. Coba lagi dalam satu jam, atau minta admin mengirim tautannya.",
++  "error.code_revoked": "Kode ini sudah dibatalkan admin pohon. Minta kode baru.",
++  "error.code_expired": "Kode ini sudah kedaluwarsa. Minta kode baru ke admin.",
++  "error.code_used_up": "Kode ini sudah habis dipakai. Minta kode baru ke admin.",
++  "error.join_closed": "Tautan ini tidak menerima permintaan bergabung. Minta kode undangan di grup keluarga.",
++  "error.too_many_requests": "Terlalu banyak permintaan. Coba lagi dalam satu jam.",
++  "error.invalid_credentials": "Email/nama pengguna atau kata sandi tidak cocok. Periksa lagi, atau atur ulang kata sandi.",
++  "error.inactive": "Akun ini sedang dinonaktifkan. Hubungi admin Jejak Silsilah lewat email.",
++  "error.email_taken": "Email ini sudah terdaftar. Masuk saja, atau atur ulang kata sandi jika lupa.",
++  "error.email_taken.google": "Email Google ini sudah dipakai akun yang masuk dengan kata sandi. Masuk dengan email dan kata sandi, atau atur ulang kata sandi lewat email; setelah itu Google bisa dipakai.",
++  "error.link_invalid": "Tautan sudah tidak berlaku",
++  "error.password_too_short": "Kata sandi minimal 8 karakter.",
++  "error.password_too_common": "Kata sandi ini terlalu mudah ditebak. Coba gabungan kata yang Anda ingat.",
++  "error.password_entirely_numeric": "Kata sandi jangan hanya angka.",
++  "error.field.required": "Wajib diisi.",
++  "error.field.invalid": "Format tidak sesuai.",
++  "error.field.max_length": "Terlalu panjang (maks. {n} karakter).",
++  "error.field.unique": "Sudah dipakai.",
++  "error.auth.required": "{field} perlu diisi.",
++  "error.auth.email_invalid": "Format email belum benar, contoh: nama@gmail.com.",
++  "error.network": "Tidak ada koneksi internet. Periksa sinyal atau Wi-Fi, lalu coba lagi.",
++  "error.form": "Periksa kembali isian yang ditandai.",
++  "error.forbidden": "Anda tidak punya akses untuk ini.",
++  "error.notFound": "Data ini tidak ditemukan. Mungkin sudah dihapus atau diarsipkan.",
++  "error.tooLarge": "Berkas terlalu besar (maks. {n} MB).",
++  "error.rateLimited": "Terlalu banyak percobaan. Coba lagi dalam beberapa menit.",
++  "error.unknown": "Maaf, ada gangguan di server kami. Coba lagi sebentar lagi.",
++  "error.msg.relationship_gone": "Hubungan ini sudah tidak ada. Mungkin baru saja diubah orang lain.",
++  "error.msg.person_gone": "Orang ini sudah tidak ada di pohon. Mungkin baru saja diarsipkan.",
++  "error.msg.too_many_ops": "Terlalu banyak perubahan sekaligus (paling banyak 50). Simpan sebagian dulu.",
++  "error.msg.viewer_structural": "Anda hanya bisa menyarankan koreksi di pohon ini.",
++  "error.msg.not_member": "Anda bukan anggota pohon ini lagi.",
++  "error.msg.claim_taken": "Profil ini sudah diakui orang lain.",
++  "error.msg.claim_own": "Ini sudah profil Anda.",
++  "error.msg.claim_one": "Anda sudah mengakui satu profil di pohon ini. Lepaskan dulu kalau ingin mengganti.",
++  "error.msg.claim_waiting": "Klaim Anda masih menunggu admin.",
++  "error.msg.proposal_decided": "Usulan ini sudah diputuskan. Muat ulang untuk melihat hasilnya.",
++  "error.msg.review_own": "Usulan Anda sendiri harus ditinjau admin lain.",
++  "error.msg.reject_reason": "Tulis alasannya. Pengusul akan melihat alasan ini.",
++  "error.msg.revert_unapplied": "Perubahan ini belum diterapkan, jadi tidak bisa dikembalikan.",
++  "error.word.bio": "kandung",
++  "error.word.adopted": "angkat",
++  "error.word.end_reason": "Alasan berakhir",
++  "error.word.is_biological": "Jenis hubungan orang tua",
++  "error.word.nonbio_kind": "Angkat atau asuh",
++  "error.word.start_date": "Tanggal mulai",
++  "error.word.end_date": "Tanggal berakhir",
++  "error.word.spouse": "pernikahan",
++  "error.word.parent_child": "hubungan orang tua dan anak",
+ };
+ 
+ const DICTS: Record<Locale, Dict> = {

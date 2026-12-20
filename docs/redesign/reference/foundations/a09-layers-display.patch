@@ -1,0 +1,1840 @@
+diff --git a/frontend/app/globals.css b/frontend/app/globals.css
+index 818e75b..859f4d8 100644
+--- a/frontend/app/globals.css
++++ b/frontend/app/globals.css
+@@ -449,7 +449,7 @@ textarea { resize: vertical; }
+   border-radius: var(--r);
+   box-shadow: var(--shadow-lg);
+   cursor: default;
+-  animation: menuIn 0.14s var(--ease-out) both;
++  animation: menu-in 0.14s var(--ease-out) both;
+   transform-origin: bottom right;
+ }
+ .tree-keys dl { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 0.75rem; margin: 0.55rem 0 0.7rem; font-size: var(--t-sm); align-items: center; }
+@@ -824,46 +824,6 @@ button.tree-card-new .empty-icon { margin: 0; width: 44px; height: 44px; }
+ .profile-notes { font-size: var(--t-base); line-height: 1.65; max-width: 68ch; }
+ 
+ /* Tabs */
+-.tabs {
+-  display: flex;
+-  gap: 0.25rem;
+-  border-bottom: 1px solid var(--border);
+-  overflow-x: auto;
+-  scrollbar-width: none;
+-  position: sticky;
+-  top: var(--appbar-h);
+-  z-index: 5;
+-  background: var(--bg);
+-  margin-top: -0.5rem;
+-  padding-top: 0.5rem;
+-}
+-.tabs::-webkit-scrollbar { display: none; }
+-.tab {
+-  flex-shrink: 0;
+-  min-height: 40px;
+-  padding: 0.5rem 0.8rem;
+-  margin-bottom: -1px;
+-  border: none;
+-  border-bottom: 2px solid transparent;
+-  border-radius: var(--r-xs) var(--r-xs) 0 0;
+-  background: transparent;
+-  box-shadow: none;
+-  color: var(--muted);
+-  font-size: var(--t-md);
+-  font-weight: 550;
+-}
+-.tab:hover { background: transparent; color: var(--ink); }
+-.tab:active { transform: none; }
+-.tab.active { color: var(--ink); border-bottom-color: var(--forest-500); }
+-.tab-count {
+-  font-size: var(--t-2xs);
+-  font-weight: 650;
+-  min-width: 18px;
+-  padding: 1px 6px;
+-  border-radius: var(--r-full);
+-  background: var(--surface-2);
+-  color: var(--ink-soft);
+-}
+ .link-btn {
+   display: inline;
+   min-height: 0;
+@@ -1439,25 +1399,6 @@ button.tree-card-new .empty-icon { margin: 0; width: 44px; height: 44px; }
+ 
+ /* ---------- Menu ---------- */
+ .menu-root { position: relative; display: inline-flex; }
+-.menu-pop {
+-  position: absolute;
+-  right: 0;
+-  top: calc(100% + 6px);
+-  z-index: 60;
+-  min-width: 220px;
+-  max-width: min(300px, calc(100vw - 2rem));
+-  background: var(--surface);
+-  border: 1px solid var(--border);
+-  border-radius: var(--r);
+-  box-shadow: var(--shadow-lg);
+-  padding: 0.3rem;
+-  font-size: var(--t-md);
+-  animation: menuIn 0.14s var(--ease-out) both;
+-  transform-origin: top right;
+-}
+-.menu-pop.start { right: auto; left: 0; transform-origin: top left; }
+-.menu-pop.up { top: auto; bottom: calc(100% + 6px); transform-origin: bottom right; }
+-@keyframes menuIn { from { opacity: 0; transform: scale(0.97) translateY(-2px); } to { opacity: 1; transform: none; } }
+ .menu-head {
+   display: flex;
+   gap: 0.6rem;
+@@ -1467,32 +1408,6 @@ button.tree-card-new .empty-icon { margin: 0; width: 44px; height: 44px; }
+   margin-bottom: 0.3rem;
+   min-width: 0;
+ }
+-.menu-item {
+-  display: flex;
+-  align-items: center;
+-  gap: 0.6rem;
+-  width: 100%;
+-  min-height: 36px;
+-  text-align: left;
+-  border: none;
+-  background: transparent;
+-  box-shadow: none;
+-  border-radius: var(--r-xs);
+-  padding: 0.45rem 0.6rem;
+-  color: var(--ink);
+-  font-size: var(--t-md);
+-  font-weight: 450;
+-  justify-content: flex-start;
+-}
+-.menu-item:hover, .menu-item:focus-visible { background: var(--surface-2); box-shadow: none; outline: none; color: var(--ink); }
+-.menu-item:active { transform: none; }
+-.menu-item.danger-text, .menu-item.danger-text:hover { color: var(--danger); }
+-.menu-item.danger-text:hover, .menu-item.danger-text:focus-visible { background: var(--danger-soft); }
+-.menu-icon { display: inline-grid; place-items: center; width: 18px; color: var(--muted); }
+-.danger-text .menu-icon { color: currentColor; }
+-.menu-hint { font-size: var(--t-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+-.menu-sep { height: 1px; background: var(--border); margin: 0.3rem 0.2rem; }
+-.menu-label { padding: 0.45rem 0.6rem 0.2rem; font-size: var(--t-2xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+ .menu-prefs { display: flex; gap: 0.5rem; align-items: center; justify-content: space-between; padding: 0.35rem 0.4rem 0.5rem; border-bottom: 1px solid var(--border); margin-bottom: 0.3rem; }
+ .danger-text { color: var(--danger); }
+ 
+@@ -1741,82 +1656,6 @@ button.tree-card-new .empty-icon { margin: 0; width: 44px; height: 44px; }
+   background: var(--forest-tint);
+ }
+ 
+-/* ---------- Toasts ---------- */
+-.toast-region {
+-  position: fixed;
+-  z-index: 200;
+-  left: 50%;
+-  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+-  transform: translateX(-50%);
+-  display: grid;
+-  gap: 0.5rem;
+-  width: max-content;
+-  max-width: calc(100vw - 2rem);
+-  pointer-events: none;
+-}
+-.toast {
+-  pointer-events: auto;
+-  display: flex;
+-  align-items: center;
+-  gap: 0.6rem;
+-  min-height: 44px;
+-  padding: 0.4rem 0.4rem 0.4rem 0.95rem;
+-  border-radius: var(--r);
+-  background: var(--ink);
+-  color: var(--bg);
+-  font-size: var(--t-md);
+-  box-shadow: var(--shadow-lg);
+-  animation: toastIn 0.22s var(--ease-out) both;
+-}
+-@keyframes toastIn { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+-.toast-msg { min-width: 0; overflow-wrap: anywhere; }
+-.toast-icon { flex-shrink: 0; }
+-.toast.success .toast-icon { color: var(--forest-400); }
+-.toast.error .toast-icon { color: var(--danger); }
+-:root[data-theme="dark"] .toast.success .toast-icon { color: var(--accent-fill); }
+-.toast-action {
+-  min-height: 30px;
+-  padding: 0.25rem 0.7rem;
+-  font-size: var(--t-sm);
+-  font-weight: 600;
+-  background: transparent;
+-  color: var(--bg);
+-  border-color: color-mix(in srgb, var(--bg) 32%, transparent);
+-  box-shadow: none;
+-}
+-.toast-action:hover { background: color-mix(in srgb, var(--bg) 14%, transparent); border-color: color-mix(in srgb, var(--bg) 45%, transparent); }
+-.toast-close {
+-  width: 28px;
+-  height: 28px;
+-  min-height: 0;
+-  padding: 0;
+-  border: none;
+-  background: transparent;
+-  box-shadow: none;
+-  color: color-mix(in srgb, var(--bg) 70%, transparent);
+-}
+-.toast-close:hover { background: color-mix(in srgb, var(--bg) 14%, transparent); color: var(--bg); }
+-
+-/* ---------- Confirm dialog ---------- */
+-.confirm-overlay { z-index: 150; align-items: center; padding-top: 1rem; }
+-.confirm-card { max-width: 440px; }
+-.confirm-body { display: flex; gap: 0.9rem; padding: 1.25rem 1.25rem 0.5rem; }
+-.confirm-icon {
+-  flex-shrink: 0;
+-  width: 40px;
+-  height: 40px;
+-  display: grid;
+-  place-items: center;
+-  border-radius: var(--r-full);
+-  background: var(--danger-soft);
+-  color: var(--danger);
+-}
+-.confirm-text { margin-top: 0.35rem; font-size: var(--t-md); color: var(--ink-soft); }
+-.confirm-type { margin-top: 1rem; }
+-.confirm-type label { font-weight: 450; }
+-.confirm-type strong { color: var(--ink); font-weight: 600; }
+-.confirm-actions { display: flex; justify-content: flex-end; gap: 0.5rem; padding: 1rem 1.25rem 1.25rem; }
+-
+ /* ---------- Billing ---------- */
+ .billing { display: grid; gap: 1.25rem; max-width: 1040px; }
+ .billing-current { display: grid; gap: 1.25rem; }
+diff --git a/frontend/app/ui.css b/frontend/app/ui.css
+index 08f4b19..5ecb42f 100644
+--- a/frontend/app/ui.css
++++ b/frontend/app/ui.css
+@@ -144,3 +144,202 @@ textarea.input { display: block; min-height: 96px; padding: var(--s-3) var(--s-4
+ .notice p { margin: 0; flex: 1 1 auto; min-width: 0; max-width: none; }
+ .notice .btn, .notice .icon-btn { flex: none; }
+ .notice .icon-btn { margin-right: calc(-1 * var(--s-2)); color: var(--ink-soft); }
++
++/* ---------------------------------------------------------- 12. Toast -- */
++.toast-host {
++  position: fixed; z-index: var(--z-toast); inset-inline: var(--s-4); margin: 0; pointer-events: none;
++  bottom: max(calc(var(--s-4) + env(safe-area-inset-bottom, 0px)), calc(var(--sheet-top) + var(--s-3)));
++  display: flex; justify-content: center;
++}
++/* Inside an open dialog the toast stands at the top, clear of the footer buttons. */
++.dialog .toast-host { top: calc(var(--s-4) + env(safe-area-inset-top, 0px)); bottom: auto; }
++.toast { padding: 4px var(--s-4); width: 100%; pointer-events: auto; }
++.toast.has-action { padding: 4px var(--s-2) 4px var(--s-4); }
++.toast p { margin: 0; padding: var(--s-2) 0; flex: 1 1 auto; min-width: 0; max-width: none; overflow-wrap: anywhere; }
++.toast button { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: var(--r-md); white-space: nowrap; }
++.toast button:hover { background: transparent; color: var(--toast-ink); text-decoration-thickness: 2px; }
++.toast button:disabled { background: transparent; color: var(--toast-ink); }
++.toast .toast-close { width: 48px; padding: 0; margin-right: calc(-1 * var(--s-4)); }
++.toast.has-action .toast-close { margin-right: calc(-1 * var(--s-2)); }
++.toast button:focus-visible { outline-color: var(--toast-ink); outline-offset: -4px; }
++@media (min-width: 760px) { .toast { width: auto; min-width: 320px; } }
++@media (prefers-reduced-motion: no-preference) {
++  .toast { animation: toast-in var(--dur-enter) var(--ease-enter) both; }
++  .toast.is-leaving { animation: toast-out var(--dur-exit) var(--ease-exit) forwards; }
++}
++@keyframes toast-in { from { opacity: 0; transform: translateY(16px); } }
++@keyframes toast-out { to { opacity: 0; transform: translateY(16px); } }
++
++/* ------------------------------------ 13, 34. Dialog, ConfirmDialog -- */
++/* From 760: centred, 560 or 440 wide. Below 760: a sheet from the bottom, full height (forms) or as tall as its
++   content (440 and `auto`). The top layer needs no z-index; --z-modal documents the order. */
++.dialog {
++  position: fixed; inset: 0; margin: auto auto 0; z-index: var(--z-modal);
++  width: 100%; max-width: none; height: 92dvh; max-height: 92dvh; padding: 0; overflow: hidden;
++  border: 1px solid var(--border); border-bottom: 0; border-radius: var(--r-lg) var(--r-lg) 0 0;
++  background: var(--float-surface); color: var(--ink); box-shadow: var(--shadow-float);
++}
++.dialog.is-440, .dialog.is-auto { height: fit-content; }
++.dialog[open] { display: flex; flex-direction: column; }
++.dialog::backdrop { background: var(--scrim); }
++.scrim { position: fixed; inset: 0; z-index: var(--z-overlay); background: var(--scrim); }
++html:has(.dialog[open]) { overflow: hidden; }
++.dialog-head { flex: none; display: flex; align-items: flex-start; gap: var(--s-4); padding: var(--s-5) var(--s-4) 0 var(--s-6); }
++.dialog-head h2 { flex: 1 1 auto; min-width: 0; margin: 0; padding-top: 10px; font: 700 var(--t-h3)/var(--lh-h3) var(--font-sans); }
++.dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--s-4); padding: var(--s-4) var(--s-6) var(--s-6); }
++.dialog-body > p { margin: 0; color: var(--ink-soft); }
++.dialog-foot { flex: none; display: flex; gap: var(--s-2); padding: var(--s-4) var(--s-6) calc(var(--s-4) + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--border); background: var(--float-surface); }
++.dialog-foot > .btn { flex: 1 1 0; min-height: var(--h-primary); }
++@media (min-width: 760px) {
++  .dialog, .dialog.is-440, .dialog.is-auto {
++    margin: auto; width: calc(100% - 48px); max-width: 560px; height: fit-content; max-height: 80dvh;
++    border-bottom: 1px solid var(--border); border-radius: var(--r-lg);
++  }
++  .dialog.is-440 { max-width: 440px; }
++  .dialog-foot { justify-content: flex-end; padding-bottom: var(--s-4); }
++  .dialog-foot > .btn { flex: none; min-height: var(--h-control); }
++}
++@media (prefers-reduced-motion: no-preference) {
++  /* backwards, not both: a filled transform would make the dialog the frame of the fixed toast inside it */
++  .dialog[open] { animation: sheet-in var(--dur-move) var(--ease-enter) backwards; }
++  .dialog.is-leaving { animation: sheet-out calc(var(--dur-exit) * 1.125) var(--ease-exit) forwards; }
++  .dialog[open]::backdrop, .scrim { animation: fade-in var(--dur-enter) var(--ease-enter) both; }
++  .dialog.is-leaving::backdrop { animation: fade-out var(--dur-exit) var(--ease-exit) forwards; }
++}
++@media (min-width: 760px) and (prefers-reduced-motion: no-preference) {
++  .dialog[open] { animation-name: pop-in; animation-duration: var(--dur-enter); }
++  .dialog.is-leaving { animation-name: pop-out; animation-duration: var(--dur-exit); }
++}
++@keyframes sheet-out { to { transform: translateY(100%); } }
++@keyframes fade-out { to { opacity: 0; } }
++@keyframes pop-out { to { opacity: 0; transform: translateY(8px); } }
++
++/* ---------------------------------------------------- 14. BottomSheet -- */
++.detent-sheet {
++  position: fixed; inset-inline: 0; bottom: 0; z-index: var(--z-panel); height: 92dvh;
++  display: flex; flex-direction: column; padding: 0; overflow: hidden; touch-action: none;
++}
++.detent-sheet.is-modal { z-index: var(--z-modal); }
++.detent-sheet.is-dragging { transition: none; }
++.detent-handle { flex: none; height: 24px; display: flex; align-items: center; justify-content: center; cursor: grab; }
++.detent-handle .handle { margin: 0; }
++.detent-view { display: flex; flex-direction: column; min-height: 0; }
++.detent-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 var(--page-pad) var(--s-4); }
++.detent-sheet[data-detent="peek"] .detent-body { overflow: hidden; touch-action: none; }
++.detent-key { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); }
++.detent-key:not(:focus-visible) { width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
++
++/* ------------------------------------------------ 15. Menu, Popover -- */
++.menu {
++  position: absolute; right: 0; top: calc(100% + var(--s-2)); z-index: var(--z-popover);
++  width: 320px; max-width: calc(100vw - 2 * var(--page-pad)); max-height: min(70dvh, 560px); overflow-y: auto;
++  padding: var(--s-2); border-radius: var(--r-md); text-align: left;
++}
++.menu.is-start { right: auto; left: 0; }
++.menu.is-up { top: auto; bottom: calc(100% + var(--s-2)); }
++.menu-row {
++  appearance: none; display: flex; align-items: center; justify-content: flex-start; gap: var(--s-3); width: 100%; min-height: 48px; padding: 0 var(--s-3);
++  border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink); text-decoration: none; text-align: left; white-space: normal;
++  font: 400 var(--t-button)/var(--lh-button) var(--font-sans); cursor: pointer; transition: background-color var(--dur-state) var(--ease-standard);
++}
++.menu-row:hover, .menu-row:focus-visible { background: var(--surface-2); color: var(--ink); }
++.float .menu-row:hover, .dialog .menu-row:hover { background: var(--border); }
++.menu-row:focus-visible { outline-offset: -3px; }
++.menu-row .icon, .menu-row .lucide { width: 20px; height: 20px; color: var(--ink-soft); }
++.menu-row.is-danger, .menu-row.is-danger .lucide, .menu-row.is-danger:hover { color: var(--danger); }
++.menu-row:disabled, .menu-row:disabled .lucide, .menu-row:disabled:hover { background: transparent; color: var(--muted); }
++.menu-words { flex: 1 1 auto; min-width: 0; }
++.menu-hint { font: 400 14px/20px var(--font-sans); color: var(--muted); font-variant-numeric: lining-nums tabular-nums; }
++.menu-rule { height: 1px; margin: 4px 0; background: var(--border); }
++.menu-caption { padding: var(--s-2) var(--s-3) 4px; font: 600 var(--t-label)/var(--lh-label) var(--font-sans); color: var(--muted); }
++.popover { position: fixed; z-index: var(--z-popover); display: flex; flex-direction: column; max-width: calc(100vw - 2 * var(--s-4)); max-height: calc(100dvh - 2 * var(--s-4)); }
++.popover-head { flex: none; display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-2) var(--s-2) var(--s-5); border-bottom: 1px solid var(--border); }
++.popover-head h2 { flex: 1 1 auto; margin: 0; font: 700 var(--t-h3)/var(--lh-h3) var(--font-sans); }
++.popover-body { overflow-y: auto; padding: var(--s-3) var(--s-5) var(--s-4); }
++@media (prefers-reduced-motion: no-preference) {
++  .menu, .popover { animation: menu-in var(--dur-state) var(--ease-enter) both; }
++  .menu.is-leaving, .popover.is-leaving { animation: menu-out calc(var(--dur-exit) * 0.75) var(--ease-exit) forwards; }
++}
++@keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } }
++@keyframes menu-out { to { opacity: 0; transform: translateY(-4px); } }
++
++/* ----------------------------------------- 16-19. Card, rows, people -- */
++.card { margin: 0; }
++.card.is-interactive { display: block; color: var(--ink); text-decoration: none; transition: background-color var(--dur-state) var(--ease-standard), border-color var(--dur-state) var(--ease-standard); }
++.card.is-interactive:hover { border-color: var(--ink-soft); background: var(--surface-2); }
++.person-row {
++  appearance: none; display: flex; align-items: center; justify-content: flex-start; gap: var(--s-3); width: 100%; min-height: 56px; margin: 0; padding: 0 var(--s-3);
++  border: 0; border-radius: var(--r-md); background: transparent; color: var(--ink); text-decoration: none; text-align: left; white-space: normal;
++  font: 600 var(--t-button)/var(--lh-button) var(--font-sans); cursor: pointer; transition: background-color var(--dur-state) var(--ease-standard);
++}
++.person-row:hover { background: var(--surface-2); color: var(--ink); }
++.float .person-row:hover, .dialog .person-row:hover { background: var(--border); }
++.person-row.is-selected, .person-row.is-selected:hover { background: var(--accent-tint); }
++.person-row[aria-disabled="true"], .person-row[aria-disabled="true"]:hover { background: transparent; color: var(--muted); cursor: not-allowed; transform: none; }
++.person-row:focus-visible { outline-offset: -3px; }
++.person-row .nm { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
++.person-row .meta { flex: none; max-width: 60%; font: 400 14px/20px var(--font-sans); color: var(--muted); font-variant-numeric: lining-nums tabular-nums; }
++.portrait { display: inline-grid; place-items: center; flex: none; overflow: hidden; width: 64px; height: 64px; border: 1.5px solid; border-radius: var(--r-md); font: 700 22px/24px var(--font-sans); }
++.portrait.is-40 { width: 40px; height: 40px; font-size: 16px; line-height: 20px; }
++.portrait.is-32 { width: 32px; height: 32px; font-size: 14px; line-height: 18px; border-radius: var(--r-sm); }
++.portrait.is-m { background: var(--male-tint); border-color: var(--male-edge); color: var(--male-edge); }
++.portrait.is-f { background: var(--female-tint); border-color: var(--female-edge); color: var(--female-edge); border-radius: 50%; }
++.portrait.is-x { background: var(--none-tint); border-color: var(--none-edge); color: var(--none-edge); }
++.portrait img { width: 100%; height: 100%; object-fit: cover; }
++
++/* --------------------------------------------------- 28-29. States -- */
++.state-block { display: flex; flex-direction: column; align-items: center; gap: var(--s-6); max-width: 440px; margin: 0 auto; padding: var(--s-7) var(--s-6); text-align: center; }
++.state-block p { margin: 0; max-width: 40ch; color: var(--ink-soft); }
++.state-words { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); }
++.state-block.is-start { align-items: flex-start; gap: var(--s-3); max-width: none; margin: 0; padding: 0; text-align: left; }
++.state-block.is-start .state-words { align-items: flex-start; gap: 4px; }
++.state-block.is-start .state-title { font: 600 var(--t-body)/var(--lh-body) var(--font-sans); color: var(--ink); }
++.state-block.is-start p { max-width: 68ch; }
++.state-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--r-md); background: var(--danger-tint); color: var(--danger); }
++.state-block h2 { font: 700 var(--t-h3)/var(--lh-h3) var(--font-sans); }
++.state-screen { max-width: calc(var(--w-read) + 2 * var(--page-pad)); margin: 12vh auto var(--s-10); padding: 0 var(--page-pad); display: flex; flex-direction: column; align-items: center; gap: var(--s-6); text-align: center; }
++.state-screen p { margin: 0; max-width: 52ch; font-size: var(--t-read); line-height: 28px; color: var(--ink-soft); }
++.state-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s-3); }
++@media (max-width: 759.98px) { .state-screen .state-actions { flex-direction: column; align-self: stretch; } }
++
++/* ----------------------------------------------------- 30. Brand -- */
++.wordmark { display: inline-flex; align-items: center; gap: 10px; flex: none; min-height: 48px; color: var(--ink); text-decoration: none; }
++.wordmark .word { font: 600 var(--t-wordmark)/var(--lh-wordmark) var(--font-serif); letter-spacing: -0.005em; white-space: nowrap; }
++.wordmark:hover { color: var(--ink); }
++.wordmark.is-deep, .wordmark.is-deep:hover { color: var(--on-deep); }
++/* Under 360 px of window the mark stands alone: the word gets 0 width there and all it needs from 360 up. */
++.wordmark .word { max-width: calc((100vw - 359px) * 999); overflow-x: clip; }
++.mark { display: block; flex: none; }
++.motif { display: block; flex: none; stroke: var(--line); opacity: 0.18; }
++.motif.is-deep { stroke: var(--on-deep-soft); opacity: 0.22; }
++
++/* ------------------------------------------------- 33. RadioCardGroup -- */
++.radio-cards { display: grid; gap: var(--s-3); margin: 0; padding: 0; border: 0; min-width: 0; }
++.radio-cards > legend { padding: 0 0 var(--s-2); }
++.radio-card {
++  position: relative; display: flex; align-items: flex-start; gap: var(--s-3); min-height: 48px; margin: 0; padding: var(--s-4);
++  border: 1.5px solid var(--border-control); border-radius: var(--r-md); background: var(--surface); color: var(--ink); cursor: pointer;
++  transition: border-color var(--dur-state) var(--ease-standard);
++}
++.radio-card:hover { border-color: var(--ink-soft); }
++.radio-card input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; font-size: 16px; cursor: pointer; }
++.radio-card:has(input:checked) { border-color: var(--selected-edge); box-shadow: 0 0 0 1.5px var(--selected-edge); }
++.radio-card:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
++.radio-card .words { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
++.radio-card .title { font: 600 var(--t-button)/var(--lh-button) var(--font-sans); }
++.radio-card .text { font: 400 14px/20px var(--font-sans); color: var(--ink-soft); font-variant-numeric: lining-nums tabular-nums; }
++.radio-card .picked { flex: none; display: inline-flex; align-items: center; gap: 4px; font: 600 14px/20px var(--font-sans); color: var(--link); }
++.radio-card .picked .icon { width: 16px; height: 16px; }
++
++/* ------------------------------------------------------ PageHeader -- */
++.page-header { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-4); }
++.page-header .words { min-width: 0; }
++.page-header .over { margin: 0 0 4px; font: 600 var(--t-label)/var(--lh-label) var(--font-sans); letter-spacing: 0; color: var(--muted); }
++.page-header h1 { margin: 0; }
++.page-header .sub { margin: var(--s-2) 0 0; max-width: 60ch; color: var(--muted); }
++.page-header .actions { display: flex; flex-wrap: wrap; gap: var(--s-3); }
++@media (min-width: 760px) {
++  .page-header { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: var(--s-6); }
++  .page-header .words { flex: 1 1 auto; }
++  .page-header .actions { flex: none; justify-content: flex-end; }
++}
+diff --git a/frontend/components/Modal.tsx b/frontend/components/Modal.tsx
+index 02566df..07b58ce 100644
+--- a/frontend/components/Modal.tsx
++++ b/frontend/components/Modal.tsx
+@@ -3,6 +3,7 @@
+ import { useEffect, useId, useRef, useState } from "react";
+ import { createPortal } from "react-dom";
+ import { X } from "lucide-react";
++import { useI18n } from "@/lib/i18n";
+ 
+ interface Props {
+   title: string;
+@@ -14,6 +15,7 @@ interface Props {
+ }
+ 
+ export default function Modal({ title, subtitle, onClose, children, size = "md" }: Props) {
++  const { t } = useI18n();
+   const titleId = useId();
+   const cardRef = useRef<HTMLDivElement>(null);
+   // Rendered into <body>: a dialog opened from inside the top bar would
+@@ -61,7 +63,7 @@ export default function Modal({ title, subtitle, onClose, children, size = "md"
+             <h3 id={titleId} className="modal-title">{title}</h3>
+             {subtitle && <p className="modal-sub">{subtitle}</p>}
+           </div>
+-          <button className="icon-btn sm ghost modal-close" onClick={onClose} aria-label="Close">
++          <button className="icon-btn sm ghost modal-close" onClick={onClose} aria-label={t("common.close")}>
+             <X size={18} />
+           </button>
+         </div>
+diff --git a/frontend/components/brand/GarisKeluarga.tsx b/frontend/components/brand/GarisKeluarga.tsx
+new file mode 100644
+index 0000000..2102bc8
+--- /dev/null
++++ b/frontend/components/brand/GarisKeluarga.tsx
+@@ -0,0 +1,31 @@
++export interface GarisKeluargaProps {
++  on: "light" | "deep";
++  /** 160 x 108, 360 x 240, 240 x 160. */
++  size: "cover-phone" | "cover-desktop" | "empty";
++}
++
++const SIZE = { "cover-phone": [160, 108], "cover-desktop": [360, 240], empty: [240, 160] } as const;
++
++/** The one ornament (DECISIONS §6.3): the "=" of marriage, a stem, a bar and three children. Decorative; at most once
++ *  per screen, never within 24 px of text, never animated. */
++export default function GarisKeluarga({ on, size }: GarisKeluargaProps) {
++  const [width, height] = SIZE[size];
++  return (
++    <svg
++      className={`motif${on === "deep" ? " is-deep" : ""}`}
++      aria-hidden="true"
++      width={width}
++      height={height}
++      viewBox="0 0 180 120"
++      fill="none"
++      strokeWidth={1.5}
++      strokeLinecap="round"
++      strokeLinejoin="round"
++    >
++      <path vectorEffect="non-scaling-stroke" d="M24 8.25H156M24 11.75H156M90 12V52M24 52H156M24 52V82M90 52V82M156 52V80" />
++      <rect vectorEffect="non-scaling-stroke" x="13" y="82" width="22" height="22" rx="2" />
++      <circle vectorEffect="non-scaling-stroke" cx="90" cy="93" r="11" />
++      <path vectorEffect="non-scaling-stroke" d="M156 80L169 93L156 106L143 93Z" />
++    </svg>
++  );
++}
+diff --git a/frontend/components/ui/Avatar.tsx b/frontend/components/ui/Avatar.tsx
+new file mode 100644
+index 0000000..6c3afc6
+--- /dev/null
++++ b/frontend/components/ui/Avatar.tsx
+@@ -0,0 +1,18 @@
++import { initials } from "@/lib/people";
++import type { Person } from "@/lib/types";
++
++export interface AvatarProps {
++  person: Pick<Person, "name" | "gender">;
++  photoUrl?: string | null;
++  size?: 64 | 40 | 32;
++}
++
++/** Row 18: the gender shape with the photo or the initials. Decorative: the name always stands beside it. */
++export default function Avatar({ person, photoUrl, size = 64 }: AvatarProps) {
++  const shape = person.gender === "male" ? "is-m" : person.gender === "female" ? "is-f" : "is-x";
++  return (
++    <span className={`portrait ${shape}${size === 64 ? "" : ` is-${size}`}`} aria-hidden>
++      {photoUrl ? <img src={photoUrl} alt="" width={size} height={size} /> : initials(person.name)}
++    </span>
++  );
++}
+diff --git a/frontend/components/ui/BottomSheet.tsx b/frontend/components/ui/BottomSheet.tsx
+index bf55daa..eff2510 100644
+--- a/frontend/components/ui/BottomSheet.tsx
++++ b/frontend/components/ui/BottomSheet.tsx
+@@ -1,8 +1,29 @@
+ "use client";
+ 
+-import { useRef, useState } from "react";
++import { useEffect, useRef, useState } from "react";
++import { useI18n } from "@/lib/i18n";
++import { pushLayer } from "@/lib/layers";
++import { DUR, prefersReducedMotion } from "@/lib/motion";
+ 
+-interface Props {
++export type Detent = "peek" | "half" | "full";
++const ORDER: Detent[] = ["peek", "half", "full"];
++const PEEK = 200;
++
++export interface BottomSheetProps {
++  detent: Detent;
++  onDetentChange: (d: Detent) => void;
++  label: string;
++  /** With a scrim and focus inside; the person sheet is not modal: the tree stays live behind it. */
++  modal?: boolean;
++  /** Modal sheets: Escape, Back and the scrim call this instead of going to "peek". */
++  onClose?: () => void;
++  footer?: React.ReactNode;
++  testId?: string;
++  children: React.ReactNode;
++}
++
++/** Today's two-position props, until phases 03 and 05 move their callers (CONTRACTS §5.1 row 14). */
++interface LegacyProps {
+   expanded: boolean;
+   onExpandedChange: (expanded: boolean) => void;
+   label: string;
+@@ -11,18 +32,147 @@ interface Props {
+   children: React.ReactNode;
+ }
+ 
++export default function BottomSheet(props: BottomSheetProps | LegacyProps) {
++  return "detent" in props ? <DetentSheet {...props} /> : <LegacySheet {...props} />;
++}
++
++/** The visible height of a detent: 200 px (never over 45 %), 50 %, 92 % of the window (DECISIONS §9 row 14). */
++function heightOf(d: Detent, vh: number): number {
++  return d === "peek" ? Math.min(PEEK, vh * 0.45) : vh * (d === "half" ? 0.5 : 0.92);
++}
++
++/** Row 14. The sheet is always 92 % tall and moves by translateY only; `--sheet-top` tells toasts and canvas controls
++ *  how much of the screen it covers. */
++function DetentSheet({ detent, onDetentChange, label, modal = false, onClose, footer, testId, children }: BottomSheetProps) {
++  const { t } = useI18n();
++  const [vh, setVh] = useState(0);
++  const [drag, setDrag] = useState<number | null>(null);
++  const start = useRef<{ id: number; y: number; t: number; moved: boolean } | null>(null);
++  const el = useRef<HTMLElement>(null);
++
++  useEffect(() => {
++    const update = () => setVh(window.innerHeight);
++    update();
++    window.addEventListener("resize", update);
++    return () => window.removeEventListener("resize", update);
++  }, []);
++
++  const height = heightOf(detent, vh);
++  // The content keeps the taller height until a shrinking sheet has arrived, so nothing jumps on the way.
++  const [inner, setInner] = useState(height);
++  useEffect(() => {
++    if (height >= inner) return setInner(height);
++    const id = setTimeout(() => setInner(height), prefersReducedMotion() ? 0 : DUR.move);
++    return () => clearTimeout(id);
++  }, [height, inner]);
++
++  useEffect(() => {
++    document.documentElement.style.setProperty("--sheet-top", `${Math.round(height)}px`);
++    return () => document.documentElement.style.setProperty("--sheet-top", "0px");
++  }, [height]);
++
++  const closeRef = useRef<() => void>(() => {});
++  useEffect(() => {
++    closeRef.current = onClose ?? (() => onDetentChange("peek"));
++  });
++  const layered = modal || detent === "full";
++  useEffect(() => {
++    if (!layered) return;
++    return pushLayer(() => closeRef.current());
++  }, [layered]);
++  useEffect(() => {
++    if (!modal) return;
++    const opener = document.activeElement as HTMLElement | null;
++    const target = el.current?.querySelector<HTMLElement>("[data-autofocus], input, select, textarea, button, a[href]");
++    (target ?? el.current)?.focus();
++    return () => opener?.focus?.();
++  }, [modal]);
++
++  function step(dir: 1 | -1) {
++    const next = ORDER[ORDER.indexOf(detent) + dir];
++    if (next) onDetentChange(next);
++  }
++  const bind = {
++    onPointerDown(e: React.PointerEvent) {
++      const onHandle = (e.target as Element).closest(".detent-handle");
++      if (!onHandle && detent !== "peek") return; // the content scrolls
++      start.current = { id: e.pointerId, y: e.clientY, t: e.timeStamp, moved: false };
++    },
++    onPointerMove(e: React.PointerEvent) {
++      const s = start.current;
++      if (!s || s.id !== e.pointerId) return;
++      const dy = e.clientY - s.y;
++      if (!s.moved && Math.abs(dy) < 6) return;
++      if (!s.moved) {
++        s.moved = true;
++        (e.currentTarget as Element).setPointerCapture(e.pointerId);
++      }
++      setDrag(dy);
++    },
++    onPointerUp(e: React.PointerEvent) {
++      const s = start.current;
++      start.current = null;
++      setDrag(null);
++      if (!s) return;
++      if (!s.moved) {
++        if ((e.target as Element).closest(".detent-handle")) step(detent === "full" ? -1 : 1);
++        return;
++      }
++      const dy = e.clientY - s.y;
++      const speed = dy / Math.max(1, e.timeStamp - s.t); // px per ms
++      const aim = height - dy - speed * 120;
++      const near = ORDER.reduce((a, b) => (Math.abs(heightOf(b, vh) - aim) < Math.abs(heightOf(a, vh) - aim) ? b : a));
++      if (near !== detent) onDetentChange(near);
++      else if (modal && onClose && dy > 80) onClose();
++    },
++    onPointerCancel() {
++      start.current = null;
++      setDrag(null);
++    },
++  };
++
++  const full = heightOf("full", vh);
++  const shift = Math.max(0, full - height + (drag ?? 0));
++  return (
++    <>
++      {modal && <div className="scrim" aria-hidden onClick={() => closeRef.current()} />}
++      <aside
++        ref={el}
++        className={`sheet detent-sheet${modal ? " is-modal" : ""}${drag !== null ? " is-dragging" : ""}`}
++        role={modal ? "dialog" : undefined}
++        aria-modal={modal || undefined}
++        aria-label={label}
++        data-detent={detent}
++        data-testid={testId}
++        tabIndex={-1}
++        style={{ transform: vh ? `translateY(${shift}px)` : "translateY(100%)" }}
++        {...bind}
++      >
++        <div className="detent-handle" aria-hidden><span className="handle" /></div>
++        <button type="button" className="btn btn-dense detent-key" onClick={() => step(detent === "full" ? -1 : 1)}>
++          {t(detent === "full" ? "sheet.collapse" : "sheet.expand")}
++        </button>
++        <div className="detent-view" style={{ height: Math.max(0, Math.max(inner, drag !== null ? full : 0) - 24) }}>
++          <div className="detent-body">{children}</div>
++          {footer}
++        </div>
++      </aside>
++    </>
++  );
++}
++
+ /**
+- * Phone bottom sheet with two snap points: "peek" (header + primary action)
++ * Legacy: phone bottom sheet with two snap points: "peek" (header + primary action)
+  * and "expanded". Drag the handle, or tap it, to switch.
+  */
+-export default function BottomSheet({
++function LegacySheet({
+   expanded,
+   onExpandedChange,
+   label,
+   expandLabel,
+   collapseLabel,
+   children,
+-}: Props) {
++}: LegacyProps) {
+   const start = useRef<{ y: number; t: number } | null>(null);
+   const [dragY, setDragY] = useState(0);
+ 
+diff --git a/frontend/components/ui/Card.tsx b/frontend/components/ui/Card.tsx
+new file mode 100644
+index 0000000..9cfdafd
+--- /dev/null
++++ b/frontend/components/ui/Card.tsx
+@@ -0,0 +1,11 @@
++export interface CardProps {
++  /** 1.5 px control edge and a hover state: the card is, or wraps, one link or button. */
++  interactive?: boolean;
++  as?: "div" | "section" | "article" | "li";
++  children: React.ReactNode;
++}
++
++/** Row 16. */
++export default function Card({ interactive = false, as: As = "div", children, ...rest }: CardProps & React.HTMLAttributes<HTMLElement>) {
++  return <As {...rest} className={["card", interactive ? "is-interactive" : "", rest.className].filter(Boolean).join(" ")}>{children}</As>;
++}
+diff --git a/frontend/components/ui/ConfirmDialog.tsx b/frontend/components/ui/ConfirmDialog.tsx
+new file mode 100644
+index 0000000..fb28f45
+--- /dev/null
++++ b/frontend/components/ui/ConfirmDialog.tsx
+@@ -0,0 +1,45 @@
++"use client";
++
++import { useId } from "react";
++import { useI18n } from "@/lib/i18n";
++import Button from "./Button";
++import Dialog from "./Dialog";
++
++export interface ConfirmDialogProps {
++  open: boolean;
++  title: string;
++  /** One sentence on what happens (a node only for the typed confirmation of useFeedback().confirm). */
++  body: React.ReactNode;
++  confirmLabel: string;
++  /** Outline danger, never a red fill (DECISIONS §3.8, §11.10). */
++  danger?: boolean;
++  /** Blocks the action until something else is true, e.g. a typed name. */
++  disabled?: boolean;
++  onConfirm: () => void;
++  onCancel: () => void;
++}
++
++/** Row 34: "Batal" has the focus (the field, when something must be typed first), the action stands on the right. */
++export default function ConfirmDialog({ open, title, body, confirmLabel, danger, disabled, onConfirm, onCancel }: ConfirmDialogProps) {
++  const { t } = useI18n();
++  const id = useId();
++  return (
++    <Dialog
++      open={open}
++      role="alertdialog"
++      describedBy={id}
++      width={440}
++      closeButton={false}
++      title={title}
++      onClose={onCancel}
++      footer={
++        <>
++          <Button onClick={onCancel} data-autofocus={!disabled || undefined}>{t("common.cancel")}</Button>
++          <Button variant={danger ? "danger" : "filled"} disabled={disabled} onClick={onConfirm}>{confirmLabel}</Button>
++        </>
++      }
++    >
++      <div id={id}>{typeof body === "string" ? <p className="mb-0">{body}</p> : body}</div>
++    </Dialog>
++  );
++}
+diff --git a/frontend/components/ui/DateText.tsx b/frontend/components/ui/DateText.tsx
+new file mode 100644
+index 0000000..1f6d43f
+--- /dev/null
++++ b/frontend/components/ui/DateText.tsx
+@@ -0,0 +1,20 @@
++"use client";
++
++import { day, dayLong } from "@/lib/format";
++import { useI18n } from "@/lib/i18n";
++import type { DatePrecision } from "@/lib/types";
++
++export interface DateTextProps {
++  date: string | null;
++  precision?: DatePrecision;
++  /** "2 November 1965" instead of "2 Nov 1965" (exact dates only). */
++  long?: boolean;
++}
++
++/** A calendar date as people say it, with the machine date in `dateTime`. Nothing without a date. */
++export default function DateText({ date, precision = "exact", long }: DateTextProps) {
++  const { locale } = useI18n();
++  if (!date) return null;
++  const text = long && precision === "exact" ? dayLong(date, locale) : day(date, precision, locale);
++  return <time dateTime={precision === "exact" ? date : date.slice(0, 4)}>{text}</time>;
++}
+diff --git a/frontend/components/ui/Dialog.tsx b/frontend/components/ui/Dialog.tsx
+new file mode 100644
+index 0000000..dfca3ad
+--- /dev/null
++++ b/frontend/components/ui/Dialog.tsx
+@@ -0,0 +1,141 @@
++"use client";
++
++import { useCallback, useEffect, useId, useRef, useState } from "react";
++import { useI18n } from "@/lib/i18n";
++import { pushLayer } from "@/lib/layers";
++import { DUR, prefersReducedMotion } from "@/lib/motion";
++import Button from "./Button";
++import IconButton from "./IconButton";
++
++/** Sent on window when a dialog opens or is gone, so a toast can move into the top dialog (a modal makes everything
++ *  outside itself inert). */
++export const LAYERS_EVENT = "silsilah:layers";
++
++export interface DialogProps {
++  open: boolean;
++  onClose: () => void;
++  title: string;
++  /** 560 for forms, 440 for a question. */
++  width?: 560 | 440;
++  /** Sticky; the filled action on the right. */
++  footer?: React.ReactNode;
++  /** Closing while this returns true first asks "Buang perubahan?" (spec-editor §6.3). */
++  isDirty?: () => boolean;
++  children: React.ReactNode;
++}
++
++/** Internal options for ConfirmDialog, Menu and Popover; pages use DialogProps only. */
++interface InnerProps extends DialogProps {
++  role?: "alertdialog";
++  describedBy?: string;
++  /** Below 760 only as tall as its content. */
++  auto?: boolean;
++  closeButton?: boolean;
++}
++
++const FIRST = "input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)";
++
++/** Row 13. A native <dialog>: top layer, focus kept inside, focus back to the opener on close. Below 760 px it is a
++ *  sheet from the bottom. Escape, Back, the scrim and the close button all run the same `ask`. */
++export default function Dialog({
++  open, onClose, title, width = 560, footer, isDirty, children, role, describedBy, auto, closeButton = true,
++}: InnerProps) {
++  const { t } = useI18n();
++  const ref = useRef<HTMLDialogElement>(null);
++  const titleId = useId();
++  const [shown, setShown] = useState(open);
++  const [asking, setAsking] = useState(false);
++  const latest = useRef({ onClose, isDirty });
++  useEffect(() => {
++    latest.current = { onClose, isDirty };
++  });
++
++  const ask = useCallback(() => {
++    if (latest.current.isDirty?.()) setAsking(true);
++    else latest.current.onClose();
++  }, []);
++
++  useEffect(() => {
++    if (open) setShown(true);
++  }, [open]);
++
++  // Open: show, focus, register the layer.
++  useEffect(() => {
++    const el = ref.current;
++    if (!open || !shown || !el) return;
++    el.classList.remove("is-leaving");
++    if (!el.open) el.showModal();
++    const first = ["[data-autofocus]", FIRST, '[role="menuitem"]:not([aria-disabled="true"])']
++      .map((q) => el.querySelector<HTMLElement>(q))
++      .find(Boolean);
++    (first ?? el).focus();
++    window.dispatchEvent(new Event(LAYERS_EVENT));
++    return pushLayer(ask);
++  }, [open, shown, ask]);
++
++  // Close: play the exit, then leave the top layer (which returns focus to the opener).
++  useEffect(() => {
++    const el = ref.current;
++    if (open || !shown) return;
++    setAsking(false);
++    el?.classList.add("is-leaving");
++    const phone = !window.matchMedia("(min-width: 760px)").matches;
++    const wait = prefersReducedMotion() ? 0 : phone ? DUR.exit * 1.125 : DUR.exit;
++    const id = setTimeout(() => {
++      el?.close();
++      setShown(false);
++      window.dispatchEvent(new Event(LAYERS_EVENT));
++    }, wait);
++    return () => clearTimeout(id);
++  }, [open, shown]);
++
++  // Removed from the page while open: tell the toasts after the node is gone.
++  useEffect(() => () => void setTimeout(() => window.dispatchEvent(new Event(LAYERS_EVENT)), 0), []);
++
++  if (!shown) return null;
++  return (
++    <>
++      <dialog
++        ref={ref}
++        className={`dialog${width === 440 ? " is-440" : ""}${auto ? " is-auto" : ""}`}
++        role={role}
++        aria-labelledby={titleId}
++        aria-describedby={describedBy}
++        tabIndex={-1}
++        onCancel={(e) => {
++          if (e.target !== e.currentTarget) return;
++          e.preventDefault(); // Android's back gesture arrives here
++          ask();
++        }}
++        onMouseDown={(e) => {
++          if (e.target === e.currentTarget) ask(); // the scrim
++        }}
++      >
++        <div className="dialog-head">
++          <h2 id={titleId}>{title}</h2>
++          {closeButton && <IconButton kind="close" label={t("common.close")} onClick={ask} />}
++        </div>
++        <div className="dialog-body">{children}</div>
++        {footer && <div className="dialog-foot">{footer}</div>}
++      </dialog>
++      {asking && (
++        <Dialog
++          open
++          role="alertdialog"
++          width={440}
++          closeButton={false}
++          title={t("discard.title")}
++          onClose={() => setAsking(false)}
++          footer={
++            <>
++              <Button onClick={() => setAsking(false)} data-autofocus>{t("discard.keep")}</Button>
++              <Button variant="danger" onClick={() => { setAsking(false); latest.current.onClose(); }}>{t("discard.confirm")}</Button>
++            </>
++          }
++        >
++          <p>{t("discard.body")}</p>
++        </Dialog>
++      )}
++    </>
++  );
++}
+diff --git a/frontend/components/ui/Feedback.tsx b/frontend/components/ui/Feedback.tsx
+index e3d48a6..d92b707 100644
+--- a/frontend/components/ui/Feedback.tsx
++++ b/frontend/components/ui/Feedback.tsx
+@@ -1,37 +1,29 @@
+ "use client";
+ 
+-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
+-import { AlertTriangle, CheckCircle2, X } from "lucide-react";
++import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
++import { createPortal } from "react-dom";
++import { Check, CircleAlert, Info, X } from "lucide-react";
+ import { useI18n } from "@/lib/i18n";
++import { DUR, prefersReducedMotion } from "@/lib/motion";
++import ConfirmDialog from "./ConfirmDialog";
++import { LAYERS_EVENT } from "./Dialog";
++import Field, { Input } from "./Field";
+ 
+-/* ============================================================
+-   Toasts — transient confirmation, with optional Undo.
+-   Reversible actions (archive, disconnect) run immediately and
+-   offer Undo here instead of asking "are you sure?" first.
+-   ============================================================ */
+-
+-interface ToastInput {
++export interface ToastInput {
+   message: React.ReactNode;
+   tone?: "default" | "success" | "error";
++  /** Reversible actions run at once and offer "Urungkan" here instead of asking first. */
+   action?: { label: string; onAction: () => void | Promise<void> };
+-  /** ms before auto-dismiss (default 6000; 0 = sticky). */
++  /** ms before it closes: 6000, or 8000 with an action; 0 = stays. Errors always stay. */
+   duration?: number;
+ }
+-interface ToastItem extends ToastInput {
+-  id: number;
+-}
+ 
+-/* ============================================================
+-   Confirm — an in-app dialog for permanent actions. Optionally
+-   requires typing a phrase (e.g. the tree name) to enable it.
+-   ============================================================ */
+-
+-interface ConfirmInput {
++export interface ConfirmInput {
+   title: string;
+   body?: React.ReactNode;
+   confirmLabel: string;
+   danger?: boolean;
+-  /** When set, the confirm button stays disabled until this is typed. */
++  /** The confirm button waits until this is typed (e.g. the tree name). */
+   requireText?: string;
+ }
+ 
+@@ -42,177 +34,140 @@ interface FeedbackValue {
+ 
+ const FeedbackCtx = createContext<FeedbackValue | null>(null);
+ 
++/** The dialog on top, or the page: a modal dialog makes everything outside it inert, toasts included. */
++function topHost(): HTMLElement {
++  const open = document.querySelectorAll<HTMLElement>("dialog[open]:not(.is-leaving)");
++  return open[open.length - 1] ?? document.body;
++}
++
++/** Rows 12 and 34. One toast at a time: a new one replaces the current one. */
+ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
+-  const [toasts, setToasts] = useState<ToastItem[]>([]);
++  const [item, setItem] = useState<(ToastInput & { id: number }) | null>(null);
++  const [host, setHost] = useState<HTMLElement | null>(null);
+   const [pending, setPending] = useState<(ConfirmInput & { resolve: (v: boolean) => void }) | null>(null);
+   const nextId = useRef(1);
+ 
+-  const dismiss = useCallback((id: number) => {
+-    setToasts((list) => list.filter((x) => x.id !== id));
++  useEffect(() => {
++    const update = () => setHost(topHost());
++    update();
++    window.addEventListener(LAYERS_EVENT, update);
++    return () => window.removeEventListener(LAYERS_EVENT, update);
+   }, []);
+ 
+-  const toast = useCallback(
+-    (input: ToastInput) => {
+-      const id = nextId.current++;
+-      // Keep at most 3 on screen; newest at the bottom.
+-      setToasts((list) => [...list.slice(-2), { ...input, id }]);
+-      const ms = input.duration ?? 6000;
+-      if (ms > 0) setTimeout(() => dismiss(id), ms);
+-    },
+-    [dismiss]
+-  );
+-
+-  const confirm = useCallback(
+-    (input: ConfirmInput) =>
+-      new Promise<boolean>((resolve) => {
+-        setPending({ ...input, resolve });
+-      }),
+-    []
+-  );
+-
+-  // Stable identity so the dialog's focus/keyboard effect doesn't re-run
+-  // whenever the provider re-renders (e.g. a toast appears).
++  const toast = useCallback((input: ToastInput) => {
++    setHost(topHost());
++    setItem({ ...input, id: nextId.current++ });
++  }, []);
++  const dismiss = useCallback((id: number) => setItem((cur) => (cur?.id === id ? null : cur)), []);
++  const confirm = useCallback((input: ConfirmInput) => new Promise<boolean>((resolve) => setPending({ ...input, resolve })), []);
+   const settle = useCallback((v: boolean) => {
+     setPending((p) => {
+       p?.resolve(v);
+       return null;
+     });
+   }, []);
++  const value = useMemo(() => ({ toast, confirm }), [toast, confirm]);
+ 
+   return (
+-    <FeedbackCtx.Provider value={{ toast, confirm }}>
++    <FeedbackCtx.Provider value={value}>
+       {children}
+-      <div className="toast-region" role="status" aria-live="polite">
+-        {toasts.map((x) => (
+-          <Toast key={x.id} item={x} onDismiss={() => dismiss(x.id)} />
+-        ))}
+-      </div>
+-      {pending && <ConfirmDialog input={pending} onSettle={settle} />}
++      {host && createPortal(
++        <div className="toast-host" data-testid="toasts">{item && <Toast key={item.id} item={item} onDismiss={dismiss} />}</div>,
++        host
++      )}
++      {pending && <Confirm input={pending} onSettle={settle} />}
+     </FeedbackCtx.Provider>
+   );
+ }
+ 
+-function Toast({ item, onDismiss }: { item: ToastItem; onDismiss: () => void }) {
++const ICON = { default: Info, success: Check, error: CircleAlert };
++const TONE = { default: "", success: "ok", error: "err" };
++
++function Toast({ item, onDismiss }: { item: ToastInput & { id: number }; onDismiss: (id: number) => void }) {
+   const { t } = useI18n();
++  const tone = item.tone ?? "default";
+   const [busy, setBusy] = useState(false);
++  const [held, setHeld] = useState(false);
++  const [leaving, setLeaving] = useState(false);
++  const ms = tone === "error" ? 0 : item.duration ?? (item.action ? 8000 : 6000);
++
++  const leave = useCallback(() => {
++    setLeaving(true);
++    setTimeout(() => onDismiss(item.id), prefersReducedMotion() ? 0 : DUR.exit);
++  }, [item.id, onDismiss]);
++
++  // Hover or focus stops the clock; leaving starts it again in full.
++  useEffect(() => {
++    if (!ms || held || busy) return;
++    const id = setTimeout(leave, ms);
++    return () => clearTimeout(id);
++  }, [ms, held, busy, leave]);
++
++  const Icon = ICON[tone];
+   return (
+-    <div className={`toast ${item.tone ?? "default"}`}>
+-      {item.tone === "error" ? (
+-        <AlertTriangle size={16} className="toast-icon" />
+-      ) : item.tone === "success" ? (
+-        <CheckCircle2 size={16} className="toast-icon" />
+-      ) : null}
+-      <span className="toast-msg">{item.message}</span>
++    <div
++      className={`toast${item.action ? " has-action" : ""}${leaving ? " is-leaving" : ""}`}
++      role={tone === "error" ? "alert" : "status"}
++      onMouseEnter={() => setHeld(true)}
++      onMouseLeave={() => setHeld(false)}
++      onFocus={() => setHeld(true)}
++      onBlur={() => setHeld(false)}
++    >
++      <Icon className={`icon ${TONE[tone]}`} aria-hidden />
++      <p>{item.message}</p>
+       {item.action && (
+         <button
+-          className="toast-action"
++          type="button"
+           disabled={busy}
+           onClick={async () => {
+             setBusy(true);
+             try {
+               await item.action!.onAction();
+             } finally {
+-              onDismiss();
++              leave();
+             }
+           }}
+         >
+           {item.action.label}
+         </button>
+       )}
+-      <button className="toast-close" onClick={onDismiss} aria-label={t("common.close")}>
+-        <X size={14} />
+-      </button>
++      {(tone === "error" || ms === 0) && (
++        <button type="button" className="toast-close" onClick={leave} aria-label={t("common.dismiss")}>
++          <X className="icon" aria-hidden />
++        </button>
++      )}
+     </div>
+   );
+ }
+ 
+-function ConfirmDialog({
+-  input,
+-  onSettle,
+-}: {
+-  input: ConfirmInput;
+-  onSettle: (v: boolean) => void;
+-}) {
++function Confirm({ input, onSettle }: { input: ConfirmInput; onSettle: (v: boolean) => void }) {
+   const { t } = useI18n();
+   const [typed, setTyped] = useState("");
+-  const titleId = useId();
+-  const inputId = useId();
+-  const cancelRef = useRef<HTMLButtonElement>(null);
+-  const typeRef = useRef<HTMLInputElement>(null);
+   const ok = !input.requireText || typed.trim() === input.requireText.trim();
+-
+-  useEffect(() => {
+-    // Safe default focus: the text field if required, otherwise Cancel.
+-    (input.requireText ? typeRef.current : cancelRef.current)?.focus();
+-    // Capture phase + stopPropagation so Escape closes only this dialog,
+-    // not a Modal underneath that also listens on document.
+-    function onKey(e: KeyboardEvent) {
+-      if (e.key === "Escape") {
+-        e.stopPropagation();
+-        onSettle(false);
+-      }
+-    }
+-    document.addEventListener("keydown", onKey, true);
+-    return () => document.removeEventListener("keydown", onKey, true);
+-  }, [input.requireText, onSettle]);
+-
+   return (
+-    <div className="modal-overlay confirm-overlay" onMouseDown={() => onSettle(false)}>
+-      <form
+-        className="modal-card confirm-card"
+-        role="alertdialog"
+-        aria-modal="true"
+-        aria-labelledby={titleId}
+-        onMouseDown={(e) => e.stopPropagation()}
+-        onSubmit={(e) => {
+-          e.preventDefault();
+-          if (ok) onSettle(true);
+-        }}
+-      >
+-        <div className="confirm-body">
+-          {input.danger && (
+-            <span className="confirm-icon" aria-hidden>
+-              <AlertTriangle size={20} />
+-            </span>
++    <ConfirmDialog
++      open
++      title={input.title}
++      confirmLabel={input.confirmLabel}
++      danger={input.danger}
++      disabled={!ok}
++      onCancel={() => onSettle(false)}
++      onConfirm={() => ok && onSettle(true)}
++      body={
++        <>
++          {typeof input.body === "string" ? <p>{input.body}</p> : input.body}
++          {input.requireText && (
++            <Field label={`${t("confirm.typeToConfirm")} ${input.requireText}`}>
++              <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />
++            </Field>
+           )}
+-          <div className="grow">
+-            <h3 id={titleId} className="modal-title">{input.title}</h3>
+-            {input.body && <div className="confirm-text">{input.body}</div>}
+-            {input.requireText && (
+-              <div className="confirm-type">
+-                <label htmlFor={inputId}>
+-                  {t("confirm.typeToConfirm")} <strong>{input.requireText}</strong>
+-                </label>
+-                <input
+-                  id={inputId}
+-                  ref={typeRef}
+-                  value={typed}
+-                  onChange={(e) => setTyped(e.target.value)}
+-                  autoComplete="off"
+-                  spellCheck={false}
+-                />
+-              </div>
+-            )}
+-          </div>
+-        </div>
+-        <div className="confirm-actions">
+-          <button type="button" ref={cancelRef} onClick={() => onSettle(false)}>
+-            {t("common.cancel")}
+-          </button>
+-          <button type="submit" className={input.danger ? "danger-solid" : "primary"} disabled={!ok}>
+-            {input.confirmLabel}
+-          </button>
+-        </div>
+-      </form>
+-    </div>
++        </>
++      }
++    />
+   );
+ }
+ 
+ export function useFeedback(): FeedbackValue {
+-  const ctx = useContext(FeedbackCtx);
+-  if (!ctx) {
+-    // Outside the provider (tests): degrade to no-ops that never confirm.
+-    return { toast: () => {}, confirm: async () => false };
+-  }
+-  return ctx;
++  // Outside the provider (tests): no-ops that never confirm.
++  return useContext(FeedbackCtx) ?? { toast: () => {}, confirm: async () => false };
+ }
+diff --git a/frontend/components/ui/GenderGlyph.tsx b/frontend/components/ui/GenderGlyph.tsx
+new file mode 100644
+index 0000000..317cc00
+--- /dev/null
++++ b/frontend/components/ui/GenderGlyph.tsx
+@@ -0,0 +1,21 @@
++export interface GenderGlyphProps {
++  /** "male", "female" or "" (not filled in). */
++  gender: string;
++  size?: 24 | 16;
++  /** Only when no text beside it says the same. */
++  title?: string;
++}
++
++/** Row 19: square = man, circle = woman, diamond = not filled in (DECISIONS §3.5). */
++export default function GenderGlyph({ gender, size = 24, title }: GenderGlyphProps) {
++  const shape = gender === "male" ? "is-m" : gender === "female" ? "is-f" : "is-x";
++  return (
++    <span
++      className={`glyph ${shape}${size === 16 ? " is-16" : ""}`}
++      role={title ? "img" : undefined}
++      aria-label={title}
++      aria-hidden={title ? undefined : true}
++      title={title}
++    />
++  );
++}
+diff --git a/frontend/components/ui/Menu.tsx b/frontend/components/ui/Menu.tsx
+index b8b2303..013de9f 100644
+--- a/frontend/components/ui/Menu.tsx
++++ b/frontend/components/ui/Menu.tsx
+@@ -2,14 +2,20 @@
+ 
+ import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
+ import Link from "next/link";
++import { pushLayer } from "@/lib/layers";
++import { MQ } from "@/lib/breakpoints";
++import { useMediaQuery } from "@/lib/useMediaQuery";
++import { DUR } from "@/lib/motion";
++import Dialog from "./Dialog";
++import { useExit } from "./useExit";
+ 
+ /**
+- * Accessible dropdown menu. Arrow keys move between items, Escape closes and
+- * returns focus to the trigger, clicking outside closes.
++ * Row 15. Arrow keys move between items; Escape, Back or a click outside closes and focus returns to the trigger.
++ * Below 760 px the same items open as their own sheet.
+  */
+ const MenuCtx = createContext<{ close: () => void }>({ close: () => {} });
+ 
+-interface MenuProps {
++export interface MenuProps {
+   trigger: React.ReactNode;
+   /** Accessible name when the trigger is icon-only. */
+   label: string;
+@@ -44,6 +50,8 @@ export default function Menu({
+   const btnRef = useRef<HTMLButtonElement>(null);
+   const popRef = useRef<HTMLDivElement>(null);
+   const id = useId();
++  const wide = useMediaQuery(MQ.tablet);
++  const exit = useExit(open && wide, DUR.exit * 0.75);
+ 
+   const items = () =>
+     Array.from(popRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])') ?? []);
+@@ -53,22 +61,28 @@ export default function Menu({
+     function onDown(e: MouseEvent) {
+       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+     }
+-    document.addEventListener("mousedown", onDown);
++    if (wide) document.addEventListener("mousedown", onDown);
+     // Focus the first item when opened.
+-    requestAnimationFrame(() => items()[0]?.focus());
+-    return () => document.removeEventListener("mousedown", onDown);
+-  }, [open]);
++    const frame = requestAnimationFrame(() => items()[0]?.focus());
++    // On phones the Dialog around the items is the layer.
++    const pop = wide
++      ? pushLayer(() => {
++          setOpen(false);
++          btnRef.current?.focus();
++        })
++      : undefined;
++    return () => {
++      document.removeEventListener("mousedown", onDown);
++      cancelAnimationFrame(frame);
++      pop?.();
++    };
++  }, [open, wide]);
+ 
+   function onKeyDown(e: React.KeyboardEvent) {
+     if (!open) return;
+     const list = items();
+     const idx = list.indexOf(document.activeElement as HTMLElement);
+-    if (e.key === "Escape") {
+-      e.preventDefault();
+-      e.stopPropagation();
+-      setOpen(false);
+-      btnRef.current?.focus();
+-    } else if (e.key === "ArrowDown") {
++    if (e.key === "ArrowDown") {
+       e.preventDefault();
+       list[(idx + 1) % list.length]?.focus();
+     } else if (e.key === "ArrowUp") {
+@@ -100,25 +114,35 @@ export default function Menu({
+       >
+         {trigger}
+       </button>
+-      {open && (
+-        <MenuCtx.Provider value={{ close: () => setOpen(false) }}>
+-          <div
+-            ref={popRef}
+-            id={id}
+-            role="menu"
+-            aria-label={label}
+-            className={`menu-pop ${align === "start" ? "start" : ""} ${placement === "up" ? "up" : ""}`}
+-          >
+-            {header}
+-            {children}
+-          </div>
+-        </MenuCtx.Provider>
+-      )}
++      <MenuCtx.Provider value={{ close: () => setOpen(false) }}>
++        {wide ? (
++          exit.mounted && (
++            <div
++              ref={popRef}
++              inert={exit.leaving}
++              id={id}
++              role="menu"
++              aria-label={label}
++              className={`menu float${align === "start" ? " is-start" : ""}${placement === "up" ? " is-up" : ""}${exit.leaving ? " is-leaving" : ""}`}
++            >
++              {header}
++              {children}
++            </div>
++          )
++        ) : (
++          <Dialog open={open} onClose={() => setOpen(false)} title={label} auto>
++            <div ref={popRef} id={id} role="menu" aria-label={label}>
++              {header}
++              {children}
++            </div>
++          </Dialog>
++        )}
++      </MenuCtx.Provider>
+     </div>
+   );
+ }
+ 
+-interface ItemProps {
++export interface MenuItemProps {
+   children: React.ReactNode;
+   icon?: React.ReactNode;
+   onSelect?: () => void;
+@@ -128,13 +152,13 @@ interface ItemProps {
+   hint?: React.ReactNode;
+ }
+ 
+-export function MenuItem({ children, icon, onSelect, href, danger, disabled, hint }: ItemProps) {
++export function MenuItem({ children, icon, onSelect, href, danger, disabled, hint }: MenuItemProps) {
+   const { close } = useContext(MenuCtx);
+-  const cls = `menu-item ${danger ? "danger-text" : ""}`;
++  const cls = `menu-row${danger ? " is-danger" : ""}`;
+   const body = (
+     <>
+-      {icon && <span className="menu-icon">{icon}</span>}
+-      <span className="grow">{children}</span>
++      {icon}
++      <span className="menu-words">{children}</span>
+       {hint && <span className="menu-hint">{hint}</span>}
+     </>
+   );
+@@ -164,9 +188,9 @@ export function MenuItem({ children, icon, onSelect, href, danger, disabled, hin
+ }
+ 
+ export function MenuSeparator() {
+-  return <div className="menu-sep" role="separator" />;
++  return <div className="menu-rule" role="separator" />;
+ }
+ 
+ export function MenuLabel({ children }: { children: React.ReactNode }) {
+-  return <div className="menu-label">{children}</div>;
++  return <div className="menu-caption">{children}</div>;
+ }
+diff --git a/frontend/components/ui/PageHeader.tsx b/frontend/components/ui/PageHeader.tsx
+new file mode 100644
+index 0000000..b955b95
+--- /dev/null
++++ b/frontend/components/ui/PageHeader.tsx
+@@ -0,0 +1,22 @@
++export interface PageHeaderProps {
++  /** Sentence case, above the title: the tree's name on a tree page. */
++  overline?: string;
++  /** The page's one h1. */
++  title: string;
++  subtitle?: string;
++  actions?: React.ReactNode;
++}
++
++/** spec-pages §0.10: actions beside the title from 760 px, under it below. */
++export default function PageHeader({ overline, title, subtitle, actions }: PageHeaderProps) {
++  return (
++    <header className="page-header">
++      <div className="words">
++        {overline && <p className="over">{overline}</p>}
++        <h1>{title}</h1>
++        {subtitle && <p className="sub">{subtitle}</p>}
++      </div>
++      {actions && <div className="actions">{actions}</div>}
++    </header>
++  );
++}
+diff --git a/frontend/components/ui/PersonRow.tsx b/frontend/components/ui/PersonRow.tsx
+new file mode 100644
+index 0000000..b8384c8
+--- /dev/null
++++ b/frontend/components/ui/PersonRow.tsx
+@@ -0,0 +1,50 @@
++"use client";
++
++import { useId } from "react";
++import Link from "next/link";
++import { fullName } from "@/lib/people";
++import type { Person } from "@/lib/types";
++import GenderGlyph from "./GenderGlyph";
++
++export interface PersonRowProps {
++  person: Pick<Person, "id" | "name" | "gender" | "title_prefix" | "title_suffix">;
++  /** Right-aligned: years, a relation word. */
++  meta?: string;
++  selected?: boolean;
++  onSelect?: (id: number) => void;
++  href?: string;
++  trailing?: React.ReactNode;
++  /** Disabled, with the reason in place of `meta`; the row keeps focus (DECISIONS §12.12). */
++  reason?: string;
++}
++
++/** Row 17: 56 px; the name takes one line, the full name is the tooltip. */
++export default function PersonRow({ person, meta, selected = false, onSelect, href, trailing, reason }: PersonRowProps) {
++  const id = useId();
++  const name = fullName(person);
++  const className = `person-row${selected ? " is-selected" : ""}`;
++  const inner = (
++    <>
++      <GenderGlyph gender={person.gender} />
++      <span className="nm">{name}</span>
++      {(reason ?? meta) && <span className="meta" id={id} aria-hidden={reason ? true : undefined}>{reason ?? meta}</span>}
++      {trailing}
++    </>
++  );
++  if (href && !reason) {
++    return <Link href={href} className={className} title={name} aria-current={selected || undefined}>{inner}</Link>;
++  }
++  return (
++    <button
++      type="button"
++      className={className}
++      title={name}
++      aria-pressed={onSelect ? selected : undefined}
++      aria-disabled={reason ? true : undefined}
++      aria-describedby={reason ? id : undefined}
++      onClick={() => !reason && onSelect?.(person.id)}
++    >
++      {inner}
++    </button>
++  );
++}
+diff --git a/frontend/components/ui/Popover.tsx b/frontend/components/ui/Popover.tsx
+new file mode 100644
+index 0000000..d0d3430
+--- /dev/null
++++ b/frontend/components/ui/Popover.tsx
+@@ -0,0 +1,104 @@
++"use client";
++
++import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
++import { createPortal } from "react-dom";
++import { MQ } from "@/lib/breakpoints";
++import { useI18n } from "@/lib/i18n";
++import { pushLayer } from "@/lib/layers";
++import { DUR } from "@/lib/motion";
++import { useMediaQuery } from "@/lib/useMediaQuery";
++import Dialog from "./Dialog";
++import IconButton from "./IconButton";
++import { useExit } from "./useExit";
++
++export interface PopoverProps {
++  open: boolean;
++  onClose: () => void;
++  anchorRef: React.RefObject<HTMLElement | null>;
++  title?: string;
++  width?: number;
++  children: React.ReactNode;
++}
++
++const GAP = 8;
++const EDGE = 16;
++
++/** Row 15: a floating panel beside its button, not modal. Escape, Back, the close button or a click elsewhere close
++ *  it. Below 760 px it opens as a sheet. */
++export default function Popover({ open, onClose, anchorRef, title, width = 400, children }: PopoverProps) {
++  const { t } = useI18n();
++  const wide = useMediaQuery(MQ.tablet);
++  const ref = useRef<HTMLDivElement>(null);
++  const titleId = useId();
++  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
++  const close = useRef(onClose);
++  useEffect(() => {
++    close.current = onClose;
++  });
++  const shown = open && wide;
++  const exit = useExit(shown, DUR.exit * 0.75);
++
++  useLayoutEffect(() => {
++    if (!exit.mounted) return setAt(null);
++    if (!shown) return; // leaving: it stays where it is
++    function place() {
++      const a = anchorRef.current?.getBoundingClientRect();
++      const box = ref.current;
++      if (!a || !box) return;
++      const w = box.offsetWidth;
++      const h = box.offsetHeight;
++      const left = Math.min(Math.max(EDGE, a.right - w > EDGE ? a.right - w : a.left), window.innerWidth - w - EDGE);
++      const below = a.bottom + GAP;
++      const top = below + h <= window.innerHeight - EDGE ? below : Math.max(EDGE, a.top - GAP - h);
++      setAt({ left, top });
++    }
++    place();
++    window.addEventListener("resize", place);
++    window.addEventListener("scroll", place, true);
++    return () => {
++      window.removeEventListener("resize", place);
++      window.removeEventListener("scroll", place, true);
++    };
++  }, [shown, exit.mounted, anchorRef]);
++
++  useEffect(() => {
++    if (!shown) return;
++    const anchor = anchorRef.current;
++    const box = ref.current;
++    (box?.querySelector<HTMLElement>("[data-autofocus]") ?? box)?.focus({ preventScroll: true });
++    const off = pushLayer(() => close.current());
++    function onDown(e: PointerEvent) {
++      const target = e.target as Node;
++      if (!box?.contains(target) && !anchor?.contains(target)) close.current();
++    }
++    document.addEventListener("pointerdown", onDown, true);
++    return () => {
++      off();
++      document.removeEventListener("pointerdown", onDown, true);
++      if (box?.contains(document.activeElement) || document.activeElement === document.body) anchor?.focus();
++    };
++  }, [shown, anchorRef]);
++
++  if (!wide) return <Dialog open={open} onClose={onClose} title={title ?? ""} auto>{children}</Dialog>;
++  if (!exit.mounted) return null;
++  return createPortal(
++    <div
++      ref={ref}
++      inert={exit.leaving}
++      className={`popover float${exit.leaving ? " is-leaving" : ""}`}
++      role="dialog"
++      aria-labelledby={title ? titleId : undefined}
++      tabIndex={-1}
++      style={{ width, left: at?.left ?? 0, top: at?.top ?? 0, visibility: at ? "visible" : "hidden" }}
++    >
++      {title && (
++        <div className="popover-head">
++          <h2 id={titleId}>{title}</h2>
++          <IconButton kind="close" label={t("common.close")} onClick={onClose} />
++        </div>
++      )}
++      <div className="popover-body">{children}</div>
++    </div>,
++    document.body
++  );
++}
+diff --git a/frontend/components/ui/RadioCard.tsx b/frontend/components/ui/RadioCard.tsx
+new file mode 100644
+index 0000000..e063c9d
+--- /dev/null
++++ b/frontend/components/ui/RadioCard.tsx
+@@ -0,0 +1,33 @@
++"use client";
++
++import { Check } from "lucide-react";
++import { useI18n } from "@/lib/i18n";
++
++export interface RadioCardGroupProps<T extends string | number> {
++  label: string;
++  name: string;
++  options: { value: T; title: string; text?: string | null; meta?: string }[];
++  value: T | null;
++  onChange: (v: T) => void;
++}
++
++/** Row 33: whole cards as radio buttons. Selected = 3 px edge, a check and "Dipilih". */
++export default function RadioCardGroup<T extends string | number>({ label, name, options, value, onChange }: RadioCardGroupProps<T>) {
++  const { t } = useI18n();
++  return (
++    <fieldset className="radio-cards">
++      <legend className="label">{label}</legend>
++      {options.map((o) => (
++        <label key={o.value} className="radio-card">
++          <input type="radio" name={name} value={o.value} checked={o.value === value} onChange={() => onChange(o.value)} />
++          <span className="words">
++            <span className="title">{o.title}</span>
++            {o.text && <span className="text">{o.text}</span>}
++            {o.meta && <span className="text">{o.meta}</span>}
++          </span>
++          {o.value === value && <span className="picked" aria-hidden><Check className="icon" />{t("status.selected")}</span>}
++        </label>
++      ))}
++    </fieldset>
++  );
++}
+diff --git a/frontend/components/ui/states/EmptyState.tsx b/frontend/components/ui/states/EmptyState.tsx
+new file mode 100644
+index 0000000..209f9b3
+--- /dev/null
++++ b/frontend/components/ui/states/EmptyState.tsx
+@@ -0,0 +1,24 @@
++import GarisKeluarga from "@/components/brand/GarisKeluarga";
++
++export interface EmptyStateProps {
++  title: string;
++  body: string;
++  action?: React.ReactNode;
++  /** "center": a page or a tab, with the ornament. "start": a section of a page (DECISIONS §12.7). */
++  align?: "center" | "start";
++}
++
++/** Row 29: what is missing, in one sentence, and at most one way to fill it. */
++export default function EmptyState({ title, body, action, align = "center" }: EmptyStateProps) {
++  const start = align === "start";
++  return (
++    <div className={`state-block${start ? " is-start" : ""}`}>
++      {!start && <GarisKeluarga on="light" size="empty" />}
++      <div className="state-words">
++        {start ? <p className="state-title">{title}</p> : <h2>{title}</h2>}
++        {body && <p>{body}</p>}
++      </div>
++      {action}
++    </div>
++  );
++}
+diff --git a/frontend/components/ui/states/ErrorState.tsx b/frontend/components/ui/states/ErrorState.tsx
+new file mode 100644
+index 0000000..4c6f9e9
+--- /dev/null
++++ b/frontend/components/ui/states/ErrorState.tsx
+@@ -0,0 +1,50 @@
++"use client";
++
++import { CircleAlert } from "lucide-react";
++import { humanizeError } from "@/lib/errors";
++import { useI18n } from "@/lib/i18n";
++import Button from "../Button";
++import StateScreen from "./StateScreen";
++
++export interface ErrorStateProps {
++  level: "page" | "section";
++  /** Whatever was caught; the sentence comes from humanizeError. */
++  error: unknown;
++  onRetry?: () => void;
++  back?: { label: string; href: string };
++  /** A title of its own: "Daftar pohon gagal dimuat." */
++  title?: string;
++}
++
++/** Row 29: something did not load. A failed section never takes the page with it. */
++export default function ErrorState({ level, error, onRetry, back, title }: ErrorStateProps) {
++  const { t } = useI18n();
++  if (level === "page") {
++    const offline = !(error && typeof error === "object" && "status" in error);
++    return (
++      <div role="alert">
++        <StateScreen
++          title={title ?? t(offline ? "state.offline" : "state.loadFailed")}
++          body={title ? humanizeError(error, t) : t(offline ? "state.offlineBody" : "state.loadFailedBody")}
++          actions={
++            <>
++              {onRetry && <Button variant="filled" onClick={onRetry}>{t("common.retry")}</Button>}
++              {back && <Button variant="text" href={back.href}>{back.label}</Button>}
++            </>
++          }
++        />
++      </div>
++    );
++  }
++  return (
++    <div className="state-block is-start" role="alert">
++      <span className="state-icon"><CircleAlert className="icon icon-24" aria-hidden /></span>
++      <div className="state-words">
++        <h2>{title ?? t("state.sectionFailed")}</h2>
++        <p>{humanizeError(error, t)}</p>
++      </div>
++      {onRetry && <Button onClick={onRetry}>{t("common.retry")}</Button>}
++      {back && <Button variant="text" href={back.href}>{back.label}</Button>}
++    </div>
++  );
++}
+diff --git a/frontend/components/ui/states/Skeleton.tsx b/frontend/components/ui/states/Skeleton.tsx
+new file mode 100644
+index 0000000..19cf929
+--- /dev/null
++++ b/frontend/components/ui/states/Skeleton.tsx
+@@ -0,0 +1,34 @@
++"use client";
++
++import { useEffect, useState } from "react";
++import { useI18n } from "@/lib/i18n";
++
++export interface SkeletonProps {
++  width?: number | string;
++  height?: number | string;
++  radius?: "sm" | "md" | "lg";
++}
++
++const RADIUS = { sm: "var(--r-sm)", md: "var(--r-md)", lg: "var(--r-lg)" };
++
++/** Row 28: one grey bar, as large as the thing it stands for. */
++export default function Skeleton({ width = "100%", height = 16, radius = "sm" }: SkeletonProps) {
++  return <span className="skeleton" aria-hidden style={{ display: "block", width, height, borderRadius: RADIUS[radius] }} />;
++}
++
++/** Wraps a page's or section's skeleton: nothing for the first 300 ms (spec-pages §0.7), then the bars; a screen
++ *  reader hears "Memuat…". */
++export function SkeletonScreen({ children }: { children: React.ReactNode }) {
++  const { t } = useI18n();
++  const [late, setLate] = useState(false);
++  useEffect(() => {
++    const id = setTimeout(() => setLate(true), 300);
++    return () => clearTimeout(id);
++  }, []);
++  return (
++    <div aria-busy="true">
++      <span className="sr-only" role="status">{late ? t("common.loading") : ""}</span>
++      {late && children}
++    </div>
++  );
++}
+diff --git a/frontend/components/ui/states/StateScreen.tsx b/frontend/components/ui/states/StateScreen.tsx
+new file mode 100644
+index 0000000..35b9c57
+--- /dev/null
++++ b/frontend/components/ui/states/StateScreen.tsx
+@@ -0,0 +1,22 @@
++import GarisKeluarga from "@/components/brand/GarisKeluarga";
++
++export interface StateScreenProps {
++  /** The page's h1. */
++  title: string;
++  body: string;
++  /** One filled Button, then text Buttons. */
++  actions?: React.ReactNode;
++  motif?: boolean;
++}
++
++/** Row 29, page level: 404, no access, offline, server trouble (BOARDS §9.4). */
++export default function StateScreen({ title, body, actions, motif = true }: StateScreenProps) {
++  return (
++    <div className="state-screen">
++      {motif && <GarisKeluarga on="light" size="empty" />}
++      <h1>{title}</h1>
++      <p>{body}</p>
++      {actions && <div className="state-actions">{actions}</div>}
++    </div>
++  );
++}
+diff --git a/frontend/components/ui/useExit.ts b/frontend/components/ui/useExit.ts
+new file mode 100644
+index 0000000..c29b34e
+--- /dev/null
++++ b/frontend/components/ui/useExit.ts
+@@ -0,0 +1,17 @@
++"use client";
++
++import { useEffect, useState } from "react";
++import { prefersReducedMotion } from "@/lib/motion";
++
++/** Keeps a floating layer on the page for its exit animation: `mounted` until `ms` after `open` turned false, `leaving`
++ *  during that time (the layer is then `inert`). At once under reduced motion. */
++export function useExit(open: boolean, ms: number): { mounted: boolean; leaving: boolean } {
++  const [kept, setKept] = useState(open);
++  useEffect(() => {
++    if (open) return setKept(true);
++    if (!kept) return;
++    const id = setTimeout(() => setKept(false), prefersReducedMotion() ? 0 : ms);
++    return () => clearTimeout(id);
++  }, [open, kept, ms]);
++  return { mounted: open || kept, leaving: !open && kept };
++}

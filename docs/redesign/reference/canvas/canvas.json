@@ -1,0 +1,910 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-20T07:39:01Z"
+ },
+ "title": "Jejak Silsilah · Usulan desain ulang",
+ "launch": {
+  "view": "canvas",
+  "page": "arah"
+ },
+ "pages": [
+  {
+   "id": "arah",
+   "name": "Arah desain"
+  },
+  {
+   "id": "depan",
+   "name": "Halaman depan"
+  },
+  {
+   "id": "editor",
+   "name": "Editor"
+  },
+  {
+   "id": "struktur",
+   "name": "Struktur keluarga"
+  },
+  {
+   "id": "bagikan",
+   "name": "Bagikan & gabung"
+  },
+  {
+   "id": "lain",
+   "name": "Halaman lain"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 300,
+   "w": 1440,
+   "h": 7552,
+   "title": "Baca dulu",
+   "page": "arah"
+  },
+  "Fondasi.dc.html": {
+   "x": 1520,
+   "y": 300,
+   "w": 2880,
+   "h": 7987,
+   "title": "Fondasi",
+   "page": "arah"
+  },
+  "Gerak.dc.html": {
+   "x": 4480,
+   "y": 300,
+   "w": 1440,
+   "h": 8000,
+   "title": "Gerak · Tumbuh",
+   "page": "arah",
+   "is_interactive": true
+  },
+  "Merek.dc.html": {
+   "x": 6000,
+   "y": 300,
+   "w": 1440,
+   "h": 7689,
+   "title": "Merek",
+   "page": "arah"
+  },
+  "Landing.dc.html": {
+   "x": 0,
+   "y": 300,
+   "w": 1440,
+   "h": 8000,
+   "title": "Halaman depan · 1440",
+   "page": "depan",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Landing-akhir.dc.html": {
+   "x": 1520,
+   "y": 300,
+   "w": 1440,
+   "h": 1546,
+   "title": "Halaman depan · bagian akhir",
+   "page": "depan",
+   "expand": "fill"
+  },
+  "Landing-phone.dc.html": {
+   "x": 3040,
+   "y": 300,
+   "w": 2280,
+   "h": 5780,
+   "title": "Halaman depan · HP",
+   "page": "depan"
+  },
+  "OG.dc.html": {
+   "x": 5400,
+   "y": 300,
+   "w": 1328,
+   "h": 4580,
+   "title": "Kartu pratinjau",
+   "page": "depan"
+  },
+  "Workspace.dc.html": {
+   "x": 0,
+   "y": 300,
+   "w": 1442,
+   "h": 902,
+   "title": "Ruang kerja · desktop",
+   "page": "editor",
+   "is_interactive": true
+  },
+  "Workspace-phone.dc.html": {
+   "x": 1522,
+   "y": 300,
+   "w": 392,
+   "h": 846,
+   "title": "Ruang kerja · HP",
+   "page": "editor",
+   "is_interactive": true
+  },
+  "Composer.dc.html": {
+   "x": 0,
+   "y": 2702,
+   "w": 2232,
+   "h": 7957,
+   "title": "Tambah keluarga",
+   "page": "editor"
+  },
+  "Ubah.dc.html": {
+   "x": 2312,
+   "y": 2702,
+   "w": 2112,
+   "h": 4900,
+   "title": "Mengubah data",
+   "page": "editor"
+  },
+  "Usulan.dc.html": {
+   "x": 4504,
+   "y": 2702,
+   "w": 3342,
+   "h": 4994,
+   "title": "Usulan",
+   "page": "editor"
+  },
+  "Mulai.dc.html": {
+   "x": 7926,
+   "y": 2702,
+   "w": 3934,
+   "h": 5974,
+   "title": "Mulai, memuat, kesalahan",
+   "page": "editor"
+  },
+  "Struktur.dc.html": {
+   "x": 0,
+   "y": 300,
+   "w": 3204,
+   "h": 7966,
+   "title": "Galeri struktur keluarga",
+   "page": "struktur"
+  },
+  "Keterangan.dc.html": {
+   "x": 3284,
+   "y": 300,
+   "w": 2768,
+   "h": 2080,
+   "title": "Keterangan",
+   "page": "struktur"
+  },
+  "Kekerabatan.dc.html": {
+   "x": 6132,
+   "y": 300,
+   "w": 2576,
+   "h": 3262,
+   "title": "Kata kekerabatan",
+   "page": "struktur"
+  },
+  "Zoom.dc.html": {
+   "x": 8788,
+   "y": 300,
+   "w": 3060,
+   "h": 2890,
+   "title": "Baca dan Ikhtisar",
+   "page": "struktur"
+  },
+  "Share-phone.dc.html": {
+   "x": 0,
+   "y": 300,
+   "w": 4040,
+   "h": 1134,
+   "title": "Tautan berbagi · HP",
+   "page": "bagikan",
+   "is_interactive": true
+  },
+  "Share-desktop.dc.html": {
+   "x": 4120,
+   "y": 300,
+   "w": 3060,
+   "h": 2372,
+   "title": "Tautan berbagi · desktop",
+   "page": "bagikan"
+  },
+  "Gabung.dc.html": {
+   "x": 0,
+   "y": 3652,
+   "w": 2280,
+   "h": 2080,
+   "title": "Gabung dengan kode",
+   "page": "bagikan"
+  },
+  "Masuk.dc.html": {
+   "x": 2360,
+   "y": 3652,
+   "w": 3060,
+   "h": 2136,
+   "title": "Masuk dan daftar",
+   "page": "bagikan"
+  },
+  "Pohon-saya.dc.html": {
+   "x": 0,
+   "y": 300,
+   "w": 3060,
+   "h": 2810,
+   "title": "Pohon saya",
+   "page": "lain"
+  },
+  "Profil.dc.html": {
+   "x": 3140,
+   "y": 300,
+   "w": 3060,
+   "h": 3545,
+   "title": "Profil orang",
+   "page": "lain"
+  },
+  "Paket.dc.html": {
+   "x": 6280,
+   "y": 300,
+   "w": 3060,
+   "h": 5818,
+   "title": "Paket, pembayaran, cetak",
+   "page": "lain"
+  },
+  "Anggota.dc.html": {
+   "x": 0,
+   "y": 7098,
+   "w": 3060,
+   "h": 3452,
+   "title": "Anggota dan undangan",
+   "page": "lain"
+  },
+  "Kesalahan.dc.html": {
+   "x": 3140,
+   "y": 7098,
+   "w": 3060,
+   "h": 4122,
+   "title": "Kesalahan dan kosong",
+   "page": "lain"
+  },
+  "Blog.dc.html": {
+   "x": 6280,
+   "y": 7098,
+   "w": 3932,
+   "h": 4995,
+   "title": "Blog",
+   "page": "lain"
+  },
+  "Staf.dc.html": {
+   "x": 10292,
+   "y": 7098,
+   "w": 3060,
+   "h": 1633,
+   "title": "Staf",
+   "page": "lain"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Fondasi.dc.html",
+  "Gerak.dc.html",
+  "Merek.dc.html",
+  "Landing.dc.html",
+  "Landing-akhir.dc.html",
+  "Landing-phone.dc.html",
+  "OG.dc.html",
+  "Workspace.dc.html",
+  "Workspace-phone.dc.html",
+  "Composer.dc.html",
+  "Ubah.dc.html",
+  "Usulan.dc.html",
+  "Mulai.dc.html",
+  "Struktur.dc.html",
+  "Keterangan.dc.html",
+  "Kekerabatan.dc.html",
+  "Zoom.dc.html",
+  "Share-phone.dc.html",
+  "Share-desktop.dc.html",
+  "Gabung.dc.html",
+  "Masuk.dc.html",
+  "Pohon-saya.dc.html",
+  "Profil.dc.html",
+  "Paket.dc.html",
+  "Anggota.dc.html",
+  "Kesalahan.dc.html",
+  "Blog.dc.html",
+  "Staf.dc.html"
+ ],
+ "notes": {
+  "s-main-1": {
+   "x": 0,
+   "y": 7892,
+   "w": 360,
+   "text": "Main board: this canvas replaces round-2's text specs with screens you can click. The tree drawings come from the layout engine itself, so what you approve here is what the plan will build.",
+   "page": "arah"
+  },
+  "s-main-2": {
+   "x": 400,
+   "y": 7892,
+   "w": 360,
+   "text": "Decisions table: each row has a default the plan will use if you say nothing. The tag 'Bawaan · pemilik bisa ubah (#n)' on other boards points back to row n.",
+   "page": "arah"
+  },
+  "s-fondasi-1": {
+   "x": 1520,
+   "y": 8327,
+   "w": 360,
+   "text": "Borders before shadows: today a light card on a light page is 1.12:1 and disappears in sunlight. Every card and control now has a 3:1 edge; the one shadow is for floating layers only (audit: system.md).",
+   "page": "arah"
+  },
+  "s-fondasi-2": {
+   "x": 1920,
+   "y": 8327,
+   "w": 360,
+   "text": "Digits: Atkinson's zero is slashed, so years read '194Ø'. The Angka face (Literata digits, 3.6 KB) sets every number except invite codes (DECISIONS G1).",
+   "page": "arah"
+  },
+  "s-fondasi-3": {
+   "x": 2320,
+   "y": 8327,
+   "w": 360,
+   "text": "Fourteen pixels is the floor everywhere, including chips, badges and legal text; today 64 % of sizes are 13 px or less (audit: system.md).",
+   "page": "arah"
+  },
+  "s-gerak-1": {
+   "x": 4480,
+   "y": 8340,
+   "w": 360,
+   "text": "Saving: today every save re-frames the camera twice and nothing confirms it (audit: capture-app.md #3). Now the family makes room, the new line grows from the bar, the person arrives, and a toast offers 'Urungkan', all within 600 ms.",
+   "page": "arah"
+  },
+  "s-gerak-2": {
+   "x": 4880,
+   "y": 8340,
+   "w": 360,
+   "text": "Calm by rule: no overshoot or bounce, exits are two thirds of their enter, the camera never moves while a finger is down, and reduced motion shows the end state at once (DECISIONS §7.2).",
+   "page": "arah"
+  },
+  "s-gerak-3": {
+   "x": 5280,
+   "y": 8340,
+   "w": 360,
+   "text": "Removed for good: line drawing with stroke-dashoffset, hover dimming of the rest of the tree, count-ups and the 'Putar ulang' replay on the landing (DECISIONS §11.11).",
+   "page": "arah"
+  },
+  "s-merek-1": {
+   "x": 6000,
+   "y": 8029,
+   "w": 360,
+   "text": "Mark: a square (man) and a circle (woman) joined by '=', with one stem to a Pucuk diamond for the next generation. It teaches the tree's grammar and avoids the banyan, leaves, religion and region (DECISIONS §6.2).",
+   "page": "arah"
+  },
+  "s-merek-2": {
+   "x": 6400,
+   "y": 8029,
+   "w": 360,
+   "text": "Motif: the only ornament is one fragment of the tree's own lines, at about 1.6:1 so it never competes with text. Today's gradients and glows go (audit: landing.md).",
+   "page": "arah"
+  },
+  "t-arah-1": {
+   "x": 0,
+   "y": 0,
+   "text": "Arah desain",
+   "kind": "title1",
+   "maxW": 7440,
+   "page": "arah"
+  },
+  "s-landing-1": {
+   "x": 0,
+   "y": 8340,
+   "w": 360,
+   "text": "Hero: today the hero is an illustration (KinDemo) with stripped names (audit: landing.md). Now it is the real renderer on the seeded family, tagged 'Contoh': Citra is the centre, Dewi is picked, the path and the sentence say how they are related. Tap anyone to change it.",
+   "page": "depan"
+  },
+  "s-landing-2": {
+   "x": 400,
+   "y": 8340,
+   "w": 360,
+   "text": "H1 is owner decision #7 (default shown; the alternative is 'Silsilah keluarga besar, jelas dibaca dari kakek-nenek sampai cucu.'). The secondary link is 'Lihat cara kerjanya' until you give us a showcase tree (#18).",
+   "page": "depan"
+  },
+  "s-landing-3": {
+   "x": 800,
+   "y": 8340,
+   "w": 360,
+   "text": "Pricing: every number comes from plans.py; 'Pilihan kami' is #20, the Paguyuban self-serve button is #22, and the print line 'Untuk hari raya dan setiap reuni' is #21. No count-ups, no gold, one filled button.",
+   "page": "depan"
+  },
+  "s-landing-4": {
+   "x": 0,
+   "y": 8860,
+   "w": 360,
+   "text": "Kinship section: only the 'Umum' call terms ship until a native speaker checks the regional ones (#17); the five-style switch returns then.",
+   "page": "depan"
+  },
+  "s-landing-akhir-1": {
+   "x": 1520,
+   "y": 1886,
+   "w": 360,
+   "text": "The end of the landing page. The page is 9108 px tall; the canvas shows at most 8000 px per board, so its last sections continue here. Nothing is cut from the page itself.",
+   "page": "depan"
+  },
+  "s-landing-phone-1": {
+   "x": 3040,
+   "y": 6120,
+   "w": 360,
+   "text": "Phone first screen: H1, CTA and the answered tree fit in 844 px; today the hero alone is 1,189 px tall (audit: capture-public.md §4).",
+   "page": "depan"
+  },
+  "s-landing-phone-2": {
+   "x": 3440,
+   "y": 6120,
+   "w": 360,
+   "text": "Phone navigation: 'Masuk' stays visible and a 'Menu' sheet holds the sections, the invite code and the language; there is no theme control because the landing is always light (DECISIONS §3.1).",
+   "page": "depan"
+  },
+  "s-og-1": {
+   "x": 5400,
+   "y": 4920,
+   "w": 360,
+   "text": "Preview cards: today they use brass dots, uppercase kickers and Atkinson digits that read '194Ø' (audit: capture-public.md §0.7). Now: flat deep green, sentence case, Literata digits, everything inside the square WhatsApp crops to.",
+   "page": "depan"
+  },
+  "s-og-2": {
+   "x": 5800,
+   "y": 4920,
+   "w": 360,
+   "text": "Per-person 'Mengenang' card ships in P2 and only for people who have died.",
+   "page": "depan"
+  },
+  "t-depan-1": {
+   "x": 0,
+   "y": 0,
+   "text": "Halaman depan",
+   "kind": "title1",
+   "maxW": 6728,
+   "page": "depan"
+  },
+  "s-workspace-1": {
+   "x": 0,
+   "y": 1242,
+   "w": 360,
+   "text": "Adding: today four handles around the card, a filled panel button and the top bar all add people, and every save jumps the camera twice (audit: editor.md, capture-app.md #3). Now one context bar on the canvas, a composer beside the tree with a live preview, and the new person grows in place with 'Urungkan'.",
+   "page": "editor"
+  },
+  "s-workspace-2": {
+   "x": 400,
+   "y": 1242,
+   "w": 360,
+   "text": "Banners: five stacked banners become one 48 px notice row that names who and what ('Kirana, anak Citra, diusulkan oleh Budi'), and the 'Usulan' inbox (audit: editor.md, spec-editor §2.6).",
+   "page": "editor"
+  },
+  "s-workspace-3": {
+   "x": 800,
+   "y": 1242,
+   "w": 360,
+   "text": "Readable at 100 %: the tree opens at k 1 with the selected person at 40 % height; zooming out switches to an overview with 14 px labels instead of shrinking names (audit: tree.md #1).",
+   "page": "editor"
+  },
+  "s-workspace-4": {
+   "x": 0,
+   "y": 1762,
+   "w": 360,
+   "text": "One filled button: 'Tambah orang' in the top bar, which turns outline while a form in the panel is open so the form's own action is the only filled one (choice G2).",
+   "page": "editor"
+  },
+  "s-workspace-phone-1": {
+   "x": 1522,
+   "y": 1186,
+   "w": 360,
+   "text": "Phone adding: no floating '+' and no handles; the sheet footer 'Tambah keluarga untuk Ahmad Rahman' has four 48 px buttons, and a disabled one says why ('Ayah dan ibu sudah ada') (DECISIONS G11, G13).",
+   "page": "editor"
+  },
+  "s-workspace-phone-2": {
+   "x": 1522,
+   "y": 1706,
+   "w": 360,
+   "text": "The sheet never hides the person you picked: the camera moves once to keep them above it at every detent (peek 200, half 50 %, full 92 %).",
+   "page": "editor"
+  },
+  "t-editor-1": {
+   "x": 0,
+   "y": 0,
+   "text": "Ruang kerja",
+   "kind": "title1",
+   "maxW": 1914,
+   "page": "editor"
+  },
+  "s-composer-1": {
+   "x": 0,
+   "y": 10699,
+   "w": 360,
+   "text": "One composer for parents, spouses, children and siblings replaces AddRelativeForm: it keeps typed names when you switch kind and shows the family sentence before you save (audit: editor.md 9; spec-editor §5).",
+   "page": "editor"
+  },
+  "s-composer-2": {
+   "x": 400,
+   "y": 10699,
+   "w": 360,
+   "text": "Gender is two shapes plus 'Belum tahu', never a third option and never a toggle you tap again to clear (DECISIONS §3.6).",
+   "page": "editor"
+  },
+  "s-composer-3": {
+   "x": 800,
+   "y": 10699,
+   "w": 360,
+   "text": "Nothing is disabled without a reason: 'Ayah dan ibu sudah ada', 'Tidak bisa: keturunan Nadia', 'Jawab dulu status pernikahan dengan Rina' (DECISIONS G13).",
+   "page": "editor"
+  },
+  "s-composer-4": {
+   "x": 1200,
+   "y": 10699,
+   "w": 360,
+   "text": "Plan limits are said before you try, calmly, in amber-free info style; a 402 never shows as an error inside the form (audit: editor.md B30).",
+   "page": "editor"
+  },
+  "s-ubah-1": {
+   "x": 2312,
+   "y": 7642,
+   "w": 360,
+   "text": "Every change can be undone: the toast's 'Urungkan' (8 s), Ctrl/⌘ Z, and 'Kembalikan' in Riwayat; delete permanently is the one exception and says so (spec-editor §6.5).",
+   "page": "editor"
+  },
+  "s-ubah-2": {
+   "x": 2712,
+   "y": 7642,
+   "w": 360,
+   "text": "Destructive actions confirm with an outline red button, never a red fill, and the safe choice is focused (DECISIONS §3.8, component 34).",
+   "page": "editor"
+  },
+  "s-ubah-3": {
+   "x": 3112,
+   "y": 7642,
+   "w": 360,
+   "text": "History reads as sentences ('Dewi menambahkan tempat lahir: Klaten'), never raw field keys or ISO dates (audit: capture-app.md §3.20).",
+   "page": "editor"
+  },
+  "s-usulan-1": {
+   "x": 4504,
+   "y": 7736,
+   "w": 360,
+   "text": "Usulan gets its own page (/trees/{id}/usulan) that emails and WhatsApp reminders can open; five buttons per card become 'Setujui' plus three and a menu (audit: pages.md, proposals-desktop.png).",
+   "page": "editor"
+  },
+  "s-usulan-2": {
+   "x": 4904,
+   "y": 7736,
+   "w": 360,
+   "text": "Kontributor in approval mode: their additions appear at once as dashed amber 'Usulan' cards that only they and the admin see; Pembaca never see pending data (CLAUDE.md proposals).",
+   "page": "editor"
+  },
+  "s-usulan-3": {
+   "x": 5304,
+   "y": 7736,
+   "w": 360,
+   "text": "A rejection is not an error: it arrives as information with the admin's reason, never in red (DECISIONS §3.4).",
+   "page": "editor"
+  },
+  "s-mulai-1": {
+   "x": 7926,
+   "y": 8716,
+   "w": 360,
+   "text": "First run: the tree grows behind the step card, one step at a time, and the person who starts is linked to their account at once; today 'Ini saya' is still offered afterwards (audit: capture-app.md §3.22).",
+   "page": "editor"
+  },
+  "s-mulai-2": {
+   "x": 8326,
+   "y": 8716,
+   "w": 360,
+   "text": "Loading never shows the empty tree or onboarding by mistake; the skeleton has the tree's shape (audit: editor.md V21).",
+   "page": "editor"
+  },
+  "s-mulai-3": {
+   "x": 8726,
+   "y": 8716,
+   "w": 360,
+   "text": "Errors speak calm Indonesian and keep what you typed; nothing is closed or claimed saved until the server answers (spec-editor §6.6-6.7).",
+   "page": "editor"
+  },
+  "t-editor-2": {
+   "x": 0,
+   "y": 2402,
+   "text": "Menambah dan mengubah",
+   "kind": "title1",
+   "maxW": 11860,
+   "page": "editor"
+  },
+  "s-struktur-1": {
+   "x": 0,
+   "y": 8306,
+   "w": 360,
+   "text": "Every drawing here is the engine's output under the new rules, not a sketch: spouse order around the person, brackets under the row for the third spouse and later, one place per person (audit: tree.md findings 2-4).",
+   "page": "struktur"
+  },
+  "s-struktur-2": {
+   "x": 400,
+   "y": 8306,
+   "w": 360,
+   "text": "Privacy for marriages: for Pembaca and public links an ended marriage between two living people is left out and their children hang from a plain co-parent bracket; this is owner decision #3's default (tile 13).",
+   "page": "struktur"
+  },
+  "s-struktur-3": {
+   "x": 800,
+   "y": 8306,
+   "w": 360,
+   "text": "Gated marks (asuh, kembar, 'Belum diketahui siapa') are designed now and switch on in phase 8, after the data they need exists; until then their legend rows stay hidden (DECISIONS §11.3 item 7).",
+   "page": "struktur"
+  },
+  "s-keterangan-1": {
+   "x": 3284,
+   "y": 2420,
+   "w": 360,
+   "text": "Legend: today 'dashed' means four different things and several marks have no word (audit: system.md 9.2). Now every line, frame and glyph has one meaning and one label, and each audience sees only the rows it can meet on its tree.",
+   "page": "struktur"
+  },
+  "s-keterangan-2": {
+   "x": 3684,
+   "y": 2420,
+   "w": 360,
+   "text": "The co-parent row reads 'Orang tua bersama, tanpa garis pernikahan' (neutral) because the same bracket also stands for an ended marriage hidden from Pembaca (lead A1).",
+   "page": "struktur"
+  },
+  "s-kekerabatan-1": {
+   "x": 6132,
+   "y": 3602,
+   "w": 360,
+   "text": "Half siblings: today the panel calls them 'tiri' and in-laws read 'tidak punya hubungan darah' (audit: capture-app.md #12, model.md 4.4). Now 'seayah' or 'seibu' from the shared parent, and 'tiri' only for a parent's spouse.",
+   "page": "struktur"
+  },
+  "s-kekerabatan-2": {
+   "x": 6532,
+   "y": 3602,
+   "w": 360,
+   "text": "Call terms are written with a comma ('Tante, Bibi'); only the Umum set ships until a native speaker checks the regional ones (#17).",
+   "page": "struktur"
+  },
+  "s-kekerabatan-3": {
+   "x": 6932,
+   "y": 3602,
+   "w": 360,
+   "text": "The share sheet uses only words the engine can prove; until the in-law and step work ships, an in-law says 'belum terhubung' rather than guess (#10).",
+   "page": "struktur"
+  },
+  "s-zoom-1": {
+   "x": 8788,
+   "y": 3230,
+   "w": 360,
+   "text": "Today the tree opens at 'fit all' and names render at 7.8 px (audit: tree.md #1). Now it opens at 100 %; zooming out past 90 % switches to an overview with 14 px labels instead of shrinking text.",
+   "page": "struktur"
+  },
+  "s-zoom-2": {
+   "x": 9188,
+   "y": 3230,
+   "w": 360,
+   "text": "On 600 people: no React work while panning, every drawn name at least 14 px, and Search is the way to jump (DECISIONS §8.6).",
+   "page": "struktur"
+  },
+  "t-struktur-1": {
+   "x": 0,
+   "y": 0,
+   "text": "Struktur keluarga",
+   "kind": "title1",
+   "maxW": 11848,
+   "page": "struktur"
+  },
+  "s-share-phone-1": {
+   "x": 0,
+   "y": 1474,
+   "w": 360,
+   "text": "Cover: today it is a paper card with uppercase brass kickers and a '1940 – 2015' with spaces (audit: capture-public.md §0). Now solid deep green with the family name in Literata, the founders joined by the tree's own '=', and one action: 'Lihat pohon keluarga'.",
+   "page": "bagikan"
+  },
+  "s-share-phone-2": {
+   "x": 400,
+   "y": 1474,
+   "w": 360,
+   "text": "Tree on a phone: today the link opens at 'fit all' with 5.9 px names (audit: capture-public.md §1.5). Now it opens at 100 % on the founders, names 16 px, and 'Saya yang mana?' turns every card into 'Bibi Anda', 'Kakak Anda'.",
+   "page": "bagikan"
+  },
+  "s-share-phone-3": {
+   "x": 800,
+   "y": 1474,
+   "w": 360,
+   "text": "Privacy in words where elders look: 'Masih hidup' on the card and the lock note in the sheet; one rule for Pembaca and public links (#3).",
+   "page": "bagikan"
+  },
+  "s-share-desktop-1": {
+   "x": 4120,
+   "y": 2712,
+   "w": 360,
+   "text": "Desktop: the panel is docked, never a floating card over the tree (today the 340 px card covered cards on narrow laptops, audit: capture-public.md §2). No minimap, no hover fading.",
+   "page": "bagikan"
+  },
+  "s-share-desktop-2": {
+   "x": 4520,
+   "y": 2712,
+   "w": 360,
+   "text": "Only the zoom bar floats over the tree; every other control sits in the top bar or the chip row (DECISIONS §9.1).",
+   "page": "bagikan"
+  },
+  "t-bagikan-1": {
+   "x": 0,
+   "y": 0,
+   "text": "Tautan berbagi",
+   "kind": "title1",
+   "maxW": 7180,
+   "page": "bagikan"
+  },
+  "s-gabung-1": {
+   "x": 0,
+   "y": 5772,
+   "w": 360,
+   "text": "Joining: the preview shows the family, who invited you and what your role allows, in words, before any account; today it shows the inviter's username (audit: pages.md §2).",
+   "page": "bagikan"
+  },
+  "s-gabung-2": {
+   "x": 400,
+   "y": 5772,
+   "w": 360,
+   "text": "A wrong, expired or used-up code is information, not an error: calm blue, what to do next, never red (DECISIONS §3.4).",
+   "page": "bagikan"
+  },
+  "s-masuk-1": {
+   "x": 2360,
+   "y": 5828,
+   "w": 360,
+   "text": "Login opens in Indonesian and asks for a name, so relatives see 'Dewi', never a username (audit: pages.md §2; spec-share §4.1).",
+   "page": "bagikan"
+  },
+  "s-masuk-2": {
+   "x": 2760,
+   "y": 5828,
+   "w": 360,
+   "text": "Inside WhatsApp's browser Google refuses sign-in; we say so and offer Chrome instead of a broken button.",
+   "page": "bagikan"
+  },
+  "s-masuk-3": {
+   "x": 3160,
+   "y": 5828,
+   "w": 360,
+   "text": "The left panel is a calm grey-green, not the deep green of the share cover, to keep deep green for the cover and the landing's last band (choice G13).",
+   "page": "bagikan"
+  },
+  "t-bagikan-2": {
+   "x": 0,
+   "y": 3352,
+   "text": "Gabung dan masuk",
+   "kind": "title1",
+   "maxW": 5420,
+   "page": "bagikan"
+  },
+  "s-pohon-saya-1": {
+   "x": 0,
+   "y": 3150,
+   "w": 360,
+   "text": "Cards now say what needs you (2 usulan, 1 ingin bergabung) and who you are in each tree; today the counts are hidden and a stack of random initials is clipped (audit: capture-app.md §3.1).",
+   "page": "lain"
+  },
+  "s-pohon-saya-2": {
+   "x": 400,
+   "y": 3150,
+   "w": 360,
+   "text": "Plan chips are neutral grey tags, never gold (DECISIONS §11.20); the 'Anda' line is plain ink-soft text.",
+   "page": "lain"
+  },
+  "s-pohon-saya-3": {
+   "x": 800,
+   "y": 3150,
+   "w": 360,
+   "text": "A relative arriving with a code finds the code field first on the phone, not 2,969 px down (audit: pages.md §2.4).",
+   "page": "lain"
+  },
+  "s-profil-1": {
+   "x": 3140,
+   "y": 3885,
+   "w": 360,
+   "text": "The family tab shows every structure in words: wives in marriage order with each one's children inside her card, 'angkat' and 'seayah' tags, step and in-law groups; today the family is a flat list with 'tiri' for half siblings (audit: pages.md §1.2).",
+   "page": "lain"
+  },
+  "s-profil-2": {
+   "x": 3540,
+   "y": 3885,
+   "w": 360,
+   "text": "Seven tabs become five, and on the phone the tabs sit within the first screen; 'Semua detail' opens the long facts list in place (audit: pages.md §2.5).",
+   "page": "lain"
+  },
+  "s-paket-1": {
+   "x": 6280,
+   "y": 6158,
+   "w": 360,
+   "text": "Today a Gratis tree shows 'Kontributor 0 / Tanpa batas' and a 6 % bar for unlimited storage (audit: pages.md §1.5, billing/page.tsx:312). Now: unlimited shows no bar, a feature not in the plan says so with a lock, and nothing ever turns red.",
+   "page": "lain"
+  },
+  "s-paket-2": {
+   "x": 6680,
+   "y": 6158,
+   "w": 360,
+   "text": "The meter changes colour only, never animates its width (DECISIONS §7.3); 'Hampir penuh' from 90 % and 'Penuh' at 100 % carry the state in words.",
+   "page": "lain"
+  },
+  "s-paket-3": {
+   "x": 7080,
+   "y": 6158,
+   "w": 360,
+   "text": "One poster style on white paper with the same tree language as the screen (DECISIONS §11.22); the 'Klasik / Bersih' choice is dropped.",
+   "page": "lain"
+  },
+  "t-lain-1": {
+   "x": 0,
+   "y": 0,
+   "text": "Pohon, profil, paket",
+   "kind": "title1",
+   "maxW": 9340,
+   "page": "lain"
+  },
+  "s-anggota-1": {
+   "x": 0,
+   "y": 10590,
+   "w": 360,
+   "text": "Members move from a modal that scrolls past one screen and floats on phones to their own page with three tabs (audit: pages.md, members-desktop.png).",
+   "page": "lain"
+  },
+  "s-anggota-2": {
+   "x": 400,
+   "y": 10590,
+   "w": 360,
+   "text": "Role words are 'Pemilik', 'Kontributor', 'Pembaca' everywhere, the landing included (#12); 'Penonton' is retired.",
+   "page": "lain"
+  },
+  "s-anggota-3": {
+   "x": 800,
+   "y": 10590,
+   "w": 360,
+   "text": "Join requests from share links are on by default and switchable per link (#16).",
+   "page": "lain"
+  },
+  "s-kesalahan-1": {
+   "x": 3140,
+   "y": 11260,
+   "w": 360,
+   "text": "There is no 404 page today; a bad link shows a blank or the app shell (audit: pages.md §1.12). Now every dead end says what happened and offers one way forward, in Indonesian, and the word 'galat' is gone.",
+   "page": "lain"
+  },
+  "s-kesalahan-2": {
+   "x": 3540,
+   "y": 11260,
+   "w": 360,
+   "text": "A stale build after a deploy reloads itself once with 'Memuat versi terbaru…' instead of an error (CLAUDE.md backoffice notes).",
+   "page": "lain"
+  },
+  "s-blog-1": {
+   "x": 6280,
+   "y": 12133,
+   "w": 360,
+   "text": "Blog keeps what works (server-rendered, RSS, sitemap, the reader threshold) and drops the glow header, the brand-coloured share buttons (white on Telegram blue is 3.02:1) and the 'two dots and a cross' cover placeholder (audit: capture-public.md §9).",
+   "page": "lain"
+  },
+  "s-blog-2": {
+   "x": 6680,
+   "y": 12133,
+   "w": 360,
+   "text": "Article titles and texts are placeholders except one worked example written only from what the product does.",
+   "page": "lain"
+  },
+  "s-staf-1": {
+   "x": 10292,
+   "y": 8771,
+   "w": 360,
+   "text": "Staff see counts and metadata only; looking inside a tree takes a written reason and opens a 30-minute Pembaca-level session that is logged (CLAUDE.md backoffice).",
+   "page": "lain"
+  },
+  "s-staf-2": {
+   "x": 10692,
+   "y": 8771,
+   "w": 360,
+   "text": "Group labels are sentence case ('Uang', 'Konten', 'Sistem'), not uppercase, and the gold scheduled-state pill becomes the pending pair with a clock (audit: capture-public.md §11).",
+   "page": "lain"
+  },
+  "t-lain-2": {
+   "x": 0,
+   "y": 6798,
+   "text": "Anggota, kesalahan, blog, staf",
+   "kind": "title1",
+   "maxW": 13352,
+   "page": "lain"
+  }
+ },
+ "designSystems": []
+}

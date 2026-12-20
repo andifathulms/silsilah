@@ -1,0 +1,1432 @@
+--- a/frontend/components/tree-view/TreeView.tsx
++++ b/frontend/components/tree-view/TreeView.tsx
+@@ -1,8 +1,24 @@
+ "use client";
+ 
+ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+-import { ChevronDown, ChevronsDownUp, ChevronsUpDown, Home, Keyboard, Maximize2, Minus, Plus, Lock, Users } from "lucide-react";
+-import { defaultRoot, familyGraph, foldedFamilies, lineageSet, rootFor } from "@/lib/lineage";
++import { ArrowUpRight, ChevronDown, ChevronsDownUp, ChevronsUpDown, Home, Keyboard, Maximize2, Minus, Plus, Lock, Users } from "lucide-react";
++import {
++  autoFold,
++  defaultRoot,
++  descendantSet,
++  familyGraph,
++  foldedFamilies,
++  foldFamilies,
++  foldGraph,
++  hiddenFor,
++  lineageSet,
++  placeFoldPills,
++  rootFor,
++  splitStandIns,
++  withStandIns,
++  type FoldStem,
++  type PillObstacle,
++} from "@/lib/lineage";
+ import type { Person, Relationship } from "@/lib/types";
+ import { mediaUrl } from "@/lib/api";
+ import { useI18n } from "@/lib/i18n";
+@@ -10,9 +26,12 @@
+ import {
+   computePedigreeLayout,
+   computeTreeLayout,
++  keepOpen,
++  layoutShift,
+   NODE_H,
+   NODE_W,
+   type LayoutNode,
++  type TreeLayout,
+ } from "@/lib/tree-layout";
+ 
+ interface Props {
+@@ -45,6 +64,10 @@
+    * reveal, and labels living people whose dates are hidden.
+    */
+   variant?: "app" | "share";
++  /** Members (Owner and Editor) see divorce and adoption marks; Viewers and
++   * share links see a plain couple line and ordinary descent (DECISIONS
++   * §10 #3). Default: the app with editing handles. */
++  privateMarks?: boolean;
+ }
+ 
+ export type AddKind = "parent" | "child" | "spouse";
+@@ -89,37 +112,6 @@
+   }
+ }
+ 
+-/** Everyone a set of folds hides: people inside a folded family (even if
+- * folded themselves), and in-laws with no parents in the tree whose every
+- * spouse is hidden, so they don't float up to the top row on their own. A
+- * child with another, still visible parent (branches joined by marriage)
+- * stays. */
+-function hiddenFor(
+-  collapsed: Set<number>,
+-  people: Person[],
+-  parentsOf: Map<number, number[]>,
+-  spousesOf: Map<number, number[]>
+-): Set<number> {
+-  const hide = new Set<number>();
+-  if (collapsed.size === 0) return hide;
+-  const closed = (pp: number) =>
+-    collapsed.has(pp) || hide.has(pp) || (spousesOf.get(pp) ?? []).some((s) => collapsed.has(s));
+-  let changed = true;
+-  while (changed) {
+-    changed = false;
+-    for (const p of people) {
+-      if (hide.has(p.id)) continue;
+-      const par = parentsOf.get(p.id) ?? [];
+-      const sps = spousesOf.get(p.id) ?? [];
+-      if ((par.length > 0 && par.every(closed)) || (par.length === 0 && sps.length > 0 && sps.every((x) => hide.has(x)))) {
+-        hide.add(p.id);
+-        changed = true;
+-      }
+-    }
+-  }
+-  return hide;
+-}
+-
+ const MIN_K = 0.15;
+ const MAX_K = 2.4;
+ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+@@ -146,9 +138,11 @@
+   rootStorageKey,
+   mainRootId,
+   variant = "app",
++  privateMarks,
+ }: Props) {
+   const { t, locale } = useI18n();
+   const isShare = variant === "share";
++  const showMarks = privateMarks ?? (!isShare && onAddRelative != null);
+   const wrapRef = useRef<HTMLDivElement>(null);
+   const nodeRefs = useRef(new Map<number, HTMLDivElement>());
+   const [size, setSize] = useState({ w: 0, h: 0 });
+@@ -242,12 +236,15 @@
+ 
+   const focusSet = useMemo(() => {
+     if (focusMode === "all" || focusMode === "lineage" || active == null) return null;
++    // Keturunan takes partners as Garis keturunan does (DECISIONS §12.14):
++    // spouses and the other parent each child is drawn under, so a co-parent
++    // (a public view's Nadia) stays beside their partner.
++    if (focusMode === "descendants") return descendantSet(graph, active);
+     const set = new Set<number>([active]);
+-    const step = focusMode === "ancestors" ? parentsOf : childrenOf;
+     const stack = [active];
+     while (stack.length) {
+       const x = stack.pop()!;
+-      for (const nx of step.get(x) ?? [])
++      for (const nx of parentsOf.get(x) ?? [])
+         if (!set.has(nx)) {
+           set.add(nx);
+           stack.push(nx);
+@@ -256,7 +253,7 @@
+     for (const id of [...set])
+       for (const s of spousesOf.get(id) ?? []) set.add(s);
+     return set;
+-  }, [focusMode, active, parentsOf, childrenOf, spousesOf]);
++  }, [focusMode, active, graph, parentsOf, spousesOf]);
+ 
+   // --- Automatic folding -------------------------------------------------
+   // When the whole tree is much wider than the screen, families outside the
+@@ -268,102 +265,88 @@
+     const show = (id: number) => (!focusSet || focusSet.has(id)) && (!lineage || lineage.has(id));
+     return people.filter((p) => show(p.id)).map((p) => p.id);
+   }, [people, focusSet, lineage]);
+-  const baseWidth = useMemo(() => {
++  // What folding reads (lib/lineage.ts foldGraph), built on the people in
++  // view: an in-law whose own parents are outside the line has none here, so
++  // they fold with their partner instead of floating up to the top row. Who
++  // folds with whom: spouses, and the other parent each child is drawn under
++  // (DECISIONS §12.12), so a co-parent family folds like a couple's.
++  const view = useMemo(() => {
+     const ids = new Set(baseVisible);
+-    return computeTreeLayout(
+-      people.filter((p) => ids.has(p.id)),
+-      relationships.filter((r) => ids.has(r.person_a) && ids.has(r.person_b))
+-    ).width;
++    return {
++      people: people.filter((p) => ids.has(p.id)),
++      relationships: relationships.filter((r) => ids.has(r.person_a) && ids.has(r.person_b)),
++    };
+   }, [baseVisible, people, relationships]);
++  const fg = useMemo(() => foldGraph(familyGraph(view.people, view.relationships)), [view]);
++  const partnersOf = fg.partners;
++  // The view laid out with nothing folded: its width decides whether to fold,
++  // and its families give the automatic folding its order.
++  const openLayout = useMemo(() => computeTreeLayout(view.people, view.relationships), [view]);
++  const baseWidth = openLayout.width;
+   // Anchored on the person centred or searched for (not every click, which
+   // would rearrange the tree under the pointer), else the line's founder.
+   const anchor = mainId ?? root ?? null;
++  // People created in this session (absent from the first load) never fold (L36).
++  const firstIds = useRef<Set<number> | null>(null);
++  if (firstIds.current == null && people.length) firstIds.current = new Set(people.map((p) => p.id));
++  const freshIds = useMemo(() => people.filter((p) => firstIds.current && !firstIds.current.has(p.id)).map((p) => p.id), [people]);
++  // The fold set is chosen once per tree, mode, anchor and screen class; an
++  // add never re-folds (L36): later data changes only open what must stay open.
++  const foldMemo = useRef<{ key: string; fold: Set<number> } | null>(null);
+   const autoFolded = useMemo(() => {
+-    const fold = new Set<number>();
+-    if (!chrome || !viewW || pedigree || baseWidth <= viewW * 1.5) return fold;
+-    const visible = new Set(baseVisible);
+-    const keep = new Set<number>();
+-    if (anchor != null) {
+-      const stack = [anchor];
+-      while (stack.length) {
+-        const x = stack.pop()!;
+-        if (keep.has(x)) continue;
+-        keep.add(x);
+-        for (const pp of parentsOf.get(x) ?? []) stack.push(pp);
+-      }
+-      for (const id of [...keep]) for (const sp of spousesOf.get(id) ?? []) keep.add(sp);
+-    }
+-    // Generation of each visible person (longest chain of visible parents).
+-    const depth = new Map<number, number>();
+-    const depthOf = (id: number, seen = new Set<number>()): number => {
+-      const known = depth.get(id);
+-      if (known != null) return known;
+-      if (seen.has(id)) return 0;
+-      seen.add(id);
+-      const ps = (parentsOf.get(id) ?? []).filter((x) => visible.has(x));
+-      const d = ps.length ? Math.max(...ps.map((x) => depthOf(x, seen) + 1)) : 0;
+-      depth.set(id, d);
+-      return d;
+-    };
+-    // Candidates: one per couple, through the one born into the family.
+-    const cands: number[] = [];
+-    const order = [...visible].sort((x, y) => Number(!(parentsOf.get(x)?.length)) - Number(!(parentsOf.get(y)?.length)));
+-    for (const id of order) {
+-      if (keep.has(id) || !(childrenOf.get(id) ?? []).some((c) => visible.has(c))) continue;
+-      if ((spousesOf.get(id) ?? []).some((sp) => cands.includes(sp))) continue;
+-      cands.push(id);
+-    }
+-    // Fold from the youngest families upward, stopping as soon as it fits.
+-    // The founders and their children always stay open (levels 0–1), so
+-    // the tree never folds down to a single pill.
+-    const levels = [...new Set(cands.map((id) => depthOf(id)))].filter((lv) => lv >= 2).sort((a, b) => b - a);
+-    for (const lv of levels) {
+-      for (const id of cands) if (depthOf(id) === lv) fold.add(id);
+-      const hide = hiddenFor(fold, people, parentsOf, spousesOf);
+-      const ids = new Set(baseVisible.filter((id) => !hide.has(id)));
+-      const w = computeTreeLayout(
+-        people.filter((p) => ids.has(p.id)),
+-        relationships.filter((r) => ids.has(r.person_a) && ids.has(r.person_b))
+-      ).width;
+-      if (w <= viewW * 1.5) break;
+-    }
++    if (!chrome || !viewW || pedigree || baseWidth <= viewW * 1.5) return new Set<number>();
++    // The anchor's line, the selected person (the page selects whoever was
++    // just added) and everyone created in this session stay open, with their
++    // spouses, all their ancestors and those people's spouses.
++    const keep = keepOpen(relationships, [anchor, selectedId, ...freshIds].filter((x): x is number => x != null));
++    const memoKey = `${people[0]?.tree ?? ""}|${focusMode}|${lineage ? "l" : "a"}|${anchor}|${viewW < 760 ? "phone" : "wide"}`;
++    if (foldMemo.current?.key === memoKey) return new Set([...foldMemo.current.fold].filter((id) => !keep.has(id)));
++    // Fold from the youngest families upward, a generation at a time, until it
++    // fits; a generation that makes the drawn tree no narrower stays open, and
++    // so does every family whose fold would not make it narrower (DECISIONS
++    // §12.14: a fold earns its place). The founders and their children always
++    // stay open. Candidates follow the engine's family order, never the order
++    // people arrive in; widths are measured as drawn, with each folded
++    // family's stand-in child (§12.13).
++    const fold = autoFold(view.people, view.relationships, fg, openLayout, {
++      keep,
++      maxWidth: viewW * 1.5,
++      layout: (pp, rr) => computeTreeLayout(pp, rr),
++    });
++    foldMemo.current = { key: memoKey, fold };
+     return fold;
+-  }, [chrome, viewW, pedigree, baseWidth, baseVisible, anchor, parentsOf, childrenOf, spousesOf, people, relationships]);
++  }, [chrome, viewW, pedigree, baseWidth, anchor, selectedId, freshIds, focusMode, lineage, fg, view, openLayout, people, relationships]);
+   const collapsed = manualFolds ?? autoFolded;
+   const setCollapsed = (next: Set<number>) => {
+     setManualFolds(next);
+     writeFolds(foldKey, next);
+   };
+ 
+-  // A person is hidden when every one of their parents is "closed" — collapsed,
+-  // already hidden, or married to a collapsed person (children hang from a
+-  // couple, so folding one spouse folds the family). A child with a separate
+-  // still-visible parent (branches joined by marriage) stays put.
+-  const hidden = useMemo(
+-    () => (pedigree ? new Set<number>() : hiddenFor(collapsed, people, parentsOf, spousesOf)),
+-    [pedigree, collapsed, people, parentsOf, spousesOf]
+-  );
++  // A fold belongs to a family and hides every descendant (DECISIONS
++  // §12.12-§12.14; lib/lineage.ts hiddenFor): a person is hidden when a parent
++  // they are drawn under is collapsed or hidden, whoever their other parent
++  // is; the family's parents stay. A partner's family without the folded
++  // person stays open (not a descendant); an in-law is hidden only when every
++  // partner is hidden, and one who keeps a visible partner stays beside them
++  // (the fold above holds the children they had with the hidden line). A
++  // pending child (§8.7) is never folded or counted.
++  const hidden = useMemo(() => (pedigree ? new Set<number>() : hiddenFor(collapsed, fg)), [pedigree, collapsed, fg]);
++  // The folded families: each keeps a stand-in child in the layout, so its
++  // parents stay where they were, joined (a pair of co-parents too).
++  const foldFams = useMemo(() => {
++    if (pedigree || hidden.size === 0) return [];
++    const shown = new Set(baseVisible.filter((id) => !hidden.has(id)));
++    return foldFamilies(collapsed, hidden, shown, fg);
++  }, [pedigree, hidden, baseVisible, collapsed, fg]);
+ 
++  // For each card heading a folded family, how many people fold under it.
+   const hiddenCount = useMemo(() => {
+-    // For each collapsed node, how many of its descendants are hidden.
+     const counts = new Map<number, number>();
+-    for (const c of collapsed) {
+-      let n = 0;
+-      const stack = [...(childrenOf.get(c) ?? [])];
+-      const seen = new Set<number>();
+-      while (stack.length) {
+-        const x = stack.pop()!;
+-        if (seen.has(x)) continue;
+-        seen.add(x);
+-        if (hidden.has(x)) n++;
+-        for (const cc of childrenOf.get(x) ?? []) stack.push(cc);
+-      }
+-      counts.set(c, n);
+-    }
++    for (const f of foldFams) for (const p of f.parents) counts.set(p, (counts.get(p) ?? 0) + f.folded);
+     return counts;
+-  }, [collapsed, childrenOf, hidden]);
++  }, [foldFams]);
+ 
+-  const isFolded = (id: number) => collapsed.has(id) || (spousesOf.get(id) ?? []).some((sp) => collapsed.has(sp));
++  const isFolded = (id: number) => collapsed.has(id) || hiddenCount.has(id);
+ 
+   const { visiblePeople, visibleRels } = useMemo(() => {
+     if (hidden.size === 0 && !focusSet && !lineage)
+@@ -375,41 +358,72 @@
+     return { visiblePeople: vp, visibleRels: vr };
+   }, [people, relationships, hidden, focusSet, lineage]);
+ 
+-  const layout = useMemo(
+-    () =>
+-      pedigree && active != null
+-        ? computePedigreeLayout(visiblePeople, visibleRels, active)
+-        : computeTreeLayout(visiblePeople, visibleRels),
+-    [pedigree, active, visiblePeople, visibleRels]
+-  );
+-
+-  // One "N anak" pill per folded family, under the couple's joining line (or
+-  // the lone parent's card), opening the family on tap.
+-  const foldPills = useMemo(() => {
+-    const byId = new Map(layout.nodes.map((n) => [n.id, n]));
+-    const out: { id: number; x: number; y: number; children: number; descendants: number }[] = [];
+-    const done = new Set<number>();
+-    for (const id of collapsed) {
+-      const n = byId.get(id);
+-      if (!n || done.has(id)) continue;
+-      const kids = (childrenOf.get(id) ?? []).filter((c) => hidden.has(c));
+-      if (!kids.length) continue;
+-      const spouse = (spousesOf.get(id) ?? [])
+-        .map((sp) => byId.get(sp))
+-        .find((sp) => sp && Math.abs(sp.y - n.y) < 1 && kids.some((c) => (parentsOf.get(c) ?? []).includes(sp.id)));
+-      if (spouse) done.add(spouse.id);
+-      done.add(id);
+-      const cx = spouse ? (Math.min(n.x, spouse.x) + NODE_W + Math.max(n.x, spouse.x)) / 2 : n.x + NODE_W / 2;
+-      out.push({ id, x: cx, y: n.y + NODE_H + 12, children: kids.length, descendants: hiddenCount.get(id) ?? kids.length });
+-    }
+-    return out;
+-  }, [layout, collapsed, childrenOf, spousesOf, parentsOf, hidden, hiddenCount]);
++  // Folded families are laid out with their stand-in child, which is never
++  // drawn: `stems` keeps where each folded family's stem starts.
++  const { layout, stems } = useMemo(() => {
++    if (pedigree && active != null)
++      return { layout: computePedigreeLayout(visiblePeople, visibleRels, active), stems: new Map<string, FoldStem>() };
++    const [pp, rr] = withStandIns(visiblePeople, visibleRels, foldFams);
++    return splitStandIns(computeTreeLayout(pp, rr), foldFams);
++  }, [pedigree, active, visiblePeople, visibleRels, foldFams]);
++  // When the layout changes (an edit, a fold), pan so the active person (the
++  // one the edit started from, or the centred one) stays exactly where it was
++  // on screen (spec L41); without one, by the shift most cards share.
++  const prevLayout = useRef<TreeLayout | null>(null);
++  useEffect(() => {
++    const prev = prevLayout.current;
++    prevLayout.current = layout;
++    if (!prev || pedigree) return;
++    const s = layoutShift(prev, layout, active);
++    if (s.still > 0 && (s.dx || s.dy)) setTf((v) => ({ ...v, x: v.x - s.dx * v.k, y: v.y - s.dy * v.k }));
++  }, [layout, pedigree]);
+   const nodeById = useMemo(() => {
+     const m = new Map<number, LayoutNode>();
+     layout.nodes.forEach((n) => m.set(n.id, n));
+     return m;
+   }, [layout]);
++  // Marriage numbers are shown from the side of the spouse married most often.
++  const marriages = useMemo(() => {
++    const n = new Map<number, number>();
++    for (const c of layout.couples) for (const id of [c.a, c.b]) n.set(id, (n.get(id) ?? 0) + 1);
++    return n;
++  }, [layout]);
++  // The order chip of each couple (by index in layout.couples): on the union's
++  // stem, top 4 px below the bracket or the card row: "ke-n", a couple married
++  // twice "ke-1 · rujuk 2010" (lead A10).
++  const coupleChips = useMemo(
++    () =>
++      layout.couples.map((c) => {
++        const a = nodeById.get(c.a);
++        const b = nodeById.get(c.b);
++        if (!a || !b) return null;
++        const hub = Object.keys(c.marriageNo ?? {}).map(Number).sort((p, q) => (marriages.get(q) ?? 0) - (marriages.get(p) ?? 0))[0];
++        const no = hub != null ? c.marriageNo![hub] : null;
++        const words = [
++          no != null ? t("tree.marriageNo", { n: no }) : null,
++          c.rujuk !== undefined ? (c.rujuk ? t("tree.rujukYear", { year: c.rujuk.slice(0, 4) }) : t("tree.rujuk")) : null,
++        ].filter(Boolean).join(" · ");
++        if (!words) return null;
++        const r = c.route;
++        const mx = (Math.min(a.x, b.x) + NODE_W + Math.max(a.x, b.x)) / 2;
++        return { words, w: words.length * 6 + 16, x: r ? r.x2 : mx, y: r ? r.y + 4 : a.y + NODE_H + 4 };
++      }),
++    [layout, nodeById, marriages, t]
++  );
+ 
++  // One "N anak" pill per folded family (DECISIONS §8.4, §12.13, §12.14), on
++  // the family's own stem: top 12 px below the pair, the co-parent join or the
++  // bracket (8 px below a "ke-n" chip). Where a pill would overlap another
++  // pill or cover another family's line, the later family's pill (engine
++  // order) moves down its own stem until it is clear (lib/lineage.ts
++  // placeFoldPills). Sized as DECISIONS §8.4's pill (32 tall, 14/600 text and a
++  // 16 px chevron). A tap opens the family.
++  const foldPills = useMemo(() => {
++    const chips: PillObstacle[] = coupleChips.flatMap((c) => (c ? [{ x1: c.x - c.w / 2, y1: c.y, x2: c.x + c.w / 2, y2: c.y + 18, pad: 8 }] : []));
++    const label = (n: number) => t(n === 1 ? "tree.foldedKid" : "tree.foldedKids", { n });
++    return placeFoldPills(layout, foldFams, stems, (f) => ({ w: Math.ceil(label(f.kids.length).length * 7.6 + 47), h: 32 }), chips);
++  }, [layout, stems, foldFams, coupleChips, t]);
++
+   // The founding couple of the line in view (ringed on the share page).
+   const founders = useMemo(
+     () => (isShare && root != null ? new Set([root, ...(spousesOf.get(root) ?? [])]) : null),
+@@ -469,8 +483,8 @@
+ 
+   function toggleCollapse(id: number) {
+     const next = new Set(collapsed);
+-    // Opening a family folded through either spouse opens it.
+-    const closedBy = [id, ...(spousesOf.get(id) ?? [])].filter((x) => next.has(x));
++    // Opening a family folded through either partner (spouse or co-parent) opens it.
++    const closedBy = [id, ...(partnersOf.get(id) ?? [])].filter((x) => next.has(x));
+     if (closedBy.length) closedBy.forEach((x) => next.delete(x));
+     else next.add(id);
+     setCollapsed(next);
+@@ -742,6 +756,17 @@
+   function handleNodeClick(id: number) {
+     if (drag.current?.moved) return; // was a pan, not a click
+     select(id);
++  }
++
++  /** Reference card (DECISIONS §12.12): a tap or Enter does what a tap on the real card does. The normal select
++   * handler moves the selection, the panel, the path and the keyboard focus to that person; then, in the same
++   * frame, the camera centres their real card: one move (at once under reduced motion). In Leluhur and Keturunan
++   * a new selection re-frames the view, which is then the one move. The reference card itself is never selected. */
++  function handleRefClick(id: number) {
++    if (drag.current?.moved) return; // was a pan, not a click
++    const reframes = followsActive(focusMode) && id !== active;
++    select(id, { center: false, focus: true });
++    if (!reframes) centerOn(id, true);
+   }
+ 
+   // Spatial neighbours for ←/→: same generation row, nearest by x.
+@@ -862,17 +887,45 @@
+               const hi = c.a === hoverId || c.b === hoverId;
+               const sel = !!selPath && (c.a === active || c.b === active);
+               const pend = pendingCouples.has(pairKey(c.a, c.b));
++              // Divorce is a members-only mark (DECISIONS §10 #3); death shows to all.
++              const ended = c.ended === "death" || (c.ended === "divorce" && showMarks) ? c.ended : null;
++              const cls = `link-couple${hi ? " hi" : ""}${sel ? " sel" : ""}${pend ? " pending" : ""}${ended ? ` ended-${ended}` : ""}`;
++              // Not side by side (a hub's 3rd and later spouses): a bracket
++              // UNDER the row, from the hub's spur to the spouse's bottom
++              // centre (DECISIONS §11.4). Both drawn as "=": a 5 px line with a
++              // 2 px canvas-coloured casing over it (.link-couple-casing).
++              const r = c.route;
++              const mx = (x1 + x2) / 2;
++              const d = r ? `M ${r.x1} ${r.top} V ${r.y} H ${r.x2} V ${r.top}` : `M ${x1} ${y} H ${x2}`;
++              // Chip on the union's stem (coupleChips).
++              const chip = coupleChips[i];
+               return (
+-                <line
+-                  key={`c${i}`}
+-                  className={`link-couple${hi ? " hi" : ""}${sel ? " sel" : ""}${pend ? " pending" : ""}`}
+-                  x1={x1}
+-                  y1={y}
+-                  x2={x2}
+-                  y2={y}
+-                />
++                <g key={`c${i}`}>
++                  <path className={cls} d={d} fill="none" />
++                  <path className="link-couple-casing" d={d} fill="none" />
++                  {ended === "divorce" && !r && (
++                    <path className="link-divorce" d={`M ${mx - 5} ${y + 5} L ${mx - 1} ${y - 5} M ${mx + 1} ${y + 5} L ${mx + 5} ${y - 5}`} fill="none" />
++                  )}
++                  {chip && (
++                    <g className="link-mno" transform={`translate(${chip.x} ${chip.y})`}>
++                      <rect x={-chip.w / 2} y={0} width={chip.w} height={18} rx={6} />
++                      <text textAnchor="middle" y={13}>{chip.words}</text>
++                    </g>
++                  )}
++                </g>
+               );
+             })}
++            {/* Co-parents, no marriage (V6): short stubs under both cards, joined; the stem leaves the middle. */}
++            {layout.unions?.map((u, i) =>
++              u.route ? <path key={`u${i}`} className="link-union" d={`M ${u.route.x1} ${u.route.top} V ${u.route.y} H ${u.route.x2} V ${u.route.top}`} fill="none" /> : null
++            )}
++            {/* Leluhur: a card and a reference card as a pair, solid ("=" when married). */}
++            {layout.refCouples?.map((g, i) => (
++              <g key={`rc${i}`}>
++                <path className={g.married ? "link-couple" : "link-union"} d={`M ${g.x1} ${g.y} H ${g.x2}`} fill="none" />
++                {g.married && <path className="link-couple-casing" d={`M ${g.x1} ${g.y} H ${g.x2}`} fill="none" />}
++              </g>
++            ))}
+             {layout.ghostCouples?.map((g, i) => (
+               <line key={`g${i}`} className="link-couple ghost" x1={g.x1} y1={g.y} x2={g.x2} y2={g.y} />
+             ))}
+@@ -899,6 +952,9 @@
+               return (
+                 <g key={`f${f.key}`}>
+                   <path pathLength={isShare ? 1 : undefined} style={rowStyle} className={famCls} d={`${stemD} ${barD}`} fill="none" />
++                  {f.refs?.map((q) => (
++                    <path key={`r${q.id}`} className="link-parent" d={`M ${q.x} ${f.barY} V ${q.y}`} fill="none" />
++                  ))}
+                   {f.children.map((cid) => {
+                     const child = nodeById.get(cid);
+                     if (!child) return null;
+@@ -911,21 +967,34 @@
+                         ? `M ${x} ${f.barY} V ${cy}`
+                         : `M ${x - side * r} ${f.barY} Q ${x} ${f.barY} ${x} ${f.barY + r} V ${cy}`;
+                     const hiDrop = hoverId != null && (hoverId === cid || f.parents.includes(hoverId));
++                    // Adopted (V9, members only): a solid drop with an open ring at the bar.
++                    const ring = showMarks && f.adopted.includes(cid);
+                     const selDrop = !!selPath && active != null && (active === cid || f.parents.includes(active));
+                     return (
+-                      <path
+-                        key={`d${cid}`}
+-                        pathLength={isShare ? 1 : undefined}
+-                        style={rowStyle}
+-                        className={`link-parent${hiDrop || famHi ? " hi" : ""}${selDrop ? " sel" : ""}${pendingChildren.has(cid) ? " pending" : ""}${f.adopted.includes(cid) ? " adopted" : ""}`}
+-                        d={d}
+-                        fill="none"
+-                      />
++                      <g key={`d${cid}`}>
++                        <path
++                          pathLength={isShare ? 1 : undefined}
++                          style={rowStyle}
++                          className={`link-parent${hiDrop || famHi ? " hi" : ""}${selDrop ? " sel" : ""}${pendingChildren.has(cid) ? " pending" : ""}`}
++                          d={d}
++                          fill="none"
++                        />
++                        {ring && <circle className="link-ring" cx={x} cy={f.barY + 6} r={5} />}
++                      </g>
+                     );
+                   })}
+                 </g>
+               );
+             })}
++            {/* A folded family keeps its stem: from the parents' line to its "N anak" pill
++                (placeFoldPills `path`: the stem, or where the stem has no clear place the
++                family's own line to the stand-in's empty slot). */}
++            {chrome &&
++              foldPills.map((fp) =>
++                fp.y > fp.stemY + 0.5 ? (
++                  <path key={`fs${fp.key}`} className="link-parent" d={`M ${fp.path.map(([px, py]) => `${px} ${py}`).join(" L ")}`} fill="none" />
++                ) : null
++              )}
+           </svg>
+ 
+           {layout.nodes.map((n) => (
+@@ -976,6 +1045,46 @@
+               )}
+             </div>
+           ))}
++          {layout.refs?.map((q) => {
++            // Reference card (DECISIONS §12.1): a full-size card (q.w x q.h is the card size of the
++            // layout), outline only, no gender glyph, no state slot. Line 1 the stored name, or
++            // "{a} & {b}" for a Leluhur couple (2-line clamp); line 2 arrow-up-right + "sudah tampil".
++            // A tap or Enter selects that person (q.id) and centres their real card (handleRefClick, §12.12);
++            // this card never shows the selected state.
++            // Two name lines + "sudah tampil" need the 76 px card (FULL, COMPACT); a shorter card (today's
++            // 64 px GEOMETRY_LEGACY) keeps the name to one line, so no line is cut through the middle.
++            const name = (q.ids ?? [q.id]).map((id) => people.find((x) => x.id === id)?.name ?? "").join(" & ");
++            return (
++              <button
++                key={q.key}
++                type="button"
++                className="tree-node-slot tree-ref"
++                style={{ left: q.x, top: q.y, width: q.w, height: q.h }}
++                onClick={() => handleRefClick(q.id)}
++                aria-label={t("tree.sameAsAria", { name })}
++                title={name}
++              >
++                <b style={q.h < 76 ? { WebkitLineClamp: 1 } : undefined}>{name}</b>
++                <span>
++                  <ArrowUpRight size={16} aria-hidden="true" />
++                  {t("tree.sameAs")}
++                </span>
++              </button>
++            );
++          })}
++          {/* Secondary parents (layout.extraParents, secondaryFamilies): nothing on
++              the canvas (DECISIONS §8.3, §11.3 #2); the panel names them. */}
++          {showMarks &&
++            layout.families.flatMap((f) =>
++              f.adopted.map((cid) => {
++                const n = nodeById.get(cid);
++                return n ? (
++                  <span key={`ang${f.key}-${cid}`} className="tree-chip static" style={{ left: n.x + NODE_W / 2 + 34, top: f.barY + 12 }}>
++                    {t("tree.adopted")}
++                  </span>
++                ) : null;
++              })
++            )}
+           {layout.placeholders?.map((ph) => {
+             const label = t(ph.role === "father" ? "tree.fatherMissing" : "tree.motherMissing");
+             const locked = !!addLocked?.(ph.childId, "parent");
+@@ -1004,7 +1113,7 @@
+           {chrome &&
+             foldPills.map((fp) => (
+               <button
+-                key={`fold${fp.id}`}
++                key={`fold${fp.key}`}
+                 type="button"
+                 className="tree-fold"
+                 style={{ left: fp.x, top: fp.y }}
+--- a/frontend/app/globals.css
++++ b/frontend/app/globals.css
+@@ -2193,8 +2193,29 @@
+   box-shadow: 0 0 0 2px var(--surface);
+ }
+ .link-couple.pending, .link-parent.pending { stroke: var(--pending); stroke-dasharray: 5 4; }
+-/* A child taken in (is_biological = false): a dashed drop from the family bar. */
+-.link-parent.adopted { stroke-dasharray: 4 4; }
++/* tree-layout v2: "=" couples and brackets under the row, co-parents, references (DECISIONS §8.3) */
++/* "=": a 5 px line with a 2 px canvas-coloured casing over it; the same path for brackets. Never faded. */
++.link-couple { stroke-width: 5px; }
++.link-couple-casing { stroke: var(--bg); stroke-width: 2px; pointer-events: none; }
++/* Co-parents (V6): solid, in the descent colour; dashed is only "not real yet", dotted only "raised". */
++.link-union { stroke: var(--link-parent); stroke-width: 1.5px; fill: none; }
++/* Adopted (V9, members only): an open ring where the drop leaves the bar. */
++.link-ring { stroke: var(--link-parent); stroke-width: 1.5px; fill: var(--bg); }
++/* Divorced (members only): two ticks across the couple line. */
++.link-divorce { stroke: var(--link-couple); stroke-width: 1.5px; }
++.link-mno rect { fill: var(--surface); stroke: var(--border); stroke-width: 1px; }
++.link-mno text { font-size: 11px; font-weight: 600; fill: var(--muted); }
++/* Reference card "sudah tampil" (DECISIONS §12.1): the normal card size, an outline on the canvas colour (fill
++   --bg), 1.5 px solid --border-control (the repo's --muted until tokens.css lands), radius 10; no gender glyph,
++   no double frame, no state slot, never dashed. Name 16/700 --ink-soft (2 lines), then arrow-up-right 16 +
++   "sudah tampil" 14/500 --muted. Border + padding 9 / 12 as the kit's card, so 2 name lines + the line fit 76 exactly
++   (TreeView clamps the name to 1 line on a shorter card). */
++.tree-ref { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 0; box-sizing: border-box; padding: 7.5px 10.5px; overflow: hidden; text-align: left; border: 1.5px solid var(--border-control, var(--muted)); border-radius: 10px; background: var(--bg); color: var(--muted); font: inherit; cursor: pointer; }
++.tree-ref b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; color: var(--ink-soft); font-size: 1rem; line-height: 1.25rem; font-weight: 700; }
++.tree-ref span { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 0.875rem; line-height: 1.125rem; font-weight: 500; white-space: nowrap; }
++.tree-ref span svg { flex: none; }
++.tree-chip { position: absolute; transform: translateX(-50%); padding: 1px 8px; border-radius: 99px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--muted); font-size: 11px; white-space: nowrap; cursor: pointer; }
++.tree-chip.static { pointer-events: none; cursor: default; }
+ 
+ /* Detail panel */
+ .panel-proposal { display: grid; gap: 0.6rem; }
+--- a/frontend/lib/i18n.tsx
++++ b/frontend/lib/i18n.tsx
+@@ -110,6 +110,12 @@
+   "tree.foldedKids": "{n} children",
+   "tree.foldedKid": "1 child",
+   "tree.fatherMissing": "Father not added yet",
++  "tree.sameAs": "already shown",
++  "tree.sameAsAria": "{name}, already shown elsewhere. Tap to go there.",
++  "tree.adopted": "adopted",
++  "tree.marriageNo": "no. {n}",
++  "tree.rujuk": "remarried",
++  "tree.rujukYear": "remarried {year}",
+   "tree.motherMissing": "Mother not added yet",
+   "tree.fillIn": "Add",
+   "tree.foldedTitle": "Show {n} descendants",
+@@ -738,6 +744,12 @@
+   "tree.foldedKids": "{n} anak",
+   "tree.foldedKid": "1 anak",
+   "tree.fatherMissing": "Ayah belum diisi",
++  "tree.sameAs": "sudah tampil",
++  "tree.sameAsAria": "{name}, sudah tampil di tempat lain. Ketuk untuk menuju.",
++  "tree.adopted": "angkat",
++  "tree.marriageNo": "ke-{n}",
++  "tree.rujuk": "rujuk",
++  "tree.rujukYear": "rujuk {year}",
+   "tree.motherMissing": "Ibu belum diisi",
+   "tree.fillIn": "Isi",
+   "tree.foldedTitle": "Tampilkan {n} keturunan",
+--- a/frontend/lib/lineage.ts
++++ b/frontend/lib/lineage.ts
+@@ -1,4 +1,5 @@
+ import type { Person, Relationship } from "./types";
++import type { TreeLayout } from "./tree-layout";
+ 
+ /**
+  * Garis keturunan: a silsilah is read from one founding couple downward.
+@@ -6,12 +7,33 @@
+  * siblings belong to *their* family's silsilah. This module decides who is
+  * in the line being viewed, and how much family each visible person has
+  * folded away (shown as a badge that switches the view to that family).
++ *
++ * A child in the line hangs from both of its parents (DECISIONS §12.11): the
++ * other parent stands in the line like a spouse even when no marriage joins
++ * them, as with an unmarried co-parent, or an in-law whose ended marriage a
++ * Pembaca or public view leaves out and shows only as a co-parent link
++ * (§11.13 R2). Ancestors are walked only through the parents each child is
++ * drawn under (§12.13), so no line draws a card unconnected to the rest.
++ * Keturunan includes co-parents the same way (§12.14), and the default line
++ * starts from a founder by birth, not from a spouse who married in (§12.14).
++ *
++ * Folding (DECISIONS §12.12-§12.14) lives here too, so TreeView, the canvas
++ * kit and the harness run the same code: a fold belongs to a family; it hides
++ * every descendant, its parents stay where they are, joined through a
++ * stand-in child the renderer gives the engine; the automatic folding and the
++ * place of each "N anak" pill are decided here as well.
+  */
+ export interface FamilyGraph {
+   parents: Map<number, number[]>;
+   children: Map<number, number[]>;
+   spouses: Map<number, number[]>;
+   byId: Map<number, Person>;
++  /** Parent edges that are not biological (adoptive, raised): "parent>child". */
++  nonBio: Set<string>;
++  /** Per married pair ("low:high"): the first wedding date and the pair's lowest spouse-row id. */
++  marriages: Map<string, { start: string | null; id: number }>;
++  /** Parent edges a pending proposal would add (`Relationship._pending`): "parent>child". */
++  pendingEdges: Set<string>;
+ }
+ 
+ function push(m: Map<number, number[]>, k: number, v: number) {
+@@ -20,22 +42,36 @@
+   else if (!a.includes(v)) a.push(v);
+ }
+ 
++const pairKey = (a: number, b: number) => (a < b ? `${a}:${b}` : `${b}:${a}`);
++
+ export function familyGraph(people: Person[], relationships: Relationship[]): FamilyGraph {
+   const byId = new Map(people.map((p) => [p.id, p]));
+   const parents = new Map<number, number[]>();
+   const children = new Map<number, number[]>();
+   const spouses = new Map<number, number[]>();
++  const nonBio = new Set<string>();
++  const marriages = new Map<string, { start: string | null; id: number }>();
++  const pendingEdges = new Set<string>();
+   for (const r of relationships) {
+     if (!byId.has(r.person_a) || !byId.has(r.person_b)) continue;
+     if (r.type === "parent_child") {
+       push(children, r.person_a, r.person_b);
+       push(parents, r.person_b, r.person_a);
++      if (r.is_biological === false) nonBio.add(`${r.person_a}>${r.person_b}`);
++      if (r._pending != null) pendingEdges.add(`${r.person_a}>${r.person_b}`);
+     } else {
+       push(spouses, r.person_a, r.person_b);
+       push(spouses, r.person_b, r.person_a);
++      const k = pairKey(r.person_a, r.person_b);
++      const m = marriages.get(k);
++      if (!m) marriages.set(k, { start: r.start_date ?? null, id: r.id });
++      else {
++        if (r.start_date && (!m.start || r.start_date < m.start)) m.start = r.start_date;
++        if (r.id < m.id) m.id = r.id;
++      }
+     }
+   }
+-  return { parents, children, spouses, byId };
++  return { parents, children, spouses, byId, nonBio, marriages, pendingEdges };
+ }
+ 
+ function walk(start: number[], next: (id: number) => number[]): Set<number> {
+@@ -53,8 +89,585 @@
+ 
+ const descendantsOf = (g: FamilyGraph, ids: number[]) => walk(ids, (x) => g.children.get(x) ?? []);
+ const ancestorsOf = (g: FamilyGraph, ids: number[]) => walk(ids, (x) => g.parents.get(x) ?? []);
++/** Ancestors through the parents each child is drawn under (rule P): never an adopted person's birth parents. */
++const drawnAncestorsOf = (g: FamilyGraph, ids: number[]) => walk(ids, (x) => drawnParents(g, x));
+ 
+-/** Among candidates, the one heading the biggest line (ties: born earliest, then oldest record). */
++/**
++ * The two parents a child is drawn under: the layout's rule P
++ * (`lib/tree-layout.ts` choosePrimary). Adoptive parents plus a birth parent
++ * married to one of them (step-parent adoption), else the birth parents; with
++ * more than two, the married pair with the most shared children (then the
++ * earlier wedding, then the lower relationship id), else the first man and
++ * woman. Any other parent is a secondary parent: a chip, never a line.
++ */
++export function drawnParents(g: FamilyGraph, child: number): number[] {
++  const ps = [...(g.parents.get(child) ?? [])].sort((a, b) => a - b);
++  const adoptive = ps.filter((p) => g.nonBio.has(`${p}>${child}`));
++  const bio = ps.filter((p) => !g.nonBio.has(`${p}>${child}`));
++  const cand = adoptive.length ? [...adoptive, ...bio.filter((b) => adoptive.some((a) => g.marriages.has(pairKey(a, b))))] : bio;
++  if (cand.length <= 2) return [...cand].sort((a, b) => a - b);
++  let best: { pair: number[]; shared: number; start: string; id: number } | null = null;
++  for (let i = 0; i < cand.length; i++)
++    for (let j = i + 1; j < cand.length; j++) {
++      const m = g.marriages.get(pairKey(cand[i], cand[j]));
++      if (!m) continue;
++      const kj = new Set(g.children.get(cand[j]) ?? []);
++      const shared = (g.children.get(cand[i]) ?? []).filter((k) => kj.has(k)).length;
++      const start = m.start ?? "~";
++      if (!best || shared > best.shared || (shared === best.shared && (start < best.start || (start === best.start && m.id < best.id))))
++        best = { pair: [cand[i], cand[j]], shared, start, id: m.id };
++    }
++  if (best) return best.pair.sort((a, b) => a - b);
++  const man = cand.find((p) => g.byId.get(p)?.gender === "male");
++  const woman = cand.find((p) => g.byId.get(p)?.gender === "female");
++  if (man != null && woman != null) return [man, woman].sort((a, b) => a - b);
++  return cand.slice(0, 2);
++}
++
++/**
++ * Who folds with whom (DECISIONS §12.12): a person's spouses and the other
++ * parent of each child drawn under them (rule P), married or not. The fold
++ * walk (`hiddenFor`) treats both alike, so folding a person hides the children
++ * of every family they head, a co-parent family with no marriage edge
++ * included.
++ */
++export function foldPartners(g: FamilyGraph): Map<number, number[]> {
++  const out = new Map<number, number[]>();
++  for (const [a, list] of g.spouses) for (const b of list) push(out, a, b);
++  for (const c of g.byId.keys()) {
++    const pair = drawnParents(g, c);
++    if (pair.length === 2) {
++      push(out, pair[0], pair[1]);
++      push(out, pair[1], pair[0]);
++    }
++  }
++  return out;
++}
++
++/** What the fold walk reads (`foldGraph`), built once per view. */
++export interface FoldGraph {
++  /** Everyone in the view, by id. */
++  byId: Map<number, Person>;
++  /** Everyone in the view, in id order. */
++  ids: number[];
++  /** Each person's drawn parents (rule P, `drawnParents`). */
++  drawn: Map<number, number[]>;
++  /** Each person's parents in the view, drawn or not (the automatic folding counts generations with them). */
++  parents: Map<number, number[]>;
++  /** Each person's children. */
++  children: Map<number, number[]>;
++  /** Who folds with whom (`foldPartners`). */
++  partners: Map<number, number[]>;
++  /**
++   * Pending children (DECISIONS §8.7): a person a pending proposal would add, or one whose every parent edge in
++   * the view is still a proposal. A fold never hides or counts them (§12.14).
++   */
++  pending: Set<number>;
++}
++
++/**
++ * The fold graph of the people in view: build `g` from the view's people and
++ * relationships (TreeView: the line, the focus set or the whole tree; the
++ * canvas kit and the harness the same). On the view, an in-law whose own
++ * parents are outside it (Garis keturunan) has no parents, so they fold with
++ * their partner instead of floating up to the top row.
++ */
++export function foldGraph(g: FamilyGraph): FoldGraph {
++  const ids = [...g.byId.keys()].sort((a, b) => a - b);
++  const drawn = new Map<number, number[]>();
++  const pending = new Set<number>();
++  for (const id of ids) {
++    const d = drawnParents(g, id);
++    if (d.length) drawn.set(id, d);
++    const ps = g.parents.get(id) ?? [];
++    if (g.byId.get(id)?._pending != null || (ps.length > 0 && ps.every((p) => g.pendingEdges.has(`${p}>${id}`)))) pending.add(id);
++  }
++  return { byId: g.byId, ids, drawn, parents: g.parents, children: g.children, partners: foldPartners(g), pending };
++}
++
++/**
++ * Everyone a set of folds hides (DECISIONS §12.12-§12.14). Folding hides every
++ * descendant: a person is hidden when one of the parents they are drawn under
++ * (rule P) is folded or hidden, whoever their other parent is. So folding a
++ * person hides the children of every family they head and everything below
++ * them, while the family's parents stay; a family the folded person does not
++ * head stays open, even when one of its parents is the folded person's
++ * partner (a wife's child from before the marriage, drawn under her alone, or
++ * a step-child): it is not a descendant. A secondary parent (a birth parent
++ * beside adoptive ones) is no line, so it neither hides nor keeps a child. An
++ * in-law (no parents in the view) is hidden only when every partner is hidden;
++ * one with another visible partner stays beside that partner, and the
++ * children they had with the hidden line are hidden (the fold above holds
++ * them). A pending child (`FoldGraph.pending`, §8.7) is never hidden by a
++ * fold: only when none of the parents it hangs from is left in view. Nobody
++ * is hidden for having no visible child: a parent whose children are all
++ * folded stays, joined to their partner through the stand-in child
++ * (`foldFamilies`, `withStandIns`).
++ */
++export function hiddenFor(collapsed: Set<number>, fg: FoldGraph): Set<number> {
++  const hide = new Set<number>();
++  if (collapsed.size === 0) return hide;
++  let changed = true;
++  while (changed) {
++    changed = false;
++    for (const id of fg.ids) {
++      if (hide.has(id)) continue;
++      const par = fg.drawn.get(id) ?? [];
++      const partners = fg.partners.get(id) ?? [];
++      const hit = par.length
++        ? fg.pending.has(id)
++          ? par.every((p) => hide.has(p))
++          : par.some((p) => collapsed.has(p) || hide.has(p))
++        : partners.length > 0 && partners.every((x) => hide.has(x));
++      if (hit) {
++        hide.add(id);
++        changed = true;
++      }
++    }
++  }
++  return hide;
++}
++
++/** A folded family (DECISIONS §12.13): its parents stay, joined, with the "N anak" pill under them. */
++export interface FoldFamily {
++  /** The family as it stands: its parents (rule P), "a:b" (or "a"), all in view. */
++  key: string;
++  /** Who a tap on its pill unfolds (TreeView `toggleCollapse`, which also opens a partner's fold): the folded parent. */
++  id: number;
++  /** Its parents (one or two), left where they are: the stand-in child hangs from them. */
++  parents: number[];
++  /** Its folded children, in id order (pending children never: §8.7). */
++  kids: number[];
++  /** How many people fold under it: the children and every hidden descendant (pending ones not counted). */
++  folded: number;
++  /** The stand-in child: the id of the first folded child (absent from the layout) and the eldest child's birth date. */
++  standIn: number;
++  born: string | null;
++}
++
++/**
++ * The folded families of a view: the hidden children whose drawn parents
++ * (rule P) are all still in view (so one of them is folded), grouped by those
++ * parents, in the order of their first child's id. `shown` = the people laid
++ * out (the view minus `hidden`). A hidden child with a hidden parent is below
++ * another fold: that fold holds it (its pill counts and opens it), so it gets
++ * no pill of its own (DECISIONS §12.14: folding Haji Ismail in 04 hides Kamal
++ * and Kartini under his pill, while their mother Khadijah stays beside Salim).
++ */
++export function foldFamilies(collapsed: Set<number>, hidden: Set<number>, shown: Set<number>, fg: FoldGraph): FoldFamily[] {
++  const fams = new Map<string, FoldFamily>();
++  for (const k of fg.ids) {
++    if (!hidden.has(k) || fg.pending.has(k)) continue;
++    const drawn = fg.drawn.get(k) ?? [];
++    if (!drawn.length || !drawn.every((p) => shown.has(p))) continue;
++    const key = drawn.join(":");
++    let f = fams.get(key);
++    if (!f) {
++      const id = drawn.find((p) => collapsed.has(p)) ?? drawn.find((p) => (fg.partners.get(p) ?? []).some((s) => collapsed.has(s))) ?? drawn[0];
++      f = { key, id, parents: drawn, kids: [], folded: 0, standIn: k, born: null };
++      fams.set(key, f);
++    }
++    f.kids.push(k);
++    const b = fg.byId.get(k)?.birth_date ?? null;
++    if (b && (f.born == null || b < f.born)) f.born = b;
++  }
++  for (const f of fams.values()) {
++    const seen = new Set(f.kids);
++    const stack = [...f.kids];
++    while (stack.length)
++      for (const c of fg.children.get(stack.pop()!) ?? [])
++        if (hidden.has(c) && !fg.pending.has(c) && !seen.has(c)) {
++          seen.add(c);
++          stack.push(c);
++        }
++    f.folded = seen.size;
++  }
++  return [...fams.values()];
++}
++
++/** Stand-in edge ids: below every real id and every pending ghost id (`lib/proposals.ts` ghostId). */
++const STAND_IN_EDGE = -1e12;
++
++/**
++ * The people and relationships to lay out with a stand-in child under every
++ * folded family (DECISIONS §12.13): the engine places the family as if its
++ * children were there, so its parents keep their places and stay joined (a
++ * pair of co-parents too), and the pill gets the family's stem. The stand-in
++ * has the first folded child's id and the eldest child's birth date, so rule
++ * M orders the family's union exactly as before. It is never drawn
++ * (`splitStandIns`).
++ */
++export function withStandIns(people: Person[], relationships: Relationship[], families: FoldFamily[]): [Person[], Relationship[]] {
++  if (!families.length) return [people, relationships];
++  const tree = people[0]?.tree ?? 0;
++  const ps = people.slice();
++  const rs = relationships.slice();
++  families.forEach((f, i) => {
++    ps.push({ id: f.standIn, tree, name: "", gender: "", birth_date: f.born, death_date: null, is_living: true, photo: null, notes: null, is_archived: false, created_at: "" });
++    f.parents.forEach((p, j) =>
++      rs.push({ id: STAND_IN_EDGE - 2 * i - j, tree, type: "parent_child", person_a: p, person_b: f.standIn, start_date: null, end_date: null, is_biological: true })
++    );
++  });
++  return [ps, rs];
++}
++
++/** Where a folded family's stem is (`splitStandIns`): the "N anak" pill hangs on it. */
++export interface FoldStem {
++  /** The stem's x and where it starts (the couple line, the co-parent join, the bracket or the parent's card). */
++  x: number;
++  y: number;
++  /** Where the stem meets the family's bar (the engine's `barY`). */
++  barY: number;
++  /** The family's place in the engine's family order (`TreeLayout.families`): later families' pills give way. */
++  order: number;
++  /** The stand-in's empty slot (a card's box the engine kept free), when the layout has it. */
++  slot: { x: number; y: number; w: number; h: number } | null;
++}
++
++/**
++ * A layout computed with stand-ins (`withStandIns`), as it is drawn: no
++ * stand-in card and no family made of stand-ins only (a family that also has
++ * a visible pending child keeps that child, its bar cut to it). `stems` holds
++ * each folded family's stem (`FoldFamily.key` -> `FoldStem`): the "N anak"
++ * pill hangs on it (`placeFoldPills`, DECISIONS §8.4).
++ */
++export function splitStandIns(L: TreeLayout, families: FoldFamily[]): { layout: TreeLayout; stems: Map<string, FoldStem> } {
++  const stems = new Map<string, FoldStem>();
++  if (!families.length) return { layout: L, stems };
++  const of = new Map(families.map((f) => [f.standIn, f.key]));
++  const W = L.geometry?.nodeW ?? 184;
++  const H = L.geometry?.nodeH ?? 64;
++  const nodeOf = new Map(L.nodes.map((n) => [n.id, n]));
++  const families2: TreeLayout["families"] = [];
++  L.families.forEach((f, order) => {
++    const own = f.children.filter((c) => of.has(c));
++    if (!own.length) {
++      families2.push(f);
++      return;
++    }
++    for (const c of own) {
++      const n = nodeOf.get(c);
++      stems.set(of.get(c)!, { x: f.stemX, y: f.stemY, barY: f.barY, order, slot: n ? { x: n.x, y: n.y, w: W, h: H } : null });
++    }
++    if (own.length === f.children.length && !f.refs?.length && !f.crossChildren?.length) return;
++    const children = f.children.filter((c) => !of.has(c));
++    const xs = [f.stemX, ...children.map((c) => (nodeOf.get(c)?.x ?? f.stemX - W / 2) + W / 2), ...(f.refs ?? []).map((q) => q.x)];
++    for (const c of f.crossChildren ?? []) {
++      const n = nodeOf.get(c);
++      if (n) xs.push(n.x + W / 2);
++    }
++    families2.push({ ...f, children, barLo: Math.min(...xs), barHi: Math.max(...xs) });
++  });
++  const layout: TreeLayout = {
++    ...L,
++    nodes: L.nodes.filter((n) => !of.has(n.id)),
++    childLinks: L.childLinks.filter((c) => !of.has(c.child)),
++    families: families2,
++  };
++  return { layout, stems };
++}
++
++/**
++ * The automatic folds of a view too wide for the screen (TreeView `autoFolded`;
++ * DECISIONS §12.14 "Automatic folding is deterministic and earns its place").
++ * `open` is the view laid out with nothing folded. Candidates come from its
++ * families in the engine's order (never from the order people arrive in), one
++ * per couple or pair of co-parents: the parent born deepest into the view
++ * (the longest chain of parents in it), then the lower id. Nobody in `keep`
++ * and no pending person is a candidate, and a family of pending children only
++ * is none. Families fold from the youngest generation upward, a generation at
++ * a time (the founders and their children never fold: generations 0 and 1),
++ * until the drawn tree (`layout`, stand-ins included) is no wider than
++ * `maxWidth`; a generation whose folds do not make the drawn tree narrower is
++ * not folded, and then every fold whose opening would leave the drawn tree as
++ * narrow is dropped (oldest generation first, in candidate order), so each
++ * fold made earns its place. Costs one layout per generation tried and one
++ * per fold kept.
++ */
++export function autoFold(
++  people: Person[],
++  relationships: Relationship[],
++  fg: FoldGraph,
++  open: TreeLayout,
++  opts: { keep: Iterable<number>; maxWidth: number; layout: (people: Person[], relationships: Relationship[]) => TreeLayout }
++): Set<number> {
++  let fold = new Set<number>();
++  if (open.width <= opts.maxWidth) return fold;
++  const keep = new Set(opts.keep);
++  const depth = new Map<number, number>();
++  const depthOf = (id: number, seen = new Set<number>()): number => {
++    const known = depth.get(id);
++    if (known != null) return known;
++    if (seen.has(id)) return 0;
++    seen.add(id);
++    const ps = (fg.parents.get(id) ?? []).filter((x) => fg.byId.has(x));
++    const d = ps.length ? Math.max(...ps.map((x) => depthOf(x, seen) + 1)) : 0;
++    depth.set(id, d);
++    return d;
++  };
++  for (const id of fg.ids) depthOf(id);
++  const cands: number[] = [];
++  const isCand = new Set<number>();
++  for (const f of open.families) {
++    const kids = [...f.children, ...(f.crossChildren ?? []), ...(f.refs ?? []).map((q) => q.id)].filter((c) => fg.byId.has(c) && !fg.pending.has(c));
++    if (!kids.length) continue;
++    const ps = f.parents.filter((p) => fg.byId.has(p) && !fg.pending.has(p)).sort((a, b) => depthOf(b) - depthOf(a) || a - b);
++    const c = ps[0];
++    if (c == null || keep.has(c) || isCand.has(c) || (fg.partners.get(c) ?? []).some((p) => isCand.has(p))) continue;
++    cands.push(c);
++    isCand.add(c);
++  }
++  const sub = (ids: Set<number>): [Person[], Relationship[]] => [
++    people.filter((p) => ids.has(p.id)),
++    relationships.filter((r) => ids.has(r.person_a) && ids.has(r.person_b)),
++  ];
++  const drawnWidth = (collapsed: Set<number>) => {
++    const hidden = hiddenFor(collapsed, fg);
++    const shown = new Set(fg.ids.filter((id) => !hidden.has(id)));
++    return opts.layout(...withStandIns(...sub(shown), foldFamilies(collapsed, hidden, shown, fg))).width;
++  };
++  let width = open.width;
++  const levels = [...new Set(cands.map((id) => depthOf(id)))].filter((lv) => lv >= 2).sort((a, b) => b - a);
++  for (const lv of levels) {
++    const next = new Set(fold);
++    for (const id of cands) if (depthOf(id) === lv) next.add(id);
++    const w = drawnWidth(next);
++    if (w > width - 0.5) continue;
++    fold = next;
++    width = w;
++    if (w <= opts.maxWidth) break;
++  }
++  // Every fold left must make the drawn tree narrower: oldest generation first, in candidate order, a fold whose
++  // opening leaves the width as it is (or narrower) is not made. A fold under another fold stays (it opens a
++  // generation at a time).
++  for (const id of [...fold].sort((a, b) => depthOf(a) - depthOf(b) || cands.indexOf(a) - cands.indexOf(b))) {
++    if (hiddenFor(fold, fg).has(id)) continue;
++    const next = new Set(fold);
++    next.delete(id);
++    const w = drawnWidth(next);
++    if (w > width + 0.5) continue;
++    fold = next;
++    width = Math.min(width, w);
++  }
++  return fold;
++}
++
++/** Something a fold pill must clear: a card, a line (as a thin box) or a chip; `own` = the union whose lines a pill may touch. */
++export interface PillObstacle {
++  x1: number;
++  y1: number;
++  x2: number;
++  y2: number;
++  /** The union ("a:b", ids in order) whose couple line, join, bracket or family lines these are. */
++  own?: string;
++  /** A card (or a reference card): a pill's stem never runs through one. */
++  card?: boolean;
++  /** The gap a pill keeps from it (default 4; the kit and TreeView keep 8 from a chip). */
++  pad?: number;
++}
++
++/** A fold pill as drawn (DECISIONS §8.4, §12.13, §12.14). */
++export interface FoldPill {
++  key: string;
++  /** The person a tap unfolds (`FoldFamily.id`). */
++  id: number;
++  parents: number[];
++  /** The pill's centre x and top. */
++  x: number;
++  y: number;
++  /** Where the family's stem starts (the line to the pill runs from there). */
++  stemY: number;
++  /**
++   * The line from the parents to the pill's top centre: the family's own stem straight down, or, when no place on
++   * the stem is clear, the family's line as the engine drew it to the stand-in child (stem, bar, drop), the pill in
++   * the stand-in's empty slot.
++   */
++  path: [number, number][];
++  w: number;
++  h: number;
++  children: number;
++  descendants: number;
++  /** No clear place: left 12 px below the pair (never in the fixtures and random trees measured). */
++  blocked?: boolean;
++}
++
++const keyOf = (ids: number[]) => [...ids].sort((a, b) => a - b).join(":");
++
++/**
++ * Every card and line of a drawn layout as pill obstacles: cards and reference
++ * cards; couple lines (the "=" is 5 px: half 2.5), brackets, co-parent joins
++ * and their stubs; each family's stem, bar and drops (2 px). Lines carry their
++ * union's key, so a pill may lie on its own.
++ */
++export function layoutObstacles(L: TreeLayout): PillObstacle[] {
++  const W = L.geometry?.nodeW ?? 184;
++  const H = L.geometry?.nodeH ?? 64;
++  const out: PillObstacle[] = [];
++  const line = (x1: number, y1: number, x2: number, y2: number, half: number, own: string) =>
++    out.push({ x1: Math.min(x1, x2) - half, y1: Math.min(y1, y2) - half, x2: Math.max(x1, x2) + half, y2: Math.max(y1, y2) + half, own });
++  const route = (r: { x1: number; x2: number; y: number; top: number }, half: number, own: string) => {
++    line(r.x1, r.top, r.x1, r.y, half, own);
++    line(r.x1, r.y, r.x2, r.y, half, own);
++    line(r.x2, r.y, r.x2, r.top, half, own);
++  };
++  const byId = new Map(L.nodes.map((n) => [n.id, n]));
++  for (const n of L.nodes) out.push({ x1: n.x, y1: n.y, x2: n.x + W, y2: n.y + H, card: true });
++  for (const q of L.refs ?? []) out.push({ x1: q.x, y1: q.y, x2: q.x + (q.w ?? W), y2: q.y + (q.h ?? H), card: true });
++  for (const c of L.couples) {
++    const a = byId.get(c.a);
++    const b = byId.get(c.b);
++    if (!a || !b) continue;
++    if (c.route) route(c.route, 2.5, keyOf([c.a, c.b]));
++    else line(Math.min(a.x, b.x) + W, a.y + H / 2, Math.max(a.x, b.x), a.y + H / 2, 2.5, keyOf([c.a, c.b]));
++  }
++  for (const u of L.unions ?? []) {
++    if (u.route) route(u.route, 1, keyOf([u.a, u.b]));
++    else line(u.x1, u.y, u.x2, u.y, 1, keyOf([u.a, u.b]));
++  }
++  for (const f of L.families) {
++    const own = keyOf(f.parents);
++    line(f.stemX, f.stemY, f.stemX, f.barY, 1, own);
++    if (f.barHi - f.barLo > 0.5) line(f.barLo, f.barY, f.barHi, f.barY, 1, own);
++    for (const c of [...f.children, ...(f.crossChildren ?? [])]) {
++      const n = byId.get(c);
++      if (n) line(n.x + W / 2, f.barY, n.x + W / 2, n.y, 1, own);
++    }
++    for (const q of f.refs ?? []) line(q.x, f.barY, q.x, q.y, 1, own);
++  }
++  return out;
++}
++
++type Box = { x1: number; y1: number; x2: number; y2: number };
++const hits = (a: Box, b: Box, pad = 0) => a.x1 < b.x2 + pad && b.x1 - pad < a.x2 && a.y1 < b.y2 + pad && b.y1 - pad < a.y2;
++/** A polyline's segments as thin boxes (a 2 px line). */
++const pathBoxes = (path: [number, number][]): Box[] =>
++  path.slice(1).map(([x2, y2], i) => {
++    const [x1, y1] = path[i];
++    return { x1: Math.min(x1, x2) - 1, y1: Math.min(y1, y2) - 1, x2: Math.max(x1, x2) + 1, y2: Math.max(y1, y2) + 1 };
++  });
++
++/**
++ * The "N anak" pill of each folded family (DECISIONS §8.4, §12.13, §12.14), on
++ * the family's own stem (`stems`), its top 12 px below the pair, the co-parent
++ * join or the bracket. Pills are placed in the engine's family order; one that
++ * would overlap a card, a chip (`extra`), an earlier pill or another family's
++ * line (a pill's stem included) moves down its own stem until it is clear, at
++ * most to the bottom of the stand-in's empty slot, and never with its stem
++ * through a card or a pill. Where the stem has no clear place (two stems
++ * closer than a pill is wide, or a stand-in the engine placed away from its
++ * stem), the pill follows the family's own line as the engine drew it to the
++ * stand-in (stem, bar, drop) and sits in the stand-in's slot, which the engine
++ * kept free of cards and lines. Stand-ins' slots are kept for their own
++ * pills. When a pill is still blocked, the placement runs again with every
++ * folded family's whole stem kept free. `size` gives each pill's box (the
++ * renderer's: the kit's measured text, TreeView's estimate).
++ */
++export function placeFoldPills(
++  L: TreeLayout,
++  families: FoldFamily[],
++  stems: Map<string, FoldStem>,
++  size: (f: FoldFamily) => { w: number; h: number },
++  extra: PillObstacle[] = []
++): FoldPill[] {
++  const W = L.geometry?.nodeW ?? 184;
++  const H = L.geometry?.nodeH ?? 64;
++  const CLEAR = 4;
++  const byId = new Map(L.nodes.map((n) => [n.id, n]));
++  const fixed = [...layoutObstacles(L), ...extra];
++  const cards = fixed.filter((o) => o.card);
++  type Ask = { f: FoldFamily; x: number; stemY: number; base: number; top: number; w: number; h: number; order: number; yMax: number; stem: FoldStem | null };
++  const asks: Ask[] = [];
++  for (const f of families) {
++    const ns = f.parents.map((p) => byId.get(p)).filter((n): n is NonNullable<typeof n> => !!n);
++    if (!ns.length) continue;
++    const stem = stems.get(f.key) ?? null;
++    const bottom = Math.max(...ns.map((n) => n.y)) + H;
++    const x = stem ? stem.x : ns.length === 2 ? (Math.min(ns[0].x, ns[1].x) + W + Math.max(ns[0].x, ns[1].x)) / 2 : ns[0].x + W / 2;
++    const base = Math.max(bottom, stem?.y ?? bottom);
++    const { w, h } = size(f);
++    const top = base + 12;
++    const yMax = stem?.slot ? Math.max(top, stem.slot.y + stem.slot.h - h) : top + H;
++    asks.push({ f, x, stemY: stem?.y ?? base, base, top, w, h, order: stem?.order ?? Number.MAX_SAFE_INTEGER, yMax, stem });
++  }
++  asks.sort((a, b) => a.order - b.order || (a.f.key < b.f.key ? -1 : a.f.key > b.f.key ? 1 : 0));
++
++  const place = (wholeStems: boolean) => {
++    const placed = new Map<string, { box: Box; path: Box[] }>();
++    const out: FoldPill[] = [];
++    let blockedN = 0;
++    for (const a of asks) {
++      // what this pill must clear: cards, chips and lines; the other pills and their lines (or, before they are
++      // placed, their stems: down to their first place, or the whole stem); the other stand-ins' slots
++      const obs: PillObstacle[] = fixed.filter((o) => o.own !== a.f.key);
++      const pills: Box[] = [];
++      for (const b of asks) {
++        if (b === a) continue;
++        const done = placed.get(b.f.key);
++        if (done) {
++          pills.push(done.box);
++          for (const s of done.path) obs.push(s);
++        } else obs.push({ x1: b.x - 1, y1: b.base, x2: b.x + 1, y2: wholeStems ? Math.max(b.top, b.stem?.barY ?? b.top) : b.top });
++        if (b.stem?.slot) obs.push({ x1: b.stem.slot.x, y1: b.stem.slot.y, x2: b.stem.slot.x + b.stem.slot.w, y2: b.stem.slot.y + b.stem.slot.h, pad: 0 });
++      }
++      const search = (cx: number, y0: number, yMax: number, line: (y: number) => [number, number][]): number | null => {
++        let y = y0;
++        for (let guard = 0; guard < 400; guard++) {
++          const segs = pathBoxes(line(y));
++          if (segs.some((s) => cards.some((c) => hits(s, c, -1)) || pills.some((q) => hits(s, q, -1)))) return null;
++          const box = { x1: cx - a.w / 2, y1: y, x2: cx + a.w / 2, y2: y + a.h };
++          let next = -Infinity;
++          for (const o of obs) {
++            const pad = o.pad ?? CLEAR;
++            if (hits(box, o, pad)) next = Math.max(next, o.y2 + pad);
++          }
++          for (const q of pills) if (hits(box, q, CLEAR)) next = Math.max(next, q.y2 + CLEAR);
++          if (next === -Infinity) return y;
++          y = Math.max(next, y + 0.5);
++          if (y > yMax) return null;
++        }
++        return null;
++      };
++      let x = a.x;
++      let path: [number, number][] | null = null;
++      const y1 = search(a.x, a.top, a.yMax, (y) => [[a.x, a.base], [a.x, y]]);
++      let y = a.top;
++      if (y1 != null) {
++        y = y1;
++        path = [[a.x, a.stemY], [a.x, y]];
++      } else if (a.stem?.slot) {
++        // the family's own line to the stand-in's slot
++        const sl = a.stem.slot;
++        const sx = sl.x + sl.w / 2;
++        const barY = a.stem.barY;
++        const line = (yy: number): [number, number][] => [[a.x, a.base], [a.x, barY], [sx, barY], [sx, yy]];
++        const y2 = barY > a.base ? search(sx, Math.max(sl.y, barY + CLEAR), sl.y + sl.h - a.h, line) : null;
++        if (y2 != null) {
++          x = sx;
++          y = y2;
++          path = [[a.x, a.stemY], [a.x, barY], [sx, barY], [sx, y]];
++        }
++      }
++      const p: FoldPill = { key: a.f.key, id: a.f.id, parents: a.f.parents, x, y, stemY: a.stemY, path: path ?? [[a.x, a.stemY], [a.x, y]], w: a.w, h: a.h, children: a.f.kids.length, descendants: a.f.folded };
++      if (!path) {
++        p.blocked = true;
++        blockedN++;
++      }
++      placed.set(a.f.key, { box: { x1: x - a.w / 2, y1: y, x2: x + a.w / 2, y2: y + a.h }, path: pathBoxes(p.path.map(([px, py], i) => (i === 0 ? [px, a.base] : [px, py]))) });
++      out.push(p);
++    }
++    return { out, blockedN };
++  };
++  const first = place(false);
++  if (!first.blockedN) return first.out;
++  const again = place(true);
++  return again.blockedN < first.blockedN ? again.out : first.out;
++}
++
++/**
++ * Among candidates, the one heading the biggest line (ties: born earliest,
++ * then oldest record). A candidate counts with their spouses only: counting
++ * co-parents too would let someone with two partners outrank the founders.
++ */
+ function pickRoot(g: FamilyGraph, candidates: number[]): number | null {
+   let best: number | null = null;
+   let bestScore = -1;
+@@ -73,10 +686,43 @@
+   return best;
+ }
+ 
+-/** The tree's main line: the founder (someone with no parents) heading the most descendants. */
++/** Everyone descending from `id` by birth (adoptive and raised edges left out), `id` included. */
++const bornLineOf = (g: FamilyGraph, id: number) => walk([id], (x) => (g.children.get(x) ?? []).filter((c) => !g.nonBio.has(`${x}>${c}`)));
++
++/**
++ * The tree's main line: the founder (someone with no parents) heading the most
++ * descendants, and a founder by birth before a spouse who married in
++ * (DECISIONS §12.14): when that founder married someone born into the tree,
++ * the founder of that spouse's line is preferred if more of the tree descends
++ * from them by birth (03: Darmo, not Nadia, who married his son Ahmad and then
++ * Surya), and whatever the sizes when every partner of theirs (spouses and
++ * co-parents) was born into the tree: they head no line of their own (someone
++ * who married into three families). Among several such founders, the one with
++ * the most descendants by birth, then the earliest born, then the lowest id.
++ */
+ export function defaultRoot(g: FamilyGraph): number | null {
+   const tops = [...g.byId.keys()].filter((id) => id > 0 && !(g.parents.get(id)?.length));
+-  return pickRoot(g, tops);
++  const best = pickRoot(g, tops);
++  if (best == null) return best;
++  const bornIn = (x: number) => !!g.parents.get(x)?.length;
++  const founders = new Set<number>();
++  for (const s of g.spouses.get(best) ?? []) {
++    if (!bornIn(s)) continue;
++    const f = rootFor(g, s);
++    if (f != null && f > 0 && f !== best) founders.add(f);
++  }
++  const partners = partnersOf(g, best);
++  let root = best;
++  let size = partners.length > 0 && partners.every(bornIn) ? -1 : bornLineOf(g, best).size;
++  const born = (x: number) => g.byId.get(x)?.birth_date ?? "9999";
++  for (const f of [...founders].sort((a, b) => (born(a) < born(b) ? -1 : born(a) > born(b) ? 1 : a - b))) {
++    const n = bornLineOf(g, f).size;
++    if (n > size) {
++      root = f;
++      size = n;
++    }
++  }
++  return root;
+ }
+ 
+ /** The line a person was born into: their founder heading the most descendants. */
+@@ -86,20 +732,57 @@
+ }
+ 
+ /**
+- * Who is in the line headed by `root`: the root couple, their ancestors
+- * (so the founders of each spouse still show above them), every descendant,
+- * and the spouses of all of those. Spouses' own parents and siblings are not.
++ * A person's partners: their spouses, and the other parent of each child
++ * drawn under them (a co-parent, married or not). With `among`, only
++ * children in that set count.
+  */
++function partnersOf(g: FamilyGraph, id: number, among?: Set<number>): number[] {
++  const out = [...(g.spouses.get(id) ?? [])];
++  for (const c of g.children.get(id) ?? []) {
++    if (among && !among.has(c)) continue;
++    const pair = drawnParents(g, c);
++    if (pair.includes(id)) for (const p of pair) if (p !== id && !out.includes(p)) out.push(p);
++  }
++  return out;
++}
++
++/**
++ * Who is in the line headed by `root`: the root and their partners, their
++ * ancestors (so the founders of each partner still show above them), every
++ * descendant, and the partners of all of those: spouses, and the other parent
++ * of each of their children in the line (DECISIONS §12.11: an unmarried
++ * co-parent, or an in-law whose marriage a Pembaca or public view leaves out
++ * and shows as a co-parent link). Partners' own parents and siblings are not,
++ * nor is a parent a child is not drawn under (a birth parent beside adoptive
++ * ones, or adoptive parents outside the line). Ancestors are walked only
++ * through drawn parents (rule P, DECISIONS §12.13 "No islands in any line"):
++ * the birth parents of an adopted member of the root couple would otherwise
++ * stand in the line with no line to anyone.
++ */
+ export function lineageSet(g: FamilyGraph, root: number): Set<number> {
+-  const couple = [root, ...(g.spouses.get(root) ?? [])];
+-  const set = new Set<number>();
+-  for (const id of ancestorsOf(g, couple)) set.add(id);
+-  for (const id of descendantsOf(g, couple)) set.add(id);
+-  for (const id of [...set]) for (const s of g.spouses.get(id) ?? []) set.add(s);
++  const couple = [root, ...partnersOf(g, root)];
++  const line = new Set<number>([...drawnAncestorsOf(g, couple), ...descendantsOf(g, couple)]);
++  const set = new Set(line);
++  for (const id of line) for (const p of partnersOf(g, id, line)) set.add(p);
+   return set;
+ }
+ 
+ /**
++ * Keturunan (DECISIONS §12.14): the people `root` heads (one person, or several
++ * shown together), every descendant, and the partners of all of them, exactly
++ * as Garis keturunan takes them (§12.11): spouses, and the other parent each
++ * child in the set is drawn under (an unmarried co-parent, or an in-law whose
++ * marriage a public view shows as a co-parent link: Nadia stays beside Ahmad).
++ * Partners' own parents and siblings stay out.
++ */
++export function descendantSet(g: FamilyGraph, root: number | number[]): Set<number> {
++  const line = descendantsOf(g, ([] as number[]).concat(root).filter((id) => g.byId.has(id)));
++  const set = new Set(line);
++  for (const id of line) for (const p of partnersOf(g, id, line)) set.add(p);
++  return set;
++}
++
++/**
+  * For each visible person, how many relatives are folded away behind them:
+  * hidden people reachable through their parents, children or spouses
+  * without passing through anyone visible. Also returns how many people

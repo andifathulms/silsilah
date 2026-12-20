@@ -1,0 +1,645 @@
+diff --git a/backend/people/tests/test_graph.py b/backend/people/tests/test_graph.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a967eb6d029cc1e90eba0be0f4afe075b2d67b36
+--- /dev/null
++++ b/backend/people/tests/test_graph.py
+@@ -0,0 +1,149 @@
++"""GET /api/trees/{id}/graph/: the whole tree, unpaginated, with an ETag
++(spec-kinship §1.1 with the ranks of DECISIONS §11.13)."""
++from django.db import connection
++from django.test.utils import CaptureQueriesContext
++from rest_framework.test import APITestCase
++
++from people import structures
++from people.models import Person
++from people.tests.factory import build, member
++
++PC, SP = "parent_child", "spouse"
++
++
++def chain(n):
++    """One line of n people, each the parent of the next (no real family)."""
++    p = structures.Plan("chain", "Satu garis")
++    names = [p.person(f"Orang {i}", "L" if i % 2 else "P") for i in range(n)]
++    for parent, child in zip(names, names[1:]):
++        p.kids([parent], [child])
++    return p
++
++
++class GraphCase(APITestCase):
++    def load(self, plan, **kwargs):
++        self.t = build(plan, **kwargs)
++        self.url = f"/api/trees/{self.t.tree.id}/graph/"
++        self.client.force_authenticate(self.t.owner)
++
++    def get(self, user=None, **headers):
++        if user:
++            self.client.force_authenticate(user)
++        return self.client.get(self.url, **headers)
++
++
++class GraphPayloadTests(GraphCase):
++    def test_everyone_in_one_response(self):
++        self.load(chain(150), bulk=True)
++        data = self.get().json()
++        self.assertEqual(len(data["people"]), 150)
++        self.assertEqual(len(data["relationships"]), 149)
++        self.assertEqual(data["counts"], {"people": 150, "relationships": 149, "archived": 0})
++        self.assertEqual((data["tree"], data["audience"]), (self.t.tree.id, "full"))
++        self.assertNotIn("next", data)
++        for rows in (data["people"], data["relationships"]):
++            self.assertEqual([r["id"] for r in rows], sorted(r["id"] for r in rows))
++
++    def test_people_are_the_detail_endpoints_people(self):
++        self.load(structures.uji2())
++        viewer = member(self.t.tree, "pembaca", "viewer")
++        for user in (self.t.owner, viewer):
++            for row in self.get(user).json()["people"]:
++                row.pop("sibling_rank")
++                self.assertEqual(row, self.client.get(f"/api/trees/{self.t.tree.id}/people/{row['id']}/").json())
++
++    def test_archived_people(self):
++        self.load(structures.uji2())
++        viewer = member(self.t.tree, "pembaca", "viewer")
++        gita = self.t.id["Gita Hermawan"]
++        Person.objects.filter(pk=gita).update(is_archived=True)
++        data = self.get().json()
++        self.assertNotIn(gita, [p["id"] for p in data["people"]])
++        self.assertFalse([r for r in data["relationships"] if gita in (r["person_a"], r["person_b"])])
++        self.assertEqual([p["id"] for p in data["archived"]], [gita])
++        self.assertEqual(data["counts"]["archived"], 1)
++        self.assertEqual(self.get(viewer).json()["archived"], [])
++
++    def test_viewer_gets_redacted_links_and_coparents(self):
++        self.load(structures.uji2())
++        viewer = member(self.t.tree, "pembaca", "viewer")
++        budi, ani, citra = (self.t.id[n] for n in ("Budi Santoso", "Ani Wulandari", "Citra Dewi"))
++        full, seen = self.get().json(), self.get(viewer).json()
++
++        def marriage(data, a, b):
++            return [r for r in data["relationships"] if r["type"] == SP and {r["person_a"], r["person_b"]} == {a, b}]
++
++        self.assertEqual(marriage(full, budi, ani)[0]["end_reason"], "divorce")
++        self.assertEqual(full["coparents"], [])
++        self.assertEqual((seen["audience"], marriage(seen, budi, ani)), ("viewer", []))
++        self.assertEqual(
++            seen["coparents"], [{"person_a": budi, "person_b": ani, "marriage_rank": {str(budi): 1, str(ani): 1}}]
++        )
++        for data in (full, seen):  # the same order for every audience
++            self.assertEqual(marriage(data, budi, citra)[0]["marriage_rank"], {str(budi): 2, str(citra): 1})
++            ranks = {p["id"]: p["sibling_rank"] for p in data["people"]}
++            self.assertEqual((ranks[self.t.id["Eko Prasetyo"]], ranks[self.t.id["Dian Lestari"]], ranks[ani]), (1, 2, None))
++        self.assertIsNone(marriage(seen, budi, citra)[0]["start_date"])
++        self.assertTrue(all(r["is_biological"] is None for r in seen["relationships"] if r["type"] == PC))
++
++    def test_anonymous_needs_the_public_link(self):
++        self.load(structures.uji2())
++        self.client.force_authenticate(None)
++        self.assertIn(self.get().status_code, (401, 403))
++        self.t.tree.is_public_link_enabled = True
++        self.t.tree.save()
++        data = self.get().json()
++        self.assertEqual((data["audience"], data["archived"], len(data["coparents"])), ("public", [], 1))
++        self.assertNotIn("claimed_by", data["people"][0])
++
++
++class GraphCachingTests(GraphCase):
++    def test_etag_round_trip(self):
++        self.load(structures.uji2())
++        first = self.get()
++        etag = first["ETag"]
++        self.assertRegex(etag, r'^W/"[0-9a-f]{20}"$')
++        again = self.get(HTTP_IF_NONE_MATCH=etag)
++        self.assertEqual((again.status_code, again.content, again["ETag"]), (304, b"", etag))
++        for res in (first, again):
++            self.assertEqual(res["Cache-Control"], "private, no-cache")
++            vary = {v.strip().lower() for v in res["Vary"].split(",")}
++            self.assertLessEqual({"authorization", "cookie"}, vary)
++        res = self.client.post(
++            f"/api/trees/{self.t.tree.id}/change-requests/",
++            {"ops": [{"action": "update_person", "target_person": self.t.id["Eko Prasetyo"],
++                      "payload": {"nickname": "Eko kecil"}}]},
++            format="json",
++        )
++        self.assertEqual(res.status_code, 201, res.data)
++        changed = self.get(HTTP_IF_NONE_MATCH=etag)
++        self.assertEqual(changed.status_code, 200)
++        self.assertNotEqual(changed["ETag"], etag)
++
++    def test_cross_origin_conditional_requests(self):
++        """Dev and QA: the app and the API are on different ports."""
++        self.load(structures.uji2())
++        origin = "http://localhost:3000"
++        with self.settings(CORS_ALLOWED_ORIGINS=[origin]):
++            preflight = self.client.options(
++                self.url, HTTP_ORIGIN=origin, HTTP_ACCESS_CONTROL_REQUEST_METHOD="GET",
++                HTTP_ACCESS_CONTROL_REQUEST_HEADERS="authorization,if-none-match",
++            )
++            self.assertIn("if-none-match", preflight["Access-Control-Allow-Headers"])
++            self.assertIn("ETag", self.get(HTTP_ORIGIN=origin)["Access-Control-Expose-Headers"])
++
++
++class GraphQueryTests(GraphCase):
++    def count(self, user):
++        with CaptureQueriesContext(connection) as queries:
++            self.assertEqual(self.get(user).status_code, 200)
++        return len(queries)
++
++    def test_at_most_eight_queries_whatever_the_size(self):
++        counts = set()
++        for plan in (structures.uji1(), structures.uji9()):
++            self.load(plan, bulk=plan.key == "uji9")
++            viewer = member(self.t.tree, f"pembaca-{plan.key}", "viewer")
++            counts.add((self.count(self.t.owner), self.count(viewer)))
++        self.assertEqual(len(counts), 1, counts)
++        self.assertLessEqual(max(counts.pop()), 8)
+diff --git a/backend/people/urls.py b/backend/people/urls.py
+index e4b5596819b2391d2e9c1401376e417963991317..8e651e2de664e173a27d1383f5af14144cbe8041 100644
+--- a/backend/people/urls.py
++++ b/backend/people/urls.py
+@@ -16,6 +16,7 @@ from .views import (
+     PublicShareView,
+     RelationshipViewSet,
+     ShareLinkViewSet,
++    TreeGraphView,
+ )
+ 
+ person_list = PersonViewSet.as_view({"get": "list", "post": "create"})
+@@ -158,6 +159,8 @@ urlpatterns = [
+         share_detail,
+         name="sharelink-detail",
+     ),
++    # The whole tree at once (people, links, ranks), with an ETag
++    path("trees/<int:tree_id>/graph/", TreeGraphView.as_view(), name="tree-graph"),
+     # Family occasions
+     path("trees/<int:tree_id>/on-this-day/", OnThisDayView.as_view(), name="on-this-day"),
+     # GEDCOM import/export
+diff --git a/backend/people/views.py b/backend/people/views.py
+index 65ae873a49e2b63468d995c608298fed0bf5d00e..3cb0f3b2ee6952f3151233f4946b9681c87198f1 100644
+--- a/backend/people/views.py
++++ b/backend/people/views.py
+@@ -1,10 +1,15 @@
++import hashlib
++
+ from django.db import transaction
++from django.http import HttpResponse, HttpResponseNotModified
+ from django.shortcuts import get_object_or_404
+ from django.utils import timezone
++from django.utils.cache import patch_vary_headers
+ from rest_framework import status, viewsets
+ from rest_framework.decorators import action
+ from rest_framework.exceptions import NotFound, PermissionDenied
+ from rest_framework.permissions import AllowAny, IsAuthenticated
++from rest_framework.renderers import JSONRenderer
+ from rest_framework.response import Response
+ from rest_framework.views import APIView
+ 
+@@ -94,7 +99,7 @@ class PersonViewSet(TreeScopedMixin, viewsets.ModelViewSet):
+             "include_archived"
+         ) not in ("1", "true"):
+             qs = qs.filter(is_archived=False)
+-        return qs
++        return qs.order_by("id")
+ 
+     def perform_create(self, serializer):
+         tree = self.get_tree()
+@@ -258,6 +263,57 @@ class RelationshipViewSet(TreeScopedMixin, viewsets.ModelViewSet):
+             entitlements.check_generations(tree, before)
+ 
+ 
++class TreeGraphView(APIView):
++    """The whole tree in one response: every person, every link and the ranks
++    the tree engine orders them with, as this requester may see them. Not
++    paginated. The body is hashed into an ETag, so an unchanged tree costs the
++    client an empty 304."""
++
++    permission_classes = [AllowAny, IsTreeMember]
++
++    def get(self, request, tree_id=None):
++        tree = get_object_or_404(Tree, pk=tree_id)
++        role = tree.role_for(request.user)
++        audience = privacy.audience_for(tree, request.user)
++        full = audience == privacy.FULL
++        me = privacy.self_person_id(tree, request.user) if audience == privacy.VIEWER else None
++        people = list(
++            Person.objects.filter(tree=tree, is_archived=False).select_related("claimed_by").order_by("id")
++        )
++        relationships, coparents, sibling_ranks = privacy.ranked_view(
++            tree_links(tree), privacy.person_facts(people), audience, me
++        )
++        archived = (
++            Person.objects.filter(tree=tree, is_archived=True).select_related("claimed_by").order_by("name", "id")
++            if full
++            else []
++        )
++        ctx = {"role": role, "tree": tree, "request": request}
++        archived = PersonSerializer(archived, many=True, context=ctx).data
++        body = JSONRenderer().render(
++            {
++                "tree": tree.id,
++                "audience": audience,
++                "people": with_sibling_ranks(PersonSerializer(people, many=True, context=ctx).data, sibling_ranks),
++                "archived": archived,
++                "relationships": relationships,
++                "coparents": coparents,
++                "counts": {
++                    "people": len(people),
++                    "relationships": len(relationships),
++                    "archived": len(archived),
++                },
++            }
++        )
++        etag = f'W/"{hashlib.sha1(body).hexdigest()[:20]}"'
++        known = [tag.strip() for tag in request.headers.get("If-None-Match", "").split(",")]
++        response = HttpResponseNotModified() if etag in known else HttpResponse(body, content_type="application/json")
++        response["ETag"] = etag
++        response["Cache-Control"] = "private, no-cache"
++        patch_vary_headers(response, ["Authorization", "Cookie"])
++        return response
++
++
+ class MediaItemViewSet(TreeScopedMixin, viewsets.ModelViewSet):
+     """Photos attached to a Person (PRD #22).
+ 
+@@ -560,8 +616,6 @@ class GedcomView(APIView):
+     approval_gated = True
+ 
+     def get(self, request, tree_id=None):
+-        from django.http import HttpResponse
+-
+         from .gedcom import export_gedcom
+ 
+         tree = get_object_or_404(Tree, pk=tree_id)
+diff --git a/backend/silsilah/settings.py b/backend/silsilah/settings.py
+index cc60efb142d7877612153445b2d40a5464b4375b..e37dce26f3726d13ca1f55cef150e3a149724be0 100644
+--- a/backend/silsilah/settings.py
++++ b/backend/silsilah/settings.py
+@@ -2,6 +2,7 @@
+ import os
+ from pathlib import Path
+ 
++from corsheaders.defaults import default_headers
+ from dotenv import load_dotenv
+ 
+ BASE_DIR = Path(__file__).resolve().parent.parent
+@@ -188,6 +189,10 @@ CORS_ALLOWED_ORIGINS = env(
+     "CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
+ ).split(",")
+ CORS_ALLOW_CREDENTIALS = True
++# Dev and QA serve the app and the API on different ports: the tree graph's
++# conditional requests need these two (production is same-origin).
++CORS_ALLOW_HEADERS = (*default_headers, "if-none-match")
++CORS_EXPOSE_HEADERS = ["ETag"]
+ 
+ # --- Billing / payments ---
+ # Where the frontend lives (checkout return URLs, patungan links).
+diff --git a/frontend/app/trees/[treeId]/page.tsx b/frontend/app/trees/[treeId]/page.tsx
+index 26c688032832c61cc840a2f972292b959b4c1d94..fb3e9ec004125a8d281fc13908553f770e2c236d 100644
+--- a/frontend/app/trees/[treeId]/page.tsx
++++ b/frontend/app/trees/[treeId]/page.tsx
+@@ -37,7 +37,7 @@ import PlanMeter from "@/components/billing/PlanMeter";
+ import TreeSwitcher from "@/components/tree-view/TreeSwitcher";
+ import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+-import { genderClass, initials } from "@/lib/people";
++import { byName, genderClass, initials } from "@/lib/people";
+ import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
+ import type { ChangeRequest, Person, Relationship, Tree } from "@/lib/types";
+ import TopBar from "@/components/TopBar";
+@@ -136,17 +136,16 @@ export default function TreePage() {
+ 
+   const reload = useCallback(async () => {
+     try {
+-      const [tr, ppl, rels, all, prs] = await Promise.all([
++      const [tr, graph, prs] = await Promise.all([
+         api.getTree(treeId),
+-        api.listPeople(treeId),
+-        api.listRelationships(treeId),
+-        api.listPeople(treeId, true),
++        api.getGraph(treeId),
+         api.listChangeRequests(treeId, { status: "pending" }).catch(() => [] as ChangeRequest[]),
+       ]);
+       setTree(tr);
++      const ppl = byName(graph.people);
+       setPeople(ppl);
+-      setRelationships(rels);
+-      setArchived(all.filter((p) => p.is_archived));
++      setRelationships(graph.relationships);
++      setArchived(graph.archived);
+       setPending(prs);
+       // Ghost ids are negative; keep a ghost selected only while it's pending.
+       const ghostIds = new Set(buildGhosts(prs, treeId).people.map((g) => g.id));
+diff --git a/frontend/app/trees/[treeId]/person/[id]/page.tsx b/frontend/app/trees/[treeId]/person/[id]/page.tsx
+index 3ffb8e19ef9907c2d151377aa416e3138fe0ae59..30e4d965d3537f53c0d60dbc754e5b8f2b9902d9 100644
+--- a/frontend/app/trees/[treeId]/person/[id]/page.tsx
++++ b/frontend/app/trees/[treeId]/person/[id]/page.tsx
+@@ -126,16 +126,16 @@ export default function PersonDetailPage() {
+ 
+   const load = useCallback(async () => {
+     try {
+-      const [tr, p, r, rels] = await Promise.all([
++      const [tr, p, r, graph] = await Promise.all([
+         api.getTree(treeId),
+         api.getPerson(treeId, personId),
+         api.getRelatives(treeId, personId),
+-        api.listRelationships(treeId),
++        api.getGraph(treeId),
+       ]);
+       setTree(tr);
+       setPerson(p);
+       setRelatives(r);
+-      setRelationships(rels);
++      setRelationships(graph.relationships);
+       if (tr.my_role === "owner" || tr.my_role === "editor") {
+         api.getChangelog(treeId, personId).then(setChangelog).catch(() => setChangelog([]));
+       }
+diff --git a/frontend/app/trees/[treeId]/print/page.tsx b/frontend/app/trees/[treeId]/print/page.tsx
+index 33884799a2f3407862fbb6b4797bd07ba3857794..ecda055b5d1e5b13c68a116d65f329f8259a28c2 100644
+--- a/frontend/app/trees/[treeId]/print/page.tsx
++++ b/frontend/app/trees/[treeId]/print/page.tsx
+@@ -5,6 +5,7 @@ import Link from "next/link";
+ import { useParams, useRouter, useSearchParams } from "next/navigation";
+ import { ArrowLeft, Package, Printer, Sparkles } from "lucide-react";
+ import { api } from "@/lib/api";
++import { byName } from "@/lib/people";
+ import { isAuthenticated } from "@/lib/auth";
+ import type { Catalog, Person, PrintOrder, Relationship, Tree } from "@/lib/types";
+ import TreeView from "@/components/tree-view/TreeView";
+@@ -39,12 +40,11 @@ export default function PrintPage() {
+     }
+     Promise.all([
+       api.getTree(treeId),
+-      api.listPeople(treeId),
+-      api.listRelationships(treeId),
+-    ]).then(([tr, p, r]) => {
++      api.getGraph(treeId),
++    ]).then(([tr, graph]) => {
+       setTree(tr);
+-      setPeople(p);
+-      setRels(r);
++      setPeople(byName(graph.people));
++      setRels(graph.relationships);
+     });
+     api.catalog().then(setCatalog).catch(() => {});
+     api.listPrintOrders(treeId).then(setOrders).catch(() => setOrders([]));
+diff --git a/frontend/components/relationship-calculator/RelationshipCalculator.tsx b/frontend/components/relationship-calculator/RelationshipCalculator.tsx
+index dda8e8727eb342fe1e3b3577ff15bf427ec12b32..33d55d5322a0254936bcd2cd4fe1615cb22261c8 100644
+--- a/frontend/components/relationship-calculator/RelationshipCalculator.tsx
++++ b/frontend/components/relationship-calculator/RelationshipCalculator.tsx
+@@ -2,6 +2,7 @@
+ 
+ import { useEffect, useState } from "react";
+ import { api } from "@/lib/api";
++import { byName } from "@/lib/people";
+ import type { Person } from "@/lib/types";
+ import { useI18n } from "@/lib/i18n";
+ import { kinSentence, regionalTerm, type KinshipStyle } from "@/lib/kinship";
+@@ -24,7 +25,7 @@ export default function RelationshipCalculator({ treeId, person, kinshipStyle }:
+   const [busy, setBusy] = useState(false);
+ 
+   useEffect(() => {
+-    api.listPeople(treeId).then(setPeople).catch(() => setPeople([]));
++    api.getGraph(treeId).then((graph) => setPeople(byName(graph.people))).catch(() => setPeople([]));
+   }, [treeId]);
+ 
+   async function compute(id: number) {
+diff --git a/frontend/lib/api.ts b/frontend/lib/api.ts
+index 642cda2da23e60f842ae8ff41f02d1b0135ab283..19bc2b77ee4f33b35d1025dff7adb06514ffcd24 100644
+--- a/frontend/lib/api.ts
++++ b/frontend/lib/api.ts
+@@ -33,6 +33,7 @@ import type {
+   Relatives,
+   ShareLink,
+   Tree,
++  TreeGraph,
+   User,
+ } from "./types";
+ 
+@@ -140,10 +141,8 @@ interface Paginated<T> {
+   results: T[];
+ }
+ 
+-async function request<T>(
+-  path: string,
+-  options: RequestInit = {}
+-): Promise<T> {
++/** One API call with the signed-in account's token. */
++function send(path: string, options: RequestInit = {}): Promise<Response> {
+   const token = getToken();
+   const headers: Record<string, string> = {
+     ...(options.body && !(options.body instanceof FormData)
+@@ -153,8 +152,11 @@ async function request<T>(
+   };
+   if (token) headers["Authorization"] = `Token ${token}`;
+ 
+-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
++  return fetch(`${API_BASE}${path}`, { ...options, headers });
++}
+ 
++/** The JSON body of a response, or an ApiError. */
++async function read<T>(res: Response): Promise<T> {
+   if (res.status === 204) return undefined as T;
+ 
+   const text = await res.text();
+@@ -167,7 +169,7 @@ async function request<T>(
+ 
+   if (!res.ok) {
+     const err = new ApiError(errorText(data) || `Request failed: ${res.status}`, res.status, data);
+-    if (res.status === 401) endSession(!!token);
++    if (res.status === 401) endSession(!!getToken());
+     if (isPlanLimit(err) && typeof window !== "undefined") {
+       window.dispatchEvent(new CustomEvent(PLAN_LIMIT_EVENT, { detail: data }));
+     }
+@@ -176,9 +178,39 @@ async function request<T>(
+   return data as T;
+ }
+ 
+-function unwrap<T>(data: Paginated<T> | T[]): T[] {
+-  if (Array.isArray(data)) return data;
+-  return data.results;
++async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
++  return read<T>(await send(path, options));
++}
++
++/** Every item of a list endpoint: follows `next` to the last page. */
++async function listAll<T>(path: string): Promise<T[]> {
++  const items: T[] = [];
++  let next: string | null = path;
++  for (let page = 0; next && page < 50; page++) {
++    const data: Paginated<T> | T[] = await request<Paginated<T> | T[]>(next);
++    if (Array.isArray(data)) return data;
++    items.push(...data.results);
++    // `next` is absolute and may name an internal host: keep path and query.
++    const url: URL | null = data.next ? new URL(data.next, "http://localhost") : null;
++    next = url && url.pathname.replace(/^\/api(?=\/)/, "") + url.search;
++  }
++  return items;
++}
++
++/** The last graph of each tree, reused when the server answers 304. */
++const graphs = new Map<number, { etag: string; data: TreeGraph }>();
++
++async function getGraph(treeId: number): Promise<TreeGraph> {
++  const known = graphs.get(treeId);
++  const res = await send(`/trees/${treeId}/graph/`, {
++    cache: "no-store",
++    headers: known ? { "If-None-Match": known.etag } : {},
++  });
++  if (res.status === 304 && known) return known.data;
++  const data = await read<TreeGraph>(res);
++  const etag = res.headers.get("ETag");
++  if (etag) graphs.set(treeId, { etag, data });
++  return data;
+ }
+ 
+ // --- Auth -----------------------------------------------------------------
+@@ -213,7 +245,7 @@ export const api = {
+ 
+   // --- Trees --------------------------------------------------------------
+   listTrees: () =>
+-    request<Paginated<Tree> | Tree[]>("/trees/").then(unwrap),
++    listAll<Tree>("/trees/"),
+ 
+   getTree: (treeId: number) => request<Tree>(`/trees/${treeId}/`),
+ 
+@@ -262,8 +294,7 @@ export const api = {
+ 
+   // --- Invite links -------------------------------------------------------
+   listInvitations: (treeId: number) =>
+-    // The server pages this list ({count, results}); unwrap it like the others.
+-    request<Paginated<Invitation> | Invitation[]>(`/trees/${treeId}/invitations/`).then(unwrap),
++    listAll<Invitation>(`/trees/${treeId}/invitations/`),
+ 
+   createInvitation: (
+     treeId: number,
+@@ -335,10 +366,13 @@ export const api = {
+     }),
+ 
+   // --- People -------------------------------------------------------------
++  /** Everyone, every link and the ranks, in one unpaginated response. */
++  getGraph,
++
+   listPeople: (treeId: number, includeArchived = false) =>
+-    request<Paginated<Person> | Person[]>(
++    listAll<Person>(
+       `/trees/${treeId}/people/${includeArchived ? "?include_archived=1" : ""}`
+-    ).then(unwrap),
++    ),
+ 
+   getPerson: (treeId: number, personId: number) =>
+     request<Person>(`/trees/${treeId}/people/${personId}/`),
+@@ -384,9 +418,9 @@ export const api = {
+ 
+   // --- Relationships ------------------------------------------------------
+   listRelationships: (treeId: number) =>
+-    request<Paginated<Relationship> | Relationship[]>(
++    listAll<Relationship>(
+       `/trees/${treeId}/relationships/`
+-    ).then(unwrap),
++    ),
+ 
+   createRelationship: (treeId: number, body: Partial<Relationship>) =>
+     request<Relationship>(`/trees/${treeId}/relationships/`, {
+@@ -444,7 +478,7 @@ export const api = {
+ 
+   // --- Sources and alternative versions of facts ----------------------------
+   listFacts: (treeId: number, personId: number) =>
+-    request<Paginated<PersonFact> | PersonFact[]>(`/trees/${treeId}/people/${personId}/facts/`).then(unwrap),
++    listAll<PersonFact>(`/trees/${treeId}/people/${personId}/facts/`),
+ 
+   createFact: (
+     treeId: number,
+@@ -460,7 +494,7 @@ export const api = {
+ 
+   // --- Heritage (recordings, stories, recipes, heirlooms) ------------------
+   listHeritage: (treeId: number, personId: number) =>
+-    request<Paginated<HeritageItem> | HeritageItem[]>(`/trees/${treeId}/people/${personId}/heritage/`).then(unwrap),
++    listAll<HeritageItem>(`/trees/${treeId}/people/${personId}/heritage/`),
+ 
+   createHeritage: (
+     treeId: number,
+@@ -518,9 +552,9 @@ export const api = {
+ 
+   // --- Media (per-person / life-event photos) -----------------------------
+   listMedia: (treeId: number, personId: number) =>
+-    request<Paginated<MediaItem> | MediaItem[]>(
++    listAll<MediaItem>(
+       `/trees/${treeId}/people/${personId}/media/`
+-    ).then(unwrap),
++    ),
+ 
+   uploadMedia: (
+     treeId: number,
+@@ -546,9 +580,9 @@ export const api = {
+ 
+   // --- Life events (timeline) ---------------------------------------------
+   listEvents: (treeId: number, personId: number) =>
+-    request<Paginated<LifeEvent> | LifeEvent[]>(
++    listAll<LifeEvent>(
+       `/trees/${treeId}/people/${personId}/events/`
+-    ).then(unwrap),
++    ),
+ 
+   createEvent: (treeId: number, personId: number, body: Partial<LifeEvent>) =>
+     request<LifeEvent>(`/trees/${treeId}/people/${personId}/events/`, {
+@@ -563,9 +597,9 @@ export const api = {
+ 
+   // --- Comments / stories -------------------------------------------------
+   listComments: (treeId: number, personId: number) =>
+-    request<Paginated<Comment> | Comment[]>(
++    listAll<Comment>(
+       `/trees/${treeId}/people/${personId}/comments/`
+-    ).then(unwrap),
++    ),
+ 
+   createComment: (treeId: number, personId: number, body: string) =>
+     request<Comment>(`/trees/${treeId}/people/${personId}/comments/`, {
+@@ -591,9 +625,9 @@ export const api = {
+ 
+   // --- Share links --------------------------------------------------------
+   listShareLinks: (treeId: number) =>
+-    request<Paginated<ShareLink> | ShareLink[]>(
++    listAll<ShareLink>(
+       `/trees/${treeId}/share-links/`
+-    ).then(unwrap),
++    ),
+ 
+   createShareLink: (
+     treeId: number,
+diff --git a/frontend/lib/people.ts b/frontend/lib/people.ts
+index 439d908c06fb31a386b1daeed6cd80dbe7d7d300..7d393dcc8339c930fc5c6d44ea5f89eeb56a7785 100644
+--- a/frontend/lib/people.ts
++++ b/frontend/lib/people.ts
+@@ -64,3 +64,8 @@ export function fullName(p: { name: string; title_prefix?: string; title_suffix?
+   const core = [p.title_prefix?.trim(), p.name].filter(Boolean).join(" ");
+   return p.title_suffix?.trim() ? `${core}, ${p.title_suffix.trim()}` : core;
+ }
++
++/** A copy of the list in name order (the graph comes by id). */
++export function byName<P extends { name: string }>(people: P[]): P[] {
++  return [...people].sort((a, b) => a.name.localeCompare(b.name));
++}
+diff --git a/frontend/lib/types.ts b/frontend/lib/types.ts
+index a97316fc782ef54b2b2b04d767d0247871d43539..7ab9d61cce76dd2499be887906d18481762bdf7f 100644
+--- a/frontend/lib/types.ts
++++ b/frontend/lib/types.ts
+@@ -153,6 +153,19 @@ export interface Coparent {
+   marriage_rank: Record<number, number>;
+ }
+ 
++/** GET /trees/{id}/graph/: the whole tree as this requester may see it. */
++export interface TreeGraph {
++  tree: number;
++  audience: "full" | "viewer" | "public";
++  /** By id, without the archived ones. */
++  people: Person[];
++  /** By name; empty unless audience is "full". */
++  archived: Person[];
++  relationships: Relationship[];
++  coparents: Coparent[];
++  counts: { people: number; relationships: number; archived: number };
++}
++
+ export interface Relatives {
+   parents: Person[];
+   children: Person[];

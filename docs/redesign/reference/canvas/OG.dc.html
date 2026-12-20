@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Kartu pratinjau tautan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400..700&amp;family=Literata:wght@400..700&amp;display=swap" rel="stylesheet">
+<style>
+/* kit:helmet v2 (copy whole; never edit per board; kit/README.md "The helmet") */
+body{margin:0}
+a{color:#17664A;text-decoration-thickness:1px;text-underline-offset:3px}a:not([aria-disabled="true"]):hover{color:#14201A}
+input::placeholder,textarea::placeholder{color:#5E685F;opacity:1}
+@font-face{font-family:"Angka";font-style:normal;font-weight:400 700;font-display:swap;src:url(/_blob/dec4500d125a5276c7dcb0f63e7251f3) format("woff2");unicode-range:U+0025,U+0030-0039,U+00B1,U+2013}
+/* interaction states. Inline styles win over classes, so these carry !important. Light values; .k-teduh = dark frame. */
+.k-btn:not(:disabled):not([aria-disabled="true"]):hover,.k-chip:not(:disabled):not([aria-disabled="true"]):hover{background:#E3E8DC!important;border-color:#34433A!important}
+.k-btn-filled:not(:disabled):not([aria-disabled="true"]):hover{background:#0F4A32!important;border-color:#0F4A32!important}
+.k-btn-text:not(:disabled):not([aria-disabled="true"]):hover,.k-link:not(:disabled):not([aria-disabled="true"]):hover,.k-tab:not(:disabled):not([aria-disabled="true"]):hover,.k-seg:not(:disabled):not([aria-disabled="true"]):hover{color:#14201A!important}
+.k-btn-danger:not(:disabled):not([aria-disabled="true"]):hover{background:#FBE9E4!important;border-color:#A12E1E!important}
+.k-btn-deep:not(:disabled):not([aria-disabled="true"]):hover{background:#C6D8CB!important}
+.k-icon:not(:disabled):not([aria-disabled="true"]):hover,.k-row:not(:disabled):not([aria-disabled="true"]):hover{background:#E3E8DC!important}
+.k-field:not(:disabled):not([aria-disabled="true"]):hover{border-color:#34433A!important}
+.k-btn:not(:disabled):not([aria-disabled="true"]):active,.k-btn-filled:not(:disabled):not([aria-disabled="true"]):active,.k-btn-danger:not(:disabled):not([aria-disabled="true"]):active,.k-btn-deep:not(:disabled):not([aria-disabled="true"]):active,.k-chip:not(:disabled):not([aria-disabled="true"]):active,.k-node:not(:disabled):not([aria-disabled="true"]):active,.k-node-d:not(:disabled):not([aria-disabled="true"]):active{transform:scale(0.98)}
+.k-pill:not(:disabled):not([aria-disabled="true"]):hover>span{border-color:#34433A!important}
+.k-pill-d:not(:disabled):not([aria-disabled="true"]):hover>span{border-color:#C5CFC6!important}
+@media (hover:hover) and (pointer:fine){.k-node:not(:disabled):not([aria-disabled="true"]):hover{border-color:#34433A!important}.k-node-d:not(:disabled):not([aria-disabled="true"]):hover{border-color:#C5CFC6!important}}
+.k-btn:focus-visible,.k-btn-filled:focus-visible,.k-btn-text:focus-visible,.k-btn-danger:focus-visible,.k-btn-deep:focus-visible,.k-icon:focus-visible,.k-row:focus-visible,.k-field:focus-visible,.k-seg:focus-visible,.k-tab:focus-visible,.k-chip:focus-visible,.k-link:focus-visible,.k-pill:focus-visible{outline:3px solid #17664A!important;outline-offset:2px}
+.k-node:focus-visible{outline:3px solid #17664A!important;outline-offset:3px}
+.k-node-d:focus-visible,.k-pill-d:focus-visible{outline:3px solid #7FD0A0!important;outline-offset:3px}
+.k-teduh .k-btn:not(:disabled):not([aria-disabled="true"]):hover,.k-teduh .k-chip:not(:disabled):not([aria-disabled="true"]):hover{background:#1E2A22!important;border-color:#C5CFC6!important}
+.k-teduh .k-btn-filled:not(:disabled):not([aria-disabled="true"]):hover{background:#1F6E47!important;border-color:#1F6E47!important}
+.k-teduh .k-btn-text:not(:disabled):not([aria-disabled="true"]):hover,.k-teduh .k-link:not(:disabled):not([aria-disabled="true"]):hover,.k-teduh .k-tab:not(:disabled):not([aria-disabled="true"]):hover,.k-teduh .k-seg:not(:disabled):not([aria-disabled="true"]):hover{color:#ECF1EC!important}
+.k-teduh .k-btn-danger:not(:disabled):not([aria-disabled="true"]):hover{background:#3A1D17!important;border-color:#F29A86!important}
+.k-teduh .k-icon:not(:disabled):not([aria-disabled="true"]):hover,.k-teduh .k-row:not(:disabled):not([aria-disabled="true"]):hover{background:#1E2A22!important}
+.k-teduh .k-float .k-row:not(:disabled):not([aria-disabled="true"]):hover,.k-teduh .k-float .k-icon:not(:disabled):not([aria-disabled="true"]):hover{background:#2B372E!important}
+.k-teduh .k-field:not(:disabled):not([aria-disabled="true"]):hover{border-color:#C5CFC6!important}
+.k-teduh input::placeholder,.k-teduh textarea::placeholder{color:#97A399}
+.k-teduh .k-btn:focus-visible,.k-teduh .k-btn-filled:focus-visible,.k-teduh .k-btn-text:focus-visible,.k-teduh .k-btn-danger:focus-visible,.k-teduh .k-icon:focus-visible,.k-teduh .k-row:focus-visible,.k-teduh .k-field:focus-visible,.k-teduh .k-seg:focus-visible,.k-teduh .k-tab:focus-visible,.k-teduh .k-chip:focus-visible,.k-teduh .k-link:focus-visible{outline-color:#7FD0A0!important}
+/* motion: base styles are the final state; these run only when motion is allowed */
+@media (prefers-reduced-motion:no-preference){
+.k-btn,.k-btn-filled,.k-btn-text,.k-btn-danger,.k-btn-deep,.k-icon,.k-row,.k-field,.k-seg,.k-tab,.k-chip,.k-link,.k-node,.k-node-d{transition:background-color 160ms cubic-bezier(0.2,0,0,1),border-color 160ms cubic-bezier(0.2,0,0,1),color 160ms cubic-bezier(0.2,0,0,1),transform 90ms cubic-bezier(0.2,0,0,1)}
+.k-pill>span,.k-pill-d>span{transition:border-color 160ms cubic-bezier(0.2,0,0,1)}
+.k-in{animation:k-in 240ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-in-toast{animation:k-in-toast 240ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-in-menu{animation:k-in-menu 160ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-in-sheet{animation:k-in-sheet 280ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-in-panel{animation:k-in-panel 240ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-in-fade{animation:k-fade 240ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-grow-y{transform-origin:50% 0;animation:k-grow-y 200ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-grow-x{animation:k-grow-x 200ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-out{animation:k-out 160ms cubic-bezier(0.3,0,0.8,0.15) forwards}
+.k-skel::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#FCFDF9;opacity:0;animation:k-skel 1.4s linear infinite}
+.k-teduh .k-skel::after{background:#2B372E}
+.k-spin{animation:k-spin 1s linear infinite}
+}
+@keyframes k-in{from{opacity:0;transform:translateY(8px)}}
+@keyframes k-in-toast{from{opacity:0;transform:translateY(16px)}}
+@keyframes k-in-menu{from{opacity:0;transform:translateY(-4px)}}
+@keyframes k-in-sheet{from{transform:translateY(100%)}}
+@keyframes k-in-panel{from{opacity:0;transform:translateX(24px)}}
+@keyframes k-fade{from{opacity:0}}
+@keyframes k-grow-y{from{transform:scaleY(0)}}
+@keyframes k-grow-x{from{transform:scaleX(0)}}
+@keyframes k-out{to{opacity:0;transform:scale(0.96)}}
+@keyframes k-skel{0%,100%{opacity:0}50%{opacity:0.6}}
+@keyframes k-spin{to{transform:rotate(360deg)}}
+/* "Gerak dikurangi" switch for a board: put k-still on its root */
+.k-still,.k-still *{animation:none!important;transition:none!important}
+/* width switches (PAGE boards only: Landing). Never set the switched property inline on these elements. */
+.k-pad{padding-left:20px;padding-right:20px}
+.k-h1{font-size:32px;line-height:38px}.k-h2{font-size:24px;line-height:30px}.k-lede{font-size:20px;line-height:30px}
+@media (max-width:759.98px){.k-hide-sm{display:none!important}.k-stack-sm{flex-direction:column!important;align-items:stretch!important}.k-full-sm{width:100%!important;min-height:56px!important}.k-h1{font-size:28px;line-height:34px}.k-h2{font-size:22px;line-height:28px}.k-lede{font-size:18px;line-height:28px}}
+@media (min-width:760px){.k-only-sm{display:none!important}.k-pad{padding-left:32px;padding-right:32px}}
+@media (max-width:1023.98px){.k-hide-md{display:none!important}}
+@media (min-width:1024px){.k-only-md{display:none!important}.k-pad{padding-left:48px;padding-right:48px}}
+/* /kit:helmet */
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 1328px; height: 4580px; padding: 64px; background: #E3E8DC; display: flex; flex-direction: column; gap: 96px; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; color: #14201A;">
+
+<div style="display: flex; flex-direction: column; gap: 8px;">
+  <div style="position: relative; display: flex; align-items: center; gap: 8px; min-height: 24px;">
+    <p style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: #535E56;">Halaman depan · kartu pratinjau</p><span style="box-sizing: border-box; height: 24px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 6px; background: #E3E8DC; border: 1px solid #D3D9CC; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 14px; line-height: 20px; font-weight: 600; color: #34433A; white-space: nowrap;">Bawaan · pemilik bisa ubah<span style="font-weight: 400; color: #535E56;">&nbsp;(#7)</span></span>
+    <span style="position: absolute; right: 285px; top: 0; height: 24px; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 600; color: #535E56; white-space: nowrap;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="display: block; flex: none;"><rect x="0.5" y="0.5" width="15" height="15" fill="none" stroke="#535E56" stroke-width="1" stroke-dasharray="3 2"></rect></svg>Potongan persegi WhatsApp</span>
+  </div>
+  <div style="position: relative; width: 1200px; height: 630px; flex: none;">
+<div role="img" aria-label="Jejak Silsilah · Buku silsilah keluarga Anda, kini bisa dibuka dari WhatsApp. · jejaksilsilah.id" style="position: relative; box-sizing: border-box; width: 1200px; height: 630px; overflow: hidden; background: #123F2C; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; color: #F1F5EF;">
+  <svg aria-hidden="true" width="240" height="160" viewBox="0 0 180 120" fill="none" stroke="#C6D8CB" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.22" style="display: block; flex: none; position: absolute; top: 32px; right: 32px;"><path vector-effect="non-scaling-stroke" d="M24 8.25H156M24 11.75H156M90 12V52M24 52H156M24 52V82M90 52V82M156 52V80"></path><rect vector-effect="non-scaling-stroke" x="13" y="82" width="22" height="22" rx="2"></rect><circle vector-effect="non-scaling-stroke" cx="90" cy="93" r="11"></circle><path vector-effect="non-scaling-stroke" d="M156 80L169 93L156 106L143 93Z"></path></svg>
+  <div style="position: absolute; left: 315px; top: 40px; width: 570px; height: 550px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
+<span style="display: inline-flex; align-items: center; gap: 16px;"><svg aria-hidden="true" viewBox="0 0 32 32" width="48" height="48" fill="none" stroke="#F1F5EF" stroke-linecap="round" stroke-linejoin="round" style="display: block; flex: none;"><rect x="2" y="4" width="10" height="10" rx="1.5" stroke-width="2"></rect><circle cx="25" cy="9" r="5" stroke-width="2"></circle><path d="M13 7.5H19M13 10.5H19" stroke-width="1.5"></path><path d="M16 10.5V19" stroke-width="2"></path><path d="M16 19.5 21.5 25 16 30.5 10.5 25Z" fill="#62C281" stroke="none"></path></svg><span style="font-family: 'Angka', 'Literata', Georgia, 'Times New Roman', serif; font-size: 40px; line-height: 44px; font-weight: 600; letter-spacing: -0.005em; color: #F1F5EF; white-space: nowrap;">Jejak Silsilah</span></span>
+    <div style="height: 40px;"></div>
+    <h1 style="margin: 0; max-width: 570px; font-family: 'Angka', 'Literata', Georgia, 'Times New Roman', serif; font-size: 52px; line-height: 58px; font-weight: 600; letter-spacing: -0.01em; color: #F1F5EF; text-wrap: balance;">Buku silsilah keluarga Anda, kini bisa dibuka dari WhatsApp.</h1>
+    <div style="height: 40px;"></div>
+    <p style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; color: #C6D8CB;">jejaksilsilah.id</p>
+  </div>
+</div>
+    <div aria-hidden="true" style="position: absolute; left: 285px; top: 0; box-sizing: border-box; width: 630px; height: 630px; border: 1px dashed #C6D8CB; pointer-events: none;"></div>
+  </div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px;">
+  <div style="position: relative; display: flex; align-items: center; gap: 8px; min-height: 24px;">
+    <p style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: #535E56;">Tautan pohon keluarga · kartu pratinjau</p>
+    <span style="position: absolute; right: 285px; top: 0; height: 24px; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 600; color: #535E56; white-space: nowrap;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="display: block; flex: none;"><rect x="0.5" y="0.5" width="15" height="15" fill="none" stroke="#535E56" stroke-width="1" stroke-dasharray="3 2"></rect></svg>Potongan persegi WhatsApp</span>
+  </div>
+  <div style="position: relative; width: 1200px; height: 630px; flex: none;">
+<div role="img" aria-label="Pohon Keluarga Besar Rahman · 12 orang, 4 generasi, sejak 1940 · Berawal dari H. Bapak Rahman dan Hj. Ibu Siti · jejaksilsilah.id" style="position: relative; box-sizing: border-box; width: 1200px; height: 630px; overflow: hidden; background: #123F2C; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; color: #F1F5EF;">
+  <svg aria-hidden="true" width="240" height="160" viewBox="0 0 180 120" fill="none" stroke="#C6D8CB" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.22" style="display: block; flex: none; position: absolute; top: 32px; right: 32px;"><path vector-effect="non-scaling-stroke" d="M24 8.25H156M24 11.75H156M90 12V52M24 52H156M24 52V82M90 52V82M156 52V80"></path><rect vector-effect="non-scaling-stroke" x="13" y="82" width="22" height="22" rx="2"></rect><circle vector-effect="non-scaling-stroke" cx="90" cy="93" r="11"></circle><path vector-effect="non-scaling-stroke" d="M156 80L169 93L156 106L143 93Z"></path></svg>
+  <div style="position: absolute; left: 315px; top: 40px; width: 570px; height: 550px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
+<span style="display: inline-flex; align-items: center; gap: 12px;"><svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="#F1F5EF" stroke-linecap="round" stroke-linejoin="round" style="display: block; flex: none;"><rect x="2" y="4" width="10" height="10" rx="1.5" stroke-width="2"></rect><circle cx="25" cy="9" r="5" stroke-width="2"></circle><path d="M13 7.5H19M13 10.5H19" stroke-width="1.5"></path><path d="M16 10.5V19" stroke-width="2"></path><path d="M16 19.5 21.5 25 16 30.5 10.5 25Z" fill="#62C281" stroke="none"></path></svg><span style="font-family: 'Angka', 'Literata', Georgia, 'Times New Roman', serif; font-size: 25px; line-height: 28px; font-weight: 600; letter-spacing: -0.005em; color: #F1F5EF; white-space: nowrap;">Jejak Silsilah</span></span>
+    <div style="height: 32px;"></div>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;"><p style="margin: 0; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 22px; line-height: 28px; font-weight: 600; color: #C6D8CB;">Pohon keluarga</p><h1 style="margin: 0; max-width: 570px; font-family: 'Angka', 'Literata', Georgia, 'Times New Roman', serif; font-size: 60px; line-height: 64px; font-weight: 600; letter-spacing: -0.01em; color: #F1F5EF; text-wrap: balance;">Keluarga Besar Rahman</h1></div>
+    <div style="height: 16px;"></div>
+    <p style="margin: 0; font-family: 'Angka', 'Literata', Georgia, 'Times New Roman', serif; font-size: 28px; line-height: 36px; font-weight: 600; color: #C6D8CB; font-variant-numeric: lining-nums tabular-nums; text-wrap: balance;">12 orang · 4 generasi · sejak 1940</p>
+    <div style="height: 32px;"></div>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;"><p style="margin: 0; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 22px; line-height: 28px; font-weight: 600; color: #C6D8CB;">Berawal dari</p><p style="margin: 0; display: flex; align-items: center; justify-content: center; gap: 14px; font-family: 'Angka', 'Literata', Georgia, 'Times New Roman', serif; font-size: 28px; line-height: 36px; font-weight: 600; color: #F1F5EF; white-space: nowrap;"><span>H. Bapak Rahman</span><svg aria-hidden="true" width="28" height="10" viewBox="0 0 28 10" style="display: block; flex: none;"><path d="M0 1.5H28M0 8.5H28" stroke="#C6D8CB" stroke-width="2"></path></svg><span>Hj. Ibu Siti</span></p></div>
+    <div style="height: 32px;"></div>
+    <span style="display: inline-flex; align-items: center; gap: 10px;"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" style="display: block; flex: none;"><rect x="1" y="2" width="5" height="5" rx="0.75" fill="#F1F5EF"></rect><circle cx="12.5" cy="4.5" r="2.5" fill="#F1F5EF"></circle><path d="M6 4.5H10M8 4.5V9.5" stroke="#F1F5EF" stroke-width="1.5" stroke-linecap="round"></path><path d="M8 9.5 11 12.5 8 15.5 5 12.5Z" fill="#62C281"></path></svg><span style="font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 22px; line-height: 28px; font-weight: 600; color: #C6D8CB;">jejaksilsilah.id</span></span>
+  </div>
+</div>
+    <div aria-hidden="true" style="position: absolute; left: 285px; top: 0; box-sizing: border-box; width: 630px; height: 630px; border: 1px dashed #C6D8CB; pointer-events: none;"></div>
+  </div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px;">
+  <div style="position: relative; display: flex; align-items: center; gap: 8px; min-height: 24px;">
+    <p style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: #535E56;">Undangan · kartu pratinjau</p>
+    <span style="position: absolute; right: 285px; top: 0; height: 24px; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 600; color: #535E56; white-space: nowrap;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="display: block; flex: none;"><rect x="0.5" y="0.5" width="15" height="15" fill="none" stroke="#535E56" stroke-width="1" stroke-dasharray="3 2"></rect></svg>Potongan persegi WhatsApp</span>
+  </div>
+  <div style="position: relative; width: 1200px; height: 630px; flex: none;">
+<div role="img" aria-label="Undangan ke Keluarga Besar Rahman · Dewi mengundang Anda · 12 orang, 4 generasi, sejak 1940 · jejaksilsilah.id" style="position: relative; box-sizing: border-box; width: 1200px; height: 630px; overflow: hidden; background: #123F2C; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; color: #F1F5EF;">
+  <svg aria-hidden="true" width="240" height="160" viewBox="0 0 180 120" fill="none" stroke="#C6D8CB" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.22" style="display: block; flex: none; position: absolute; top: 32px; right: 32px;"><path vector-effect="non-scaling-stroke" d="M24 8.25H156M24 11.75H156M90 12V52M24 52H156M24 52V82M90 52V82M156 52V80"></path><rect vector-effect="non-scaling-stroke" x="13" y="82" width="22" height="22" rx="2"></rect><circle vector-effect="non-scaling-stroke" cx="90" cy="93" r="11"></circle><path vector-effect="non-scaling-stroke" d="M156 80L169 93L156 106L143 93Z"></path></svg>
+  <div style="position: absolute; left: 315px; top: 40px; width: 570px; height: 550px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 8px;"><p style="margin: 0; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 22px; line-height: 28px; font-weight: 600; color: #C6D8CB;">Undangan</p><h1 style="margin: 0; max-width: 570px; font-family: 'Angka', 'Literata', Georgia, 'Times New Roman', serif; font-size: 60px; line-height: 64px; font-weight: 600; letter-spacing: -0.01em; color: #F1F5EF; text-wrap: balance;">Keluarga Besar Rahman</h1></div>
+    <div style="height: 20px;"></div>
+    <p style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; color: #F1F5EF;">Dewi mengundang Anda</p>
+    <div style="height: 16px;"></div>
+    <p style="margin: 0; font-family: 'Angka', 'Literata', Georgia, 'Times New Roman', serif; font-size: 28px; line-height: 36px; font-weight: 600; color: #C6D8CB; font-variant-numeric: lining-nums tabular-nums; text-wrap: balance;">12 orang · 4 generasi · sejak 1940</p>
+    <div style="height: 40px;"></div>
+    <span style="display: inline-flex; align-items: center; gap: 10px;"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" style="display: block; flex: none;"><rect x="1" y="2" width="5" height="5" rx="0.75" fill="#F1F5EF"></rect><circle cx="12.5" cy="4.5" r="2.5" fill="#F1F5EF"></circle><path d="M6 4.5H10M8 4.5V9.5" stroke="#F1F5EF" stroke-width="1.5" stroke-linecap="round"></path><path d="M8 9.5 11 12.5 8 15.5 5 12.5Z" fill="#62C281"></path></svg><span style="font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 22px; line-height: 28px; font-weight: 600; color: #C6D8CB;">jejaksilsilah.id</span></span>
+  </div>
+</div>
+    <div aria-hidden="true" style="position: absolute; left: 285px; top: 0; box-sizing: border-box; width: 630px; height: 630px; border: 1px dashed #C6D8CB; pointer-events: none;"></div>
+  </div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px;">
+  <div style="position: relative; display: flex; align-items: center; gap: 8px; min-height: 24px;">
+    <p style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: #535E56;">Patungan · kartu pratinjau</p>
+    <span style="position: absolute; right: 285px; top: 0; height: 24px; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 600; color: #535E56; white-space: nowrap;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="display: block; flex: none;"><rect x="0.5" y="0.5" width="15" height="15" fill="none" stroke="#535E56" stroke-width="1" stroke-dasharray="3 2"></rect></svg>Potongan persegi WhatsApp</span>
+  </div>
+  <div style="position: relative; width: 1200px; height: 630px; flex: none;">
+<div role="img" aria-label="Patungan keluarga untuk Keluarga Besar Rahman · Rp 150.000 dari Rp 249.000 terkumpul · Paket Keluarga, 1 tahun untuk seluruh keluarga · jejaksilsilah.id" style="position: relative; box-sizing: border-box; width: 1200px; height: 630px; overflow: hidden; background: #123F2C; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; color: #F1F5EF;">
+  <svg aria-hidden="true" width="240" height="160" viewBox="0 0 180 120" fill="none" stroke="#C6D8CB" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.22" style="display: block; flex: none; position: absolute; top: 32px; right: 32px;"><path vector-effect="non-scaling-stroke" d="M24 8.25H156M24 11.75H156M90 12V52M24 52H156M24 52V82M90 52V82M156 52V80"></path><rect vector-effect="non-scaling-stroke" x="13" y="82" width="22" height="22" rx="2"></rect><circle vector-effect="non-scaling-stroke" cx="90" cy="93" r="11"></circle><path vector-effect="non-scaling-stroke" d="M156 80L169 93L156 106L143 93Z"></path></svg>
+  <div style="position: absolute; left: 315px; top: 40px; width: 570px; height: 550px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 8px;"><p style="margin: 0; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 22px; line-height: 28px; font-weight: 600; color: #C6D8CB;">Patungan keluarga</p><h1 style="margin: 0; max-width: 570px; font-family: 'Angka', 'Literata', Georgia, 'Times New Roman', serif; font-size: 60px; line-height: 64px; font-weight: 600; letter-spacing: -0.01em; color: #F1F5EF; text-wrap: balance;">Keluarga Besar Rahman</h1></div>
+    <div style="height: 32px;"></div>
+    <p style="margin: 0; font-family: 'Angka', 'Literata', Georgia, 'Times New Roman', serif; font-size: 24px; line-height: 32px; font-weight: 600; color: #F1F5EF; font-variant-numeric: lining-nums tabular-nums; text-wrap: balance;">Rp 150.000 dari Rp 249.000 terkumpul</p>
+    <div style="height: 16px;"></div>
+    <div style="position: relative; width: 520px; height: 8px; border-radius: 999px; background: rgb(198 216 203 / 0.25); overflow: hidden;"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: 313px; border-radius: 999px; background: #F1F5EF;"></span></div>
+    <div style="height: 24px;"></div>
+    <p style="margin: 0; font-size: 22px; line-height: 28px; color: #C6D8CB;">Paket Keluarga · 1 tahun untuk seluruh keluarga</p>
+    <div style="height: 40px;"></div>
+    <span style="display: inline-flex; align-items: center; gap: 10px;"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" style="display: block; flex: none;"><rect x="1" y="2" width="5" height="5" rx="0.75" fill="#F1F5EF"></rect><circle cx="12.5" cy="4.5" r="2.5" fill="#F1F5EF"></circle><path d="M6 4.5H10M8 4.5V9.5" stroke="#F1F5EF" stroke-width="1.5" stroke-linecap="round"></path><path d="M8 9.5 11 12.5 8 15.5 5 12.5Z" fill="#62C281"></path></svg><span style="font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 22px; line-height: 28px; font-weight: 600; color: #C6D8CB;">jejaksilsilah.id</span></span>
+  </div>
+</div>
+    <div aria-hidden="true" style="position: absolute; left: 285px; top: 0; box-sizing: border-box; width: 630px; height: 630px; border: 1px dashed #C6D8CB; pointer-events: none;"></div>
+  </div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px;">
+  <div style="position: relative; display: flex; align-items: center; gap: 8px; min-height: 24px;">
+    <p style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: #535E56;">Artikel blog · kartu pratinjau</p>
+    <span style="position: absolute; right: 285px; top: 0; height: 24px; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 600; color: #535E56; white-space: nowrap;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="display: block; flex: none;"><rect x="0.5" y="0.5" width="15" height="15" fill="none" stroke="#535E56" stroke-width="1" stroke-dasharray="3 2"></rect></svg>Potongan persegi WhatsApp</span>
+  </div>
+  <div style="position: relative; width: 1200px; height: 630px; flex: none;">
+<div role="img" aria-label="Blog · Panduan Silsilah · [JUDUL ARTIKEL] · Tim Jejak Silsilah · jejaksilsilah.id" style="position: relative; box-sizing: border-box; width: 1200px; height: 630px; overflow: hidden; background: #123F2C; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; color: #F1F5EF;">
+  <svg aria-hidden="true" width="240" height="160" viewBox="0 0 180 120" fill="none" stroke="#C6D8CB" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.22" style="display: block; flex: none; position: absolute; top: 32px; right: 32px;"><path vector-effect="non-scaling-stroke" d="M24 8.25H156M24 11.75H156M90 12V52M24 52H156M24 52V82M90 52V82M156 52V80"></path><rect vector-effect="non-scaling-stroke" x="13" y="82" width="22" height="22" rx="2"></rect><circle vector-effect="non-scaling-stroke" cx="90" cy="93" r="11"></circle><path vector-effect="non-scaling-stroke" d="M156 80L169 93L156 106L143 93Z"></path></svg>
+  <div style="position: absolute; left: 315px; top: 40px; width: 570px; height: 550px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
+<p style="margin: 0; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 22px; line-height: 28px; font-weight: 600; color: #C6D8CB;">Blog · Panduan Silsilah</p>
+    <div style="height: 16px;"></div>
+    <h1 style="margin: 0; max-width: 570px; font-family: 'Angka', 'Literata', Georgia, 'Times New Roman', serif; font-size: 56px; line-height: 60px; font-weight: 600; letter-spacing: -0.01em; color: #F1F5EF; text-wrap: balance;">[JUDUL ARTIKEL]</h1>
+    <div style="height: 24px;"></div>
+    <p style="margin: 0; font-size: 22px; line-height: 28px; color: #C6D8CB;">Tim Jejak Silsilah</p>
+    <div style="height: 40px;"></div>
+    <span style="display: inline-flex; align-items: center; gap: 10px;"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" style="display: block; flex: none;"><rect x="1" y="2" width="5" height="5" rx="0.75" fill="#F1F5EF"></rect><circle cx="12.5" cy="4.5" r="2.5" fill="#F1F5EF"></circle><path d="M6 4.5H10M8 4.5V9.5" stroke="#F1F5EF" stroke-width="1.5" stroke-linecap="round"></path><path d="M8 9.5 11 12.5 8 15.5 5 12.5Z" fill="#62C281"></path></svg><span style="font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 22px; line-height: 28px; font-weight: 600; color: #C6D8CB;">jejaksilsilah.id</span></span>
+  </div>
+</div>
+    <div aria-hidden="true" style="position: absolute; left: 285px; top: 0; box-sizing: border-box; width: 630px; height: 630px; border: 1px dashed #C6D8CB; pointer-events: none;"></div>
+  </div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px;">
+  <div style="position: relative; display: flex; align-items: center; gap: 8px; min-height: 24px;">
+    <p style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: #535E56;">Mengenang · kartu pratinjau (P2)</p><span style="box-sizing: border-box; height: 24px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 6px; background: #E3E8DC; border: 1px solid #D3D9CC; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 14px; line-height: 20px; font-weight: 600; color: #34433A; white-space: nowrap;">Tahap P2</span>
+    <span style="position: absolute; right: 285px; top: 0; height: 24px; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 600; color: #535E56; white-space: nowrap;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="display: block; flex: none;"><rect x="0.5" y="0.5" width="15" height="15" fill="none" stroke="#535E56" stroke-width="1" stroke-dasharray="3 2"></rect></svg>Potongan persegi WhatsApp</span>
+  </div>
+  <div style="position: relative; width: 1200px; height: 630px; flex: none;">
+<div role="img" aria-label="Mengenang H. Bapak Rahman, 1940–2015 · dari Pohon Keluarga Besar Rahman · jejaksilsilah.id" style="position: relative; box-sizing: border-box; width: 1200px; height: 630px; overflow: hidden; background: #123F2C; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; color: #F1F5EF;">
+  <svg aria-hidden="true" width="240" height="160" viewBox="0 0 180 120" fill="none" stroke="#C6D8CB" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.22" style="display: block; flex: none; position: absolute; top: 32px; right: 32px;"><path vector-effect="non-scaling-stroke" d="M24 8.25H156M24 11.75H156M90 12V52M24 52H156M24 52V82M90 52V82M156 52V80"></path><rect vector-effect="non-scaling-stroke" x="13" y="82" width="22" height="22" rx="2"></rect><circle vector-effect="non-scaling-stroke" cx="90" cy="93" r="11"></circle><path vector-effect="non-scaling-stroke" d="M156 80L169 93L156 106L143 93Z"></path></svg>
+  <div style="position: absolute; left: 315px; top: 40px; width: 570px; height: 550px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
+<p style="margin: 0; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 22px; line-height: 28px; font-weight: 600; color: #C6D8CB;">Mengenang</p>
+    <div style="height: 16px;"></div>
+    <h1 style="margin: 0; max-width: 570px; font-family: 'Angka', 'Literata', Georgia, 'Times New Roman', serif; font-size: 64px; line-height: 68px; font-weight: 600; letter-spacing: -0.01em; color: #F1F5EF; text-wrap: balance;">H. Bapak Rahman</h1>
+    <div style="height: 12px;"></div>
+    <p style="margin: 0; font-family: 'Angka', 'Literata', Georgia, 'Times New Roman', serif; font-size: 32px; line-height: 40px; font-weight: 600; color: #F1F5EF; font-variant-numeric: lining-nums tabular-nums; text-wrap: balance;">1940–2015</p>
+    <div style="height: 24px;"></div>
+    <p style="margin: 0; font-size: 22px; line-height: 28px; color: #C6D8CB;">dari Pohon Keluarga Besar Rahman</p>
+    <div style="height: 40px;"></div>
+    <span style="display: inline-flex; align-items: center; gap: 10px;"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" style="display: block; flex: none;"><rect x="1" y="2" width="5" height="5" rx="0.75" fill="#F1F5EF"></rect><circle cx="12.5" cy="4.5" r="2.5" fill="#F1F5EF"></circle><path d="M6 4.5H10M8 4.5V9.5" stroke="#F1F5EF" stroke-width="1.5" stroke-linecap="round"></path><path d="M8 9.5 11 12.5 8 15.5 5 12.5Z" fill="#62C281"></path></svg><span style="font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 22px; line-height: 28px; font-weight: 600; color: #C6D8CB;">jejaksilsilah.id</span></span>
+  </div>
+</div>
+    <div aria-hidden="true" style="position: absolute; left: 285px; top: 0; box-sizing: border-box; width: 630px; height: 630px; border: 1px dashed #C6D8CB; pointer-events: none;"></div>
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1328,"height":4580}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

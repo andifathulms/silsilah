@@ -1,0 +1,72 @@
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400..700&amp;family=Literata:wght@400..700&amp;display=swap" rel="stylesheet">
+<style>
+/* kit:helmet v2 (copy whole; never edit per board; kit/README.md "The helmet") */
+body{margin:0}
+a{color:#17664A;text-decoration-thickness:1px;text-underline-offset:3px}a:not([aria-disabled="true"]):hover{color:#14201A}
+input::placeholder,textarea::placeholder{color:#5E685F;opacity:1}
+@font-face{font-family:"Angka";font-style:normal;font-weight:400 700;font-display:swap;src:url(/_blob/dec4500d125a5276c7dcb0f63e7251f3) format("woff2");unicode-range:U+0025,U+0030-0039,U+00B1,U+2013}
+/* interaction states. Inline styles win over classes, so these carry !important. Light values; .k-teduh = dark frame. */
+.k-btn:not(:disabled):not([aria-disabled="true"]):hover,.k-chip:not(:disabled):not([aria-disabled="true"]):hover{background:#E3E8DC!important;border-color:#34433A!important}
+.k-btn-filled:not(:disabled):not([aria-disabled="true"]):hover{background:#0F4A32!important;border-color:#0F4A32!important}
+.k-btn-text:not(:disabled):not([aria-disabled="true"]):hover,.k-link:not(:disabled):not([aria-disabled="true"]):hover,.k-tab:not(:disabled):not([aria-disabled="true"]):hover,.k-seg:not(:disabled):not([aria-disabled="true"]):hover{color:#14201A!important}
+.k-btn-danger:not(:disabled):not([aria-disabled="true"]):hover{background:#FBE9E4!important;border-color:#A12E1E!important}
+.k-btn-deep:not(:disabled):not([aria-disabled="true"]):hover{background:#C6D8CB!important}
+.k-icon:not(:disabled):not([aria-disabled="true"]):hover,.k-row:not(:disabled):not([aria-disabled="true"]):hover{background:#E3E8DC!important}
+.k-field:not(:disabled):not([aria-disabled="true"]):hover{border-color:#34433A!important}
+.k-btn:not(:disabled):not([aria-disabled="true"]):active,.k-btn-filled:not(:disabled):not([aria-disabled="true"]):active,.k-btn-danger:not(:disabled):not([aria-disabled="true"]):active,.k-btn-deep:not(:disabled):not([aria-disabled="true"]):active,.k-chip:not(:disabled):not([aria-disabled="true"]):active,.k-node:not(:disabled):not([aria-disabled="true"]):active,.k-node-d:not(:disabled):not([aria-disabled="true"]):active{transform:scale(0.98)}
+.k-pill:not(:disabled):not([aria-disabled="true"]):hover>span{border-color:#34433A!important}
+.k-pill-d:not(:disabled):not([aria-disabled="true"]):hover>span{border-color:#C5CFC6!important}
+@media (hover:hover) and (pointer:fine){.k-node:not(:disabled):not([aria-disabled="true"]):hover{border-color:#34433A!important}.k-node-d:not(:disabled):not([aria-disabled="true"]):hover{border-color:#C5CFC6!important}}
+.k-btn:focus-visible,.k-btn-filled:focus-visible,.k-btn-text:focus-visible,.k-btn-danger:focus-visible,.k-btn-deep:focus-visible,.k-icon:focus-visible,.k-row:focus-visible,.k-field:focus-visible,.k-seg:focus-visible,.k-tab:focus-visible,.k-chip:focus-visible,.k-link:focus-visible,.k-pill:focus-visible{outline:3px solid #17664A!important;outline-offset:2px}
+.k-node:focus-visible{outline:3px solid #17664A!important;outline-offset:3px}
+.k-node-d:focus-visible,.k-pill-d:focus-visible{outline:3px solid #7FD0A0!important;outline-offset:3px}
+.k-teduh .k-btn:not(:disabled):not([aria-disabled="true"]):hover,.k-teduh .k-chip:not(:disabled):not([aria-disabled="true"]):hover{background:#1E2A22!important;border-color:#C5CFC6!important}
+.k-teduh .k-btn-filled:not(:disabled):not([aria-disabled="true"]):hover{background:#1F6E47!important;border-color:#1F6E47!important}
+.k-teduh .k-btn-text:not(:disabled):not([aria-disabled="true"]):hover,.k-teduh .k-link:not(:disabled):not([aria-disabled="true"]):hover,.k-teduh .k-tab:not(:disabled):not([aria-disabled="true"]):hover,.k-teduh .k-seg:not(:disabled):not([aria-disabled="true"]):hover{color:#ECF1EC!important}
+.k-teduh .k-btn-danger:not(:disabled):not([aria-disabled="true"]):hover{background:#3A1D17!important;border-color:#F29A86!important}
+.k-teduh .k-icon:not(:disabled):not([aria-disabled="true"]):hover,.k-teduh .k-row:not(:disabled):not([aria-disabled="true"]):hover{background:#1E2A22!important}
+.k-teduh .k-float .k-row:not(:disabled):not([aria-disabled="true"]):hover,.k-teduh .k-float .k-icon:not(:disabled):not([aria-disabled="true"]):hover{background:#2B372E!important}
+.k-teduh .k-field:not(:disabled):not([aria-disabled="true"]):hover{border-color:#C5CFC6!important}
+.k-teduh input::placeholder,.k-teduh textarea::placeholder{color:#97A399}
+.k-teduh .k-btn:focus-visible,.k-teduh .k-btn-filled:focus-visible,.k-teduh .k-btn-text:focus-visible,.k-teduh .k-btn-danger:focus-visible,.k-teduh .k-icon:focus-visible,.k-teduh .k-row:focus-visible,.k-teduh .k-field:focus-visible,.k-teduh .k-seg:focus-visible,.k-teduh .k-tab:focus-visible,.k-teduh .k-chip:focus-visible,.k-teduh .k-link:focus-visible{outline-color:#7FD0A0!important}
+/* motion: base styles are the final state; these run only when motion is allowed */
+@media (prefers-reduced-motion:no-preference){
+.k-btn,.k-btn-filled,.k-btn-text,.k-btn-danger,.k-btn-deep,.k-icon,.k-row,.k-field,.k-seg,.k-tab,.k-chip,.k-link,.k-node,.k-node-d{transition:background-color 160ms cubic-bezier(0.2,0,0,1),border-color 160ms cubic-bezier(0.2,0,0,1),color 160ms cubic-bezier(0.2,0,0,1),transform 90ms cubic-bezier(0.2,0,0,1)}
+.k-pill>span,.k-pill-d>span{transition:border-color 160ms cubic-bezier(0.2,0,0,1)}
+.k-in{animation:k-in 240ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-in-toast{animation:k-in-toast 240ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-in-menu{animation:k-in-menu 160ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-in-sheet{animation:k-in-sheet 280ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-in-panel{animation:k-in-panel 240ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-in-fade{animation:k-fade 240ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-grow-y{transform-origin:50% 0;animation:k-grow-y 200ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-grow-x{animation:k-grow-x 200ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-out{animation:k-out 160ms cubic-bezier(0.3,0,0.8,0.15) forwards}
+.k-skel::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#FCFDF9;opacity:0;animation:k-skel 1.4s linear infinite}
+.k-teduh .k-skel::after{background:#2B372E}
+.k-spin{animation:k-spin 1s linear infinite}
+}
+@keyframes k-in{from{opacity:0;transform:translateY(8px)}}
+@keyframes k-in-toast{from{opacity:0;transform:translateY(16px)}}
+@keyframes k-in-menu{from{opacity:0;transform:translateY(-4px)}}
+@keyframes k-in-sheet{from{transform:translateY(100%)}}
+@keyframes k-in-panel{from{opacity:0;transform:translateX(24px)}}
+@keyframes k-fade{from{opacity:0}}
+@keyframes k-grow-y{from{transform:scaleY(0)}}
+@keyframes k-grow-x{from{transform:scaleX(0)}}
+@keyframes k-out{to{opacity:0;transform:scale(0.96)}}
+@keyframes k-skel{0%,100%{opacity:0}50%{opacity:0.6}}
+@keyframes k-spin{to{transform:rotate(360deg)}}
+/* "Gerak dikurangi" switch for a board: put k-still on its root */
+.k-still,.k-still *{animation:none!important;transition:none!important}
+/* width switches (PAGE boards only: Landing). Never set the switched property inline on these elements. */
+.k-pad{padding-left:20px;padding-right:20px}
+.k-h1{font-size:32px;line-height:38px}.k-h2{font-size:24px;line-height:30px}.k-lede{font-size:20px;line-height:30px}
+@media (max-width:759.98px){.k-hide-sm{display:none!important}.k-stack-sm{flex-direction:column!important;align-items:stretch!important}.k-full-sm{width:100%!important;min-height:56px!important}.k-h1{font-size:28px;line-height:34px}.k-h2{font-size:22px;line-height:28px}.k-lede{font-size:18px;line-height:28px}}
+@media (min-width:760px){.k-only-sm{display:none!important}.k-pad{padding-left:32px;padding-right:32px}}
+@media (max-width:1023.98px){.k-hide-md{display:none!important}}
+@media (min-width:1024px){.k-only-md{display:none!important}.k-pad{padding-left:48px;padding-right:48px}}
+/* /kit:helmet */
+</style>
+</helmet>

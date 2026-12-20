@@ -1,0 +1,538 @@
+diff --git a/frontend/qa/checks/axe.mjs b/frontend/qa/checks/axe.mjs
+new file mode 100644
+index 0000000..8750a62
+--- /dev/null
++++ b/frontend/qa/checks/axe.mjs
+@@ -0,0 +1,11 @@
++// axe: no serious or critical accessibility violation, colour contrast included (WCAG 2.2 AA).
++import { createRequire } from "node:module";
++import { limit } from "../lib/dom.mjs";
++export const scope = "page";
++const SOURCE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
++export async function run({ page }) {
++  await page.addScriptTag({ path: SOURCE });
++  const { violations } = await page.evaluate(() => window.axe.run(document, { resultTypes: ["violations"] }));
++  return limit(violations.filter((v) => v.impact === "serious" || v.impact === "critical")
++    .flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(" ")} (${(n.any[0] ?? n.all[0] ?? n.none[0])?.message ?? v.help})`)));
++}
+diff --git a/frontend/qa/checks/boot.mjs b/frontend/qa/checks/boot.mjs
+new file mode 100644
+index 0000000..616868c
+--- /dev/null
++++ b/frontend/qa/checks/boot.mjs
+@@ -0,0 +1,6 @@
++// boot: the expected status, no uncaught page error, no failed /_next/ request. qa/run.mjs fills `ctx.events`.
++export const scope = "page";
++export function run({ events, route, status }) {
++  const want = route.status ?? 200;
++  return [...(status === want ? [] : [`answered ${status}, expected ${want}`]), ...events];
++}
+diff --git a/frontend/qa/checks/budget-landing.mjs b/frontend/qa/checks/budget-landing.mjs
+new file mode 100644
+index 0000000..ac45bb8
+--- /dev/null
++++ b/frontend/qa/checks/budget-landing.mjs
+@@ -0,0 +1,24 @@
++// budget-landing: "/" loads at most 175 KB of JavaScript and 20 KB of CSS, its islands at most 10 KB, nothing of the
++// dictionaries; "/" and "/en" are static and cacheable (spec-landing F6, F7).
++import { loadDicts } from "../dicts.mjs";
++import { downloads, kb, total } from "../lib/budget.mjs";
++export const scope = "site";
++const dict = loadDicts().id;
++/** Three long dictionary sentences: a chunk that holds one holds the dictionary. */
++const MARKERS = Object.values(dict).filter((v) => typeof v === "string" && /^[A-Z][\w ,.]+$/.test(v)).sort((a, b) => b.length - a.length).slice(0, 3);
++export async function run({ open, buildLog }) {
++  const [home, bare] = [await downloads(open, "/"), await downloads(open, "/tidak-ada")];
++  const out = [];
++  const js = total(home.scripts), css = total(home.styles);
++  if (js > 175 * 1024) out.push(`/: ${kb(js)} of JavaScript, the limit is 175 KB`);
++  if (css > 20 * 1024) out.push(`/: ${kb(css)} of CSS, the limit is 20 KB`);
++  const islands = [...home.scripts].filter(([u]) => !bare.scripts.has(u)).reduce((n, [, f]) => n + f.bytes, 0);
++  if (islands > 10 * 1024) out.push(`/: ${kb(islands)} of JavaScript only the landing needs (its islands), the limit is 10 KB`);
++  const dicts = [...home.scripts].filter(([, f]) => MARKERS.some((m) => f.text.includes(m)));
++  if (dicts.length) out.push(`/: loads the i18n dictionaries (${dicts.map(([u]) => u.split("/").pop()).join(", ")})`);
++  for (const path of ["/", "/en"]) {
++    if (!new RegExp(`^[\\s┌├└]*○\\s+${path.replace("/", "\\/")}(\\s|$)`, "m").test(buildLog)) out.push(`${path} is not static (○) in the build output`);
++  }
++  if (/no-store/.test(home.headers["cache-control"] ?? "")) out.push(`/: Cache-Control is ${home.headers["cache-control"]}`);
++  return out;
++}
+diff --git a/frontend/qa/checks/budget-share.mjs b/frontend/qa/checks/budget-share.mjs
+new file mode 100644
+index 0000000..e4052e6
+--- /dev/null
++++ b/frontend/qa/checks/budget-share.mjs
+@@ -0,0 +1,9 @@
++// budget-share: the share page loads at most 170 KB of JavaScript, gzipped (spec-share §5.4).
++import { downloads, kb, total } from "../lib/budget.mjs";
++export const scope = "site";
++export async function run({ open, routes }) {
++  const js = total((await downloads(open, "/share/{share}")).scripts);
++  if (js <= 170 * 1024) return [];
++  // A failure only once the rebuilt share page is under the gate (its row `share-cover`, phase 05).
++  return [{ detail: `/share: ${kb(js)} of JavaScript, the limit is 170 KB`, level: routes.some((r) => r.id === "share-cover") ? undefined : "WARN" }];
++}
+diff --git a/frontend/qa/checks/copy.mjs b/frontend/qa/checks/copy.mjs
+new file mode 100644
+index 0000000..fc10652
+--- /dev/null
++++ b/frontend/qa/checks/copy.mjs
+@@ -0,0 +1,16 @@
++// copy: an Indonesian page shows no raw key, JSON, English default or placeholder value (DECISIONS §11.16, §11.18).
++import { loadDicts } from "../dicts.mjs";
++import { limit } from "../lib/dom.mjs";
++export const scope = "page";
++const KEYS = new Set(Object.keys(loadDicts().id));
++const BAD = [/\{"/, /\bChange \d+:/, /\bundefined\b/, /\bNaN\b/, /\[object Object\]/, /\bLoading\b/, /\bPenonton\b/i, /\bAlmh?\./];
++export async function run({ page }) {
++  if ((await page.getAttribute("html", "lang")) !== "id") return [];
++  const text = await page.evaluate(() => document.body.innerText);
++  const out = [];
++  for (const line of text.split("\n")) {
++    for (const re of BAD) if (re.test(line)) out.push(`"${line.trim().slice(0, 80)}" matches ${re}`);
++    for (const word of line.match(/[a-z][\w]*(?:\.\w+)+/gi) ?? []) if (KEYS.has(word)) out.push(`raw i18n key ${word}`);
++  }
++  return limit(out);
++}
+diff --git a/frontend/qa/checks/fonts.mjs b/frontend/qa/checks/fonts.mjs
+new file mode 100644
+index 0000000..91855b3
+--- /dev/null
++++ b/frontend/qa/checks/fonts.mjs
+@@ -0,0 +1,47 @@
++// fonts: exactly two font preloads (Atkinson latin and Angka), none for Literata or latin-ext, and digits drawn by the
++// Angka face (DECISIONS §4.2, §4.3).
++export const scope = "site";
++const PAGES = [["/", null], ["/share/{share}", null], ["/trees/{tree}", "demo"]];
++export async function run({ open }) {
++  const one = async ([path, as]) => {
++    const { page, close } = await open({ id: path, path, as }, { viewport: "desktop", theme: "L" });
++    try {
++      const got = await page.evaluate(async () => {
++        const faces = [];
++        for (const sheet of document.styleSheets) {
++          for (const r of sheet.cssRules) {
++            if (r instanceof CSSFontFaceRule) {
++              const src = /url\("?([^")]+)/.exec(r.style.getPropertyValue("src"))?.[1];
++              if (src) faces.push({ url: new URL(src, sheet.href ?? location.href).pathname, family: r.style.getPropertyValue("font-family").replace(/["']/g, ""), range: r.style.getPropertyValue("unicode-range") });
++            }
++          }
++        }
++        const probe = document.createElement("span");
++        probe.textContent = "1940–2015 100%";
++        document.body.append(probe);
++        await document.fonts.ready;
++        const family = getComputedStyle(probe).fontFamily.split(",")[0].replace(/["']/g, "").trim();
++        probe.remove();
++        return {
++          preloads: [...document.querySelectorAll('link[rel="preload"][as="font"]')].map((l) => new URL(l.href).pathname),
++          faces, family,
++          loaded: [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replace(/["']/g, "")),
++        };
++      });
++      const isAngka = (f) => /U\+0*25\b/i.test(f.range) && /U\+0*30-0*39/i.test(f.range) && /U\+0*2013/i.test(f.range) && !/U\+0*0-0*FF/i.test(f.range);
++      const kind = got.preloads.map((p) => {
++        const f = got.faces.find((x) => x.url === p);
++        return !f ? `unknown (${p})` : isAngka(f) ? "Angka" : `${f.family} ${/U\+0*0-0*FF/i.test(f.range) ? "latin" : f.range.slice(0, 24)}`;
++      }).sort();
++      const out = [];
++      if (kind.length !== 2 || kind[0] !== "Angka" || !/^atkinson.*latin$/i.test(kind[1].replace(/_/g, ""))) out.push(`${path}: font preloads are [${kind.join("; ")}], expected Angka and Atkinson latin`);
++      const angka = got.faces.find(isAngka);
++      if (!angka || got.family !== angka.family) out.push(`${path}: digits use "${got.family}" first, not the Angka face`);
++      else if (!got.loaded.includes(angka.family)) out.push(`${path}: the Angka face did not load`);
++      return out;
++    } finally {
++      await close();
++    }
++  };
++  return (await Promise.all(PAGES.map(one))).flat();
++}
+diff --git a/frontend/qa/checks/noindex.mjs b/frontend/qa/checks/noindex.mjs
+new file mode 100644
+index 0000000..a1f5e5f
+--- /dev/null
++++ b/frontend/qa/checks/noindex.mjs
+@@ -0,0 +1,26 @@
++// noindex: every private path sends X-Robots-Tag; public pages do not (CLAUDE.md "Landing page & SEO", DECISIONS §11.23).
++import { createRequire } from "node:module";
++import { WEB } from "../stack.mjs";
++export const scope = "site";
++const WANT = "noindex, nofollow, noarchive";
++const LEGAL = ["/privasi", "/ketentuan", "/pengembalian-dana", "/kontak", "/en/privacy", "/en/terms", "/en/refunds", "/en/contact"];
++export async function run({ phase }) {
++  const config = createRequire(import.meta.url)("../../next.config.js");
++  const sources = (await config.headers()).filter((h) => h.headers.some((x) => x.key === "X-Robots-Tag")).map((h) => h.source);
++  const required = ["/trees", "/trees/:path*", "/share/:path*", "/join", "/join/:path*", "/pay/:path*", "/checkout/:path*", "/login", "/staf", "/staf/:path*", "/qa", "/qa/:path*",
++    ...(phase >= 5 ? ["/login/:path*"] : []), ...(phase >= 7 ? ["/akun"] : [])];
++  const out = required.filter((r) => !sources.includes(r)).map((r) => `next.config.js NOINDEX_PATHS lacks ${r}`);
++  const tag = async (path) => (await fetch(WEB + path, { redirect: "manual" })).headers.get("x-robots-tag");
++  await Promise.all([
++    ...sources.map(async (s) => {
++      const path = s.replace("/:path*", "/qa-probe");
++      const got = await tag(path);
++      if (got !== WANT) out.push(`${path}: X-Robots-Tag is ${got}`);
++    }),
++    ...["/", "/en", "/blog", ...(phase >= 6 ? LEGAL : [])].map(async (path) => {
++      const got = await tag(path);
++      if (got) out.push(`${path}: public page sends X-Robots-Tag ${got}`);
++    }),
++  ]);
++  return out;
++}
+diff --git a/frontend/qa/checks/og.mjs b/frontend/qa/checks/og.mjs
+new file mode 100644
+index 0000000..3ff9f6d
+--- /dev/null
++++ b/frontend/qa/checks/og.mjs
+@@ -0,0 +1,42 @@
++// og: share pictures are 1200 x 630 PNGs of at most 150 KB on one flat ground, drawn with the bundled fonts: Literata
++// first, so no digit has a slashed zero (DECISIONS §9.1, §11.21). A card is graded once its own file exists.
++import { existsSync, readFileSync } from "node:fs";
++import { FRONTEND, WEB } from "../stack.mjs";
++import { inspect } from "../lib/image.mjs";
++export const scope = "site";
++const CARDS = [
++  ["share", "/share/contoh-rahman", "share/[token]"], ["join", "/join/RAHMA7K4PQ9", "join/[token]"], ["pay", "/pay/patungan-rahman", "pay/[token]"],
++  ["other", "/", ""], ["other", "/en", "en"], ["other", "/blog", "blog"],
++];
++const FILES = (dir) => ["(id)/", "(en)/", "(app)/", ""].map((g) => `${FRONTEND}app/${g}${dir ? `${dir}/` : ""}opengraph-image.tsx`)
++  .concat(`${FRONTEND}app/(en)/opengraph-image.tsx`);
++export async function run({ tool, phase }) {
++  const out = [];
++  await Promise.all(CARDS.map(async ([kind, path, dir]) => {
++    if (!FILES(dir).some(existsSync)) return;
++    const say = (detail) => out.push({ detail: `${path}: ${detail}`, kind });
++    const html = await (await fetch(WEB + path)).text();
++    const src = /<meta property="og:image" content="([^"]+)"/.exec(html)?.[1];
++    if (!src) return say("no og:image");
++    let res, buf;
++    try {
++      res = await fetch(src.replace(/&amp;/g, "&").replace(/^https?:\/\/[^/]+/, WEB));
++      buf = Buffer.from(await res.arrayBuffer());
++    } catch (e) {
++      // The server broke off while drawing. Until phase 05 the usual reason is a font it could not get from Google.
++      return say(`the picture broke off: ${e.cause?.message ?? e.message}`);
++    }
++    const type = res.headers.get("content-type") ?? "";
++    if (!res.ok || !/^image\/png/.test(type)) return say(`og:image answered ${res.status} ${type}`);
++    if (buf.length > 150 * 1024) say(`${Math.round(buf.length / 1024)} KB, the limit is 150 KB`);
++    const img = await inspect(tool, buf);
++    if (img.width !== 1200 || img.height !== 630) say(`${img.width} x ${img.height} px, expected 1200 x 630`);
++    if (img.corners.includes(null) || new Set(img.corners).size > 1) say("the ground is not one flat colour");
++  }));
++  const lib = `${FRONTEND}lib/og-image.tsx`;
++  const code = existsSync(lib) ? readFileSync(lib, "utf8") : "";
++  if (/fonts\.(googleapis|gstatic)/.test(code)) out.push({ detail: "lib/og-image.tsx fetches fonts over the network", kind: "share" });
++  const first = /og-fonts\/([\w-]+)\.ttf/.exec(code)?.[1];
++  if (first !== "literata-600-latin") out.push({ detail: `lib/og-image.tsx passes ${first ?? "no bundled font"} first, expected literata-600-latin`, kind: "share" });
++  return phase >= 0 ? out : [];
++}
+diff --git a/frontend/qa/checks/one-filled.mjs b/frontend/qa/checks/one-filled.mjs
+new file mode 100644
+index 0000000..ddce65b
+--- /dev/null
++++ b/frontend/qa/checks/one-filled.mjs
+@@ -0,0 +1,19 @@
++// one-filled: at most one visible .btn-filled on one screen, at any scroll position, outside an open dialog or modal
++// sheet (DECISIONS §3.8 rule 1).
++export const scope = "page";
++export async function run({ page }) {
++  return page.evaluate(() => {
++    const { visible, name } = window.__qa;
++    const all = [...document.querySelectorAll(".btn-filled")].filter((el) => !el.closest('dialog[open], [aria-modal="true"]') && visible(el));
++    const out = [];
++    const bottom = document.documentElement.scrollHeight - innerHeight;
++    for (let y = 0; ; y = Math.min(y + 200, bottom)) {
++      window.scrollTo({ top: y, behavior: "instant" });
++      const on = all.filter((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
++      if (on.length > 1) { out.push(`${on.length} filled buttons on one screen at y ${y}: ${on.map(name).join(", ")}`); break; }
++      if (y >= bottom) break;
++    }
++    window.scrollTo(0, 0);
++    return out;
++  });
++}
+diff --git a/frontend/qa/checks/one-h1.mjs b/frontend/qa/checks/one-h1.mjs
+new file mode 100644
+index 0000000..43e7127
+--- /dev/null
++++ b/frontend/qa/checks/one-h1.mjs
+@@ -0,0 +1,6 @@
++// one-h1: exactly one h1 that is rendered (a visually hidden one counts).
++export const scope = "page";
++export async function run({ page }) {
++  const list = await page.evaluate(() => [...document.querySelectorAll("h1")].filter((h) => h.getClientRects().length).map((h) => h.textContent.trim().slice(0, 60)));
++  return list.length === 1 ? [] : [`${list.length} h1 elements${list.length ? `: ${list.join(" | ")}` : ""}`];
++}
+diff --git a/frontend/qa/checks/perf.mjs b/frontend/qa/checks/perf.mjs
+new file mode 100644
+index 0000000..e829429
+--- /dev/null
++++ b/frontend/qa/checks/perf.mjs
+@@ -0,0 +1,41 @@
++// perf (never fails): LCP, CLS, blocking time and first paint on a slow phone: CPU / 4, 1.6 Mbps down, 750 kbps up,
++// 150 ms round trip, median of three cold visits (spec-share §5.4, spec-landing §7). Runs last and alone.
++export const scope = "site";
++export const alone = true;
++const PAGES = [
++  ["/", { lcp: 2500, cls: 0.05, tbt: 200 }], ["/share/{share}", { lcp: 1500, fcp: 1200, cls: 0.02 }],
++  ["/join/RAHMA7K4PQ9", { lcp: 1500 }], ["/login", { lcp: 1200 }],
++];
++const UNIT = { lcp: " ms", fcp: " ms", tbt: " ms", cls: "" };
++export async function run({ open }) {
++  const out = [];
++  for (const [path, want] of PAGES) {
++    const runs = [];
++    for (let i = 0; i < 3; i++) {
++      const { page, close } = await open({ id: path, path, as: null }, {
++        viewport: "phone", theme: "L",
++        onPage: async (p, context) => {
++          await p.addInitScript(() => {
++            const m = (window.__perf = { lcp: 0, cls: 0, tbt: 0, fcp: 0 });
++            const on = (type, f) => new PerformanceObserver((l) => l.getEntries().forEach(f)).observe({ type, buffered: true });
++            on("largest-contentful-paint", (e) => { m.lcp = e.startTime; });
++            on("layout-shift", (e) => { if (!e.hadRecentInput) m.cls += e.value; });
++            on("longtask", (e) => { m.tbt += Math.max(0, e.duration - 50); });
++            on("paint", (e) => { if (e.name === "first-contentful-paint") m.fcp = e.startTime; });
++          });
++          const cdp = await context.newCDPSession(p);
++          await cdp.send("Network.enable");
++          await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: 200_000, uploadThroughput: 93_750 });
++          await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
++        },
++      });
++      runs.push(await page.evaluate(() => window.__perf));
++      await close();
++    }
++    for (const [k, max] of Object.entries(want)) {
++      const got = runs.map((r) => r[k]).sort((a, b) => a - b)[1];
++      if (got > max) out.push(`${path}: ${k.toUpperCase()} ${k === "cls" ? got.toFixed(3) : Math.round(got)}${UNIT[k]}, the target is ${max}${UNIT[k]}`);
++    }
++  }
++  return out;
++}
+diff --git a/frontend/qa/checks/reduced-motion.mjs b/frontend/qa/checks/reduced-motion.mjs
+new file mode 100644
+index 0000000..277bcf8
+--- /dev/null
++++ b/frontend/qa/checks/reduced-motion.mjs
+@@ -0,0 +1,18 @@
++// reduced-motion: with prefers-reduced-motion the page is final at first paint: the picture 50 ms after load equals the
++// one at 1500 ms (DECISIONS §7.2 rule 3). Opens its own page, so it also sees what plays only once per session.
++import { pixelDiff } from "../lib/image.mjs";
++export const scope = "route";
++export async function run({ open, route, tool }) {
++  const { page, close } = await open(route, { viewport: "phone", theme: "L", reducedMotion: "reduce" });
++  try {
++    await page.waitForTimeout(50);
++    const a = await page.screenshot();
++    await page.waitForTimeout(1450);
++    const b = await page.screenshot();
++    if (a.equals(b)) return [];
++    const share = await pixelDiff(tool, a, b);
++    return share > 0.001 ? [`${(share * 100).toFixed(2)} % of the pixels change between 50 ms and 1500 ms`] : [];
++  } finally {
++    await close();
++  }
++}
+diff --git a/frontend/qa/checks/targets.mjs b/frontend/qa/checks/targets.mjs
+new file mode 100644
+index 0000000..1ac088a
+--- /dev/null
++++ b/frontend/qa/checks/targets.mjs
+@@ -0,0 +1,37 @@
++// targets: every visible interactive element takes a touch of 48 x 48 (phone) or a click of 40 x 40 (desktop), its
++// ::before hit area and its label included; links inside running text are excepted (DECISIONS §5.5). A target smaller
++// than that is probed: the middle and the four corners of the square must land on it.
++import { limit } from "../lib/dom.mjs";
++export const scope = "page";
++export async function run({ page, viewport }) {
++  const problems = await page.evaluate((size) => {
++    const { root, visible, name } = window.__qa;
++    const out = [];
++    const list = root().querySelectorAll(
++      'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role^=menuitem], [role=radio], [role=checkbox], [role=switch], [role=option], [tabindex="0"]:not([role=tabpanel])'
++    );
++    for (const el of list) {
++      if (el.disabled || !visible(el)) continue;
++      if (el.matches("a") && getComputedStyle(el).display === "inline") {
++        const block = el.parentElement.closest("p, li, dd, td, div, span, label") ?? el.parentElement;
++        if (block.textContent.trim().length > el.textContent.trim().length + 2) continue;
++      }
++      const target = /^(checkbox|radio)$/.test(el.type) ? el.closest("label") ?? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) ?? el : el;
++      let r = target.getBoundingClientRect();
++      if (r.width >= size - 0.5 && r.height >= size - 0.5) continue;
++      target.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
++      r = target.getBoundingClientRect();
++      const cx = r.left + r.width / 2, cy = r.top + r.height / 2, h = size / 2 - 1;
++      const hit = (x, y) => {
++        const at = document.elementFromPoint(x, y);
++        return !!at && target.contains(at);
++      };
++      if (![[0, 0], [-h, -h], [h, -h], [-h, h], [h, h]].every(([dx, dy]) => hit(cx + dx, cy + dy))) {
++        out.push(`${Math.round(r.width)} x ${Math.round(r.height)} px, needs ${size}: ${name(el)}`);
++      }
++    }
++    return out;
++  }, viewport.name === "phone" ? 48 : 40);
++  await page.evaluate(() => window.scrollTo(0, 0));
++  return limit(problems);
++}
+diff --git a/frontend/qa/checks/text-size.mjs b/frontend/qa/checks/text-size.mjs
+new file mode 100644
+index 0000000..666f7a7
+--- /dev/null
++++ b/frontend/qa/checks/text-size.mjs
+@@ -0,0 +1,26 @@
++// text-size: no visible text under 14 px; inputs, selects, textareas and buttons 16 px, read on the control itself, so
++// the 14 px tree text inside a fold pill or an overview bar passes (DECISIONS §4.6, §8.4). Cards inside the scaled tree
++// world are the business of `tree-names`.
++import { limit } from "../lib/dom.mjs";
++export const scope = "page";
++export async function run({ page }) {
++  return limit(await page.evaluate(() => {
++    const { root, visible, name } = window.__qa;
++    const out = [];
++    const walk = document.createTreeWalker(root(), NodeFilter.SHOW_TEXT);
++    const seen = new Set();
++    while (walk.nextNode()) {
++      const el = walk.currentNode.parentElement;
++      if (!walk.currentNode.nodeValue.trim() || seen.has(el) || el.closest("script, style, noscript, option")) continue;
++      seen.add(el);
++      const px = parseFloat(getComputedStyle(el).fontSize);
++      if (px < 13.99 && visible(el)) out.push(`${px} px: ${name(el)}`);
++    }
++    for (const el of root().querySelectorAll("input, select, textarea, button")) {
++      if (el.type === "hidden" || !visible(el)) continue;
++      const px = parseFloat(getComputedStyle(el).fontSize);
++      if (px < 15.99) out.push(`${px} px control: ${name(el)}`);
++    }
++    return out;
++  }));
++}
+diff --git a/frontend/qa/checks/theme.mjs b/frontend/qa/checks/theme.mjs
+new file mode 100644
+index 0000000..46134f9
+--- /dev/null
++++ b/frontend/qa/checks/theme.mjs
+@@ -0,0 +1,22 @@
++// theme: with "dark" stored, always-light pages stay light and app pages turn dark; the share tree follows the device
++// (CONTRACTS §2.5). Runs on fixed addresses from phase 00 on, whatever the rows of qa/routes.mjs say.
++export const scope = "site";
++const LIGHT = ["/", "/en", "/blog", "/login", "/join", "/pay/patungan-rahman", "/checkout/SIL-8F2KQ7"];
++export async function run({ open, phase }) {
++  const one = async (path, as, want, options = {}) => {
++    const { page, close } = await open({ id: path, path, as }, { viewport: "desktop", theme: "D", ...options });
++    try {
++      const got = await page.evaluate(() => {
++        const inner = document.querySelector('[data-testid="share-tree"], [data-testid="tree-canvas"]')?.closest("[data-theme]");
++        return (inner ?? document.documentElement).getAttribute("data-theme");
++      });
++      return got === want ? [] : [`${path}: data-theme is "${got}", expected "${want}"`];
++    } finally {
++      await close();
++    }
++  };
++  const jobs = LIGHT.map((p) => one(p, p.startsWith("/checkout") ? "demo" : null, "light"));
++  jobs.push(one("/trees", "demo", "dark"));
++  if (phase >= 5) jobs.push(one("/share/{share}?p={person:Ahmad Rahman}", null, "dark", { theme: "L", colorScheme: "dark" }));
++  return (await Promise.all(jobs)).flat();
++}
+diff --git a/frontend/qa/checks/tree-commits.mjs b/frontend/qa/checks/tree-commits.mjs
+new file mode 100644
+index 0000000..45b0825
+--- /dev/null
++++ b/frontend/qa/checks/tree-commits.mjs
+@@ -0,0 +1,21 @@
++// tree-commits: dragging the canvas for two seconds never re-renders TreeView (DECISIONS §8.6): the camera writes the
++// transform itself. TreeView counts its commits in window.__silsilahQa.treeCommits in QA builds.
++export const scope = "page";
++export async function run({ page }) {
++  const canvas = page.locator('[data-testid="tree-canvas"]').first();
++  if (!(await page.locator("[data-tree-world]").count())) return [];
++  const read = () => page.evaluate(() => window.__silsilahQa?.treeCommits ?? null);
++  const before = await read();
++  if (before === null) return ["window.__silsilahQa.treeCommits is missing"];
++  const box = await canvas.boundingBox();
++  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
++  await page.mouse.move(x, y);
++  await page.mouse.down();
++  for (let i = 1; i <= 60; i++) {
++    await page.mouse.move(x - i * 5, y - i);
++    await page.evaluate(() => new Promise((r) => setTimeout(r, 33)));
++  }
++  const after = await read(); // before the button goes up: releasing may save the view once
++  await page.mouse.up();
++  return after === before ? [] : [`${after - before} commits during a 2 s pan`];
++}
+diff --git a/frontend/qa/checks/tree-lines.mjs b/frontend/qa/checks/tree-lines.mjs
+new file mode 100644
+index 0000000..c6b7019
+--- /dev/null
++++ b/frontend/qa/checks/tree-lines.mjs
+@@ -0,0 +1,33 @@
++// tree-lines: every line of the tree is drawn in a line token; couple lines only in --line or --path; nothing is faded
++// (DECISIONS §11.3 item 8). The "=" gap and the crossing casings are drawn in --bg on purpose and pass.
++import { limit } from "../lib/dom.mjs";
++export const scope = "page";
++export async function run({ page }) {
++  return limit(await page.evaluate(() => {
++    const world = document.querySelector("[data-tree-world]");
++    if (!world) return [];
++    const probe = document.createElement("i");
++    world.append(probe);
++    const rgb = Object.fromEntries(["line", "path", "pending-edge", "border-control"].map((t) => {
++      probe.style.color = `var(--${t})`;
++      return [getComputedStyle(probe).color, t];
++    }));
++    probe.remove();
++    const faded = (el) => {
++      for (let n = el; n && n !== world.parentElement; n = n.parentElement) if (Number(getComputedStyle(n).opacity) < 1) return true;
++      return false;
++    };
++    const out = [];
++    for (const el of document.querySelectorAll(".tree-svg path")) {
++      const s = getComputedStyle(el);
++      const cls = el.getAttribute("class") ?? "";
++      if (/\bline-(couple-gap|casing)\b/.test(cls) || s.stroke === "none") continue;
++      const token = rgb[s.stroke];
++      if (!token) out.push(`${cls || "path"} drawn in ${s.stroke}, not a line token`);
++      else if (/\bline-couple\b/.test(cls) && token !== "line" && token !== "path") out.push(`${cls} drawn in --${token}`);
++      if (faded(el)) out.push(`${cls || "path"} has opacity below 1`);
++    }
++    for (const el of document.querySelectorAll("[data-node]")) if (faded(el)) out.push(`card ${el.getAttribute("data-node")} has opacity below 1`);
++    return out;
++  }));
++}
+diff --git a/frontend/qa/checks/tree-names.mjs b/frontend/qa/checks/tree-names.mjs
+new file mode 100644
+index 0000000..bfecb46
+--- /dev/null
++++ b/frontend/qa/checks/tree-names.mjs
+@@ -0,0 +1,26 @@
++// tree-names: no name on the tree is drawn under 14 px on screen: at k 1 and up 14, between 0.9 and 1 14.4; below that
++// the cards are gone and Ikhtisar's screen-space labels are 14 px (DECISIONS §4.6, §8.6, §12.5).
++import { limit } from "../lib/dom.mjs";
++export const scope = "page";
++export async function run({ page }) {
++  return limit(await page.evaluate(() => {
++    const world = document.querySelector("[data-tree-world]");
++    if (!world) return [];
++    const { visible, name } = window.__qa;
++    const out = [];
++    if (world.getAttribute("data-zoom-level") === "ikhtisar") {
++      for (const el of document.querySelectorAll(".ov-label")) {
++        const px = parseFloat(getComputedStyle(el).fontSize);
++        if (visible(el) && Math.abs(px - 14) > 0.25) out.push(`${px} px label: ${name(el)}`);
++      }
++      return out;
++    }
++    for (const el of world.querySelectorAll("[data-node] .nm")) {
++      if (!visible(el) || !el.offsetHeight) continue;
++      const k = el.getBoundingClientRect().height / el.offsetHeight;
++      const px = parseFloat(getComputedStyle(el).fontSize) * k;
++      if (px < (k >= 0.999 ? 14 : 14.4) - 0.05) out.push(`${px.toFixed(1)} px at k ${k.toFixed(2)}: ${name(el)}`);
++    }
++    return out;
++  }));
++}

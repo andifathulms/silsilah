@@ -1,0 +1,847 @@
+diff --git a/frontend/app/globals.css b/frontend/app/globals.css
+index 60dfee3..818e75b 100644
+--- a/frontend/app/globals.css
++++ b/frontend/app/globals.css
+@@ -53,12 +53,12 @@ a:hover { color: var(--forest-500); }
+ 
+ /* ---------- Buttons ----------
+    Hover changes color only (no lift); press scales slightly. */
+-button,
++/* :where() keeps these element rules at zero specificity, so every class of ui.css wins over them. */
++:where(button),
+ .btn {
+   font: inherit;
+   font-size: var(--t-md);
+   font-weight: 550;
+-  letter-spacing: -0.01em;
+   cursor: pointer;
+   display: inline-flex;
+   align-items: center;
+@@ -70,17 +70,16 @@ button,
+   color: var(--ink);
+   padding: 0.45rem 0.95rem;
+   border-radius: var(--r-sm);
+-  box-shadow: var(--shadow-sm);
+   transition: transform 0.08s var(--ease-out), box-shadow 0.15s var(--ease),
+     background-color 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
+   white-space: nowrap;
+ }
+-button:hover,
++:where(button:hover),
+ .btn:hover {
+   background: var(--surface-2);
+   border-color: var(--border-strong);
+ }
+-button:active,
++:where(button:active),
+ .btn:active { transform: scale(0.98); }
+ 
+ button.primary,
+@@ -123,8 +122,8 @@ button.danger-solid:hover { filter: brightness(1.06); background: var(--danger);
+ button.sm,
+ .btn.sm { min-height: 30px; padding: 0.3rem 0.65rem; font-size: var(--t-sm); gap: 0.35rem; }
+ 
+-button:disabled,
+-.btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
++:where(button:disabled) { background: var(--surface); border-color: var(--border); color: var(--muted); transform: none; }
++button.primary:disabled { background: var(--surface-2); border-color: var(--border); color: var(--muted); }
+ 
+ .icon-btn {
+   width: 38px;
+@@ -136,7 +135,7 @@ button:disabled,
+ .icon-btn.sm { width: 30px; height: 30px; min-height: 0; padding: 0; }
+ 
+ /* ---------- Forms ---------- */
+-label {
++:where(label) {
+   display: block;
+   font-size: var(--t-sm);
+   font-weight: 550;
+@@ -144,9 +143,7 @@ label {
+   margin-bottom: 0.35rem;
+ }
+ 
+-input,
+-select,
+-textarea {
++:where(input, select, textarea) {
+   font: inherit;
+   font-size: var(--t-md);
+   width: 100%;
+@@ -160,9 +157,7 @@ textarea {
+ input::placeholder,
+ textarea::placeholder { color: var(--placeholder); }
+ textarea { resize: vertical; }
+-input:disabled,
+-select:disabled,
+-textarea:disabled { background: var(--surface-2); color: var(--muted); cursor: not-allowed; }
++:where(input, select, textarea):where(:disabled) { background: var(--surface-2); color: var(--muted); cursor: not-allowed; }
+ 
+ .field { margin-bottom: 1rem; }
+ .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+@@ -2563,8 +2558,7 @@ a.plan-chip:hover { filter: brightness(0.98); }
+ .spin { animation: pf-spin 0.8s linear infinite; }
+ @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+ 
+-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+-select { min-height: 42px; }
++:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select) { min-height: 42px; }
+ /* Dropdowns drawn by us, so Safari doesn't make them shorter than the
+    inputs beside them. */
+ select {
+diff --git a/frontend/app/ui.css b/frontend/app/ui.css
+index 66edc8e..08f4b19 100644
+--- a/frontend/app/ui.css
++++ b/frontend/app/ui.css
+@@ -1,2 +1,146 @@
+ /* Primitive classes that tokens.css lacks (CONTRACTS §2.1). Values only through var(--…) tokens; no literal
+    colours, durations, easings or radii. Later phases append one block per primitive they own. */
++
++/* ---------------------------------------------------------- everywhere -- */
++.lucide { stroke-width: 1.75; }
++/* Disabled is a lighter edge and --muted text; opacity is never the only cue (DECISIONS §9). */
++button:disabled, input:disabled, select:disabled, textarea:disabled { opacity: 1; cursor: not-allowed; }
++.sr-only {
++  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
++  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
++}
++@keyframes spin { to { transform: rotate(360deg); } }
++.spinner { display: block; width: 16px; height: 16px; flex: none; }
++@media (prefers-reduced-motion: no-preference) {
++  .spinner { animation: spin calc(var(--dur-camera) * 2.5) linear infinite; }
++}
++
++.label { text-transform: none; }
++
++/* Page widths (DECISIONS §11.8) */
++.page-narrow, .page-content, .page-wide { width: 100%; margin-inline: auto; padding-inline: var(--page-pad); }
++.page-narrow { max-width: calc(var(--w-read) + 2 * var(--page-pad)); }
++.page-content { max-width: calc(var(--w-content) + 2 * var(--page-pad)); }
++.page-wide { max-width: calc(var(--w-wide) + 2 * var(--page-pad)); }
++
++/* -------------------------------------------------------- 1. Button -- */
++.btn { max-width: 100%; white-space: nowrap; }
++a.btn:hover { color: var(--ink); }
++a.btn-filled:hover { color: var(--on-accent); }
++.btn-danger:hover, a.btn-danger:hover { color: var(--danger); }
++.btn-deep { background: var(--on-deep); border-color: var(--on-deep); color: var(--deep); }
++.btn-deep:hover, a.btn-deep:hover { background: var(--on-deep-soft); border-color: var(--on-deep-soft); color: var(--deep); }
++.btn-block { width: 100%; }
++.btn[aria-disabled="true"]:hover, .btn[disabled]:hover,
++.btn[aria-disabled="true"]:active, .btn[disabled]:active { border-color: var(--border); background: var(--surface); color: var(--muted); transform: none; }
++.btn-filled[aria-disabled="true"], .btn-filled[disabled],
++.btn-filled[aria-disabled="true"]:hover, .btn-filled[disabled]:hover { background: var(--surface-2); border-color: var(--border); color: var(--muted); }
++.btn-text[aria-disabled="true"], .btn-text[disabled],
++.btn-text[aria-disabled="true"]:hover, .btn-text[disabled]:hover { background: transparent; border-color: transparent; color: var(--muted); text-decoration: none; }
++.btn.has-reason { padding-block: 6px; white-space: normal; text-align: left; }
++.btn-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
++.btn-off { border-color: transparent; background: transparent; color: var(--muted); cursor: default; } /* a link with nowhere to go (§12.13) */
++.btn-off:hover, .btn-off:active { border-color: transparent; background: transparent; transform: none; }
++
++/* ---------------------------------------------------- 2. IconButton -- */
++.icon-btn.is-48 { width: 48px; height: 48px; }
++.icon-btn[aria-pressed="true"] { background: var(--accent-tint); color: var(--link); }
++.icon-btn:disabled, .icon-btn:disabled:hover { background: transparent; color: var(--muted); }
++.float .icon-btn:hover, .dialog .icon-btn:hover { background: var(--border); }
++.float .icon-btn:disabled:hover, .dialog .icon-btn:disabled:hover { background: transparent; }
++
++/* --------------------------------------------------------- 3. Field -- */
++.field.is-flush { margin: 0; } /* legacy forms keep their own 1rem under a .field */
++.field > label { margin: 0; }
++.field .help, .field .error { margin: 0; padding: 0; border: 0; background: none; }
++.field .error .icon { width: 16px; height: 16px; }
++@media (prefers-reduced-motion: no-preference) { .field .error { animation: fade-in var(--dur-state) var(--ease-enter) both; } }
++textarea.input { display: block; min-height: 96px; padding: var(--s-3) var(--s-4); resize: vertical; }
++.input:disabled, .input[aria-disabled="true"] { border-color: var(--border); color: var(--muted); background: var(--surface); }
++.input:disabled:hover, .input[aria-disabled="true"]:hover { border-color: var(--border); }
++.input[aria-invalid="true"]:hover { border-color: var(--danger-edge); }
++.select { position: relative; display: block; }
++.select .input { appearance: none; background-image: none; padding-right: 44px; cursor: pointer; }
++.select .icon { position: absolute; right: 14px; top: 14px; color: var(--ink-soft); pointer-events: none; }
++
++/* ---------------------------------- 4. Checkbox, RadioGroup, Switch -- */
++.choice { display: flex; align-items: center; gap: var(--s-3); min-height: 48px; margin: 0; font: 400 var(--t-body)/var(--lh-body) var(--font-sans); color: var(--ink); cursor: pointer; }
++.choice.is-off { color: var(--muted); cursor: not-allowed; }
++.choice-control { position: relative; display: inline-flex; flex: none; }
++.choice-control input {
++  appearance: none; width: 24px; height: 24px; min-height: 0; margin: 0; padding: 0; flex: none; font-size: 16px;
++  border: 1.5px solid var(--border-control); border-radius: var(--r-sm); background: var(--surface); cursor: inherit;
++  transition: background-color var(--dur-state) var(--ease-standard), border-color var(--dur-state) var(--ease-standard);
++}
++.choice:not(.is-off):hover .choice-control input:not(:checked) { border-color: var(--ink-soft); }
++.choice-control input:checked { background: var(--accent); border-color: var(--accent); }
++.choice-control .icon { position: absolute; left: 4px; top: 4px; width: 16px; height: 16px; stroke-width: 2.5; color: var(--on-accent); opacity: 0; pointer-events: none; }
++.choice-control input:checked + .icon { opacity: 1; }
++.choice-control input[type="radio"] { border-radius: var(--r-pill); }
++.choice-control input[type="radio"]:checked { background: var(--surface); border-width: 2px; }
++.choice-dot { position: absolute; left: 6px; top: 6px; width: 12px; height: 12px; border-radius: var(--r-pill); background: var(--accent); opacity: 0; pointer-events: none; }
++.choice-control input:checked + .choice-dot { opacity: 1; }
++.choice-control input[role="switch"] { width: 52px; height: 32px; border-radius: var(--r-pill); }
++.switch-knob {
++  position: absolute; left: 4px; top: 4px; width: 24px; height: 24px; border-radius: var(--r-pill);
++  background: var(--muted); transform: scale(0.8334); pointer-events: none;
++  transition: transform var(--dur-state) var(--ease-standard), background-color var(--dur-state) var(--ease-standard);
++}
++.choice-control input:checked + .switch-knob { background: var(--on-accent); transform: translateX(20px); }
++.choice.is-off input, .choice.is-off input:checked { background: var(--surface-2); border-color: var(--border); }
++.choice.is-off .icon { color: var(--muted); }
++.choice.is-off .choice-dot, .choice.is-off .switch-knob, .choice.is-off input:checked + .switch-knob { background: var(--border); }
++.choice-words { display: flex; flex-direction: column; min-width: 0; }
++.choice-words .small, .choice-words .reason { color: var(--muted); }
++.choice-state { margin-left: auto; }
++.reason { font: 400 14px/20px var(--font-sans); color: var(--muted); }
++.radio-group { margin: 0; padding: 0; border: 0; min-width: 0; }
++.radio-group > legend { padding: 0; }
++
++/* ------------------------------------------------------ 5. Segmented -- */
++.seg { width: fit-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; border-radius: var(--r-pill); }
++.seg button { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); flex: none; border-radius: var(--r-pill); white-space: nowrap; }
++.seg button:hover { color: var(--ink); }
++.seg button[aria-checked="true"] { background: var(--surface); border-color: var(--border-control); color: var(--ink); }
++.seg button:disabled, .seg button:disabled:hover { color: var(--muted); }
++/* 48 px of touch: the 4 px track padding belongs to the buttons */
++.seg button { position: relative; }
++.seg button::before { content: ""; position: absolute; inset: -5.5px -3.5px; }
++
++/* ----------------------------------------------------------- 6. Tabs -- */
++.tabbar { display: flex; gap: var(--s-2); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
++.tabbar-tab {
++  appearance: none; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
++  height: 48px; margin: 0; padding: 0 var(--s-4); border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent;
++  color: var(--ink-soft); font: 600 var(--t-button)/var(--lh-button) var(--font-sans); white-space: nowrap; cursor: pointer;
++  transition: color var(--dur-state) var(--ease-standard), border-color var(--dur-state) var(--ease-standard);
++}
++.tabbar-tab:hover { background: transparent; color: var(--ink); }
++.tabbar-tab[aria-selected="true"] { color: var(--link); border-bottom-color: var(--accent); }
++.tabbar-tab:focus-visible { outline-offset: -3px; }
++
++/* ----------------------------------------------------------- 7. Chip -- */
++.chip-hit { appearance: none; display: inline-flex; align-items: center; min-height: 48px; padding: 4px 0; border: 0; border-radius: var(--r-sm); background: transparent; cursor: pointer; }
++.chip-hit:hover { background: transparent; }
++.chip { border-radius: var(--r-sm); white-space: nowrap; transition: background-color var(--dur-state) var(--ease-standard), border-color var(--dur-state) var(--ease-standard); }
++.chip .icon { width: 16px; height: 16px; }
++.chip .n { color: var(--muted); font-variant-numeric: lining-nums tabular-nums; }
++.chip-hit:not(:disabled):hover .chip { border-color: var(--ink-soft); background: var(--surface-2); }
++.chip-hit[aria-pressed="true"] .chip, .chip-hit[aria-pressed="true"]:not(:disabled):hover .chip { background: var(--accent-tint); border-color: var(--accent); }
++.chip-hit[aria-pressed="true"] .chip .n { color: var(--ink-soft); }
++.chip-hit:disabled .chip { border-color: var(--border); color: var(--muted); }
++.chip-group { display: flex; flex-wrap: wrap; gap: 0 var(--s-2); }
++
++/* ---------------------------------------- 8-11. Tag, count, status, notice -- */
++.tag { white-space: nowrap; }
++.tag .icon, .status .icon { width: 16px; height: 16px; }
++.tag.is-danger { background: var(--danger-tint); color: var(--danger); }
++.tag.is-pending { background: var(--pending-tint); color: var(--pending); }
++.tag.is-success { background: var(--success-tint); color: var(--success); }
++.tag.is-info { background: var(--info-tint); color: var(--info); }
++.status { white-space: nowrap; }
++.notice { padding: 4px var(--page-pad); }
++@media (prefers-reduced-motion: no-preference) { .notice { animation: fade-in var(--dur-enter) var(--ease-enter) both; } }
++.notice p { margin: 0; flex: 1 1 auto; min-width: 0; max-width: none; }
++.notice .btn, .notice .icon-btn { flex: none; }
++.notice .icon-btn { margin-right: calc(-1 * var(--s-2)); color: var(--ink-soft); }
+diff --git a/frontend/components/ui/Button.tsx b/frontend/components/ui/Button.tsx
+new file mode 100644
+index 0000000..fb26e1f
+--- /dev/null
++++ b/frontend/components/ui/Button.tsx
+@@ -0,0 +1,92 @@
++"use client";
++
++import { useEffect, useId, useState } from "react";
++import Link from "next/link";
++import { LoaderCircle, type LucideIcon } from "lucide-react";
++import { SPINNER_DELAY_MS } from "@/lib/motion";
++
++export interface ButtonProps {
++  variant?: "filled" | "outline" | "text" | "danger" | "deep";
++  /** 48 default; 40 only where the pointer is fine; 56 for the one primary action of a phone screen. */
++  size?: 48 | 40 | 56;
++  href?: string;
++  icon?: LucideIcon;
++  iconEnd?: LucideIcon;
++  /** Count badge after the label (DECISIONS §9 row 9). */
++  count?: number;
++  loading?: boolean;
++  disabled?: boolean;
++  /** Why it is disabled: shown as a second line; the button keeps focus and does nothing (DECISIONS §12.12). */
++  reason?: string;
++  fullWidth?: boolean;
++  type?: "button" | "submit";
++  onClick?: (e: React.MouseEvent<HTMLElement>) => void;
++  children: React.ReactNode;
++}
++
++const VARIANT = { filled: "btn-filled", outline: "", text: "btn-text", danger: "btn-danger", deep: "btn-deep" };
++
++/** True once `loading` has lasted longer than SPINNER_DELAY_MS (DECISIONS §7.2). */
++export function useSpinner(loading: boolean): boolean {
++  const [show, setShow] = useState(false);
++  useEffect(() => {
++    if (!loading) return setShow(false);
++    const id = setTimeout(() => setShow(true), SPINNER_DELAY_MS);
++    return () => clearTimeout(id);
++  }, [loading]);
++  return show;
++}
++
++/** Row 1. One `filled` per screen (DECISIONS §3.8 rule 1). */
++export default function Button({
++  variant = "outline", size = 48, href, icon: Icon, iconEnd: IconEnd, count, loading = false, disabled = false, reason,
++  fullWidth, type = "button", onClick, children, ...rest
++}: ButtonProps & Omit<React.AriaAttributes, "aria-disabled" | "aria-busy"> & { id?: string; "data-testid"?: string; "data-autofocus"?: boolean }) {
++  const reasonId = useId();
++  const spin = useSpinner(loading);
++  const explained = disabled && !!reason;
++  const className = [
++    "btn", VARIANT[variant], size === 40 ? "btn-dense" : size === 56 ? "btn-lg" : "",
++    explained ? "has-reason" : "", fullWidth ? "btn-block" : "",
++  ].filter(Boolean).join(" ");
++  const inner = (
++    <>
++      {spin ? <LoaderCircle className="spinner" size={16} aria-hidden /> : Icon && <Icon className="icon" aria-hidden />}
++      {explained ? (
++        <span className="btn-words">
++          <span>{children}</span>
++          <span className="reason" id={reasonId} aria-hidden>{reason}</span>
++        </span>
++      ) : children}
++      {IconEnd && <IconEnd className="icon" aria-hidden />}
++      {count != null && <span className="count">{count}</span>}
++    </>
++  );
++
++  if (href !== undefined && !disabled) {
++    return <Link {...rest} href={href} className={className} onClick={onClick}>{inner}</Link>;
++  }
++  if (href !== undefined && !explained) {
++    return <span {...rest} className={`${className} btn-off`}>{inner}</span>; // no reason: plain text (DECISIONS §12.13)
++  }
++  const shared = { ...rest, className, "aria-describedby": explained ? reasonId : rest["aria-describedby"] };
++  if (href !== undefined) return <a {...shared} role="link" tabIndex={0} aria-disabled="true">{inner}</a>;
++  return (
++    <button
++      {...shared}
++      type={type}
++      disabled={disabled && !explained}
++      aria-disabled={explained || undefined}
++      aria-busy={loading || undefined}
++      onClick={(e) => {
++        if (explained || loading) {
++          e.preventDefault(); // also stops a submit
++          return;
++        }
++        onClick?.(e);
++      }}
++    >
++      {inner}
++    </button>
++  );
++}
+diff --git a/frontend/components/ui/Checkbox.tsx b/frontend/components/ui/Checkbox.tsx
+new file mode 100644
+index 0000000..39f75a5
+--- /dev/null
++++ b/frontend/components/ui/Checkbox.tsx
+@@ -0,0 +1,40 @@
++"use client";
++
++import { useId } from "react";
++import { Check } from "lucide-react";
++
++export interface CheckboxProps {
++  checked: boolean;
++  onChange: (checked: boolean) => void;
++  label: string;
++  help?: string;
++  disabled?: boolean;
++  /** Why it is disabled: replaces `help`; the box keeps focus and does nothing (DECISIONS §12.12). */
++  reason?: string;
++}
++
++/** Row 4: 24 px box in a 48 px row; the whole row is the target. */
++export default function Checkbox({ checked, onChange, label, help, disabled = false, reason }: CheckboxProps) {
++  const id = useId();
++  const explained = disabled && !!reason;
++  const note = explained ? reason : help;
++  return (
++    <label className={`choice${disabled ? " is-off" : ""}`}>
++      <span className="choice-control">
++        <input
++          type="checkbox"
++          checked={checked}
++          disabled={disabled && !explained}
++          aria-disabled={explained || undefined}
++          aria-describedby={note ? id : undefined}
++          onChange={(e) => !explained && onChange(e.target.checked)}
++        />
++        <Check className="icon" aria-hidden />
++      </span>
++      <span className="choice-words">
++        <span>{label}</span>
++        {note && <span className="reason" id={id} aria-hidden>{note}</span>}
++      </span>
++    </label>
++  );
++}
+diff --git a/frontend/components/ui/Chip.tsx b/frontend/components/ui/Chip.tsx
+new file mode 100644
+index 0000000..1b0a682
+--- /dev/null
++++ b/frontend/components/ui/Chip.tsx
+@@ -0,0 +1,55 @@
++"use client";
++
++import { Check, type LucideIcon } from "lucide-react";
++
++export interface ChipProps {
++  selected?: boolean;
++  onClick?: () => void;
++  icon?: LucideIcon;
++  count?: number;
++  disabled?: boolean;
++  children: React.ReactNode;
++}
++
++/** Row 7: a filter or a choice. 40 px to look at, 48 px to touch. Selected adds a check, never colour alone. */
++export default function Chip({ selected = false, onClick, icon: Icon, count, disabled, children }: ChipProps) {
++  return (
++    <button type="button" className="chip-hit" aria-pressed={selected} disabled={disabled} onClick={onClick}>
++      <span className="chip">
++        {selected ? <Check className="icon" aria-hidden /> : Icon && <Icon className="icon" aria-hidden />}
++        {children}
++        {count != null && <span className="n">{count}</span>}
++      </span>
++    </button>
++  );
++}
++
++export interface ChipGroupProps<T extends string | number> {
++  label: string;
++  multiple?: boolean;
++  options: { value: T; label: string; count?: number; disabled?: boolean }[];
++  value: T[];
++  onChange: (v: T[]) => void;
++}
++
++/** A wrapping row of chips under one name. Single choice keeps exactly one selected. */
++export function ChipGroup<T extends string | number>({ label, multiple = false, options, value, onChange }: ChipGroupProps<T>) {
++  return (
++    <div className="chip-group" role="group" aria-label={label}>
++      {options.map((o) => {
++        const on = value.includes(o.value);
++        return (
++          <Chip
++            key={o.value}
++            selected={on}
++            count={o.count}
++            disabled={o.disabled}
++            onClick={() => onChange(!multiple ? [o.value] : on ? value.filter((v) => v !== o.value) : [...value, o.value])}
++          >
++            {o.label}
++          </Chip>
++        );
++      })}
++    </div>
++  );
++}
+diff --git a/frontend/components/ui/CountBadge.tsx b/frontend/components/ui/CountBadge.tsx
+new file mode 100644
+index 0000000..2d5cfe7
+--- /dev/null
++++ b/frontend/components/ui/CountBadge.tsx
+@@ -0,0 +1,16 @@
++export interface CountBadgeProps {
++  n: number;
++  /** What is counted, for screen readers: "2 usulan". */
++  label: string;
++}
++
++/** Row 9: never red (DECISIONS §9). Nothing at 0. */
++export default function CountBadge({ n, label }: CountBadgeProps) {
++  if (!n) return null;
++  return (
++    <>
++      <span className="count" aria-hidden>{n}</span>
++      <span className="sr-only">{label}</span>
++    </>
++  );
++}
+diff --git a/frontend/components/ui/Field.tsx b/frontend/components/ui/Field.tsx
+new file mode 100644
+index 0000000..c81e740
+--- /dev/null
++++ b/frontend/components/ui/Field.tsx
+@@ -0,0 +1,66 @@
++"use client";
++
++import { createContext, forwardRef, useContext, useId } from "react";
++import { ChevronDown, CircleAlert } from "lucide-react";
++
++export interface FieldProps {
++  label: string;
++  help?: string;
++  /** Replaces `help` and marks the control invalid. */
++  error?: string;
++  id?: string;
++  children: React.ReactNode;
++}
++
++const FieldCtx = createContext<{ id?: string; describedBy?: string; invalid?: boolean }>({});
++
++/** Row 3: label above, one control (Input, Textarea or Select), help or error below. The control takes its id,
++ *  description and invalid state from here. */
++export default function Field({ label, help, error, id, children }: FieldProps) {
++  const auto = useId();
++  const controlId = id ?? auto;
++  const noteId = `${controlId}-note`;
++  return (
++    <div className="field is-flush">
++      <label htmlFor={controlId}>{label}</label>
++      <FieldCtx.Provider value={{ id: controlId, describedBy: error || help ? noteId : undefined, invalid: !!error }}>
++        {children}
++      </FieldCtx.Provider>
++      {error ? (
++        <p className="error" id={noteId}><CircleAlert className="icon" aria-hidden />{error}</p>
++      ) : help ? (
++        <p className="help" id={noteId}>{help}</p>
++      ) : null}
++    </div>
++  );
++}
++
++function useControl(props: { id?: string; invalid?: boolean; "aria-describedby"?: string; className?: string }) {
++  const field = useContext(FieldCtx);
++  return {
++    id: props.id ?? field.id,
++    "aria-describedby": props["aria-describedby"] ?? field.describedBy,
++    "aria-invalid": props.invalid || field.invalid || undefined,
++    className: `input${props.className ? ` ${props.className}` : ""}`,
++  } as const;
++}
++
++export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> { invalid?: boolean }
++export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ invalid, ...rest }, ref) {
++  return <input {...rest} {...useControl({ invalid, ...rest })} ref={ref} />;
++});
++
++export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> { invalid?: boolean }
++export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea({ invalid, ...rest }, ref) {
++  return <textarea rows={3} {...rest} {...useControl({ invalid, ...rest })} ref={ref} />;
++});
++
++export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> { invalid?: boolean }
++export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select({ invalid, ...rest }, ref) {
++  return (
++    <span className="select">
++      <select {...rest} {...useControl({ invalid, ...rest })} ref={ref} />
++      <ChevronDown className="icon" aria-hidden />
++    </span>
++  );
++});
+diff --git a/frontend/components/ui/IconButton.tsx b/frontend/components/ui/IconButton.tsx
+new file mode 100644
+index 0000000..36601cc
+--- /dev/null
++++ b/frontend/components/ui/IconButton.tsx
+@@ -0,0 +1,41 @@
++"use client";
++
++import { forwardRef } from "react";
++import { Ellipsis, Menu, Minus, Plus, Search, X } from "lucide-react";
++
++const ICONS = { close: X, "zoom-in": Plus, "zoom-out": Minus, search: Search, more: Ellipsis, menu: Menu } as const;
++
++export interface IconButtonProps {
++  /** The only actions that may be icon-only (DECISIONS §6.4). */
++  kind: keyof typeof ICONS;
++  /** Accessible name and tooltip. */
++  label: string;
++  /** 40 only where the pointer is fine. */
++  size?: 48 | 40;
++  onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
++  disabled?: boolean;
++  pressed?: boolean;
++}
++
++/** Row 2. */
++const IconButton = forwardRef<HTMLButtonElement, IconButtonProps & React.AriaAttributes & { "data-testid"?: string }>(
++  function IconButton({ kind, label, size = 48, onClick, disabled, pressed, ...rest }, ref) {
++    const Icon = ICONS[kind];
++    return (
++      <button
++        {...rest}
++        ref={ref}
++        type="button"
++        className={`icon-btn${size === 48 ? " is-48" : ""}`}
++        aria-label={label}
++        title={label}
++        aria-pressed={pressed}
++        disabled={disabled}
++        onClick={onClick}
++      >
++        <Icon className="icon" aria-hidden />
++      </button>
++    );
++  }
++);
++export default IconButton;
+diff --git a/frontend/components/ui/NoticeRow.tsx b/frontend/components/ui/NoticeRow.tsx
+new file mode 100644
+index 0000000..25940f8
+--- /dev/null
++++ b/frontend/components/ui/NoticeRow.tsx
+@@ -0,0 +1,28 @@
++"use client";
++
++import { Clock, Info } from "lucide-react";
++import { useI18n } from "@/lib/i18n";
++import Button from "./Button";
++import IconButton from "./IconButton";
++
++export interface NoticeRowProps {
++  tone: "pending" | "info";
++  /** The sentence: `<>2 usulan menunggu persetujuan Anda<span className="rest"> · …</span></>`. */
++  children: React.ReactNode;
++  action?: { label: string; onClick?: () => void; href?: string };
++  onDismiss?: () => void;
++}
++
++/** Row 11: full width under the top bar; one per screen. */
++export default function NoticeRow({ tone, children, action, onDismiss }: NoticeRowProps) {
++  const { t } = useI18n();
++  const Icon = tone === "pending" ? Clock : Info;
++  return (
++    <div className={`notice${tone === "info" ? " is-info" : ""}`} role="status">
++      <Icon className="icon" aria-hidden />
++      <p>{children}</p>
++      {action && <Button size={40} href={action.href} onClick={action.onClick}>{action.label}</Button>}
++      {onDismiss && <IconButton kind="close" size={40} label={t("common.dismiss")} onClick={onDismiss} />}
++    </div>
++  );
++}
+diff --git a/frontend/components/ui/Radio.tsx b/frontend/components/ui/Radio.tsx
+new file mode 100644
+index 0000000..120d316
+--- /dev/null
++++ b/frontend/components/ui/Radio.tsx
+@@ -0,0 +1,45 @@
++"use client";
++
++import { useId } from "react";
++
++export interface RadioGroupProps<T extends string | number> {
++  label: string;
++  options: { value: T; label: string; help?: string; disabled?: boolean; reason?: string }[];
++  value: T | null;
++  onChange: (v: T) => void;
++}
++
++/** Row 4: a named group of radio rows. Arrow keys are the browser's own. */
++export default function RadioGroup<T extends string | number>({ label, options, value, onChange }: RadioGroupProps<T>) {
++  const name = useId();
++  return (
++    <fieldset className="radio-group">
++      <legend className="label">{label}</legend>
++      {options.map((o) => {
++        const explained = !!o.disabled && !!o.reason;
++        const note = explained ? o.reason : o.help;
++        const id = `${name}-${o.value}`;
++        return (
++          <label key={o.value} className={`choice${o.disabled ? " is-off" : ""}`}>
++            <span className="choice-control">
++              <input
++                type="radio"
++                name={name}
++                checked={o.value === value}
++                disabled={o.disabled && !explained}
++                aria-disabled={explained || undefined}
++                aria-describedby={note ? id : undefined}
++                onChange={() => !explained && onChange(o.value)}
++              />
++              <span className="choice-dot" aria-hidden />
++            </span>
++            <span className="choice-words">
++              <span>{o.label}</span>
++              {note && <span className="reason" id={id} aria-hidden>{note}</span>}
++            </span>
++          </label>
++        );
++      })}
++    </fieldset>
++  );
++}
+diff --git a/frontend/components/ui/SegmentedControl.tsx b/frontend/components/ui/SegmentedControl.tsx
+new file mode 100644
+index 0000000..e15b924
+--- /dev/null
++++ b/frontend/components/ui/SegmentedControl.tsx
+@@ -0,0 +1,52 @@
++"use client";
++
++import { useRef } from "react";
++import type { LucideIcon } from "lucide-react";
++
++export interface SegmentedControlProps<T extends string> {
++  /** Name of the group for screen readers. */
++  label: string;
++  options: { value: T; label: string; icon?: LucideIcon; disabled?: boolean }[];
++  value: T;
++  onChange: (v: T) => void;
++}
++
++/** Row 5: one choice out of 2-4, all visible. One tab stop; arrows move and choose (WAI-ARIA radio group). */
++export default function SegmentedControl<T extends string>({ label, options, value, onChange }: SegmentedControlProps<T>) {
++  const refs = useRef<(HTMLButtonElement | null)[]>([]);
++  function onKeyDown(e: React.KeyboardEvent, i: number) {
++    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
++    if (!step) return;
++    e.preventDefault();
++    for (let n = 1; n <= options.length; n++) {
++      const j = (i + step * n + options.length * n) % options.length;
++      if (options[j].disabled) continue;
++      onChange(options[j].value);
++      refs.current[j]?.focus();
++      return;
++    }
++  }
++  return (
++    <div className="seg" role="radiogroup" aria-label={label}>
++      {options.map((o, i) => {
++        const on = o.value === value;
++        return (
++          <button
++            key={o.value}
++            ref={(el) => { refs.current[i] = el; }}
++            type="button"
++            role="radio"
++            aria-checked={on}
++            tabIndex={on ? 0 : -1}
++            disabled={o.disabled}
++            onClick={() => onChange(o.value)}
++            onKeyDown={(e) => onKeyDown(e, i)}
++          >
++            {o.icon && <o.icon className="icon" aria-hidden />}
++            {o.label}
++          </button>
++        );
++      })}
++    </div>
++  );
++}
+diff --git a/frontend/components/ui/StatusPill.tsx b/frontend/components/ui/StatusPill.tsx
+new file mode 100644
+index 0000000..f575468
+--- /dev/null
++++ b/frontend/components/ui/StatusPill.tsx
+@@ -0,0 +1,15 @@
++import { Check, CircleAlert, Clock, Info } from "lucide-react";
++
++export interface StatusPillProps {
++  status: "danger" | "pending" | "success" | "info";
++  /** The word: "Menunggu persetujuan", "Gagal disimpan", … */
++  children: React.ReactNode;
++}
++
++const ICON = { danger: CircleAlert, pending: Clock, success: Check, info: Info };
++
++/** Row 10: icon, word and tint together (DECISIONS §3.4). */
++export default function StatusPill({ status, children }: StatusPillProps) {
++  const Icon = ICON[status];
++  return <span className={`status is-${status}`}><Icon className="icon" aria-hidden />{children}</span>;
++}
+diff --git a/frontend/components/ui/Switch.tsx b/frontend/components/ui/Switch.tsx
+new file mode 100644
+index 0000000..373220e
+--- /dev/null
++++ b/frontend/components/ui/Switch.tsx
+@@ -0,0 +1,37 @@
++"use client";
++
++import { useId } from "react";
++import type { CheckboxProps } from "./Checkbox";
++
++export interface SwitchProps extends CheckboxProps {
++  /** Words for the two states, shown at the end of the row: ["Aktif", "Mati"]. */
++  stateWords?: [on: string, off: string];
++}
++
++/** Row 4: 52 x 32 switch in a 48 px row; it acts at once, without a save button. */
++export default function Switch({ checked, onChange, label, help, disabled = false, reason, stateWords }: SwitchProps) {
++  const id = useId();
++  const explained = disabled && !!reason;
++  const note = explained ? reason : help;
++  return (
++    <label className={`choice${disabled ? " is-off" : ""}`}>
++      <span className="choice-control">
++        <input
++          type="checkbox"
++          role="switch"
++          checked={checked}
++          disabled={disabled && !explained}
++          aria-disabled={explained || undefined}
++          aria-describedby={note ? id : undefined}
++          onChange={(e) => !explained && onChange(e.target.checked)}
++        />
++        <span className="switch-knob" aria-hidden />
++      </span>
++      <span className="choice-words">
++        <span>{label}</span>
++        {note && <span className="reason" id={id} aria-hidden>{note}</span>}
++      </span>
++      {stateWords && <span className="reason choice-state" aria-hidden>{stateWords[checked ? 0 : 1]}</span>}
++    </label>
++  );
++}
+diff --git a/frontend/components/ui/Tabs.tsx b/frontend/components/ui/Tabs.tsx
+index c7f4b4c..ce59499 100644
+--- a/frontend/components/ui/Tabs.tsx
++++ b/frontend/components/ui/Tabs.tsx
+@@ -34,7 +34,7 @@ export default function Tabs({ tabs, active, onChange, label, idPrefix }: Props)
+   }
+ 
+   return (
+-    <div className="tabs" role="tablist" aria-label={label}>
++    <div className="tabbar" role="tablist" aria-label={label}>
+       {tabs.map((tab, i) => {
+         const selected = tab.id === active;
+         return (
+@@ -48,13 +48,14 @@ export default function Tabs({ tabs, active, onChange, label, idPrefix }: Props)
+             aria-selected={selected}
+             aria-controls={`${idPrefix}-panel-${tab.id}`}
+             tabIndex={selected ? 0 : -1}
+-            className={`tab ${selected ? "active" : ""}`}
++            type="button"
++            className="tabbar-tab"
+             onClick={() => onChange(tab.id)}
+             onKeyDown={(e) => onKeyDown(e, i)}
+           >
+             {tab.icon}
+             {tab.label}
+-            {tab.count != null && tab.count > 0 && <span className="tab-count num">{tab.count}</span>}
++            {tab.count != null && tab.count > 0 && <span className="count">{tab.count}</span>}
+           </button>
+         );
+       })}
+diff --git a/frontend/components/ui/Tag.tsx b/frontend/components/ui/Tag.tsx
+new file mode 100644
+index 0000000..17f2b40
+--- /dev/null
++++ b/frontend/components/ui/Tag.tsx
+@@ -0,0 +1,16 @@
++import { Check, CircleAlert, Clock, Info, type LucideIcon } from "lucide-react";
++
++export interface TagProps {
++  variant?: "neutral" | "contoh" | "pending" | "success" | "info" | "danger";
++  icon?: LucideIcon;
++  children: React.ReactNode;
++}
++
++const ICON = { neutral: null, contoh: null, pending: Clock, success: Check, info: Info, danger: CircleAlert };
++
++/** Row 8: a 24 px label. Status variants carry their icon; "contoh" looks neutral and says "Contoh". */
++export default function Tag({ variant = "neutral", icon, children }: TagProps) {
++  const Icon = icon ?? ICON[variant];
++  const tone = variant === "neutral" || variant === "contoh" ? "" : ` is-${variant}`;
++  return <span className={`tag${tone}`}>{Icon && <Icon className="icon" aria-hidden />}{children}</span>;
++}

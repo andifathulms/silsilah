@@ -1,0 +1,75 @@
+{
+ "gender": {
+  "light": {
+   "16": {
+    "m": "<svg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" style=\"display: block; flex: none;\"><rect x=\"0.75\" y=\"0.75\" width=\"14.5\" height=\"14.5\" rx=\"1.5\" fill=\"#DCE9EA\" stroke=\"#2C5B62\" stroke-width=\"1.5\"></rect></svg>",
+    "f": "<svg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" style=\"display: block; flex: none;\"><circle cx=\"8\" cy=\"8\" r=\"7.25\" fill=\"#F6E4DC\" stroke=\"#8A4330\" stroke-width=\"1.5\"></circle></svg>",
+    "x": "<svg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" style=\"display: block; flex: none;\"><path d=\"M8 1.06 L14.94 8 L8 14.94 L1.06 8 Z\" fill=\"#E8EAE3\" stroke=\"#535E56\" stroke-width=\"1.5\" stroke-linejoin=\"round\"></path></svg>"
+   },
+   "24": {
+    "m": "<svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" style=\"display: block; flex: none;\"><rect x=\"0.75\" y=\"0.75\" width=\"22.5\" height=\"22.5\" rx=\"2.25\" fill=\"#DCE9EA\" stroke=\"#2C5B62\" stroke-width=\"1.5\"></rect></svg>",
+    "f": "<svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" style=\"display: block; flex: none;\"><circle cx=\"12\" cy=\"12\" r=\"11.25\" fill=\"#F6E4DC\" stroke=\"#8A4330\" stroke-width=\"1.5\"></circle></svg>",
+    "x": "<svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" style=\"display: block; flex: none;\"><path d=\"M12 1.06 L22.94 12 L12 22.94 L1.06 12 Z\" fill=\"#E8EAE3\" stroke=\"#535E56\" stroke-width=\"1.5\" stroke-linejoin=\"round\"></path></svg>"
+   }
+  },
+  "dark": {
+   "16": {
+    "m": "<svg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" style=\"display: block; flex: none;\"><rect x=\"0.75\" y=\"0.75\" width=\"14.5\" height=\"14.5\" rx=\"1.5\" fill=\"#1E3337\" stroke=\"#A6D3DA\" stroke-width=\"1.5\"></rect></svg>",
+    "f": "<svg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" style=\"display: block; flex: none;\"><circle cx=\"8\" cy=\"8\" r=\"7.25\" fill=\"#3A2620\" stroke=\"#F0B9A4\" stroke-width=\"1.5\"></circle></svg>",
+    "x": "<svg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" style=\"display: block; flex: none;\"><path d=\"M8 1.06 L14.94 8 L8 14.94 L1.06 8 Z\" fill=\"#242B26\" stroke=\"#B4BDB5\" stroke-width=\"1.5\" stroke-linejoin=\"round\"></path></svg>"
+   },
+   "24": {
+    "m": "<svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" style=\"display: block; flex: none;\"><rect x=\"0.75\" y=\"0.75\" width=\"22.5\" height=\"22.5\" rx=\"2.25\" fill=\"#1E3337\" stroke=\"#A6D3DA\" stroke-width=\"1.5\"></rect></svg>",
+    "f": "<svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" style=\"display: block; flex: none;\"><circle cx=\"12\" cy=\"12\" r=\"11.25\" fill=\"#3A2620\" stroke=\"#F0B9A4\" stroke-width=\"1.5\"></circle></svg>",
+    "x": "<svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" style=\"display: block; flex: none;\"><path d=\"M12 1.06 L22.94 12 L12 22.94 L1.06 12 Z\" fill=\"#242B26\" stroke=\"#B4BDB5\" stroke-width=\"1.5\" stroke-linejoin=\"round\"></path></svg>"
+   }
+  }
+ },
+ "legend": {
+  "light": {
+   "descent": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><path d=\"M6 4 H42 M24 4 V20\" stroke=\"#56635A\" stroke-width=\"2\"></path></svg>",
+   "couple": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><path d=\"M4 12 H44\" stroke=\"#56635A\" stroke-width=\"5\"></path><path d=\"M4 12 H44\" stroke=\"#EDF1E7\" stroke-width=\"2\"></path></svg>",
+   "divorce": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><path d=\"M4 12 H19 M29 12 H44\" stroke=\"#56635A\" stroke-width=\"5\"></path><path d=\"M4 12 H19 M29 12 H44\" stroke=\"#EDF1E7\" stroke-width=\"2\"></path><path d=\"M19.17 14.83 L24.83 9.17 M23.17 14.83 L28.83 9.17\" stroke=\"#56635A\" stroke-width=\"1.5\" stroke-linecap=\"round\"></path></svg>",
+   "widowed": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><path d=\"M4 12 H44\" stroke=\"#56635A\" stroke-width=\"5\"></path><path d=\"M4 12 H44\" stroke=\"#EDF1E7\" stroke-width=\"2\"></path></svg>",
+   "coparent": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><path d=\"M8 4 V12 H40 V4 M24 12 V22\" stroke=\"#56635A\" stroke-width=\"2\"></path></svg>",
+   "adopted": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><path d=\"M24 2 V22\" stroke=\"#56635A\" stroke-width=\"2\"></path><circle cx=\"24\" cy=\"9\" r=\"5\" fill=\"#EDF1E7\" stroke=\"#56635A\" stroke-width=\"2\"></circle></svg>",
+   "raised": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><path d=\"M24 3 V22\" stroke=\"#56635A\" stroke-width=\"2.5\" stroke-dasharray=\"0 6\" stroke-linecap=\"round\"></path></svg>",
+   "twins": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><path d=\"M24 2 V8 M24 8 L12 22 M24 8 L36 22\" stroke=\"#56635A\" stroke-width=\"2\"></path></svg>",
+   "deceased": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><rect x=\"8.75\" y=\"2.75\" width=\"30.5\" height=\"18.5\" rx=\"5.25\" fill=\"#E3E8DC\" stroke=\"#6A7367\" stroke-width=\"1.5\"></rect><rect x=\"11\" y=\"5\" width=\"26\" height=\"14\" rx=\"3\" fill=\"none\" stroke=\"#6A7367\" stroke-width=\"1\"></rect></svg>",
+   "pending": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><path d=\"M24 2 V22\" stroke=\"#A86800\" stroke-width=\"2\" stroke-dasharray=\"6 4\"></path></svg>",
+   "placeholder": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><rect x=\"8.75\" y=\"2.75\" width=\"30.5\" height=\"18.5\" rx=\"5.25\" fill=\"none\" stroke=\"#717A6E\" stroke-width=\"1.5\" stroke-dasharray=\"4 4\"></rect></svg>",
+   "reference": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><rect x=\"4.75\" y=\"4.75\" width=\"38.5\" height=\"14.5\" rx=\"4.25\" fill=\"#FCFDF9\" stroke=\"#717A6E\" stroke-width=\"1.5\"></rect><path d=\"M21 15 L27 9 M22.5 9 H27 V13.5\" stroke=\"#56635A\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path></svg>",
+   "path": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><path d=\"M6 4 H24 V20\" stroke=\"#175A3E\" stroke-width=\"3\"></path></svg>"
+  },
+  "dark": {
+   "descent": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><path d=\"M6 4 H42 M24 4 V20\" stroke=\"#8C998F\" stroke-width=\"2\"></path></svg>",
+   "couple": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><path d=\"M4 12 H44\" stroke=\"#8C998F\" stroke-width=\"5\"></path><path d=\"M4 12 H44\" stroke=\"#0F1511\" stroke-width=\"2\"></path></svg>",
+   "divorce": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><path d=\"M4 12 H19 M29 12 H44\" stroke=\"#8C998F\" stroke-width=\"5\"></path><path d=\"M4 12 H19 M29 12 H44\" stroke=\"#0F1511\" stroke-width=\"2\"></path><path d=\"M19.17 14.83 L24.83 9.17 M23.17 14.83 L28.83 9.17\" stroke=\"#8C998F\" stroke-width=\"1.5\" stroke-linecap=\"round\"></path></svg>",
+   "widowed": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><path d=\"M4 12 H44\" stroke=\"#8C998F\" stroke-width=\"5\"></path><path d=\"M4 12 H44\" stroke=\"#0F1511\" stroke-width=\"2\"></path></svg>",
+   "coparent": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><path d=\"M8 4 V12 H40 V4 M24 12 V22\" stroke=\"#8C998F\" stroke-width=\"2\"></path></svg>",
+   "adopted": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><path d=\"M24 2 V22\" stroke=\"#8C998F\" stroke-width=\"2\"></path><circle cx=\"24\" cy=\"9\" r=\"5\" fill=\"#0F1511\" stroke=\"#8C998F\" stroke-width=\"2\"></circle></svg>",
+   "raised": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><path d=\"M24 3 V22\" stroke=\"#8C998F\" stroke-width=\"2.5\" stroke-dasharray=\"0 6\" stroke-linecap=\"round\"></path></svg>",
+   "twins": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><path d=\"M24 2 V8 M24 8 L12 22 M24 8 L36 22\" stroke=\"#8C998F\" stroke-width=\"2\"></path></svg>",
+   "deceased": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><rect x=\"8.75\" y=\"2.75\" width=\"30.5\" height=\"18.5\" rx=\"5.25\" fill=\"#1E2A22\" stroke=\"#86938A\" stroke-width=\"1.5\"></rect><rect x=\"11\" y=\"5\" width=\"26\" height=\"14\" rx=\"3\" fill=\"none\" stroke=\"#86938A\" stroke-width=\"1\"></rect></svg>",
+   "pending": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><path d=\"M24 2 V22\" stroke=\"#D99A30\" stroke-width=\"2\" stroke-dasharray=\"6 4\"></path></svg>",
+   "placeholder": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><rect x=\"8.75\" y=\"2.75\" width=\"30.5\" height=\"18.5\" rx=\"5.25\" fill=\"none\" stroke=\"#7B887D\" stroke-width=\"1.5\" stroke-dasharray=\"4 4\"></rect></svg>",
+   "reference": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><rect x=\"4.75\" y=\"4.75\" width=\"38.5\" height=\"14.5\" rx=\"4.25\" fill=\"#162019\" stroke=\"#7B887D\" stroke-width=\"1.5\"></rect><path d=\"M21 15 L27 9 M22.5 9 H27 V13.5\" stroke=\"#8C998F\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path></svg>",
+   "path": "<svg aria-hidden=\"true\" width=\"48\" height=\"24\" viewBox=\"0 0 48 24\" fill=\"none\" style=\"display: block; flex: none;\"><path d=\"M6 4 H24 V20\" stroke=\"#62C281\" stroke-width=\"3\"></path></svg>"
+  }
+ },
+ "legendLabels": {
+  "descent": "Garis keturunan",
+  "couple": "Menikah",
+  "divorce": "Bercerai",
+  "widowed": "Pernikahan berakhir karena wafat (with the chip \"hingga 2015\")",
+  "coparent": "Orang tua bersama, tanpa garis pernikahan",
+  "adopted": "Anak angkat",
+  "raised": "Anak asuh (after K4; tag Menyusul (tahap 8))",
+  "twins": "Kembar (after K14 + K15; tag Menyusul (tahap 8))",
+  "deceased": "Sudah wafat (bingkai ganda)",
+  "pending": "Usulan, menunggu persetujuan",
+  "placeholder": "Belum diisi",
+  "reference": "Sudah tampil di tempat lain",
+  "path": "Jalur orang terpilih"
+ }
+}

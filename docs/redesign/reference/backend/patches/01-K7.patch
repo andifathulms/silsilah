@@ -1,0 +1,274 @@
+diff --git a/backend/people/kinship/__init__.py b/backend/people/kinship/__init__.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..2c021ae4693b976d82bb5110e8de954a31c49299
+--- /dev/null
++++ b/backend/people/kinship/__init__.py
+@@ -0,0 +1 @@
++"""Kinship rules shared by the write rules and (phase 08) the family engine."""
+diff --git a/backend/people/kinship/dates.py b/backend/people/kinship/dates.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..69ee2018bdb079dbfc3520faa71fa72242e5eb7c
+--- /dev/null
++++ b/backend/people/kinship/dates.py
+@@ -0,0 +1,25 @@
++"""How sure a date is, as a range: the write rules refuse only what is
++impossible for every reading of both dates."""
++from datetime import date
++
++ABOUT_YEARS = 10  # "sekitar 1960" may mean 1950 to 1970
++
++
++def bounds(d, precision):
++    """(earliest, latest) day a date can mean; None is unbounded."""
++    if d is None:
++        return (None, None)
++    if precision == "year":
++        return (date(d.year, 1, 1), date(d.year, 12, 31))
++    if precision == "about":
++        return (date(max(1, d.year - ABOUT_YEARS), 1, 1), date(min(9999, d.year + ABOUT_YEARS), 12, 31))
++    if precision == "before":
++        return (None, d)
++    if precision == "after":
++        return (d, None)
++    return (d, d)
++
++
++def certainly_before(a, b):
++    """True when every day a can mean is earlier than every day b can mean."""
++    return a[1] is not None and b[0] is not None and a[1] < b[0]
+diff --git a/backend/people/management/commands/audit_relationships.py b/backend/people/management/commands/audit_relationships.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..13df6bd78fc4a39acf964bb674135b81d3a15d14
+--- /dev/null
++++ b/backend/people/management/commands/audit_relationships.py
+@@ -0,0 +1,121 @@
++"""Report links and dates that the rules of people/rules.py would refuse.
++
++Read-only: run it against production before the deploy that contains
++people/0016_dedupe_relationships. Prints ids, never names.
++
++Usage:
++    python manage.py audit_relationships [--tree ID] [--json]
++"""
++import json
++from collections import Counter
++
++from django.core.management.base import BaseCommand
++
++from people.kinship.dates import bounds, certainly_before
++from people.models import Person, Relationship
++from people.rules import LIMITS, parent_bucket
++from trees.models import Tree
++
++PC, SP = Relationship.TYPE_PARENT_CHILD, Relationship.TYPE_SPOUSE
++
++# finding -> what its ids are
++FINDINGS = {
++    "duplicate_links": "relationship ids repeating an earlier link, same order",
++    "reversed_spouses": "relationship ids repeating an earlier marriage, other way round",
++    "too_many_bio": "child ids with more than two birth parents",
++    "too_many_adopted": "child ids with more than two adoptive parents",
++    "too_many_raised": "child ids with more than four raising parents",
++    "direct_line_spouses": "marriage ids between an ancestor and a descendant",
++    "end_reason_on_parent": "parent link ids with an end_reason",
++    "dates_on_parent": "parent link ids with a date that kind can't have",
++    "non_biological_spouse": "marriage ids marked not biological",
++    "link_dates": "relationship ids ending before they start",
++    "living_with_death_date": "person ids living, with a death date",
++    "person_dates": "person ids who died before they were born",
++}
++
++
++def audit(tree):
++    """{finding: [ids]} for one tree, every finding present."""
++    out = {key: [] for key in FINDINGS}
++    people = list(Person.objects.filter(tree=tree).order_by("id"))
++    links = list(Relationship.objects.filter(tree=tree).order_by("id"))
++    active = {p.id for p in people if not p.is_archived}
++
++    seen, parents, kinds = {}, {}, {}
++    for r in links:
++        key = (r.type, r.person_a_id, r.person_b_id)
++        if key in seen:
++            out["duplicate_links"].append(r.id)
++        elif r.type == SP and (r.type, r.person_b_id, r.person_a_id) in seen:
++            out["reversed_spouses"].append(r.id)
++        seen.setdefault(key, r.id)
++        if r.type == PC:
++            parents.setdefault(r.person_b_id, set()).add(r.person_a_id)
++            if r.person_a_id in active:
++                kinds.setdefault(r.person_b_id, Counter())[parent_bucket(r.is_biological)] += 1
++            if r.end_reason:
++                out["end_reason_on_parent"].append(r.id)
++            if r.end_date or (r.is_biological and r.start_date):
++                out["dates_on_parent"].append(r.id)
++        elif not r.is_biological:
++            out["non_biological_spouse"].append(r.id)
++        if certainly_before(bounds(r.end_date, "exact"), bounds(r.start_date, "exact")):
++            out["link_dates"].append(r.id)
++
++    for child, counts in sorted(kinds.items()):
++        for bucket, n in counts.items():
++            if n > LIMITS[bucket]:
++                out[f"too_many_{bucket}"].append(child)
++
++    def ancestors(start):
++        found, stack = set(), [start]
++        while stack:
++            for parent in parents.get(stack.pop(), ()):
++                if parent not in found:
++                    found.add(parent)
++                    stack.append(parent)
++        return found
++
++    for r in links:
++        if r.type == SP and (r.person_a_id in ancestors(r.person_b_id) or r.person_b_id in ancestors(r.person_a_id)):
++            out["direct_line_spouses"].append(r.id)
++
++    for p in people:
++        if p.is_living and p.death_date:
++            out["living_with_death_date"].append(p.id)
++        if certainly_before(
++            bounds(p.death_date, p.death_date_precision), bounds(p.birth_date, p.birth_date_precision)
++        ):
++            out["person_dates"].append(p.id)
++    return out
++
++
++class Command(BaseCommand):
++    help = "Report (never change) family links and dates the write rules would refuse."
++
++    def add_arguments(self, parser):
++        parser.add_argument("--tree", type=int, help="Only this tree id.")
++        parser.add_argument("--json", action="store_true", help="Machine-readable output.")
++
++    def handle(self, *args, **options):
++        trees = Tree.objects.order_by("id")
++        if options["tree"]:
++            trees = trees.filter(pk=options["tree"])
++        totals, reports = Counter({key: 0 for key in FINDINGS}), []
++        for tree in trees:
++            found = {key: ids for key, ids in audit(tree).items() if ids}
++            totals.update({key: len(ids) for key, ids in found.items()})
++            if found:
++                reports.append({"tree": tree.id, "findings": found})
++
++        if options["json"]:
++            self.stdout.write(json.dumps({"checked": trees.count(), "totals": dict(totals), "trees": reports}))
++            return
++        for report in reports:
++            self.stdout.write(f"Tree {report['tree']}")
++            for key, ids in report["findings"].items():
++                self.stdout.write(f"  {key}: {len(ids)} ({', '.join(map(str, ids))})")
++        self.stdout.write(f"Checked {trees.count()} trees. Totals:")
++        for key, about in FINDINGS.items():
++            self.stdout.write(f"  {key}: {totals[key]} ({about})")
+diff --git a/backend/people/rules.py b/backend/people/rules.py
+index 34bc1f5639fc13d28f299065f7aebf61e3944e9a..ca0ba99343173bb8e6d54ceac14e95a4e5b13f50 100644
+--- a/backend/people/rules.py
++++ b/backend/people/rules.py
+@@ -13,6 +13,9 @@ from rest_framework.exceptions import APIException
+ 
+ PC, SP = "parent_child", "spouse"
+ 
++# Parents per child and kind. "raised" (asuh) exists from phase 04 on.
++LIMITS = {"bio": 2, "adopted": 2, "raised": 4}
++
+ OTHER_TREE = "Kedua orang harus berada di pohon yang sama."
+ 
+ 
+@@ -75,6 +78,13 @@ def error_payload(exc):
+     return {"detail": str(exc), "code": "invalid", "params": {}}
+ 
+ 
++def parent_bucket(is_biological, nonbio_kind=""):
++    """Which of the three parent kinds a parent edge is."""
++    if is_biological:
++        return "bio"
++    return "raised" if nonbio_kind == "raised" else "adopted"
++
++
+ # --- Links -------------------------------------------------------------------
+ 
+ def check_relationship(rel):
+diff --git a/backend/people/tests/test_audit_command.py b/backend/people/tests/test_audit_command.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..e05a4c8601b35910473d7659206d3c56bb41c0c8
+--- /dev/null
++++ b/backend/people/tests/test_audit_command.py
+@@ -0,0 +1,75 @@
++"""audit_relationships lists exactly the bad rows and writes nothing."""
++import json
++from io import StringIO
++
++from django.core.management import call_command
++from django.test import TestCase
++
++from people import structures
++from people.management.commands.audit_relationships import FINDINGS
++from people.models import Person, Relationship
++from people.tests.factory import build
++
++PC, SP = "parent_child", "spouse"
++
++
++def audit(*args):
++    out = StringIO()
++    call_command("audit_relationships", *args, "--json", stdout=out)
++    return json.loads(out.getvalue())
++
++
++class AuditRelationshipsTests(TestCase):
++    def test_the_uji_trees_are_clean(self):
++        for make in structures.PLANS:
++            plan = make()
++            build(plan, bulk=plan.key in ("uji8", "uji9"))
++        report = audit()
++        self.assertEqual((report["checked"], report["trees"]), (9, []))
++        self.assertEqual(report["totals"], {key: 0 for key in FINDINGS})
++
++    def test_lists_exactly_the_bad_rows(self):
++        t = build(structures.uji7())
++        n = t.id
++
++        def add(type_, a, b, **data):
++            """Past clean(), as old rows got in."""
++            rows = Relationship.objects.bulk_create(
++                [Relationship(tree=t.tree, type=type_, person_a_id=n[a], person_b_id=n[b], **data)]
++            )
++            return rows[0].pk
++
++        expected = {
++            "too_many_bio": [n["Ayu"]],
++            "too_many_adopted": [n["Ilham"]],
++            "direct_line_spouses": [add(SP, "Suparman", "Rizal")],
++            "end_reason_on_parent": [add(PC, "Yuni", "Ayu", end_reason="divorce")],
++            "dates_on_parent": [add(PC, "Yuni", "Bayu", is_biological=False, end_date="2001-01-01")],
++            "non_biological_spouse": [add(SP, "Siti Rohmah", "Hendro", is_biological=False)],
++            "link_dates": [add(SP, "Siti Rohmah", "Yanto", start_date="1985-01-01", end_date="1980-01-01")],
++            "living_with_death_date": [n["Ade"]],
++            "person_dates": [n["Suparman"]],
++        }
++        for adopter in ("Yanto", "Hendro", "Wahyu"):
++            add(PC, adopter, "Ilham", is_biological=False)
++        Person.objects.filter(pk=n["Ade"]).update(death_date="2020-01-01")
++        Person.objects.filter(pk=n["Suparman"]).update(death_date="1939-12-31", death_date_precision="exact")
++        before = list(Relationship.objects.order_by("id").values())
++        report = audit("--tree", str(t.tree.id))
++        self.assertEqual(report["trees"], [{"tree": t.tree.id, "findings": expected}])
++        self.assertEqual(list(Relationship.objects.order_by("id").values()), before)
++        text = StringIO()
++        call_command("audit_relationships", stdout=text)
++        self.assertIn("direct_line_spouses: 1", text.getvalue())
++        self.assertNotIn("Suparman", text.getvalue())
++
++    def test_duplicate_links(self):
++        t = build(structures.uji7())
++        rows = Relationship.objects.bulk_create([
++            Relationship(tree=t.tree, type=SP, person_a=t.p["Suparmi"], person_b=t.p["Suparman"]),
++            Relationship(tree=t.tree, type=PC, person_a=t.p["Siti Rohmah"], person_b=t.p["Ilham"]),
++        ])
++        self.assertEqual(
++            audit()["trees"],
++            [{"tree": t.tree.id, "findings": {"duplicate_links": [rows[1].pk], "reversed_spouses": [rows[0].pk]}}],
++        )

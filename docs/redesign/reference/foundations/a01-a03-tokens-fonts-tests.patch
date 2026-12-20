@@ -1,0 +1,1488 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index dc03d44..1915e87 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -54,6 +54,7 @@ jobs:
+           cache-dependency-path: frontend/package-lock.json
+       - run: npm ci
+       - run: npx tsc --noEmit
++      - run: npm test
+ 
+   # Images for the shared VPS: it only pulls, it never builds (deploy/SHARED-VPS.md).
+   images:
+diff --git a/frontend/app/checkout/[orderId]/page.tsx b/frontend/app/checkout/[orderId]/page.tsx
+index 21ffc8a..d22929e 100644
+--- a/frontend/app/checkout/[orderId]/page.tsx
++++ b/frontend/app/checkout/[orderId]/page.tsx
+@@ -97,7 +97,7 @@ export default function CheckoutPage() {
+             </dl>
+ 
+             {p.status === "pending" && p.bank_transfer && (
+-              <div className="notice">
++              <div className="legacy-note">
+                 <div>
+                   <strong>{t("checkout.bank")}</strong>
+                   <p className="mb-0">{p.bank_transfer}</p>
+diff --git a/frontend/app/fonts.ts b/frontend/app/fonts.ts
+new file mode 100644
+index 0000000..19f2c24
+--- /dev/null
++++ b/frontend/app/fonts.ts
+@@ -0,0 +1,40 @@
++import { Atkinson_Hyperlegible_Next, Literata } from "next/font/google";
++import localFont from "next/font/local";
++
++// UI face. subsets is the PRELOAD list in Next 16 (font.md, "subsets"): latin only; latin-ext loads by unicode-range.
++const atkinson = Atkinson_Hyperlegible_Next({
++  subsets: ["latin"],
++  weight: ["400", "500", "600", "700"], // Google serves one variable file for these four
++  style: ["normal"],
++  display: "swap",
++  variable: "--font-atkinson",
++  fallback: ["system-ui", "Segoe UI", "Roboto", "Arial", "sans-serif"],
++});
++
++// Book face: headings, display, names at 24 px and up, the cover, blog body. Not preloaded.
++const literata = Literata({
++  subsets: ["latin"],
++  weight: ["400", "500", "600", "700"],
++  style: ["normal"],
++  display: "swap",
++  preload: false,
++  variable: "--font-literata",
++  fallback: ["Georgia", "Times New Roman", "serif"],
++});
++
++// Plain-zero digits for every number (Literata subset, DECISIONS §4.3). .code is the only opt-out.
++const angka = localFont({
++  src: "./fonts/angka.woff2",
++  weight: "400 700",
++  style: "normal",
++  display: "swap",
++  preload: true,
++  variable: "--font-angka",
++  adjustFontFallback: false,
++  declarations: [{ prop: "unicode-range", value: "U+0025, U+0030-0039, U+00B1, U+2013" }],
++});
++
++/** Every root layout puts this on <html className> (CONTRACTS §3). */
++const fontVariables = `${atkinson.variable} ${literata.variable} ${angka.variable}`;
++
++export { atkinson, literata, angka, fontVariables };
+diff --git a/frontend/app/fonts/angka.woff2 b/frontend/app/fonts/angka.woff2
+new file mode 100644
+index 0000000000000000000000000000000000000000..84785c39f5b3a5b2ce9bf1130a399af133188687
+GIT binary patch
+literal 3648
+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
+S4^K4XhpCn1`<fH=Ww`-VE#N=^
+
+literal 0
+HcmV?d00001
+
+diff --git a/frontend/app/globals.css b/frontend/app/globals.css
+index c65ef48..60dfee3 100644
+--- a/frontend/app/globals.css
++++ b/frontend/app/globals.css
+@@ -1,178 +1,4 @@
+-/* ============================================================
+-   Silsilah — "Heritage" design system (v2)
+-   Evergreen roots + brass heirloom accent on calm warm neutrals.
+-   Every color is a token; components never hard-code a color
+-   that only works in one theme.
+-   ============================================================ */
+-
+-:root {
+-  /* Brand — evergreen. Used as TEXT/link colors (lightened in dark). */
+-  --forest-900: #0a2a1e;
+-  --forest-800: #0f3d2b;
+-  --forest-700: #16563d;
+-  --forest-600: #1d7150;
+-  --forest-500: #2c9068;
+-  --forest-400: #58ad86;
+-  --forest-tint: #e4efe8;
+-
+-  /* Brand fills — stay deep in both themes so white text passes AA. */
+-  --accent-fill: #16563d;
+-  --accent-fill-hover: #1d7150;
+-  --on-accent: #ffffff;
+-
+-  /* Accent — antique brass. 600 is text-safe (4.9:1), 400/500 are fills. */
+-  --gold-600: #8a6420;
+-  --gold-500: #c19a45;
+-  --gold-400: #d8b566;
+-  --gold-100: #f5ecd6;
+-  --gold-border: #e8d9ad;
+-
+-  /* Neutrals — slightly less yellow than v1 */
+-  --cream: #faf9f5;
+-  --parchment: #f2f0ea;
+-  --sand: #ebe7dd;
+-
+-  --ink: #1b1f1a;
+-  --ink-soft: #454b43;
+-  --muted: #696459;            /* 4.9:1 on --bg (v1 was 3.3:1) */
+-  --placeholder: #8f8a7e;
+-  --danger: #b0412a;
+-  --danger-soft: #f8e6e0;
+-  --danger-border: #ecc5b9;
+-  /* Pending (proposals waiting for the admin) — amber, distinct from brass */
+-  --pending: #9a5a00;
+-  --pending-tint: #fff3dc;
+-  --pending-border: #e9c37a;
+-
+-  /* Surfaces */
+-  --bg: #f6f5f0;
+-  --surface: #ffffff;
+-  --surface-2: #f2f0ea;
+-  --surface-raised: rgba(255, 255, 255, 0.94);
+-  --border: #e6e2d8;
+-  --border-strong: #d4cec0;
+-  --topbar-bg: rgba(255, 255, 255, 0.86);
+-  --input-bg: #ffffff;
+-  --input-glass: rgba(255, 255, 255, 0.94);
+-  --overlay: rgba(14, 22, 18, 0.45);
+-  --canvas-dot: rgba(27, 31, 26, 0.08);
+-
+-  /* People — used for avatar rings only, never as a node fill */
+-  --person-male: #3f7d68;
+-  --person-female: #b0664c;
+-  --person-neutral: #7d786c;
+-
+-  /* Tree links */
+-  --link-parent: #c4bca9;
+-  --link-couple: #c19a45;
+-  --link-hi: #1d7150;
+-
+-  /* Effects */
+-  --grad-hero: radial-gradient(120% 120% at 0% 0%, #1a6b4c 0%, #14503a 45%, #0b241a 100%);
+-  --grad-gold: linear-gradient(135deg, var(--gold-400), var(--gold-500));
+-  --grad-forest: linear-gradient(135deg, var(--accent-fill-hover), var(--accent-fill));
+-
+-  --shadow-sm: 0 1px 2px rgba(20, 30, 24, 0.06);
+-  --shadow: 0 8px 24px -12px rgba(20, 30, 24, 0.22), 0 1px 2px rgba(20, 30, 24, 0.06);
+-  --shadow-lg: 0 24px 56px -20px rgba(10, 30, 22, 0.32), 0 4px 12px -6px rgba(10, 30, 22, 0.12);
+-  --ring: 0 0 0 3px rgba(29, 113, 80, 0.28);
+-
+-  /* Radius — controls 8, cards 16; pills only for chips/badges */
+-  --r-xs: 6px;
+-  --r-sm: 8px;
+-  --r: 12px;
+-  --r-lg: 16px;
+-  --r-xl: 22px;
+-  --r-full: 999px;
+-
+-  /* Type — 1.25 scale on a 16px base. Use these, not ad-hoc sizes. */
+-  --t-2xs: 0.6875rem;  /* 11 */
+-  --t-xs: 0.75rem;     /* 12 */
+-  --t-sm: 0.8125rem;   /* 13 */
+-  --t-md: 0.9375rem;   /* 15 */
+-  --t-base: 1rem;      /* 16 */
+-  --t-lg: 1.125rem;    /* 18 */
+-  --t-xl: 1.375rem;    /* 22 */
+-  --t-2xl: 1.75rem;    /* 28 */
+-  --t-3xl: 2.25rem;    /* 36 */
+-  --t-4xl: 2.75rem;    /* 44 */
+-
+-  --font-serif: var(--font-display), "Iowan Old Style", Palatino, Georgia, serif;
+-  --font-sans: var(--font-body), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+-
+-  /* Layout rhythm */
+-  --content-max: 1200px;
+-  --gutter: clamp(1rem, 4vw, 2rem);
+-  --appbar-h: 56px;
+-
+-  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+-}
+-
+-/* ---------- Dark theme ----------
+-   layout.tsx sets data-theme before paint (stored choice, else the OS
+-   preference), so a single block covers both. */
+-:root[data-theme="dark"] {
+-  color-scheme: dark;
+-
+-  --forest-900: #d7efe2;
+-  --forest-800: #b5e0c9;
+-  --forest-700: #8ccfac;
+-  --forest-600: #7cc6a1;
+-  --forest-500: #5fb38a;
+-  --forest-400: #4c9d77;
+-  --forest-tint: #1a2f25;
+-
+-  --accent-fill: #23764f;
+-  --accent-fill-hover: #2a8a5d;
+-
+-  --gold-600: #d9b467;
+-  --gold-500: #c9a24f;
+-  --gold-400: #e0c079;
+-  --gold-100: #30281a;
+-  --gold-border: #57481f;
+-
+-  --cream: #141b16;
+-  --parchment: #18201a;
+-  --sand: #232d26;
+-
+-  --ink: #e9eee6;
+-  --ink-soft: #c3cbbf;
+-  --muted: #9aa496;
+-  --placeholder: #727c70;
+-  --danger: #ec8b72;
+-  --danger-soft: #3a221c;
+-  --danger-border: #5c3328;
+-  --pending: #f0b45a;
+-  --pending-tint: #33260f;
+-  --pending-border: #6e5320;
+-
+-  --bg: #0f1411;
+-  --surface: #171e1a;
+-  --surface-2: #1e2722;
+-  --surface-raised: rgba(28, 37, 32, 0.94);
+-  --border: #2a352e;
+-  --border-strong: #3a473f;
+-  --topbar-bg: rgba(18, 25, 21, 0.86);
+-  --input-bg: #141a17;
+-  --input-glass: rgba(26, 35, 30, 0.94);
+-  --overlay: rgba(0, 0, 0, 0.6);
+-  --canvas-dot: rgba(233, 238, 230, 0.07);
+-
+-  --person-male: #6fb39a;
+-  --person-female: #d99178;
+-  --person-neutral: #9aa496;
+-
+-  --link-parent: #45534a;
+-  --link-couple: #b8954a;
+-  --link-hi: #7cc6a1;
+-
+-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+-  --shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.7), 0 1px 2px rgba(0, 0, 0, 0.4);
+-  --shadow-lg: 0 28px 60px -20px rgba(0, 0, 0, 0.8), 0 6px 16px -8px rgba(0, 0, 0, 0.5);
+-  --ring: 0 0 0 3px rgba(124, 198, 161, 0.32);
+-}
+-
++/* Legacy styles. Tokens: tokens.css (aliases: tokens-legacy.css). Surface phases delete the rules they replace. */
+ * {
+   box-sizing: border-box;
+ }
+@@ -216,7 +42,6 @@ a {
+   transition: color 0.15s var(--ease);
+ }
+ a:hover { color: var(--forest-500); }
+-a:focus-visible { outline: none; box-shadow: var(--ring); border-radius: var(--r-xs); }
+ 
+ ::selection {
+   background: var(--gold-100);
+@@ -257,8 +82,6 @@ button:hover,
+ }
+ button:active,
+ .btn:active { transform: scale(0.98); }
+-button:focus-visible,
+-.btn:focus-visible { outline: none; box-shadow: var(--ring); }
+ 
+ button.primary,
+ .btn.primary {
+@@ -336,13 +159,6 @@ textarea {
+ }
+ input::placeholder,
+ textarea::placeholder { color: var(--placeholder); }
+-input:focus,
+-select:focus,
+-textarea:focus {
+-  outline: none;
+-  border-color: var(--forest-500);
+-  box-shadow: var(--ring);
+-}
+ textarea { resize: vertical; }
+ input:disabled,
+ select:disabled,
+@@ -460,7 +276,7 @@ textarea:disabled { background: var(--surface-2); color: var(--muted); cursor: n
+   padding: 0.5rem 0.75rem;
+   margin: 0.5rem 0;
+ }
+-.notice {
++.legacy-note {
+   display: flex;
+   align-items: flex-start;
+   gap: 0.5rem;
+@@ -472,7 +288,7 @@ textarea:disabled { background: var(--surface-2); color: var(--muted); cursor: n
+   padding: 0.55rem 0.75rem;
+   margin: 0 0 1rem;
+ }
+-.notice .lucide { margin-top: 2px; color: var(--muted); }
++.legacy-note .lucide { margin-top: 2px; color: var(--muted); }
+ 
+ /* Badges: sentence case, readable size */
+ .badge {
+@@ -2096,7 +1912,7 @@ table.history tr:last-child td { border-bottom: none; }
+ 
+ /* ---------- Print orders + watermark ---------- */
+ .print-notes { max-width: 1100px; margin: 1rem auto 0; padding: 0 var(--gutter); display: grid; gap: 0.75rem; }
+-.print-notes .notice { align-items: center; }
++.print-notes .legacy-note { align-items: center; }
+ .print-orders ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+ .print-orders li { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; font-size: var(--t-md); }
+ .print-sheet { position: relative; overflow: hidden; }
+diff --git a/frontend/app/layout.tsx b/frontend/app/layout.tsx
+index df07c2a..e7cd533 100644
+--- a/frontend/app/layout.tsx
++++ b/frontend/app/layout.tsx
+@@ -1,24 +1,13 @@
+ import type { Metadata, Viewport } from "next";
+ import { headers } from "next/headers";
+-import { Fraunces, Inter } from "next/font/google";
+ import "./globals.css";
++import "./tokens.css";
++import "./tokens-legacy.css";
++import "./ui.css";
++import { fontVariables } from "./fonts";
+ import Providers from "@/components/Providers";
+ import { SITE_NAME, SITE_URL } from "@/lib/site";
+ 
+-// Display serif with soft, editorial character for headings; humanist sans for UI.
+-const fraunces = Fraunces({
+-  subsets: ["latin"],
+-  variable: "--font-display",
+-  display: "swap",
+-  axes: ["SOFT"],
+-  style: ["normal", "italic"],
+-});
+-const inter = Inter({
+-  subsets: ["latin"],
+-  variable: "--font-body",
+-  display: "swap",
+-});
+-
+ export const metadata: Metadata = {
+   metadataBase: new URL(SITE_URL),
+   title: {
+@@ -53,7 +42,7 @@ export default async function RootLayout({
+ }) {
+   const lang = (await headers()).get("x-silsilah-lang") ?? "en";
+   return (
+-    <html lang={lang} className={`${fraunces.variable} ${inter.variable}`} suppressHydrationWarning>
++    <html lang={lang} className={fontVariables} suppressHydrationWarning>
+       <head>
+         <script
+           dangerouslySetInnerHTML={{
+diff --git a/frontend/app/pay/[token]/page.tsx b/frontend/app/pay/[token]/page.tsx
+index 857fd30..e5f00e8 100644
+--- a/frontend/app/pay/[token]/page.tsx
++++ b/frontend/app/pay/[token]/page.tsx
+@@ -95,7 +95,7 @@ export default function PatunganPage() {
+                 </div>
+               </div>
+             ) : p.status === "cancelled" ? (
+-              <p className="notice mb-0">{t("pay.closed")}</p>
++              <p className="legacy-note mb-0">{t("pay.closed")}</p>
+             ) : (
+               <form onSubmit={submit} className="pay-form">
+                 <div className="field">
+diff --git a/frontend/app/tokens-legacy.css b/frontend/app/tokens-legacy.css
+new file mode 100644
+index 0000000..6e69168
+--- /dev/null
++++ b/frontend/app/tokens-legacy.css
+@@ -0,0 +1,66 @@
++/* Legacy aliases (CONTRACTS §2.4). Old names used by globals.css, landing.css, blog.css and staff.css, mapped
++   to Buku Terang tokens so every legacy page renders. New code never uses these names. Deleted in phase 10. */
++:root,
++[data-theme] {
++  --accent-fill: var(--accent);
++  --accent-fill-hover: var(--accent-hover);
++  --forest-900: var(--link);
++  --forest-800: var(--link);
++  --forest-700: var(--link);
++  --forest-600: var(--link);
++  --forest-500: var(--link);
++  --forest-400: var(--link);
++  --forest-tint: var(--accent-tint);
++  --gold-600: var(--ink-soft);
++  --gold-500: var(--border-control);
++  --gold-400: var(--on-deep-soft);
++  --gold-100: var(--surface-2);
++  --gold-border: var(--border);
++  --cream: var(--surface);
++  --parchment: var(--surface-2);
++  --sand: var(--surface-2);
++  --danger-soft: var(--danger-tint);
++  --danger-border: var(--danger-edge);
++  --pending-border: var(--pending-edge);
++  --surface-raised: var(--float-surface);
++  --topbar-bg: var(--surface);
++  --input-bg: var(--surface);
++  --input-glass: var(--surface);
++  --border-strong: var(--border-control);
++  --overlay: var(--scrim);
++  --canvas-dot: transparent;
++  --person-male: var(--male-edge);
++  --person-female: var(--female-edge);
++  --person-neutral: var(--none-edge);
++  --link-parent: var(--line);
++  --link-couple: var(--line);
++  --link-hi: var(--path);
++  --grad-hero: var(--deep);
++  --grad-gold: var(--surface-2);
++  --grad-forest: var(--accent);
++  --shadow-sm: 0 0 #0000;
++  --shadow: 0 0 #0000;
++  --shadow-md: 0 0 #0000;
++  --shadow-lg: var(--shadow-float);
++  --ring: 0 0 0 3px var(--focus);
++  --r-xs: var(--r-sm);
++  --r: var(--r-md);
++  --r-xl: var(--r-lg);
++  --r-full: var(--r-pill);
++  --t-2xs: var(--t-small);
++  --t-xs: var(--t-small);
++  --t-sm: var(--t-small);
++  --t-md: var(--t-body);
++  --t-base: var(--t-body);
++  --t-lg: var(--t-read);
++  --t-xl: var(--t-h3);
++  --t-2xl: var(--t-h2);
++  --t-3xl: var(--t-h1);
++  --t-4xl: var(--t-display);
++  --ease: var(--ease-standard);
++  --ease-out: var(--ease-enter);
++  --gutter: var(--page-pad);
++  --content-max: var(--w-content);
++  --appbar-h: var(--h-topbar);
++  --font-mono: var(--font-code);
++}
+diff --git a/frontend/app/tokens.css b/frontend/app/tokens.css
+new file mode 100644
+index 0000000..e631053
+--- /dev/null
++++ b/frontend/app/tokens.css
+@@ -0,0 +1,546 @@
++/* ==========================================================================
++   Jejak Silsilah: "Buku Terang" tokens and base classes.
++   Source of every value: DECISIONS.md (same folder). Contrast: synth/palette.py
++   (164 pairs, both themes, 0 failures). Do not add literal values in components.
++   Lint (DECISIONS §11.2): any custom property used in the app that is not declared
++   in this file fails the build; spec placeholder names map through the alias table.
++   In the app, next/font sets --font-atkinson, --font-literata, --font-angka on <html>.
++   ========================================================================== */
++
++/* next/font sets these three on <html> (app/fonts.ts). Unlayered declarations always beat a layer, so these
++   canvas names apply only where next/font is absent (CONTRACTS §2.1). */
++@layer fallback {
++  :root {
++    --font-atkinson: "Atkinson Hyperlegible Next";
++    --font-literata: "Literata";
++    --font-angka: "Angka";
++  }
++}
++
++/* -------------------------------------------------------------- light -- */
++:root,
++[data-theme="light"] {
++  color-scheme: light;
++
++  /* surfaces */
++  --bg: #EDF1E7;              /* page, tree canvas */
++  --surface: #FCFDF9;         /* cards, nodes, panel, inputs: 1.12 vs bg, always bordered */
++  --surface-2: #E3E8DC;       /* sunk, track, hover, skeleton */
++  --deceased-fill: #E3E8DC;   /* deceased node fill */
++  --border: #D3D9CC;          /* dividers only (1.41 on surface, decorative) */
++  --border-control: #717A6E;  /* 4.36 surface / 3.89 bg / 3.58 surface-2 */
++  --line: #56635A;            /* tree descent + couple lines: 5.51 bg */
++  --frame-deceased: #6A7367;  /* double frame: 4.30 bg / 3.95 on deceased fill */
++
++  /* text */
++  --ink: #14201A;             /* 14.65 bg / 16.43 surface */
++  --ink-soft: #34433A;        /* 9.12 bg */
++  --muted: #535E56;           /* 5.91 bg / 5.43 surface-2 */
++  --placeholder: #5E685F;     /* 5.68 surface */
++
++  /* brand */
++  --accent: #175A3E;          /* Rimba: the one filled button; white 8.18; 7.14 vs bg */
++  --accent-hover: #0F4A32;    /* white 10.26 */
++  --on-accent: #FFFFFF;
++  --accent-tint: #DCEDE1;     /* selected fill; ink 13.78 */
++  --link: #17664A;            /* 6.04 bg / 6.77 surface */
++  --focus: #17664A;
++  --path: #175A3E;            /* highlighted path, 7.14 bg */
++  --selected-edge: #175A3E;
++  --leaf: #2E9150;            /* Pucuk: the mark's diamond only. Never text, never a line. */
++  --deep: #123F2C;            /* share cover, landing final band (solid) */
++  --on-deep: #F1F5EF;         /* 10.74 on deep */
++  --on-deep-soft: #C6D8CB;    /* 7.94 on deep */
++
++  /* status: text / tint / edge-and-icon */
++  --danger: #A12E1E;  --danger-tint: #FBE9E4;  --danger-edge: #C2412B;
++  --pending: #8A5200; --pending-tint: #FCEFD8; --pending-edge: #A86800;
++  --success: #3B6420; --success-tint: #E6EFDA; --success-edge: #5F7F43;
++  --info: #24598A;    --info-tint: #E3EDF6;    --info-edge: #4F7799;
++  --toast-bg: #14201A; --toast-ink: #FFFFFF; --toast-ok: #7FD0A0; --toast-err: #F08A70;
++
++  /* gender glyphs: tint / edge (edge >= 5.4 on every card fill) */
++  --male-tint: #DCE9EA;   --male-edge: #2C5B62;
++  --female-tint: #F6E4DC; --female-edge: #8A4330;
++  --none-tint: #E8EAE3;   --none-edge: #535E56;
++
++  --shadow-float: 0 12px 32px -12px rgb(20 32 26 / 0.28), 0 0 0 1px rgb(20 32 26 / 0.06);
++  --float-surface: var(--surface);
++  --chip-bg: var(--surface);  /* line chips (DECISIONS §3.5, §3.9) */
++  --scrim: rgb(20 32 26 / 0.4);  /* dialog, sheet and drawer backdrop (DECISIONS §12.7) */
++}
++
++/* --------------------------------------------------------------- dark -- */
++:root[data-theme="dark"],
++[data-theme="dark"] {
++  color-scheme: dark;
++
++  --bg: #0F1511;
++  --surface: #162019;
++  --surface-2: #1E2A22;
++  --deceased-fill: #1E2A22;
++  --border: #2B372E;
++  --border-control: #7B887D;  /* 4.51 surface / 4.98 bg / 4.02 surface-2 */
++  --line: #8C998F;            /* 6.22 bg */
++  --frame-deceased: #86938A;  /* 5.77 bg / 4.65 fill */
++
++  --ink: #ECF1EC;
++  --ink-soft: #C5CFC6;
++  --muted: #9DA99F;
++  --placeholder: #97A399;
++
++  --accent: #2B8457;          /* 4.00 vs bg; white 4.62 */
++  --accent-hover: #1F6E47;    /* darker: white 6.21 */
++  --on-accent: #FFFFFF;
++  --accent-tint: #1B3324;
++  --link: #7FD0A0;
++  --focus: #7FD0A0;
++  --path: #62C281;
++  --selected-edge: #62C281;
++  --leaf: #62C281;
++  --deep: #123F2C;
++  --on-deep: #F1F5EF;
++  --on-deep-soft: #C6D8CB;
++
++  --danger: #F29A86;  --danger-tint: #3A1D17;  --danger-edge: #E0806A;
++  --pending: #F2BE68; --pending-tint: #36290F; --pending-edge: #D99A30;
++  --success: #AFCB8E; --success-tint: #22301A; --success-edge: #86A566;
++  --info: #93C1EC;    --info-tint: #17283A;    --info-edge: #6E9CC6;
++  --toast-bg: #ECF1EC; --toast-ink: #14201A; --toast-ok: #1F6A3A; --toast-err: #B0412A;
++
++  --male-tint: #1E3337;   --male-edge: #A6D3DA;
++  --female-tint: #3A2620; --female-edge: #F0B9A4;
++  --none-tint: #242B26;   --none-edge: #B4BDB5;
++
++  --shadow-float: 0 0 0 1px #2B372E;
++  --float-surface: var(--surface-2);
++  --chip-bg: var(--surface);
++  --scrim: rgb(0 0 0 / 0.6);
++}
++
++/* ----------------------------------------------- print poster sheet -- */
++/* DECISIONS §11.22: print is always light, one style, the tree language of §8
++   on white paper. The sheet also carries data-theme="light". Fixed values,
++   never themed (synth/palette.py "poster" pairs). */
++.poster-sheet {
++  color-scheme: light;
++  --paper: #FFFFFF;           /* sheet */
++  --paper-ink: #14201A;       /* names, text: 16.78 */
++  --paper-ink-muted: #535E56; /* years, meta: 6.77 */
++  --paper-line: #56635A;      /* tree lines: 6.31 */
++  background: var(--paper);
++  color: var(--paper-ink);
++}
++
++/* ------------------------------------------------- theme-free tokens -- */
++:root {
++  /* families (the app overrides --font-* from next/font) */
++  --font-sans: var(--font-angka), var(--font-atkinson), system-ui, "Segoe UI", Roboto, Arial, sans-serif;
++  --font-serif: var(--font-literata), Georgia, "Times New Roman", serif;
++  --font-code: var(--font-atkinson), system-ui, sans-serif;
++
++  /* type scale: size / line height */
++  --t-display: clamp(40px, 1.6rem + 2.8vw, 56px);
++  --t-cover: 40px;     --lh-cover: 44px;
++  --t-h1: 32px;        --lh-h1: 38px;
++  --t-h2: 24px;        --lh-h2: 30px;
++  --t-name-lg: 24px;   --lh-name-lg: 30px;
++  --t-h3: 20px;        --lh-h3: 26px;
++  --t-lede: 20px;      --lh-lede: 30px;
++  --t-body: 16px;      --lh-body: 24px;
++  --t-read: 18px;      --lh-read: 30px;
++  --t-small: 14px;     --lh-small: 20px;
++  --t-label: 14px;     --lh-label: 20px;
++  --t-button: 16px;    --lh-button: 20px;
++  --t-input: 16px;     --lh-input: 24px;
++  --t-node: 16px;      --lh-node: 20px;
++  --t-years: 14px;     --lh-years: 18px;
++  --t-chip: 14px;      --lh-chip: 18px;
++  --t-gen: 18px;       --lh-gen: 22px;
++  --t-stat: 32px;      --lh-stat: 36px;
++  --t-wordmark: 22px;  --lh-wordmark: 24px;
++  --t-code: 20px;      --lh-code: 24px;
++
++  /* space (4-pt) */
++  --s-1: 4px;  --s-2: 8px;  --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px;
++  --s-7: 32px; --s-8: 40px; --s-9: 48px; --s-10: 64px; --s-11: 80px; --s-12: 96px;
++  --page-pad: 20px;
++
++  /* radii */
++  --r-sm: 6px; --r-md: 10px; --r-lg: 16px; --r-pill: 999px;
++
++  /* controls */
++  --h-control: 48px; --h-dense: 40px; --h-primary: 56px; --h-topbar: 56px;
++
++  /* widths */
++  --w-read: 680px; --w-content: 1120px; --w-wide: 1360px; --w-panel: 400px;
++
++  /* tree */
++  --node-w: 148px; --node-h: 76px; --node-pad-x: 10px; --node-pad-y: 9px;
++  --glyph: 24px; --bar-h: 28px; --chip-h: 24px; --rail-w: 36px;
++
++  /* z-index */
++  --z-canvas: 0; --z-canvas-chrome: 10; --z-panel: 20; --z-sticky: 30; --z-popover: 40;
++  --z-overlay: 50; --z-modal: 60; --z-confirm: 70; --z-toast: 80;
++
++  /* motion: "Tumbuh" */
++  --dur-press: 90ms;
++  --dur-state: 160ms;
++  --dur-exit: 160ms;
++  --dur-enter: 240ms;
++  --dur-move: 280ms;
++  --dur-view: 320ms;
++  --dur-camera: 400ms;
++  --stagger-row: 80ms;
++  --stagger-item: 30ms;
++  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
++  --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
++  --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
++  --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
++  /* runtime: written by components at run time (CONTRACTS §2.3); a phase that adds one adds it here */
++  --row: 0;            /* generation row of a first reveal */
++  --item: 0;           /* child index of an expanding family */
++  --vv-bottom: 0px;    /* keyboard inset under a sticky composer footer */
++  --sheet-top: 0px;    /* height of the open phone sheet above the viewport bottom */
++}
++
++@media (min-width: 760px) {
++  :root {
++    --page-pad: 32px;
++    --node-w: 184px; --node-pad-x: 12px;
++  }
++}
++@media (min-width: 1024px) {
++  :root {
++    --page-pad: 48px; --h-topbar: 64px;
++    --rail-w: 64px;   /* generation rail: 36 below 1024, 64 from 1024 (DECISIONS §8.8) */
++    --t-cover: 56px; --lh-cover: 60px;
++  }
++}
++@media (max-width: 759.98px) {
++  :root {
++    --t-h1: 28px; --lh-h1: 34px; --t-h2: 22px; --lh-h2: 28px;
++    --t-lede: 18px; --lh-lede: 28px;
++  }
++}
++
++/* ------------------------------------------------------ reduced motion -- */
++@media (prefers-reduced-motion: reduce) {
++  *, *::before, *::after {
++    animation-duration: 0.01ms !important;
++    animation-delay: 0ms !important;
++    animation-iteration-count: 1 !important;
++    transition-duration: 0.01ms !important;
++    transition-delay: 0ms !important;
++    scroll-behavior: auto !important;
++  }
++}
++
++/* ---------------------------------------------------------------- base -- */
++*, *::before, *::after { box-sizing: border-box; }
++html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
++body {
++  margin: 0;
++  background: var(--bg);
++  color: var(--ink);
++  font-family: var(--font-sans);
++  font-size: var(--t-body);
++  line-height: var(--lh-body);
++  font-weight: 400;
++  -webkit-font-smoothing: antialiased;
++  transition: background-color var(--dur-state) var(--ease-standard), color var(--dur-state) var(--ease-standard);
++}
++h1, h2, h3, h4 { margin: 0; text-wrap: balance; color: var(--ink); }
++.display { font-family: var(--font-serif); font-size: var(--t-display); line-height: 1.08; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
++h1, .h1 { font-family: var(--font-serif); font-size: var(--t-h1); line-height: var(--lh-h1); font-weight: 600; letter-spacing: -0.005em; }
++h2, .h2 { font-family: var(--font-serif); font-size: var(--t-h2); line-height: var(--lh-h2); font-weight: 600; }
++h3, .h3 { font-family: var(--font-sans); font-size: var(--t-h3); line-height: var(--lh-h3); font-weight: 700; }
++.name-lg { font-family: var(--font-serif); font-size: var(--t-name-lg); line-height: var(--lh-name-lg); font-weight: 600; text-wrap: balance; }
++.lede { font-size: var(--t-lede); line-height: var(--lh-lede); max-width: 60ch; color: var(--ink-soft); }
++.reading { font-family: var(--font-serif); font-size: var(--t-read); line-height: var(--lh-read); max-width: 66ch; }
++.small { font-size: var(--t-small); line-height: var(--lh-small); letter-spacing: 0.005em; }
++.label { font-size: var(--t-label); line-height: var(--lh-label); font-weight: 600; letter-spacing: 0.005em; color: var(--ink-soft); }
++.muted { color: var(--muted); }
++p { margin: 0 0 var(--s-4); max-width: 68ch; }
++
++a, .link {
++  color: var(--link);
++  text-decoration: underline;
++  text-decoration-thickness: 1px;
++  text-underline-offset: 3px;
++  transition: color var(--dur-state) var(--ease-standard);
++}
++a:hover, .link:hover { color: var(--ink); }
++
++:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
++:focus:not(:focus-visible) { outline: none; }
++
++.num, time, .tnum { font-variant-numeric: lining-nums tabular-nums; }
++.code { font-family: var(--font-code); font-size: var(--t-code); line-height: var(--lh-code); font-weight: 700; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
++kbd { font-family: var(--font-sans); font-size: 14px; line-height: 20px; padding: 0 6px; border: 1px solid var(--border-control); border-radius: var(--r-sm); color: var(--ink-soft); }
++
++.icon { width: 20px; height: 20px; stroke-width: 1.75; flex: none; }
++.icon-16 { width: 16px; height: 16px; }
++.icon-24 { width: 24px; height: 24px; }
++
++/* ------------------------------------------------------------- buttons -- */
++.btn {
++  appearance: none;
++  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
++  min-height: var(--h-control);
++  padding: 0 var(--s-5);
++  border-radius: var(--r-md);
++  border: 1.5px solid var(--border-control);
++  background: var(--surface);
++  color: var(--ink);
++  font: 600 var(--t-button)/var(--lh-button) var(--font-sans);
++  text-decoration: none;
++  cursor: pointer;
++  transition: background-color var(--dur-state) var(--ease-standard), border-color var(--dur-state) var(--ease-standard), color var(--dur-state) var(--ease-standard), transform var(--dur-press) var(--ease-standard);
++}
++.btn:hover { border-color: var(--ink-soft); background: var(--surface-2); }
++.btn:active { transform: scale(0.98); }
++.btn-filled { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
++.btn-filled:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
++.btn-text { border-color: transparent; background: transparent; color: var(--link); text-decoration: underline; text-underline-offset: 3px; padding: 0 var(--s-2); }
++.btn-text:hover { background: transparent; border-color: transparent; color: var(--ink); }
++.btn-danger { color: var(--danger); border-color: var(--danger-edge); }
++.btn-danger:hover { background: var(--danger-tint); border-color: var(--danger); }
++.btn-lg { min-height: var(--h-primary); padding: 0 var(--s-6); }
++@media (pointer: fine) { .btn-dense { min-height: var(--h-dense); padding: 0 var(--s-4); } }
++.btn[disabled], .btn[aria-disabled="true"] { cursor: not-allowed; background: var(--surface); border-color: var(--border); color: var(--muted); transform: none; }
++.btn-filled[disabled] { background: var(--surface-2); border-color: var(--border); color: var(--muted); }
++.btn .reason { display: block; font-weight: 400; font-size: 14px; line-height: 18px; color: var(--muted); }
++
++.icon-btn {
++  appearance: none; display: inline-grid; place-items: center;
++  width: 48px; height: 48px; padding: 0;
++  border-radius: var(--r-md); border: 1.5px solid transparent; background: transparent; color: var(--ink);
++  cursor: pointer; transition: background-color var(--dur-state) var(--ease-standard);
++}
++.icon-btn:hover { background: var(--surface-2); }
++@media (pointer: fine) { .icon-btn { width: 40px; height: 40px; } }
++
++/* -------------------------------------------------------------- fields -- */
++.field { display: grid; gap: var(--s-2); }
++.field > label { font: 600 var(--t-label)/var(--lh-label) var(--font-sans); color: var(--ink-soft); }
++.input {
++  min-height: var(--h-control); width: 100%;
++  padding: 0 var(--s-4);
++  border: 1.5px solid var(--border-control); border-radius: var(--r-md);
++  background: var(--surface); color: var(--ink);
++  font: 400 var(--t-input)/var(--lh-input) var(--font-sans);
++  transition: border-color var(--dur-state) var(--ease-standard);
++}
++.input::placeholder { color: var(--placeholder); opacity: 1; }
++.input:hover { border-color: var(--ink-soft); }
++.field .help { font-size: 14px; line-height: 20px; color: var(--muted); }
++.field .error { font-size: 14px; line-height: 20px; color: var(--danger); display: flex; gap: var(--s-2); align-items: center; }
++.input[aria-invalid="true"] { border-color: var(--danger-edge); }
++
++/* segmented */
++.seg { display: inline-flex; padding: 4px; gap: 4px; background: var(--surface-2); border-radius: var(--r-md); }
++.seg button {
++  appearance: none; min-height: 40px; padding: 0 var(--s-4); border: 1.5px solid transparent; border-radius: 8px;
++  background: transparent; color: var(--ink-soft); font: 600 16px/20px var(--font-sans); cursor: pointer;
++  transition: background-color var(--dur-state) var(--ease-standard), color var(--dur-state) var(--ease-standard);
++}
++.seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--surface); border-color: var(--border-control); color: var(--ink); }
++
++/* -------------------------------------------------- cards, chips, tags -- */
++.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--s-4); }
++.card.is-interactive { border: 1.5px solid var(--border-control); }
++.chip {
++  display: inline-flex; align-items: center; gap: var(--s-2);
++  min-height: 40px; padding: 0 var(--s-4);
++  border: 1.5px solid var(--border-control); border-radius: var(--r-pill);
++  background: var(--surface); color: var(--ink); font: 600 14px/18px var(--font-sans);
++}
++.chip[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent); }
++.tag { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 var(--s-2); border-radius: var(--r-sm); background: var(--surface-2); color: var(--ink-soft); font: 600 14px/18px var(--font-sans); }
++.count { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: var(--r-pill); background: var(--accent); color: var(--on-accent); font: 700 14px/18px var(--font-sans); font-variant-numeric: tabular-nums; }
++
++.status { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--r-sm); font: 600 14px/18px var(--font-sans); border: 1px solid; }
++.status.is-danger  { color: var(--danger);  background: var(--danger-tint);  border-color: var(--danger-edge); }
++.status.is-pending { color: var(--pending); background: var(--pending-tint); border-color: var(--pending-edge); }
++.status.is-success { color: var(--success); background: var(--success-tint); border-color: var(--success-edge); }
++.status.is-info    { color: var(--info);    background: var(--info-tint);    border-color: var(--info-edge); }
++
++.notice {
++  display: flex; align-items: center; gap: var(--s-3);
++  min-height: 48px; padding: 0 var(--page-pad);
++  background: var(--pending-tint); color: var(--pending);
++  border-bottom: 1px solid var(--pending-edge);
++  font: 600 14px/20px var(--font-sans);
++}
++.notice .rest { font-weight: 400; color: var(--ink-soft); }
++.notice.is-info { background: var(--info-tint); color: var(--info); border-color: var(--info-edge); }
++
++.toast {
++  display: flex; align-items: center; gap: var(--s-3);
++  min-height: 56px; max-width: 480px; padding: var(--s-3) var(--s-4);
++  border-radius: var(--r-md); background: var(--toast-bg); color: var(--toast-ink);
++  font: 400 16px/22px var(--font-sans); box-shadow: var(--shadow-float);
++}
++.toast .ok { color: var(--toast-ok); } .toast .err { color: var(--toast-err); }
++.toast button { appearance: none; background: none; border: 0; color: inherit; font: 600 16px/20px var(--font-sans); text-decoration: underline; text-underline-offset: 3px; min-height: 48px; padding: 0 var(--s-2); cursor: pointer; }
++
++.float { background: var(--float-surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-float); }
++
++.skeleton { background: var(--surface-2); border-radius: var(--r-sm); position: relative; overflow: hidden; }
++@media (prefers-reduced-motion: no-preference) {
++  .skeleton::after { content: ""; position: absolute; inset: 0; background: var(--surface); opacity: 0; animation: skel 1.4s linear infinite; }
++}
++@keyframes skel { 0%, 100% { opacity: 0; } 50% { opacity: 0.6; } }
++
++/* ------------------------------------------------------- gender glyphs -- */
++.glyph { display: inline-block; width: var(--glyph); height: var(--glyph); flex: none; border: 1.5px solid; }
++.glyph.is-m { background: var(--male-tint); border-color: var(--male-edge); border-radius: 3px; }
++.glyph.is-f { background: var(--female-tint); border-color: var(--female-edge); border-radius: 50%; }
++.glyph.is-x { background: transparent; border: 0; position: relative; }
++.glyph.is-x::before {
++  content: ""; position: absolute; width: 17px; height: 17px; left: 3.5px; top: 3.5px;
++  background: var(--none-tint); border: 1.5px solid var(--none-edge); transform: rotate(45deg); border-radius: 2px;
++}
++.glyph.is-16 { --glyph: 16px; }
++.glyph.is-16.is-x::before { width: 11px; height: 11px; left: 2.5px; top: 2.5px; }
++
++/* --------------------------------------------------------------- nodes -- */
++.node {
++  position: relative;
++  width: var(--node-w); height: var(--node-h);
++  padding: var(--node-pad-y) var(--node-pad-x);
++  display: grid; grid-template-columns: var(--glyph) 1fr; column-gap: 8px; align-content: start;
++  background: var(--surface);
++  border: 1.5px solid var(--border-control);
++  border-radius: var(--r-md);
++  color: var(--ink);
++  cursor: pointer;
++  transition: border-color var(--dur-state) var(--ease-standard), background-color var(--dur-state) var(--ease-standard), box-shadow var(--dur-state) var(--ease-standard), transform var(--dur-press) var(--ease-standard);
++}
++.node .glyph { grid-row: 1 / span 2; }
++.node .nm {
++  font: 700 var(--t-node)/var(--lh-node) var(--font-sans);
++  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
++}
++.node .yr {
++  grid-column: 2;
++  display: flex; align-items: center; gap: 4px;
++  font: 500 var(--t-years)/var(--lh-years) var(--font-sans); letter-spacing: 0.01em;
++  color: var(--ink-soft); font-variant-numeric: lining-nums tabular-nums;
++  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
++}
++.node .yr .slot { margin-left: auto; width: 16px; height: 16px; flex: none; }
++.node .yr.is-hidden { color: var(--muted); }
++@media (hover: hover) and (pointer: fine) { .node:hover { border-color: var(--ink-soft); } }
++.node:active { transform: scale(0.98); }
++.node:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
++
++.node.is-deceased {
++  background: var(--deceased-fill);
++  border-color: var(--frame-deceased);
++  box-shadow: inset 0 0 0 2px var(--deceased-fill), inset 0 0 0 3px var(--frame-deceased);
++}
++.node.is-selected {
++  background: var(--accent-tint);
++  border-color: var(--selected-edge);
++  box-shadow: 0 0 0 1.5px var(--selected-edge);
++}
++.node.is-deceased.is-selected {
++  background: var(--deceased-fill);
++  box-shadow: 0 0 0 1.5px var(--selected-edge), inset 0 0 0 2px var(--deceased-fill), inset 0 0 0 3px var(--frame-deceased);
++}
++.node.is-pending { background: var(--pending-tint); border: 2px dashed var(--pending-edge); }
++.node.is-pending .yr { color: var(--pending); font-weight: 600; }
++.node.is-placeholder {
++  background: transparent; border: 1.5px dashed var(--border-control);
++  grid-template-columns: 1fr; place-content: center; justify-items: center; text-align: center;
++  color: var(--muted); font: 400 14px/18px var(--font-sans);
++}
++.node.is-archived { background: var(--surface-2); }
++.node .you {
++  position: absolute; left: 12px; top: -24px; height: 24px;
++  display: inline-flex; align-items: center; gap: 4px; padding: 0 8px;
++  background: var(--accent); color: var(--on-accent); border-radius: 6px 6px 0 0;
++  font: 700 14px/18px var(--font-sans);
++}
++
++/* overview bar (Ikhtisar) */
++.node-bar { width: var(--node-w); height: var(--bar-h); border-radius: var(--r-sm); background: var(--surface); border: 1.5px solid var(--border-control); }
++.node-bar.is-deceased { background: var(--deceased-fill); border-color: var(--frame-deceased); }
++.node-bar.is-selected { background: var(--accent-tint); border: 3px solid var(--selected-edge); }
++.node-bar.is-pending { background: var(--pending-tint); border: 2px dashed var(--pending-edge); }
++.ov-label { display: inline-block; padding: 2px 6px; border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--border); font: 600 14px/18px var(--font-sans); color: var(--ink); white-space: nowrap; }
++
++/* --------------------------------------------------------- tree lines -- */
++/* SVG. All lines keep their on-screen width at every zoom. */
++.tree-svg path, .tree-svg line, .tree-svg circle { vector-effect: non-scaling-stroke; fill: none; }
++.line-descent   { stroke: var(--line); stroke-width: 2; }
++/* couple "=": draw the same path twice: .line-couple then .line-couple-gap */
++.line-couple    { stroke: var(--line); stroke-width: 5; stroke-linecap: butt; }
++.line-couple-gap{ stroke: var(--bg);   stroke-width: 2; stroke-linecap: butt; }
++.line-tick      { stroke: var(--line); stroke-width: 1.5; stroke-linecap: round; }
++.tree-svg .line-ring { stroke: var(--line); stroke-width: 2; fill: var(--bg); }
++.line-foster    { stroke: var(--line); stroke-width: 2.5; stroke-dasharray: 0 6; stroke-linecap: round; }
++.line-pending   { stroke: var(--pending-edge); stroke-width: 2; stroke-dasharray: 6 4; }
++.line-placeholder { stroke: var(--border-control); stroke-width: 1.5; stroke-dasharray: 4 4; }
++.line-path      { stroke: var(--path); stroke-width: 3; }
++.line-couple.is-path { stroke: var(--path); }
++.tree-svg [class^="line-"] { transition: stroke var(--dur-state) var(--ease-standard); }
++
++.line-chip {
++  display: inline-flex; align-items: center; gap: 4px;
++  height: var(--chip-h); padding: 0 8px; border-radius: var(--r-sm);
++  background: var(--chip-bg); border: 1px solid var(--border);
++  color: var(--ink-soft); font: 600 var(--t-chip)/var(--lh-chip) var(--font-sans); letter-spacing: 0.005em;
++  white-space: nowrap; font-variant-numeric: lining-nums tabular-nums;
++}
++.line-chip.is-pending { background: var(--pending-tint); border-color: var(--pending-edge); color: var(--pending); }
++
++.fold-pill {
++  position: relative; display: inline-flex; align-items: center; gap: 4px;
++  height: 32px; padding: 0 12px; border-radius: var(--r-pill);
++  background: var(--surface); border: 1.5px solid var(--border-control); color: var(--ink);
++  font: 600 14px/18px var(--font-sans); cursor: pointer;
++}
++.fold-pill::before { content: ""; position: absolute; inset: -8px -2px; }
++
++.gen-rail { width: var(--rail-w); display: grid; gap: 0; border-right: 1px solid var(--border); }
++.gen-rail .n { font: 600 var(--t-gen)/var(--lh-gen) var(--font-serif); letter-spacing: 0.02em; color: var(--ink-soft); }
++.gen-rail .d { font: 400 14px/18px var(--font-sans); color: var(--muted); }
++
++.ctx-bar {
++  display: inline-flex; align-items: center; gap: var(--s-2);
++  height: 64px; padding: 0 var(--s-2) 0 var(--s-4);
++  background: var(--float-surface); border: 1.5px solid var(--border-control); border-radius: var(--r-lg);
++  box-shadow: var(--shadow-float);
++}
++.ctx-bar .label { margin-right: var(--s-2); }
++.zoom-bar { display: inline-flex; align-items: center; height: 48px; background: var(--float-surface); border: 1.5px solid var(--border-control); border-radius: var(--r-md); box-shadow: var(--shadow-float); }
++.zoom-bar .read { width: 56px; text-align: center; font: 600 14px/18px var(--font-sans); font-variant-numeric: tabular-nums; }
++
++.sheet {
++  background: var(--float-surface); border-radius: var(--r-lg) var(--r-lg) 0 0;
++  box-shadow: var(--shadow-float); border: 1px solid var(--border); border-bottom: 0;
++  transition: transform var(--dur-move) var(--ease-enter);
++}
++.sheet .handle { display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--border-control); margin: 10px auto; }
++
++/* ---------------------------------------------------- motion utilities -- */
++/* Base styles are the final state; these run only when motion is allowed. */
++@media (prefers-reduced-motion: no-preference) {
++  .anim-node-in   { animation: node-in var(--dur-enter) var(--ease-enter) both; }
++  .anim-node-out  { animation: node-out var(--dur-exit) var(--ease-exit) forwards; }
++  .anim-grow-y    { transform-box: fill-box; transform-origin: 50% 0; animation: grow-y var(--dur-enter) var(--ease-enter) both; }
++  .anim-grow-x    { transform-box: fill-box; transform-origin: 50% 50%; animation: grow-x var(--dur-enter) var(--ease-enter) both; }
++  .anim-fade-in   { animation: fade-in var(--dur-enter) var(--ease-enter) both; }
++  .anim-sheet-in  { animation: sheet-in var(--dur-move) var(--ease-enter) both; }
++  .anim-pop-in    { animation: pop-in var(--dur-enter) var(--ease-enter) both; }
++}
++@keyframes node-in  { from { opacity: 0; transform: translateY(8px); } }
++@keyframes node-out { to   { opacity: 0; transform: scale(0.96); } }
++@keyframes grow-y   { from { transform: scaleY(0); } }
++@keyframes grow-x   { from { transform: scaleX(0); } }
++@keyframes fade-in  { from { opacity: 0; } }
++@keyframes sheet-in { from { transform: translateY(100%); } }
++@keyframes pop-in   { from { opacity: 0; transform: translateY(8px); } }
+diff --git a/frontend/app/trees/[treeId]/billing/page.tsx b/frontend/app/trees/[treeId]/billing/page.tsx
+index e2e9539..b43cdf8 100644
+--- a/frontend/app/trees/[treeId]/billing/page.tsx
++++ b/frontend/app/trees/[treeId]/billing/page.tsx
+@@ -152,7 +152,7 @@ export default function BillingPage() {
+               format={formatBytes}
+             />
+           </div>
+-          {!isOwner && <p className="notice mb-0">{t("billing.ownerOnly")}</p>}
++          {!isOwner && <p className="legacy-note mb-0">{t("billing.ownerOnly")}</p>}
+         </section>
+ 
+         {/* Open patungan */}
+diff --git a/frontend/app/trees/[treeId]/person/[id]/page.tsx b/frontend/app/trees/[treeId]/person/[id]/page.tsx
+index 92edd53..19b9ad8 100644
+--- a/frontend/app/trees/[treeId]/person/[id]/page.tsx
++++ b/frontend/app/trees/[treeId]/person/[id]/page.tsx
+@@ -273,7 +273,7 @@ export default function PersonDetailPage() {
+             <p className="profile-life num">{lifeLine(person, t, locale)}</p>
+           </div>
+           {person._private_redacted && (
+-            <p className="notice mb-0"><Lock size={15} /> {t("person.privacyHidden")}</p>
++            <p className="legacy-note mb-0"><Lock size={15} /> {t("person.privacyHidden")}</p>
+           )}
+           {tree && <ClaimStrip treeId={treeId} tree={tree} person={person} onChanged={load} />}
+           <dl className="pd-facts profile-facts">
+diff --git a/frontend/app/trees/[treeId]/print/page.tsx b/frontend/app/trees/[treeId]/print/page.tsx
+index b17e0b7..f6a6081 100644
+--- a/frontend/app/trees/[treeId]/print/page.tsx
++++ b/frontend/app/trees/[treeId]/print/page.tsx
+@@ -80,9 +80,9 @@ export default function PrintPage() {
+ 
+       {(justOrdered || orders.length > 0 || watermark) && (
+         <div className="print-notes no-print">
+-          {justOrdered && <p className="notice mb-0">{t("printorder.thanks")}</p>}
++          {justOrdered && <p className="legacy-note mb-0">{t("printorder.thanks")}</p>}
+           {watermark && (
+-            <p className="notice mb-0">
++            <p className="legacy-note mb-0">
+               <Sparkles size={15} />
+               <span>
+                 {t("printorder.watermarkNote")}{" "}
+diff --git a/frontend/app/ui.css b/frontend/app/ui.css
+new file mode 100644
+index 0000000..66edc8e
+--- /dev/null
++++ b/frontend/app/ui.css
+@@ -0,0 +1,2 @@
++/* Primitive classes that tokens.css lacks (CONTRACTS §2.1). Values only through var(--…) tokens; no literal
++   colours, durations, easings or radii. Later phases append one block per primitive they own. */
+diff --git a/frontend/components/media/MediaGallery.tsx b/frontend/components/media/MediaGallery.tsx
+index 0a8d50c..87109b1 100644
+--- a/frontend/components/media/MediaGallery.tsx
++++ b/frontend/components/media/MediaGallery.tsx
+@@ -89,7 +89,7 @@ export default function MediaGallery({
+   return (
+     <div>
+       {redacted && (
+-        <p className="notice"><Lock size={15} /> {t("media.privacyHidden")}</p>
++        <p className="legacy-note"><Lock size={15} /> {t("media.privacyHidden")}</p>
+       )}
+ 
+       {items.length === 0 ? (
+diff --git a/frontend/components/person-detail/PersonDetailPanel.tsx b/frontend/components/person-detail/PersonDetailPanel.tsx
+index 27ecfa8..038b687 100644
+--- a/frontend/components/person-detail/PersonDetailPanel.tsx
++++ b/frontend/components/person-detail/PersonDetailPanel.tsx
+@@ -287,7 +287,7 @@ export default function PersonDetailPanel({
+ 
+       {person._private_redacted && (
+         <div className="pd-section">
+-          <p className="notice mb-0"><Lock size={15} /> {t("panel.privacyNote")}</p>
++          <p className="legacy-note mb-0"><Lock size={15} /> {t("panel.privacyNote")}</p>
+         </div>
+       )}
+ 
+diff --git a/frontend/components/relationship-form/MergeForm.tsx b/frontend/components/relationship-form/MergeForm.tsx
+index 864e75e..a438f2b 100644
+--- a/frontend/components/relationship-form/MergeForm.tsx
++++ b/frontend/components/relationship-form/MergeForm.tsx
+@@ -289,7 +289,7 @@ export default function MergeForm({
+           </ul>
+ 
+           {parentsAfter.length > 2 && (
+-            <p className="notice text-sm">
++            <p className="legacy-note text-sm">
+               <AlertTriangle size={15} /> {t("merge.manyParents", { name: keep.name, n: parentsAfter.length, names: parentsAfter.join(", ") })}
+             </p>
+           )}
+diff --git a/frontend/components/timeline/LifeTimeline.tsx b/frontend/components/timeline/LifeTimeline.tsx
+index ec04cbd..6c3fe24 100644
+--- a/frontend/components/timeline/LifeTimeline.tsx
++++ b/frontend/components/timeline/LifeTimeline.tsx
+@@ -102,7 +102,7 @@ export default function LifeTimeline({ treeId, person, canEdit, redacted }: Prop
+   return (
+     <div>
+       {redacted && (
+-        <p className="notice"><Lock size={15} /> {t("timeline.privacyHidden")}</p>
++        <p className="legacy-note"><Lock size={15} /> {t("timeline.privacyHidden")}</p>
+       )}
+ 
+       {rows.length === 0 ? (
+diff --git a/frontend/lib/palette.test.mjs b/frontend/lib/palette.test.mjs
+new file mode 100644
+index 0000000..bee7a9e
+--- /dev/null
++++ b/frontend/lib/palette.test.mjs
+@@ -0,0 +1,81 @@
++// lib/palette.test.mjs: every contrast pair of DECISIONS §3.9 and §12.7, measured from app/tokens.css.
++// A new token pair is added here in the same change as the token (DECISIONS §3.8 rule 8).
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { readFileSync } from "node:fs";
++import { report } from "../qa/enforce.mjs";
++
++const css = readFileSync(new URL("../app/tokens.css", import.meta.url), "utf8");
++function block(re) {
++  const m = re.exec(css);
++  assert.ok(m, `app/tokens.css: no block ${re}`);
++  const open = m.index + m[0].length - 1;
++  return css.slice(open + 1, css.indexOf("}", open));
++}
++const decls = (body) => Object.fromEntries([...body.matchAll(/--([a-z0-9-]+)\s*:\s*([^;]+);/gi)].map((m) => [m[1], m[2].trim()]));
++const poster = decls(block(/\.poster-sheet\s*\{/));
++const THEMES = {
++  light: { ...decls(block(/:root,\s*\[data-theme="light"\]\s*\{/)), ...poster },
++  dark: { ...decls(block(/:root\[data-theme="dark"\],\s*\[data-theme="dark"\]\s*\{/)), ...poster },
++};
++function hex(theme, name, seen = []) {
++  const v = THEMES[theme][name];
++  assert.ok(v, `${theme}: --${name} is not declared in app/tokens.css`);
++  const ref = /^var\(--([a-z0-9-]+)\)$/.exec(v);
++  if (ref) return hex(theme, ref[1], [...seen, name]);
++  assert.match(v, /^#[0-9a-f]{6}$/i, `${theme}: --${name} must resolve to #RRGGBB, got ${v}`);
++  return v;
++}
++function lum(h) {
++  const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
++  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
++}
++const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
++
++const P = [];
++const txt = (f, b, w) => P.push([f, b, 4.5, w]);
++const gfx = (f, b, w, m = 3.0) => P.push([f, b, m, w]);
++for (const f of ["ink", "ink-soft", "muted"]) for (const b of ["bg", "surface", "surface-2", "accent-tint"]) txt(f, b, `${f} text`);
++txt("placeholder", "surface", "input placeholder");
++txt("ink", "deceased-fill", "deceased name"); txt("ink-soft", "deceased-fill", "deceased years");
++txt("ink", "pending-tint", "pending ghost name"); txt("ink", "chip-bg", "fold pill / overview label text"); txt("ink-soft", "chip-bg", "line chip text");
++for (const b of ["bg", "surface", "surface-2", "accent-tint"]) txt("link", b, "link");
++txt("on-accent", "accent", "filled button"); txt("on-accent", "accent-hover", "filled button hover");
++txt("on-deep", "deep", "cover title/text"); txt("on-deep-soft", "deep", "cover secondary"); txt("deep", "on-deep", "light CTA on deep");
++for (const s of ["danger", "pending", "success", "info"]) {
++  txt(s, `${s}-tint`, `${s} text on tint`); txt(s, "bg", `${s} text on bg`); txt(s, "surface", `${s} text on surface`);
++  gfx(`${s}-edge`, "bg", `${s} border/icon on bg`); gfx(`${s}-edge`, `${s}-tint`, `${s} border on tint`);
++}
++for (const g of ["male", "female", "none"]) {
++  txt(`${g}-edge`, `${g}-tint`, `${g} initials on tint (panel)`);
++  gfx(`${g}-edge`, "surface", `${g} glyph edge on living card`); gfx(`${g}-edge`, "deceased-fill", `${g} glyph edge on deceased card`);
++}
++txt("toast-ink", "toast-bg", "toast text"); gfx("toast-ok", "toast-bg", "toast success icon"); gfx("toast-err", "toast-bg", "toast error icon");
++for (const b of ["bg", "surface", "surface-2"]) gfx("border-control", b, "control border");
++gfx("border-control", "deceased-fill", "node edge vs deceased fill");
++gfx("border-control", "bg", "living node edge vs canvas");
++gfx("line", "bg", "descent/couple line vs canvas", 4.5);
++gfx("frame-deceased", "bg", "deceased outer frame vs canvas"); gfx("frame-deceased", "deceased-fill", "deceased inner frame vs fill");
++gfx("path", "bg", "highlighted path vs canvas"); gfx("selected-edge", "bg", "selected edge vs canvas"); gfx("selected-edge", "accent-tint", "selected edge vs its fill");
++gfx("pending-edge", "bg", "pending line vs canvas"); gfx("border-control", "bg", "placeholder dash vs canvas");
++for (const b of ["bg", "surface", "surface-2", "accent-tint"]) gfx("focus", b, "focus ring");
++gfx("accent", "bg", "filled button vs page"); gfx("accent", "surface", "filled button vs surface");
++gfx("leaf", "bg", "mark leaf vs page");
++txt("paper-ink", "paper", "poster name/text"); txt("paper-ink-muted", "paper", "poster years/meta"); gfx("paper-line", "paper", "poster tree line vs paper", 4.5);
++// DECISIONS §12.7, measured pairs added in round 3
++txt("ink-soft", "info-tint", "notice text on info tint"); txt("ink-soft", "pending-tint", "notice text on pending tint"); txt("link", "info-tint", "link on info tint");
++
++test("palette: 85 pairs per theme meet their minimum", () => {
++  assert.equal(P.length, 85);
++  const fails = [];
++  for (const theme of Object.keys(THEMES)) {
++    for (const [f, b, min, what] of P) {
++      const r = ratio(hex(theme, f), hex(theme, b));
++      if (r < min) {
++        const bad = report("palette", "app/tokens.css", 0, `${theme} ${what}: --${f} on --${b} = ${r.toFixed(2)} < ${min}`);
++        if (bad) fails.push(bad);
++      }
++    }
++  }
++  assert.deepEqual(fails, []);
++});
+diff --git a/frontend/lib/tokens-lint.test.mjs b/frontend/lib/tokens-lint.test.mjs
+new file mode 100644
+index 0000000..685b8af
+--- /dev/null
++++ b/frontend/lib/tokens-lint.test.mjs
+@@ -0,0 +1,52 @@
++// lib/tokens-lint.test.mjs: every custom property used or declared in app/, components/ and lib/ is a token of
++// app/tokens.css (DECISIONS §11.2), or, until phase 10, a legacy alias (app/tokens-legacy.css) or a LEGACY_LOCAL name.
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { existsSync, readFileSync, readdirSync } from "node:fs";
++import { join } from "node:path";
++import { fileURLToPath } from "node:url";
++import { LEGACY_LOCAL, isExempt, phaseFromEnv, report } from "../qa/enforce.mjs";
++
++const ROOT = fileURLToPath(new URL("..", import.meta.url));
++const SKIP = new Set(["node_modules", ".next", "test-fixtures"]);
++export function sourceFiles(exts = /\.(css|tsx?)$/) {
++  const out = [];
++  const walk = (rel) => {
++    for (const e of readdirSync(join(ROOT, rel), { withFileTypes: true })) {
++      if (SKIP.has(e.name)) continue;
++      const p = rel ? `${rel}/${e.name}` : e.name;
++      if (e.isDirectory()) walk(p);
++      else if (exts.test(e.name) && !e.name.endsWith(".test.mjs")) out.push(p);
++    }
++  };
++  for (const top of ["app", "components", "lib"]) walk(top);
++  return out.sort();
++}
++const declared = (rel) =>
++  existsSync(join(ROOT, rel)) ? new Set([...readFileSync(join(ROOT, rel), "utf8").matchAll(/(--[a-zA-Z][\w-]*)\s*:/g)].map((m) => m[1])) : new Set();
++
++test("tokens: every custom property is declared in app/tokens.css", () => {
++  const phase = phaseFromEnv();
++  const TOKENS = declared("app/tokens.css");
++  const LEGACY = declared("app/tokens-legacy.css");
++  const allowed = (name) =>
++    TOKENS.has(name) ||
++    (LEGACY.has(name) && (phase === null || phase < 10)) ||
++    (name in LEGACY_LOCAL && (phase === null || phase < LEGACY_LOCAL[name]));
++  const fails = [];
++  for (const file of sourceFiles()) {
++    if (isExempt(file) || file === "app/tokens-legacy.css") continue;
++    const lines = readFileSync(join(ROOT, file), "utf8").split("\n");
++    const re = file.endsWith(".css") ? /var\(\s*(--[a-zA-Z][\w-]*)|(?:^|[\s;{])(--[a-zA-Z][\w-]*)\s*:/g : /(?:var\(\s*|["'`])(--[a-zA-Z][\w-]*)/g;
++    lines.forEach((text, i) => {
++      for (const m of text.matchAll(re)) {
++        const name = m[1] ?? m[2];
++        if (!allowed(name)) {
++          const bad = report("tokens", file, i + 1, `${name} is not a token`, phase);
++          if (bad) fails.push(bad);
++        }
++      }
++    });
++  }
++  assert.deepEqual(fails, []);
++});
+diff --git a/frontend/package.json b/frontend/package.json
+index 78df06d..958bf23 100644
+--- a/frontend/package.json
++++ b/frontend/package.json
+@@ -5,7 +5,9 @@
+   "scripts": {
+     "dev": "next dev",
+     "build": "next build",
+-    "start": "next start"
++    "start": "next start",
++    "test": "node --experimental-strip-types --test \"lib/**/*.test.mjs\"",
++    "typecheck": "tsc --noEmit --incremental false"
+   },
+   "dependencies": {
+     "lucide-react": "0.460.0",
+diff --git a/frontend/qa/dicts.mjs b/frontend/qa/dicts.mjs
+new file mode 100644
+index 0000000..6642a71
+--- /dev/null
++++ b/frontend/qa/dicts.mjs
+@@ -0,0 +1,43 @@
++// qa/dicts.mjs: the i18n dictionaries as plain objects for node tests and the QA copy check. lib/i18n.tsx holds
++// JSX, so it cannot be imported by node; this reads every `const <name>: Dict = { … }` in lib/i18n*.ts(x) as
++// text and evaluates the object literal. "en" and "<x>En" are English, "id" and "<x>Id" Indonesian. A spread
++// (`...KIN_WORDS.id`) evaluates to nothing.
++import { readFileSync, readdirSync } from "node:fs";
++import { fileURLToPath } from "node:url";
++
++const LIB = fileURLToPath(new URL("../lib/", import.meta.url));
++
++function literalAt(src, open) {
++  let depth = 0;
++  for (let i = open; i < src.length; i++) {
++    const c = src[i];
++    if (c === '"' || c === "'" || c === "`") {
++      for (i++; i < src.length && src[i] !== c; i++) if (src[i] === "\\") i++;
++      continue;
++    }
++    if (c === "/" && src[i + 1] === "/") { i = src.indexOf("\n", i); continue; }
++    if (c === "/" && src[i + 1] === "*") { i = src.indexOf("*/", i) + 1; continue; }
++    if (c === "{") depth++;
++    else if (c === "}" && --depth === 0) return src.slice(open, i + 1);
++  }
++  throw new Error("qa/dicts.mjs: unclosed dictionary literal");
++}
++const scope = new Proxy({}, { has: () => true, get: (_, k) => (k === Symbol.unscopables ? undefined : {}) });
++const evaluate = (text) => Function("scope", `with (scope) { return (${text}); }`)(scope);
++
++/** { en, id, files }: merged in the order the app merges them (lib/i18n.tsx first, then the others by name). */
++export function loadDicts() {
++  const en = {}, id = {}, files = [];
++  const names = readdirSync(LIB).filter((n) => /^i18n[\w-]*\.tsx?$/.test(n))
++    .sort((a, b) => (a === "i18n.tsx" ? -1 : b === "i18n.tsx" ? 1 : a.localeCompare(b)));
++  for (const file of names) {
++    const src = readFileSync(LIB + file, "utf8");
++    for (const m of src.matchAll(/(?:export\s+)?const\s+(\w+)\s*:\s*Dict\s*=\s*\{/g)) {
++      const locale = m[1] === "en" || /En$/.test(m[1]) ? "en" : m[1] === "id" || /Id$/.test(m[1]) ? "id" : null;
++      if (!locale) continue;
++      Object.assign(locale === "en" ? en : id, evaluate(literalAt(src, m.index + m[0].length - 1)));
++      files.push(`${file}:${m[1]}`);
++    }
++  }
++  return { en, id, files };
++}
+diff --git a/frontend/qa/enforce.mjs b/frontend/qa/enforce.mjs
+new file mode 100644
+index 0000000..565416e
+--- /dev/null
++++ b/frontend/qa/enforce.mjs
+@@ -0,0 +1,87 @@
++// qa/enforce.mjs: when each check stops warning and starts failing (CONTRACTS §9.6). Frozen: never change a
++// number, a path or a name here to make the gate pass (CONTRACTS §9.3 rule 2).
++
++export const ENFORCE_FROM = {
++  // static checks, inside `npm test`
++  palette: 0, tokens: 0, "ui-rules": 0, register: 0, format: 0, errors: 0,
++  "tree-layout": 2, lineage: 2, "card-fit": 2, "tree-lines": 2, "kin-path": 5,
++  // browser checks, inside `npm run qa` (tree-lines is both: lib/tree-lines.test.mjs and the browser check)
++  boot: 0, "text-size": 0, targets: 0, "one-filled": 0, axe: 0, "one-h1": 0, theme: 0, "reduced-motion": 0,
++  fonts: 0, copy: 0, noindex: 0, "tree-names": 2, "tree-commits": 2,
++  "budget-share": 5, "budget-landing": 6, og: 5, perf: Infinity, "shots-size": Infinity,
++};
++/** Site checks run (as WARN) from this phase even before they are enforced. */
++export const RUNS_FROM = { "budget-share": 2, "budget-landing": 0, perf: 0, "shots-size": 0 };
++/** og: share, join and pay cards fail from 05; every other card from 06. */
++export const OG_FROM = { share: 5, join: 5, pay: 5, other: 6 };
++
++/** Legacy files (path suffix; route-group segments such as "(id)/" are ignored) → the first phase in which their
++ *  ui-rules and tokens violations fail. An object limits the entry to the checks it names. */
++export const LEGACY_FILES = {
++  "app/globals.css": 10,
++  "components/landing/landing.css": 6,
++  "components/blog/blog.css": 9,
++  "components/staff/staff.css": 9,
++  "lib/og-image.tsx": 5,
++  "app/share/[token]/opengraph-image.tsx": 5,
++  "app/opengraph-image.tsx": 6,
++  "app/twitter-image.tsx": 6,
++  "app/en/opengraph-image.tsx": 6,
++  "app/en/twitter-image.tsx": 6,
++  "app/blog/[slug]/opengraph-image.tsx": 9,
++  "lib/landing-copy.ts": { register: 6 },
++};
++/** Component-local custom properties of legacy CSS: accepted before the phase given, failing from it. */
++export const LEGACY_LOCAL = {
++  "--lp-deep": 6, "--lp-deep-2": 6, "--lp-on-deep": 6, "--lp-on-deep-soft": 6, "--lp-on-deep-line": 6,
++  "--bo-side": 9, "--c": 10,
++};
++/** Permanent exemptions from ui-rules and tokens (CONTRACTS §9.6). */
++export const EXEMPT = [
++  "app/tokens.css", "lib/og-tokens.ts", "app/global-error.tsx", "components/brand/**",
++  "**/*.test.mjs", "lib/test-fixtures/**", "qa/**",
++];
++
++/** QA_PHASE as an integer 0-10, or null when unset (CI, plain `npm test`). */
++export function phaseFromEnv(env = process.env) {
++  if (env.QA_PHASE === undefined || env.QA_PHASE === "") return null;
++  const n = Number(env.QA_PHASE);
++  if (!Number.isInteger(n) || n < 0 || n > 10) throw new Error(`QA_PHASE must be an integer 0-10, got "${env.QA_PHASE}"`);
++  return n;
++}
++export const norm = (p) =>
++  p.replace(/\\/g, "/").replace(/^\.?\//, "").replace(/^frontend\//, "").replace(/\/\([^/]+\)(?=\/)/g, "").replace(/^app\/\([^/]+\)\//, "app/");
++/** The phase from which `check` fails in a legacy `file`, or null when the file is not legacy for that check. */
++export function legacyPhase(file, check) {
++  const f = norm(file);
++  for (const [suffix, v] of Object.entries(LEGACY_FILES)) {
++    if (f !== suffix && !f.endsWith("/" + suffix)) continue;
++    if (typeof v === "number") return check === "register" ? null : v;
++    return v[check] ?? null;
++  }
++  return null;
++}
++export function isExempt(file) {
++  const f = norm(file);
++  return EXEMPT.some((g) =>
++    g.startsWith("**/") ? f.endsWith(g.slice(4)) : g.endsWith("/**") ? f.startsWith(g.slice(0, -2)) : f === g);
++}
++/** WARN or FAIL for one static violation. Without QA_PHASE (CI) legacy files warn and everything else fails. */
++export function staticLevel(check, file, phase = phaseFromEnv()) {
++  const lp = legacyPhase(file, check);
++  if (lp !== null) return phase !== null && phase >= lp ? "FAIL" : "WARN";
++  if (phase === null) return "FAIL";
++  return phase >= (ENFORCE_FROM[check] ?? 0) ? "FAIL" : "WARN";
++}
++/** WARN or FAIL for one browser problem in `phase`. */
++export function browserLevel(check, phase, ogKind = "other") {
++  const from = check === "og" ? (OG_FROM[ogKind] ?? OG_FROM.other) : (ENFORCE_FROM[check] ?? 0);
++  return phase >= from ? "FAIL" : "WARN";
++}
++/** Report one static violation: a WARN prints a `QA-WARN` line (collected by qa/run.mjs), a FAIL is returned. */
++export function report(check, file, line, detail, phase = phaseFromEnv()) {
++  const level = staticLevel(check, file, phase);
++  const text = `${norm(file)}:${line} ${detail}`;
++  if (level === "WARN") console.log(`QA-WARN ${check} ${text}`);
++  return level === "FAIL" ? text : null;
++}
+diff --git a/frontend/tsconfig.json b/frontend/tsconfig.json
+index 1f51897..766248d 100644
+--- a/frontend/tsconfig.json
++++ b/frontend/tsconfig.json
+@@ -10,6 +10,7 @@
+     "skipLibCheck": true,
+     "strict": true,
+     "noEmit": true,
++    "allowImportingTsExtensions": true,
+     "esModuleInterop": true,
+     "module": "esnext",
+     "moduleResolution": "bundler",

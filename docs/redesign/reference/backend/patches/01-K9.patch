@@ -1,0 +1,147 @@
+diff --git a/backend/people/rules.py b/backend/people/rules.py
+index 0c530eaaae8d3425eb5fd60aaa57259f948ede52..712798b566d6d34041cccc2dd0bbc7aa5ed2c08c 100644
+--- a/backend/people/rules.py
++++ b/backend/people/rules.py
+@@ -112,8 +112,10 @@ def check_relationship(rel):
+ 
+     if changed("type", "person_a_id", "person_b_id"):
+         _check_duplicate(rel)
++        above = _ancestor_ids({rel.person_a_id})
+         if rel.type == PC:
+-            _check_no_cycle(rel)
++            _check_no_cycle(rel, above)
++        _check_direct_line(rel, above)
+ 
+ 
+ def _check_identity(rel):
+@@ -163,12 +165,43 @@ def _ancestor_ids(start_ids):
+     return _walk(start_ids, up=True)
+ 
+ 
+-def _check_no_cycle(rel):
++def _descendant_ids(start_ids):
++    return _walk(start_ids, up=False)
++
++
++def _check_no_cycle(rel, above):
+     """The child may not already be an ancestor of the parent."""
+-    if rel.person_b_id in _ancestor_ids({rel.person_a_id}):
++    if rel.person_b_id in above:
+         a, b = rel.person_a, rel.person_b
+         raise RuleError(
+             "cycle",
+             f"{a.name} tidak bisa menjadi orang tua {b.name}, karena {b.name} sudah tercatat sebagai leluhur {a.name}.",
+             a=a.name, b=b.name, a_id=a.pk, b_id=b.pk,
+         )
++
++
++def _check_direct_line(rel, above):
++    """No marriage between an ancestor and a descendant, and no parent link
++    that would put an existing couple on one line. Siblings, cousins, uncles
++    and nieces and in-laws are not refused: families record real marriages."""
++    from .models import Relationship
++
++    a, b = rel.person_a, rel.person_b
++    if rel.type == PC:
++        up, down = above | {a.pk}, _descendant_ids({b.pk}) | {b.pk}
++        clash = (
++            Relationship.objects.filter(type=SP)
++            .filter(Q(person_a__in=up, person_b__in=down) | Q(person_a__in=down, person_b__in=up))
++            .select_related("person_a", "person_b")
++            .first()
++        )
++        if clash is None:
++            return
++        a, b = clash.person_a, clash.person_b
++    elif rel.type != SP or (b.pk not in above and a.pk not in _ancestor_ids({b.pk})):
++        return
++    raise RuleError(
++        "direct_line_spouse",
++        f"{a.name} dan {b.name} satu garis keturunan langsung, jadi tidak bisa dicatat menikah.",
++        a=a.name, b=b.name, a_id=a.pk, b_id=b.pk,
++    )
+diff --git a/backend/people/tests/test_rules.py b/backend/people/tests/test_rules.py
+index 90c6bc8a3d24dff055ae034152f03838b4b21bf5..10c185833ef5548d700e3dea281df2bf1e866f54 100644
+--- a/backend/people/tests/test_rules.py
++++ b/backend/people/tests/test_rules.py
+@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
+ from rest_framework.test import APITestCase
+ 
+ from people import structures
+-from people.models import Relationship
++from people.models import Person, Relationship
+ from people.rules import RuleError, error_payload, first_error
+ from people.tests.factory import build
+ 
+@@ -134,3 +134,47 @@ class DuplicateRuleTests(RuleCase):
+         res = self.client.post(f"{self.base}/change-requests/{unlink.data['id']}/revert/")
+         self.assertEqual(res.status_code, 200, res.data)
+         self.assertEqual(self.edge(SP, "Dimas", "Eka").person_a_id, self.t.id["Eka"])
++
++
++class DirectLineRuleTests(RuleCase):
++    """Uji 6: Dimas and Eka are married cousins, with a son Fikri."""
++
++    def refuse(self, res, a, b, op=0):
++        self.assertRefused(
++            res, "direct_line_spouse",
++            f"{a} dan {b} satu garis keturunan langsung, jadi tidak bisa dicatat menikah.",
++            {"a": a, "b": b, "a_id": self.t.id[a], "b_id": self.t.id[b]}, op=op,
++        )
++
++    def test_no_marriage_with_an_ancestor(self):
++        self.refuse(self.propose(self.rel(SP, "Dimas", "Anton")), "Dimas", "Anton")
++        self.refuse(self.propose(self.rel(SP, "Mbah Sastro", "Fikri")), "Mbah Sastro", "Fikri")
++        self.refuse(self.post_rel(SP, "Fikri", "Mbah Sastro"), "Fikri", "Mbah Sastro", op=None)
++
++    def test_no_parent_link_between_spouses(self):
++        self.refuse(self.propose(self.rel(PC, "Eka", "Dimas")), "Dimas", "Eka")
++
++    def test_no_parent_link_that_joins_a_couple_from_further_away(self):
++        """Dimas as Bambang's father would make his wife Eka his granddaughter."""
++        self.refuse(self.propose(self.rel(PC, "Dimas", "Bambang")), "Dimas", "Eka")
++
++    def test_archived_people_still_connect_the_line(self):
++        Person.objects.filter(pk=self.t.id["Anton"]).update(is_archived=True)
++        self.refuse(self.propose(self.rel(SP, "Dimas", "Mbah Sastro")), "Dimas", "Mbah Sastro")
++
++    def test_cousins_and_in_laws_may_marry(self):
++        row = self.edge(SP, "Dimas", "Eka")
++        res = self.propose(
++            {"action": "delete_relationship", "payload": {"relationship": row.pk}},
++            self.rel(SP, "Dimas", "Eka"),
++            self.rel(SP, "Bambang", "Lina"),
++        )
++        self.assertEqual(res.status_code, 201, res.data)
++
++
++class AdoptiveLineRuleTests(RuleCase):
++    plan = staticmethod(structures.uji4)
++
++    def test_adoption_counts_as_the_line(self):
++        res = self.propose(self.rel(SP, "Rahmat Hidayat", "Putri Rahmawati"))
++        self.assertEqual((res.status_code, res.data["code"]), (400, "direct_line_spouse"))
+diff --git a/backend/proposals/test_merge.py b/backend/proposals/test_merge.py
+index 1e822d55616c64a413bb6626929dbb4b5af2f3f3..22a0b3f8c864f781388d9b968574552f3fbd9181 100644
+--- a/backend/proposals/test_merge.py
++++ b/backend/proposals/test_merge.py
+@@ -113,6 +113,6 @@ class MergeDuplicateTests(ProposalTestBase):
+         Relationship.objects.create(tree=self.tree, type="parent_child", person_a=self.adik, person_b=cucu)
+         res = self.propose(self.owner, self.merge_ops(self.ayah, cucu))
+         self.assertEqual(res.status_code, 400)
+-        self.assertEqual(res.data["code"], "cycle")
++        self.assertIn(res.data["code"], ("cycle", "direct_line_spouse"))
+         self.ayah.refresh_from_db()
+         self.assertFalse(self.ayah.is_archived)
+diff --git a/backend/proposals/test_review_fixes.py b/backend/proposals/test_review_fixes.py
+index 7e6afe924dfca6707442b288bfc73d2ecbfdb962..8165a1b437adb429b2b90e20fc4f009770c5cead 100644
+--- a/backend/proposals/test_review_fixes.py
++++ b/backend/proposals/test_review_fixes.py
+@@ -141,6 +141,7 @@ class RelationshipEditTests(APITestCase):
+         self.assertEqual((self.rel.end_date, self.rel.end_reason), (None, ""))
+ 
+     def test_cycle_error_names_the_people(self):
++        Relationship.objects.all().delete()  # a couple can't also be parent and child
+         Relationship.objects.create(tree=self.tree, type="parent_child", person_a=self.a, person_b=self.b)
+         res = self.client.post(
+             self.url,

@@ -1,0 +1,680 @@
+diff --git a/.gitignore b/.gitignore
+index 45ce9f5858dea63aef162cc88919cef7f931f789..4d6ee27999e423d16c0100902c8e841711524388 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -42,3 +42,6 @@ exports/
+ 
+ # Deploy state on the server (dumps, current/previous release)
+ .deploy/
++
++# QA kit output (frontend/qa)
++frontend/qa/out/
+diff --git a/frontend/package.json b/frontend/package.json
+index 958bf23b616a1694611eabd912796fad6d1387a1..dbf3de1220c8c94203ae0de954bc3453e3c03868 100644
+--- a/frontend/package.json
++++ b/frontend/package.json
+@@ -7,7 +7,9 @@
+     "build": "next build",
+     "start": "next start",
+     "test": "node --experimental-strip-types --test \"lib/**/*.test.mjs\"",
+-    "typecheck": "tsc --noEmit --incremental false"
++    "typecheck": "tsc --noEmit --incremental false",
++    "qa": "node qa/run.mjs",
++    "qa:stack": "node qa/stack.mjs"
+   },
+   "dependencies": {
+     "lucide-react": "0.460.0",
+diff --git a/frontend/qa/fixture.mjs b/frontend/qa/fixture.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..05019df60a96ef345e092754dba1ae4a361f407d
+--- /dev/null
++++ b/frontend/qa/fixture.mjs
+@@ -0,0 +1,83 @@
++// qa/fixture.mjs: signs the seed accounts in and turns the placeholders of qa/routes.mjs into real addresses
++// (CONTRACTS §9.4, §9.5). Everything here comes from backend/people/management/commands/seed_demo.py.
++import { API } from "./stack.mjs";
++
++export const PASSWORD = "demopass123";
++export const RAHMAN = "Keluarga Besar Rahman";
++export const SHARE = "contoh-rahman";
++/** Owns "Bani Darmo", "Trah Wiryo" and "Keluarga besar (contoh)". */
++export const GENERATED_OWNER = "surya";
++
++const tokens = new Map();
++/** The token of a seed account (cached). */
++export async function tokenFor(username) {
++  if (!tokens.has(username)) {
++    tokens.set(username, (async () => {
++      const res = await fetch(`${API}/auth/login/`, {
++        method: "POST",
++        headers: { "Content-Type": "application/json" },
++        body: JSON.stringify({ username, password: PASSWORD }),
++      });
++      if (!res.ok) throw new Error(`login as ${username}: ${res.status} ${await res.text()}`);
++      return (await res.json()).token;
++    })());
++  }
++  return tokens.get(username);
++}
++
++/** One API call as a seed account; returns the JSON body. */
++export async function call(username, path, { method = "GET", body } = {}) {
++  const res = await fetch(API + path, {
++    method,
++    headers: { Authorization: `Token ${await tokenFor(username)}`, ...(body ? { "Content-Type": "application/json" } : {}) },
++    body: body ? JSON.stringify(body) : undefined,
++  });
++  if (!res.ok) throw new Error(`${method} ${path} as ${username}: ${res.status} ${(await res.text()).slice(0, 300)}`);
++  return res.status === 204 ? null : res.json();
++}
++/** Every page of a list endpoint. */
++export async function listAll(username, path) {
++  const out = [];
++  for (let next = path; next;) {
++    const data = await call(username, next);
++    if (Array.isArray(data)) return data;
++    out.push(...data.results);
++    next = data.next ? data.next.slice(data.next.indexOf("/api/") + 4) : null;
++  }
++  return out;
++}
++
++const fullName = (p) => [p.title_prefix, p.name].filter(Boolean).join(" ") + (p.title_suffix ? `, ${p.title_suffix}` : "");
++const once = new Map();
++const cached = (key, make) => once.get(key) ?? once.set(key, make()).get(key);
++
++/** Tree id by name, as the account that owns it: demo, or surya for the generated trees. A number after "Uji" matches
++ *  "Uji 9 · 600 orang". */
++export function treeId(name) {
++  return cached(`tree:${name}`, async () => {
++    for (const user of ["demo", GENERATED_OWNER]) {
++      const hit = (await listAll(user, "/trees/")).find((t) => t.name === name || (/^Uji \d+$/.test(name) && t.name.startsWith(`${name} `)));
++      if (hit) return hit.id;
++    }
++    if (name === "Pohon QA kosong") return (await call("demo", "/trees/", { method: "POST", body: { name } })).id;
++    throw new Error(`no tree named "${name}" in the QA seed`);
++  });
++}
++function personId(name) {
++  return cached(`person:${name}`, async () => {
++    const people = await listAll("demo", `/trees/${await treeId(RAHMAN)}/people/`);
++    const hit = people.find((p) => fullName(p) === name);
++    if (!hit) throw new Error(`nobody named "${name}" in ${RAHMAN}`);
++    return hit.id;
++  });
++}
++
++/** "/trees/{tree}?p={person:Ahmad Rahman}" → "/trees/1?p=3". */
++export async function resolvePath(path) {
++  let out = path;
++  for (const [all, kind, arg] of path.matchAll(/\{(tree|share|person)(?::([^}]+))?\}/g)) {
++    const value = kind === "share" ? SHARE : kind === "tree" ? await treeId(arg ?? RAHMAN) : await personId(arg);
++    out = out.replace(all, String(value));
++  }
++  return out;
++}
+diff --git a/frontend/qa/lib/budget.mjs b/frontend/qa/lib/budget.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..cf0550a68586a0aedcd710a65074285e32481c15
+--- /dev/null
++++ b/frontend/qa/lib/budget.mjs
+@@ -0,0 +1,23 @@
++// qa/lib/budget.mjs: what one cold visit downloads from our own origin, gzip -9, in bytes.
++import { gzipSync } from "node:zlib";
++import { WEB } from "../stack.mjs";
++
++/** { scripts: Map(url → { bytes, text }), styles: Map(…), html, headers } of a page. */
++export async function downloads(open, path) {
++  const files = [];
++  const { page, response, close } = await open({ id: path, path, as: null }, { viewport: "phone", theme: "L", onPage: (p) => p.on("response", (r) => files.push(r)) });
++  try {
++    const scripts = new Map(), styles = new Map();
++    await Promise.all(files.map(async (r) => {
++      const type = r.request().resourceType();
++      if (!r.url().startsWith(WEB) || !r.ok() || (type !== "script" && type !== "stylesheet")) return;
++      const body = await r.body();
++      (type === "script" ? scripts : styles).set(r.url(), { bytes: gzipSync(body, { level: 9 }).length, text: body.toString("utf8") });
++    }));
++    return { scripts, styles, html: await page.content(), headers: response.headers() };
++  } finally {
++    await close();
++  }
++}
++export const total = (m) => [...m.values()].reduce((n, f) => n + f.bytes, 0);
++export const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
+diff --git a/frontend/qa/lib/dom.mjs b/frontend/qa/lib/dom.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..46b30cc7ac695ea75ac1bf9685b5e078536c2407
+--- /dev/null
++++ b/frontend/qa/lib/dom.mjs
+@@ -0,0 +1,31 @@
++// qa/lib/dom.mjs: helpers the page checks share. `inPage` runs in the browser: keep it free of outside names.
++
++/** Adds window.__qa: the visible elements of the layer a person can reach (the top dialog when one is open). */
++export async function inject(page) {
++  await page.evaluate(() => {
++    const root = () => {
++      const open = document.querySelectorAll('dialog[open], [aria-modal="true"]');
++      return open[open.length - 1] ?? document.body;
++    };
++    const visible = (el) => {
++      const r = el.getBoundingClientRect();
++      if (r.width <= 2 || r.height <= 2 || el.closest("[inert]")) return false; // 2 px: visually hidden text
++      for (let n = el; n instanceof Element; n = n.parentElement) {
++        const s = getComputedStyle(n);
++        if (s.display === "none" || s.visibility === "hidden" || Number(s.opacity) === 0) return n !== el && Number(s.opacity) !== 0;
++      }
++      return true;
++    };
++    const name = (el) => {
++      const cls = typeof el.className === "string" && el.className.trim() ? `.${el.className.trim().split(/\s+/).slice(0, 2).join(".")}` : "";
++      const text = (el.getAttribute("aria-label") || el.textContent || el.getAttribute("placeholder") || "").trim().replace(/\s+/g, " ").slice(0, 40);
++      return `${el.tagName.toLowerCase()}${cls}${text ? ` "${text}"` : ""}`;
++    };
++    window.__qa = { root, visible, name };
++  });
++}
++/** At most `n` details, so one systematic problem does not flood the report. */
++export function limit(list, n = 12) {
++  const unique = [...new Set(list)];
++  return unique.length > n ? [...unique.slice(0, n), `… and ${unique.length - n} more`] : unique;
++}
+diff --git a/frontend/qa/lib/image.mjs b/frontend/qa/lib/image.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..0078c8d82ee6f41370525339b2bba60860049a23
+--- /dev/null
++++ b/frontend/qa/lib/image.mjs
+@@ -0,0 +1,53 @@
++// qa/lib/image.mjs: picture work done in a blank browser page, so the kit needs no image library.
++const url = (buf, type = "image/png") => `data:${type};base64,${buf.toString("base64")}`;
++
++/** The share of pixels that differ by more than 8 in any channel. */
++export function pixelDiff(page, a, b) {
++  return page.evaluate(async ([ua, ub]) => {
++    const load = async (u) => {
++      const img = await createImageBitmap(await (await fetch(u)).blob());
++      const c = new OffscreenCanvas(img.width, img.height);
++      const g = c.getContext("2d");
++      g.drawImage(img, 0, 0);
++      return g.getImageData(0, 0, img.width, img.height);
++    };
++    const [x, y] = await Promise.all([load(ua), load(ub)]);
++    if (x.width !== y.width || x.height !== y.height) return 1;
++    let n = 0;
++    for (let i = 0; i < x.data.length; i += 4) {
++      if (Math.abs(x.data[i] - y.data[i]) > 8 || Math.abs(x.data[i + 1] - y.data[i + 1]) > 8 || Math.abs(x.data[i + 2] - y.data[i + 2]) > 8) n++;
++    }
++    return n / (x.width * x.height);
++  }, [url(a), url(b)]);
++}
++
++/** The top-left `width` x `height` of a PNG as a JPEG buffer. */
++export async function cropJpeg(page, png, width, height, quality = 75) {
++  const data = await page.evaluate(async ([u, w, h, q]) => {
++    const img = await createImageBitmap(await (await fetch(u)).blob());
++    const c = new OffscreenCanvas(w, Math.min(h, img.height));
++    const g = c.getContext("2d");
++    g.drawImage(img, 0, 0);
++    const bytes = new Uint8Array(await (await c.convertToBlob({ type: "image/jpeg", quality: q })).arrayBuffer());
++    let s = "";
++    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
++    return btoa(s);
++  }, [url(png), width, height, quality / 100]);
++  return Buffer.from(data, "base64");
++}
++
++/** { width, height, corners: ["r,g,b" x 4] | null }: a corner is null when its 8 x 8 px are not one colour. */
++export function inspect(page, buf, type = "image/png") {
++  return page.evaluate(async (u) => {
++    const img = await createImageBitmap(await (await fetch(u)).blob());
++    const c = new OffscreenCanvas(img.width, img.height);
++    const g = c.getContext("2d");
++    g.drawImage(img, 0, 0);
++    const patch = (x, y) => {
++      const d = g.getImageData(x, y, 8, 8).data;
++      for (let i = 4; i < d.length; i += 4) if (d[i] !== d[0] || d[i + 1] !== d[1] || d[i + 2] !== d[2]) return null;
++      return `${d[0]},${d[1]},${d[2]}`;
++    };
++    return { width: img.width, height: img.height, corners: [patch(0, 0), patch(img.width - 8, 0), patch(0, img.height - 8), patch(img.width - 8, img.height - 8)] };
++  }, url(buf, type));
++}
+diff --git a/frontend/qa/routes.mjs b/frontend/qa/routes.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..aec21cb43dd89cd44465866778c1b8fe2c9dc74e
+--- /dev/null
++++ b/frontend/qa/routes.mjs
+@@ -0,0 +1,15 @@
++// qa/routes.mjs: the rows under the gate (CONTRACTS §9.5). A phase appends the rows it brings under the gate and never
++// renames or removes one.
++//
++// id       name of the screenshots and of `--only`
++// path     may hold {tree}, {tree:<name>}, {share}, {person:<display name>} (qa/fixture.mjs)
++// as       seed account, or null for a visitor
++// themes   "L" light, "D" dark
++// from     first phase (0-10) that runs the row
++// skip     checks that do not apply
++// status   expected HTTP status (default 200)
++// before   async ({ context, call }) => {}: before the page opens (cookies, data)
++// steps    async (page, { viewport }) => {}: after it has loaded; ends in the state to check
++export const ROUTES = [
++  { id: "qa-gallery", path: "/qa", as: null, themes: ["L", "D"], from: 0, skip: ["one-filled", "one-h1"] },
++];
+diff --git a/frontend/qa/run.mjs b/frontend/qa/run.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..9db1615b26eaa70fad845549bffab5954cda4b36
+--- /dev/null
++++ b/frontend/qa/run.mjs
+@@ -0,0 +1,269 @@
++// qa/run.mjs: `npm run qa`, the whole gate (CONTRACTS §9.3). Last line "Gate passed." (exit 0) or "Gate failed." (exit 1).
++//
++//   QA_PHASE=3 npm run qa                                  everything
++//   QA_PHASE=3 npm run qa -- --only workspace,share-cover  these rows only, no tests, no site checks (while working)
++//   QA_PHASE=3 npm run qa -- --before [--only …]           screenshots only, into qa/out/before/
++//   QA_PHASE=3 npm run qa -- --copy-shots [--before] --only <rows>   no checks: the last run's shots → docs/redesign/shots/
++import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
++import { fileURLToPath } from "node:url";
++import { ENFORCE_FROM, RUNS_FROM, browserLevel, phaseFromEnv } from "./enforce.mjs";
++import { RAHMAN, call, resolvePath, tokenFor, treeId } from "./fixture.mjs";
++import { inject } from "./lib/dom.mjs";
++import { cropJpeg } from "./lib/image.mjs";
++import { ROUTES } from "./routes.mjs";
++import { BACKEND, FRONTEND, OUT, PYTHON, WEB, djangoEnv, exec, startStack } from "./stack.mjs";
++
++const VIEWPORTS = {
++  phone: { name: "phone", width: 390, height: 844, mobile: true },
++  desktop: { name: "desktop", width: 1440, height: 900, mobile: false },
++};
++const PAGE_CHECKS = ["boot", "text-size", "targets", "one-filled", "axe", "one-h1", "copy", "tree-lines", "tree-names", "tree-commits"];
++const ROUTE_CHECKS = ["reduced-motion"];
++const SITE_CHECKS = ["theme", "fonts", "noindex", "budget-share", "budget-landing", "og", "perf"];
++const THEME = { L: "light", D: "dark" };
++const PARALLEL = 4;
++
++const args = process.argv.slice(2);
++const flag = (n) => args.includes(n);
++const only = flag("--only") ? (args[args.indexOf("--only") + 1] ?? "").split(",").filter(Boolean) : null;
++const phase = phaseFromEnv();
++if (phase === null) fail("QA_PHASE is required: QA_PHASE=3 npm run qa");
++for (const id of only ?? []) if (!ROUTES.some((r) => r.id === id)) fail(`no row "${id}" in qa/routes.mjs`);
++
++function fail(message) {
++  console.error(message);
++  console.log("Gate failed.");
++  process.exit(1);
++}
++
++/** PASS / WARN / FAIL lines of this run. */
++const results = [];
++const add = (level, check, where, detail = "") => results.push({ level, check, where, detail });
++
++const { chromium } = await import("playwright").catch(() => fail("Playwright is missing: run `npm ci`."));
++async function launch() {
++  try {
++    return await chromium.launch();
++  } catch (e) {
++    return fail(/Executable doesn't exist/.test(e.message) ? "No browser yet: run `npx playwright install chromium` once, then try again." : e.message);
++  }
++}
++
++if (flag("--copy-shots")) await copyShots();
++else await gate();
++
++async function gate() {
++  const shotsOnly = flag("--before");
++  const rows = ROUTES.filter((r) => (only ? only.includes(r.id) : shotsOnly || r.from <= phase));
++  const shots = `${OUT}${shotsOnly ? "before" : "shots"}/`;
++  mkdirSync(shots, { recursive: true }); // never emptied: a run overwrites the pictures of its own rows only
++
++  // The tests run while the stack is being built; only the type check goes before the web build, because both use
++  // .next/types. The browser starts when everything is done.
++  const steps = !shotsOnly && !only ? staticSteps() : {};
++  const [stack] = await Promise.all([startStack({ buildAfter: steps.types }).catch((e) => fail(e.message)), steps.all]);
++  const browser = await launch();
++  const toolContext = await browser.newContext();
++  const tool = await toolContext.newPage(); // a blank page for picture work
++  const open = opener(browser);
++  try {
++    const modules = Object.fromEntries(await Promise.all(Object.keys(ENFORCE_FROM)
++      .filter((id) => existsSync(fileURLToPath(new URL(`./checks/${id}.mjs`, import.meta.url))))
++      .map(async (id) => [id, await import(`./checks/${id}.mjs`)])));
++
++    const jobs = [];
++    for (const route of rows) {
++      for (const viewport of ["phone", "desktop"]) {
++        for (const theme of route.themes) jobs.push(() => visit({ route, viewport, theme, shots, shotsOnly, modules, open }));
++      }
++      if (!shotsOnly) for (const id of ROUTE_CHECKS) if (!route.skip?.includes(id)) jobs.push(() => grade(id, route.id, modules[id].run({ open, route, tool })));
++    }
++    console.log(`QA: ${rows.length} rows, ${jobs.length} visits`);
++    await pool(jobs, PARALLEL);
++
++    if (!shotsOnly && !only) {
++      const context = { open, tool, phase, routes: ROUTES, buildLog: stack.buildLog };
++      const active = SITE_CHECKS.filter((id) => phase >= (RUNS_FROM[id] ?? 0));
++      const [together, alone] = [active.filter((id) => !modules[id].alone), active.filter((id) => modules[id].alone)];
++      console.log(`QA: site checks ${active.join(", ")}`);
++      await pool(together.map((id) => () => grade(id, "site", modules[id].run(context))), 3);
++      for (const id of alone) await grade(id, "site", modules[id].run(context));
++    }
++  } finally {
++    await browser.close();
++    stack.stop();
++  }
++  if (shotsOnly) {
++    console.log(`Screenshots of ${rows.length} rows in frontend/qa/out/before/`);
++    process.exit(results.some((r) => r.level === "FAIL") ? 1 : 0);
++  }
++  finish();
++}
++
++// --- steps 1-3: static tests, types, backend ------------------------------------------------------------------------
++
++/** Starts steps 1-3 at once: { types, all }, promises. */
++function staticSteps() {
++  const step = async (check, where, cmd, cmdArgs, options) => {
++    console.log(`QA: ${cmd} ${cmdArgs.join(" ")}`);
++    const { code, text } = await exec(cmd, cmdArgs, options);
++    for (const m of text.matchAll(/^QA-WARN ([\w-]+) (.+)$/gm)) add("WARN", m[1], "static", m[2]);
++    if (code === 0) return add("PASS", check, where);
++    writeFileSync(`${OUT}${check}.log`, text);
++    const tail = text.split("\n").filter((l) => /^✖|AssertionError|error TS|^(FAIL|ERROR):|^\s+\+ /.test(l)).slice(0, 30).join("\n    ");
++    add("FAIL", check, where, `${tail || text.slice(-1500)}\n    (all of it: frontend/qa/out/${check}.log)`);
++  };
++  mkdirSync(OUT, { recursive: true });
++  const env = { ...process.env, QA_PHASE: String(phase) };
++  const django = { cwd: BACKEND, env: djangoEnv() };
++  const types = step("typecheck", "npm run typecheck", "npm", ["run", "typecheck"], { cwd: FRONTEND, env });
++  const all = Promise.all([
++    types,
++    step("tests", "npm test", "npm", ["test"], { cwd: FRONTEND, env }),
++    step("migrations", "backend", PYTHON, ["manage.py", "makemigrations", "--check", "--dry-run"], django),
++    step("backend", "manage.py test", PYTHON, ["manage.py", "test"], django),
++  ]);
++  return { types, all };
++}
++
++// --- visits -----------------------------------------------------------------------------------------------------------
++
++/** Opens a route in a fresh context, ready to look at: loaded, idle, fonts in, steps done. */
++function opener(browser) {
++  return async (route, { viewport, theme, reducedMotion, colorScheme, onPage } = {}) => {
++    const v = VIEWPORTS[viewport];
++    const dark = theme === "D";
++    const shareTree = route.path.startsWith("/share"); // follows the device, not the stored choice
++    const context = await browser.newContext({
++      viewport: { width: v.width, height: v.height }, isMobile: v.mobile, hasTouch: v.mobile, deviceScaleFactor: 1,
++      locale: "id-ID", timezoneId: "Asia/Jakarta", reducedMotion: reducedMotion ?? "no-preference",
++      colorScheme: colorScheme ?? (dark && shareTree ? "dark" : "light"),
++    });
++    const token = route.as ? await tokenFor(route.as) : null;
++    await context.addInitScript(([t, d]) => {
++      if (t && !sessionStorage.getItem("qa-signed-in")) {
++        localStorage.setItem("silsilah_token", t);
++        sessionStorage.setItem("qa-signed-in", "1");
++      }
++      if (d) localStorage.setItem("silsilah_theme", "dark");
++    }, [token, dark]);
++    await route.before?.({ context, call, treeId, RAHMAN });
++    const page = await context.newPage();
++    page.setDefaultTimeout(10_000);
++    const events = [];
++    page.on("pageerror", (e) => events.push(`page error: ${e.message.split("\n")[0]}`));
++    page.on("requestfailed", (r) => { if (r.url().includes("/_next/") && r.failure()?.errorText !== "net::ERR_ABORTED") events.push(`failed request ${r.url().replace(WEB, "")}`); });
++    page.on("response", (r) => { if (r.url().includes("/_next/") && r.status() >= 400) events.push(`${r.status()} for ${r.url().replace(WEB, "")}`); });
++    await onPage?.(page, context);
++    const response = await page.goto(WEB + (await resolvePath(route.path)), { waitUntil: "networkidle", timeout: 45_000 });
++    await page.evaluate(() => document.fonts.ready);
++    if (route.steps) await route.steps(page, { viewport });
++    return { page, response, status: response?.status() ?? 0, events, close: () => context.close() };
++  };
++}
++
++async function visit({ route, viewport, theme, shots, shotsOnly, modules, open }) {
++  const where = `${route.id} ${viewport} ${THEME[theme]}`;
++  let opened;
++  try {
++    opened = await open(route, { viewport, theme });
++    const { page, status, events } = opened;
++    await settled(page);
++    await page.screenshot({ path: `${shots}${route.id}.${viewport}.${THEME[theme]}.png`, fullPage: true });
++    if (shotsOnly) return;
++    await inject(page);
++    for (const id of PAGE_CHECKS) {
++      if (route.skip?.includes(id)) continue;
++      await grade(id, where, modules[id].run({ page, route, status, events, viewport: VIEWPORTS[viewport] }));
++    }
++  } catch (e) {
++    add("FAIL", "boot", where, e.message.split("\n").slice(0, 4).join(" "));
++  } finally {
++    await opened?.close();
++  }
++}
++/** Entrances are over: no finite animation is still running. */
++function settled(page) {
++  return page.evaluate(() => Promise.race([
++    Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))),
++    new Promise((r) => setTimeout(r, 3000)),
++  ]).then(() => {}));
++}
++
++/** Records one check: no problem = PASS; a problem may carry its own level or og card kind. */
++async function grade(check, where, running) {
++  let problems;
++  try {
++    problems = await running;
++  } catch (e) {
++    problems = [`the check itself failed: ${e.message.split("\n")[0]}${e.cause ? ` (${e.cause.message})` : ""}`];
++  }
++  if (!problems.length) return add("PASS", check, where);
++  for (const p of problems) {
++    const detail = typeof p === "string" ? p : p.detail;
++    add(p.level ?? browserLevel(check, phase, p.kind), check, where, detail);
++  }
++}
++async function pool(jobs, size) {
++  const queue = [...jobs];
++  await Promise.all(Array.from({ length: size }, async () => {
++    for (let job = queue.shift(); job; job = queue.shift()) await job();
++  }));
++}
++
++// --- report -------------------------------------------------------------------------------------------------------------
++
++function finish() {
++  const order = { FAIL: 0, WARN: 1, PASS: 2 };
++  const list = [...results].sort((a, b) => order[a.level] - order[b.level] || a.check.localeCompare(b.check) || a.where.localeCompare(b.where));
++  const count = (l) => list.filter((r) => r.level === l).length;
++  const failed = count("FAIL") > 0;
++  const last = failed ? "Gate failed." : "Gate passed.";
++  const summary = `Phase ${phase}: ${count("PASS")} passed, ${count("WARN")} warnings, ${count("FAIL")} failures${only ? ` (only ${only.join(", ")}: not a full gate)` : ""}`;
++
++  for (const r of list) if (r.level === "FAIL" || (r.level === "WARN" && r.where !== "static")) console.log(`${r.level}  ${r.check}  ${r.where}  ${r.detail}`);
++  const quiet = list.filter((r) => r.level === "WARN" && r.where === "static").length;
++  if (quiet) console.log(`WARN  ${quiet} static warnings in legacy files (frontend/qa/out/report.md)`);
++  console.log(summary);
++
++  const cell = (s) => s.replace(/\|/g, "\\|").replace(/\n\s*/g, "<br>");
++  const table = (rows) => rows.length ? ["| | Check | Where | Detail |", "|---|---|---|---|", ...rows.map((r) => `| ${r.level} | ${r.check} | ${r.where} | ${cell(r.detail)} |`)].join("\n") : "None.";
++  const byFile = new Map(); // legacy warnings: one line per file and check, so the PR description stays readable
++  for (const r of list) if (r.level === "WARN" && r.where === "static") { const k = `${r.check} in ${r.detail.split(":")[0]}`; byFile.set(k, (byFile.get(k) ?? 0) + 1); }
++  writeFileSync(`${OUT}report.md`, [
++    `## QA gate, phase ${phase}`, "", `**${last}** ${summary}`, "",
++    "### Failures", table(list.filter((r) => r.level === "FAIL")), "",
++    "### Warnings", table(list.filter((r) => r.level === "WARN" && r.where !== "static")), "",
++    "### Legacy files (warn until the phase that rewrites them)", ...(byFile.size ? [...byFile].map(([k, n]) => `- ${n} x ${k}`) : ["None."]), "",
++    "### Passed", [...new Set(list.filter((r) => r.level === "PASS").map((r) => r.check))].map((c) => `${c} (${list.filter((r) => r.level === "PASS" && r.check === c).length})`).join(", "), "",
++  ].join("\n"));
++  writeFileSync(`${OUT}report.json`, JSON.stringify({ phase, only, passed: !failed, results: list }, null, 1));
++  console.log(last);
++  process.exit(failed ? 1 : 0);
++}
++
++// --- --copy-shots ---------------------------------------------------------------------------------------------------------
++
++async function copyShots() {
++  if (!only) fail("--copy-shots needs --only <rows>: the rows this phase changed");
++  const before = flag("--before");
++  const from = `${OUT}${before ? "before" : "shots"}/`;
++  const folder = fileURLToPath(new URL(`../../docs/redesign/shots/${String(phase).padStart(2, "0")}/`, import.meta.url));
++  const to = before ? `${folder}before/` : folder;
++  mkdirSync(to, { recursive: true });
++  const browser = await launch();
++  const page = await browser.newPage();
++  for (const id of only) {
++    for (const v of Object.values(VIEWPORTS)) {
++      const name = `${id}.${v.name}.light`;
++      if (!existsSync(`${from}${name}.png`)) { console.log(`no ${before ? "before-" : ""}shot of ${id} (${v.name}): run the gate first`); continue; }
++      writeFileSync(`${to}${name}.jpg`, await cropJpeg(page, readFileSync(`${from}${name}.png`), v.width, v.height));
++      console.log(`docs/redesign/shots/${to.slice(folder.length - 3)}${name}.jpg`);
++    }
++  }
++  await browser.close();
++  const size = (dir) => readdirSync(dir, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? size(`${dir}${e.name}/`) : statSync(`${dir}${e.name}`).size), 0);
++  const mb = size(folder) / 1024 / 1024;
++  console.log(`${mb > 2 ? "WARN  " : ""}docs/redesign/shots/${String(phase).padStart(2, "0")}/ is ${mb.toFixed(2)} MB${mb > 2 ? ", the target is under 2 MB" : ""}`);
++  process.exit(0);
++}
+diff --git a/frontend/qa/stack.mjs b/frontend/qa/stack.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..6ffbff8a1c12bcd49b0019970381b2821b1fc23f
+--- /dev/null
++++ b/frontend/qa/stack.mjs
+@@ -0,0 +1,138 @@
++// qa/stack.mjs: the QA backend and web server (CONTRACTS §9.3). `npm run qa:stack` starts them and keeps them running;
++// qa/run.mjs starts them for one gate run. Own database file, own ports: never the developer's data.
++import { spawn } from "node:child_process";
++import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
++import { fileURLToPath } from "node:url";
++
++export const FRONTEND = fileURLToPath(new URL("..", import.meta.url));
++export const BACKEND = fileURLToPath(new URL("../../backend/", import.meta.url));
++export const OUT = fileURLToPath(new URL("./out/", import.meta.url));
++export const WEB = "http://127.0.0.1:3200";
++export const API = "http://127.0.0.1:8200/api";
++
++export const PYTHON = process.env.QA_PYTHON || (existsSync(`${BACKEND}.venv/bin/python`) ? `${BACKEND}.venv/bin/python` : "python3");
++
++/** Environment of every QA Django command: SQLite in backend/qa.sqlite3, console mail, no keys of any real service. */
++export function djangoEnv() {
++  const env = { ...process.env };
++  for (const k of Object.keys(env)) if (/^((POSTGRES|AWS|S3|R2|EMAIL|MIDTRANS|GOOGLE|DJANGO|BANK|QRIS)_|USE_S3$)/.test(k)) delete env[k];
++  return {
++    ...env,
++    SQLITE_PATH: "qa.sqlite3",
++    POSTGRES_DB: "", // empty, not absent: python-dotenv never overrides a name that is set
++    DJANGO_DEBUG: "true",
++    DJANGO_ALLOWED_HOSTS: "127.0.0.1,localhost",
++    CORS_ALLOWED_ORIGINS: WEB,
++    FRONTEND_URL: WEB,
++    PYTHONWARNINGS: "ignore",
++  };
++}
++const webEnv = () => ({
++  ...process.env,
++  NEXT_PUBLIC_API_BASE: API,
++  API_INTERNAL_URL: API,
++  NEXT_PUBLIC_SITE_URL: WEB,
++  NEXT_PUBLIC_QA: "1",
++  NEXT_TELEMETRY_DISABLED: "1",
++});
++
++/** Run a command to its end: { code, text }. */
++export function exec(cmd, args, options) {
++  return new Promise((resolve) => {
++    const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], ...options });
++    let text = "";
++    for (const s of [child.stdout, child.stderr]) s.setEncoding("utf8").on("data", (d) => { text += d; });
++    child.on("error", (e) => resolve({ code: 127, text: `${text}${cmd}: ${e.message}` }));
++    child.on("close", (code) => resolve({ code, text }));
++  });
++}
++/** The same, but a failure throws with the last lines of the output. */
++async function must(cmd, args, options) {
++  const { code, text } = await exec(cmd, args, options);
++  if (code !== 0) throw new Error(`${cmd} ${args.join(" ")} failed\n${text.split("\n").slice(-40).join("\n")}`);
++  return text;
++}
++
++async function answers(url) {
++  try {
++    return (await fetch(url)).status < 500;
++  } catch {
++    return false;
++  }
++}
++/** Wait until `url` answers; fails at once when the server behind it exits. */
++async function until(url, child, name, log) {
++  const end = Date.now() + 60_000;
++  while (Date.now() < end) {
++    if (child.exitCode !== null) throw new Error(`${name} stopped (exit ${child.exitCode})\n${log.text.slice(-3000)}`);
++    if (await answers(url)) return;
++    await new Promise((r) => setTimeout(r, 150));
++  }
++  throw new Error(`${name} did not answer at ${url}\n${log.text.slice(-3000)}`);
++}
++function serve(cmd, args, options) {
++  const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], ...options });
++  const log = { text: "" };
++  for (const s of [child.stdout, child.stderr]) s.on("data", (d) => { log.text = (log.text + d).slice(-200_000); });
++  return [child, log];
++}
++
++/** `manage.py runserver` with a longer connection queue: its default of 10 resets connections when several QA visits
++ *  load a page at once. */
++const RUNSERVER = [
++  "from django.core.servers.basehttp import WSGIServer",
++  "from django.core.management import execute_from_command_line",
++  "WSGIServer.request_queue_size = 128",
++  "execute_from_command_line(['manage.py', 'runserver', '127.0.0.1:8200', '--noreload'])",
++].join("\n");
++
++/** Build, migrate, seed and start. Resolves to { stop(), buildLog }. `buildAfter`: the web build waits for it (the type
++ *  check reads .next/types, which a build rewrites). */
++export async function startStack({ say = console.log, buildAfter } = {}) {
++  for (const [url, what] of [[`${API}/blog/`, "port 8200"], [WEB, "port 3200"]]) {
++    if (await answers(url)) throw new Error(`${what} is already in use. Stop the QA stack that is running (npm run qa:stack), then try again.`);
++  }
++  mkdirSync(OUT, { recursive: true });
++
++  say("QA stack: database, seed and web build");
++  for (const f of ["qa.sqlite3", "qa.sqlite3-journal", "qa.sqlite3-wal", "qa.sqlite3-shm"]) rmSync(BACKEND + f, { force: true });
++  const env = djangoEnv();
++  const manage = (...args) => must(PYTHON, ["manage.py", ...args], { cwd: BACKEND, env });
++  const database = async () => {
++    await manage("migrate", "--verbosity", "0");
++    await manage("seed_demo", "--fresh");
++    if (existsSync(`${BACKEND}people/management/commands/seed_structures.py`)) await manage("seed_structures");
++  };
++  const build = async () => {
++    await buildAfter;
++    return must("npm", ["run", "build"], { cwd: FRONTEND, env: webEnv() });
++  };
++  const [buildLog] = await Promise.all([build(), database()]);
++  writeFileSync(`${OUT}build.log`, buildLog);
++  // The standalone server does not serve these two folders by itself (next.config.js `output`, output.md).
++  const standalone = `${FRONTEND}.next/standalone/`;
++  for (const [from, to] of [["public", "public"], [".next/static", ".next/static"]]) {
++    rmSync(standalone + to, { recursive: true, force: true });
++    cpSync(FRONTEND + from, standalone + to, { recursive: true });
++  }
++
++  say("QA stack: servers");
++  const [api, apiLog] = serve(PYTHON, ["-c", RUNSERVER], { cwd: BACKEND, env: { ...env, DJANGO_SETTINGS_MODULE: "silsilah.settings" } });
++  const [web, webLog] = serve(process.execPath, ["server.js"], { cwd: standalone, env: { ...webEnv(), PORT: "3200", HOSTNAME: "127.0.0.1" } });
++  const stop = () => { api.kill(); web.kill(); };
++  process.on("exit", stop);
++  try {
++    await Promise.all([until(`${API}/blog/`, api, "The QA backend", apiLog), until(WEB, web, "The QA web server", webLog)]);
++  } catch (e) {
++    stop();
++    throw e;
++  }
++  return { stop, buildLog };
++}
++
++if (process.argv[1] === fileURLToPath(import.meta.url)) {
++  const stack = await startStack();
++  console.log(`\nRunning. Web ${WEB}  API ${API}\nAccounts: demo, budi, citra, gita, surya, staf; password demopass123. Ctrl+C stops it.`);
++  for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => { stack.stop(); process.exit(0); });
++  setInterval(() => {}, 1 << 30);
++}

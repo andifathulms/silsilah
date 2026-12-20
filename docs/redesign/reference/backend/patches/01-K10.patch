@@ -1,0 +1,216 @@
+diff --git a/backend/people/rules.py b/backend/people/rules.py
+index 712798b566d6d34041cccc2dd0bbc7aa5ed2c08c..09711954f02504f41a59e4f49d41b5831f452555 100644
+--- a/backend/people/rules.py
++++ b/backend/people/rules.py
+@@ -116,6 +116,8 @@ def check_relationship(rel):
+         if rel.type == PC:
+             _check_no_cycle(rel, above)
+         _check_direct_line(rel, above)
++    if rel.type == PC and changed("type", "person_b_id", "is_biological"):
++        _check_parent_caps(rel)
+ 
+ 
+ def _check_identity(rel):
+@@ -205,3 +207,43 @@ def _check_direct_line(rel, above):
+         f"{a.name} dan {b.name} satu garis keturunan langsung, jadi tidak bisa dicatat menikah.",
+         a=a.name, b=b.name, a_id=a.pk, b_id=b.pk,
+     )
++
++
++def _parent_kinds(child_id):
++    """How many non-archived parents of each kind a child has, per edge id."""
++    from .models import Relationship
++
++    rows = Relationship.objects.filter(type=PC, person_b_id=child_id, person_a__is_archived=False)
++    return {pk: parent_bucket(bio) for pk, bio in rows.values_list("pk", "is_biological")}
++
++
++def _too_many_parents(child, bucket):
++    word = {"bio": "kandung", "adopted": "angkat", "raised": "asuh"}[bucket]
++    number = {2: "dua", 4: "empat"}[LIMITS[bucket]]
++    return RuleError(
++        "too_many_parents",
++        f"{child.name} sudah punya {number} orang tua {word}.",
++        child=child.name, child_id=child.pk, kind=bucket, kind_word=word, limit=LIMITS[bucket],
++    )
++
++
++def _check_parent_caps(rel):
++    """At most two birth, two adoptive and four raising parents. Archived
++    parents don't count, so a wrong one can be archived and replaced."""
++    bucket = parent_bucket(rel.is_biological)
++    others = [kind for pk, kind in _parent_kinds(rel.person_b_id).items() if pk != rel.pk]
++    if others.count(bucket) >= LIMITS[bucket]:
++        raise _too_many_parents(rel.person_b, bucket)
++
++
++def check_restore(person):
++    """Refuse to bring back an archived parent whose child has since been
++    given others, when that would put the child over a cap."""
++    from .models import Relationship
++
++    links = Relationship.objects.filter(type=PC, person_a=person).select_related("person_b").order_by("id")
++    for link in links:
++        bucket = parent_bucket(link.is_biological)
++        others = [kind for pk, kind in _parent_kinds(link.person_b_id).items() if pk != link.pk]
++        if others.count(bucket) >= LIMITS[bucket]:
++            raise _too_many_parents(link.person_b, bucket)
+diff --git a/backend/people/tests/test_rules.py b/backend/people/tests/test_rules.py
+index 10c185833ef5548d700e3dea281df2bf1e866f54..7c07633adf726272b2e2cad74c201d9a689075d0 100644
+--- a/backend/people/tests/test_rules.py
++++ b/backend/people/tests/test_rules.py
+@@ -178,3 +178,93 @@ class AdoptiveLineRuleTests(RuleCase):
+     def test_adoption_counts_as_the_line(self):
+         res = self.propose(self.rel(SP, "Rahmat Hidayat", "Putri Rahmawati"))
+         self.assertEqual((res.status_code, res.data["code"]), (400, "direct_line_spouse"))
++
++
++class ParentCapTests(RuleCase):
++    """Uji 4: Putri has two adoptive (Rahmat, Nur) and two birth parents (Tono, Sari)."""
++
++    plan = staticmethod(structures.uji4)
++
++    def refuse(self, res, child, kind, word, op=0):
++        self.assertRefused(
++            res, "too_many_parents", f"{child} sudah punya dua orang tua {word}.",
++            {"child": child, "child_id": self.t.id[child], "kind": kind, "kind_word": word, "limit": 2}, op=op,
++        )
++
++    def archive(self, name):
++        res = self.propose({"action": "archive_person", "target_person": self.t.id[name]})
++        self.assertEqual(res.status_code, 201, res.data)
++        return res.data["id"]
++
++    def test_third_parent_of_either_kind(self):
++        putri = "Putri Rahmawati"
++        self.refuse(self.propose(self.rel(PC, "Rudi", putri)), putri, "bio", "kandung")
++        self.refuse(self.post_rel(PC, "Rudi", putri), putri, "bio", "kandung", op=None)
++        self.refuse(self.propose(self.rel(PC, "Rudi", putri, is_biological=False)), putri, "adopted", "angkat")
++
++    def test_changing_the_kind_counts(self):
++        row = self.edge(PC, "Rahmat Hidayat", "Putri Rahmawati")
++        res = self.propose(
++            {"action": "update_relationship", "payload": {"relationship": row.pk, "is_biological": True}}
++        )
++        self.refuse(res, "Putri Rahmawati", "bio", "kandung")
++
++    def test_an_archived_parent_can_be_replaced_but_not_brought_back(self):
++        putri = "Putri Rahmawati"
++        request = self.archive("Tono")
++        self.assertEqual(self.propose(self.rel(PC, "Rudi", putri)).status_code, 201)
++        restore = {"action": "restore_person", "target_person": self.t.id["Tono"]}
++        self.refuse(self.propose(restore), putri, "bio", "kandung")
++        res = self.client.patch(f"{self.base}/people/{self.t.id['Tono']}/", {"is_archived": False}, format="json")
++        self.refuse(res, putri, "bio", "kandung", op=None)
++        res = self.client.post(f"{self.base}/change-requests/{request}/revert/")
++        self.assertEqual(res.status_code, 200, res.data)
++        self.assertEqual(len(res.data["skipped_ops"]), 1)
++        self.assertTrue(Person.objects.get(pk=self.t.id["Tono"]).is_archived)
++
++    def test_unlink_before_link_in_one_bundle(self):
++        unlink = {
++            "action": "delete_relationship",
++            "payload": {"relationship": self.edge(PC, "Tono", "Putri Rahmawati").pk},
++        }
++        link = self.rel(PC, "Rudi", "Putri Rahmawati")
++        self.assertEqual(self.propose(link, unlink).status_code, 400)
++        self.assertEqual(self.propose(unlink, link).status_code, 201)
++
++    def test_a_row_over_the_cap_can_still_be_put_right(self):
++        extra = Relationship.objects.bulk_create(
++            [Relationship(tree=self.t.tree, type=PC, person_a=self.t.p["Rudi"], person_b=self.t.p["Alya"])]
++        )[0]
++        res = self.propose(
++            {"action": "update_relationship", "payload": {"relationship": extra.pk, "is_biological": False}}
++        )
++        self.assertEqual(res.status_code, 201, res.data)
++
++
++class CoParentTests(RuleCase):
++    """Uji 1: Abdullah and his three wives."""
++
++    plan = staticmethod(structures.uji1)
++
++    def test_a_child_of_all_three_wives(self):
++        child = {"action": "create_person", "temp_ref": "new:1", "payload": {"name": "Maryam", "gender": "female"}}
++        parents = [self.rel(PC, p, "new:1") for p in ("Abdullah", "Siti Aminah", "Fatimah", "Khadijah")]
++        res = self.propose(child, *parents)
++        self.assertEqual((res.status_code, res.data["code"], res.data["op"]), (400, "too_many_parents", 3))
++        self.assertFalse(self.t.tree.people.filter(name="Maryam").exists())
++
++
++class MergeCapTests(RuleCase):
++    plan = staticmethod(structures.uji7)
++
++    def test_a_merge_that_would_give_three_birth_parents(self):
++        copy = Person.objects.create(tree=self.t.tree, name="Rizal (2)")
++        for parent in ("Suparman", "Suparmi"):
++            Relationship.objects.create(tree=self.t.tree, type=PC, person_a=self.t.p[parent], person_b=copy)
++        res = self.propose(
++            {"action": "merge_person", "target_person": copy.pk, "payload": {"into": self.t.id["Rizal"]}}
++        )
++        self.assertEqual((res.status_code, res.data["code"], res.data["op"]), (400, "too_many_parents", 0))
++        copy.refresh_from_db()
++        self.assertFalse(copy.is_archived)
++        self.assertEqual(Relationship.objects.filter(person_b=copy).count(), 2)
+diff --git a/backend/people/views.py b/backend/people/views.py
+index 3cb0f3b2ee6952f3151233f4946b9681c87198f1..7eb7f5b6273b4b32149806aa47ade4ceb8ab8327 100644
+--- a/backend/people/views.py
++++ b/backend/people/views.py
+@@ -17,7 +17,7 @@ from billing import entitlements
+ from trees.models import Tree
+ from trees.permissions import CanShareTree, IsTreeMember, IsTreeMemberAnyRole
+ 
+-from . import privacy
++from . import privacy, rules
+ from .models import (
+     Comment,
+     HeritageItem,
+@@ -112,6 +112,10 @@ class PersonViewSet(TreeScopedMixin, viewsets.ModelViewSet):
+         restoring = serializer.instance.is_archived and serializer.validated_data.get("is_archived") is False
+         if restoring:
+             entitlements.check_people(tree)
++            try:
++                rules.check_restore(serializer.instance)
++            except rules.RuleError as exc:
++                raise rules.Refused(rules.error_payload(exc))
+         with transaction.atomic():
+             before = entitlements.generations_before(tree) if restoring else 0
+             super().perform_update(serializer)
+diff --git a/backend/proposals/services.py b/backend/proposals/services.py
+index 83a825968e23e0a1256ae016582597597a507138..2f2fed05195201bf2092fd93850fb39b4d0fe873 100644
+--- a/backend/proposals/services.py
++++ b/backend/proposals/services.py
+@@ -354,6 +354,8 @@ def apply_ops(tree, ops, actor, *, check_limits=True):
+ 
+             elif op.action in (ChangeOp.ARCHIVE_PERSON, ChangeOp.RESTORE_PERSON):
+                 person = _live_target(op)
++                if op.action == ChangeOp.RESTORE_PERSON and person.is_archived:
++                    rules.check_restore(person)
+                 person.is_archived = op.action == ChangeOp.ARCHIVE_PERSON
+                 person._changed_by = actor
+                 person.save()
+@@ -741,6 +743,11 @@ def revert(cr, user):
+                 if op.action == ChangeOp.ARCHIVE_PERSON and person.is_archived:
+                     # Un-archiving brings them back into the plan's count.
+                     entitlements.check_people(cr.tree)
++                    try:
++                        rules.check_restore(person)
++                    except rules.RuleError:
++                        skipped.append(op.id)  # a child has other parents now
++                        continue
+                 person.is_archived = op.action == ChangeOp.RESTORE_PERSON
+                 person._changed_by = user
+                 person.save()
+@@ -763,7 +770,10 @@ def revert(cr, user):
+                 ser.is_valid(raise_exception=True)
+                 for k, v in ser.validated_data.items():
+                     setattr(rel, k, v)
+-                rel.save()
++                try:
++                    rel.save()
++                except DjangoValidationError:
++                    skipped.append(op.id)  # the old value no longer fits
+ 
+         elif op.action == ChangeOp.MERGE_PERSON:
+             # The duplicate comes back into the plan's people count.

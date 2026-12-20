@@ -1,0 +1,1136 @@
+diff --git a/frontend/app/blog/page.tsx b/frontend/app/blog/page.tsx
+index 18be113..a7a3710 100644
+--- a/frontend/app/blog/page.tsx
++++ b/frontend/app/blog/page.tsx
+@@ -4,7 +4,7 @@ import ArticleCard from "@/components/blog/ArticleCard";
+ import { BlogCta, BlogFooter, BlogNav } from "@/components/blog/BlogChrome";
+ import { fetchArticles } from "@/lib/blog-server";
+ 
+-const TITLE = "Blog Silsilah: cerita keluarga, adat, dan menelusuri leluhur";
++const TITLE = "Blog Jejak Silsilah: cerita keluarga, adat, dan menelusuri leluhur";
+ const DESCRIPTION =
+   "Kisah keluarga, istilah kekerabatan Nusantara, cara menelusuri leluhur, dan panduan menyusun pohon keluarga bersama.";
+ 
+@@ -19,10 +19,10 @@ export async function generateMetadata({ searchParams }: { searchParams: Search
+     description: DESCRIPTION,
+     alternates: {
+       canonical: "/blog",
+-      types: { "application/rss+xml": [{ url: "/blog/rss.xml", title: "Blog Silsilah" }] },
++      types: { "application/rss+xml": [{ url: "/blog/rss.xml", title: "Blog Jejak Silsilah" }] },
+     },
+     robots: filtered ? { index: false, follow: true } : undefined,
+-    openGraph: { type: "website", siteName: "Silsilah", url: "/blog", locale: "id_ID", title: TITLE, description: DESCRIPTION },
++    openGraph: { type: "website", siteName: "Jejak Silsilah", url: "/blog", locale: "id_ID", title: TITLE, description: DESCRIPTION },
+     twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
+   };
+ }
+@@ -54,7 +54,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Search
+           <h1 className="lp-h1">Cerita keluarga, adat, dan <em>leluhur</em></h1>
+           <p className="lp-lede">
+             Cara menelusuri leluhur, makna istilah kekerabatan di Nusantara, kisah keluarga, dan panduan menyusun pohon
+-            keluarga bersama. Ditulis tim Silsilah.
++            keluarga bersama. Ditulis tim Jejak Silsilah.
+           </p>
+         </div>
+       </header>
+@@ -76,7 +76,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Search
+         {!data && <p className="bl-empty">Blog tidak bisa dimuat. Coba muat ulang halaman sebentar lagi.</p>}
+         {data && !articles.length && (
+           <p className="bl-empty">
+-            Belum ada artikel di sini. Sementara itu, <Link href="/">lihat cara kerja Silsilah</Link>.
++            Belum ada artikel di sini. Sementara itu, <Link href="/">lihat cara kerja Jejak Silsilah</Link>.
+           </p>
+         )}
+ 
+diff --git a/frontend/app/blog/rss.xml/route.ts b/frontend/app/blog/rss.xml/route.ts
+index c386997..41c81d4 100644
+--- a/frontend/app/blog/rss.xml/route.ts
++++ b/frontend/app/blog/rss.xml/route.ts
+@@ -22,7 +22,7 @@ export async function GET() {
+     .join("");
+   const xml =
+     `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>` +
+-    `<title>Blog Silsilah</title><link>${SITE_URL}/blog</link>` +
++    `<title>Blog Jejak Silsilah</title><link>${SITE_URL}/blog</link>` +
+     `<atom:link href="${SITE_URL}/blog/rss.xml" rel="self" type="application/rss+xml"/>` +
+     `<description>Cerita keluarga, adat dan kekerabatan, dan cara menelusuri leluhur.</description><language>id</language>` +
+     `${items}</channel></rss>\n`;
+diff --git a/frontend/app/checkout/[orderId]/page.tsx b/frontend/app/checkout/[orderId]/page.tsx
+index d22929e..8bfd1d1 100644
+--- a/frontend/app/checkout/[orderId]/page.tsx
++++ b/frontend/app/checkout/[orderId]/page.tsx
+@@ -56,7 +56,7 @@ export default function CheckoutPage() {
+   return (
+     <div className="center-page">
+       <header className="center-head">
+-        <Link href="/" className="brand brand-compact" aria-label="Silsilah"><Logo size={22} /> Silsilah</Link>
++        <Link href="/" className="brand brand-compact" aria-label="Jejak Silsilah"><Logo size={22} /> Jejak Silsilah</Link>
+         <LangToggle />
+       </header>
+       <main className="card checkout-card">
+diff --git a/frontend/app/error.tsx b/frontend/app/error.tsx
+index c6c1d1d..6f2fd1a 100644
+--- a/frontend/app/error.tsx
++++ b/frontend/app/error.tsx
+@@ -22,8 +22,8 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
+         <p className="muted">
+           {reloading
+             ? en
+-              ? "Silsilah was just updated. Loading the new version."
+-              : "Silsilah baru saja diperbarui. Memuat versi terbaru."
++              ? "Jejak Silsilah was just updated. Loading the new version."
++              : "Jejak Silsilah baru saja diperbarui. Memuat versi terbaru."
+             : en
+               ? "This page hit an error. We've been told about it. Try again; your data is safe."
+               : "Halaman ini mengalami galat dan sudah kami catat. Coba lagi; data Anda aman."}
+diff --git a/frontend/app/layout.tsx b/frontend/app/layout.tsx
+index 7da168c..1590be4 100644
+--- a/frontend/app/layout.tsx
++++ b/frontend/app/layout.tsx
+@@ -6,17 +6,18 @@ import "./tokens-legacy.css";
+ import "./ui.css";
+ import { fontVariables } from "./fonts";
+ import Providers from "@/components/Providers";
++import { DEFAULT_LOCALE, LOCALE_HEADER, isLocale } from "@/lib/locale";
+ import { SITE_NAME, SITE_URL } from "@/lib/site";
+ import { THEME_SCRIPT } from "@/lib/theme";
+ 
+ export const metadata: Metadata = {
+   metadataBase: new URL(SITE_URL),
+   title: {
+-    default: "Silsilah: Your family's story, beautifully mapped",
+-    template: "%s · Silsilah",
++    default: "Jejak Silsilah · Pohon keluarga besar Anda",
++    template: "%s · Jejak Silsilah",
+   },
+   description:
+-    "Build a living family tree with the people you love. Add relatives, preserve photos and stories, and explore generations in an interactive, elegant view.",
++    "Susun pohon keluarga besar bersama kerabat. Tambahkan orang, simpan foto dan kisahnya, dan lihat bagaimana semuanya terhubung.",
+   applicationName: SITE_NAME,
+   manifest: "/manifest.webmanifest",
+   icons: {
+@@ -41,7 +42,8 @@ export default async function RootLayout({
+ }: {
+   children: React.ReactNode;
+ }) {
+-  const lang = (await headers()).get("x-silsilah-lang") ?? "en";
++  const header = (await headers()).get(LOCALE_HEADER);
++  const lang = isLocale(header) ? header : DEFAULT_LOCALE;
+   return (
+     <html lang={lang} className={fontVariables} suppressHydrationWarning>
+       <head>
+@@ -49,7 +51,7 @@ export default async function RootLayout({
+         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+       </head>
+       <body>
+-        <Providers>{children}</Providers>
++        <Providers initialLocale={lang}>{children}</Providers>
+       </body>
+     </html>
+   );
+diff --git a/frontend/app/login/page.tsx b/frontend/app/login/page.tsx
+index 14def7c..d129c62 100644
+--- a/frontend/app/login/page.tsx
++++ b/frontend/app/login/page.tsx
+@@ -88,7 +88,7 @@ export default function LoginPage() {
+         <div className="auth-hero-inner">
+           <div className="brand-lockup">
+             <Logo size={28} className="on-dark" />
+-            <span>Silsilah</span>
++            <span>Jejak Silsilah</span>
+           </div>
+           <div className="brand-gloss">{t("login.gloss")}</div>
+ 
+@@ -123,7 +123,7 @@ export default function LoginPage() {
+         <div className="auth-card animate-in">
+           <div className="brand-lockup mobile-brand">
+             <Logo size={26} />
+-            <span>Silsilah</span>
++            <span>Jejak Silsilah</span>
+           </div>
+ 
+           <h2 className="auth-heading">
+diff --git a/frontend/app/pay/[token]/page.tsx b/frontend/app/pay/[token]/page.tsx
+index e5f00e8..ea9dd63 100644
+--- a/frontend/app/pay/[token]/page.tsx
++++ b/frontend/app/pay/[token]/page.tsx
+@@ -58,7 +58,7 @@ export default function PatunganPage() {
+   return (
+     <div className="center-page">
+       <header className="center-head">
+-        <Link href="/" className="brand brand-compact" aria-label="Silsilah"><Logo size={22} /> Silsilah</Link>
++        <Link href="/" className="brand brand-compact" aria-label="Jejak Silsilah"><Logo size={22} /> Jejak Silsilah</Link>
+         <LangToggle />
+       </header>
+       <main className="card pay-card">
+diff --git a/frontend/app/staf/(shell)/blog/[id]/page.tsx b/frontend/app/staf/(shell)/blog/[id]/page.tsx
+index 5bc5ee2..6e81e75 100644
+--- a/frontend/app/staf/(shell)/blog/[id]/page.tsx
++++ b/frontend/app/staf/(shell)/blog/[id]/page.tsx
+@@ -321,7 +321,7 @@ export default function ArticleEditorPage({ params }: { params: Promise<{ id: st
+             <input id="st-seo" value={form.seo_title} onChange={(e) => set("seo_title", e.target.value)} maxLength={70} placeholder={form.title} />
+             <div className="st-serp" aria-label="Contoh di hasil pencarian">
+               <span className="st-serp-url">jejaksilsilah.id › blog › {form.slug}</span>
+-              <span className="st-serp-title">{(form.seo_title || form.title)} · Silsilah</span>
++              <span className="st-serp-title">{(form.seo_title || form.title)} · Jejak Silsilah</span>
+               <span className="st-serp-desc">{form.excerpt || "Tulis ringkasan supaya deskripsi di Google rapi."}</span>
+             </div>
+           </section>
+diff --git a/frontend/app/staf/(shell)/blog/page.tsx b/frontend/app/staf/(shell)/blog/page.tsx
+index 98a9084..13be323 100644
+--- a/frontend/app/staf/(shell)/blog/page.tsx
++++ b/frontend/app/staf/(shell)/blog/page.tsx
+@@ -64,7 +64,7 @@ export default function StaffBlogPage() {
+       <div className="st-page">
+         <header className="st-head">
+           <div>
+-            <span className="eyebrow">Staf Silsilah</span>
++            <span className="eyebrow">Staf Jejak Silsilah</span>
+             <h1 className="st-title">Artikel blog</h1>
+           </div>
+           <div className="st-head-actions">
+diff --git a/frontend/app/staf/(shell)/layout.tsx b/frontend/app/staf/(shell)/layout.tsx
+index ff6bd3d..345a4c5 100644
+--- a/frontend/app/staf/(shell)/layout.tsx
++++ b/frontend/app/staf/(shell)/layout.tsx
+@@ -43,7 +43,7 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
+       <div className="bo">
+         <aside className="bo-side">
+           <Link href="/staf" className="bo-brand">
+-            <Logo size={20} /> Silsilah <small>Staf</small>
++            <Logo size={20} /> Jejak Silsilah <small>Staf</small>
+           </Link>
+           <nav aria-label="Backoffice">
+             {NAV.map((item) => {
+diff --git a/frontend/components/LangToggle.tsx b/frontend/components/LangToggle.tsx
+index 5995102..69eed67 100644
+--- a/frontend/components/LangToggle.tsx
++++ b/frontend/components/LangToggle.tsx
+@@ -4,10 +4,10 @@ import { LOCALE_LABELS, useI18n } from "@/lib/i18n";
+ 
+ /** Compact EN/ID language switch. */
+ export default function LangToggle() {
+-  const { locale, setLocale } = useI18n();
++  const { locale, setLocale, t } = useI18n();
+   return (
+-    <div className="lang-toggle" role="group" aria-label="Language">
+-      {(["en", "id"] as const).map((l) => (
++    <div className="lang-toggle" role="group" aria-label={t("lang.label")}>
++      {(["id", "en"] as const).map((l) => (
+         <button
+           key={l}
+           className={locale === l ? "active" : ""}
+diff --git a/frontend/components/Providers.tsx b/frontend/components/Providers.tsx
+index 2a5278f..2222e9e 100644
+--- a/frontend/components/Providers.tsx
++++ b/frontend/components/Providers.tsx
+@@ -1,14 +1,15 @@
+ "use client";
+ 
+ import { I18nProvider } from "@/lib/i18n";
++import type { Locale } from "@/lib/locale";
+ import { FeedbackProvider } from "@/components/ui/Feedback";
+ import ThemeSync from "@/components/chrome/ThemeSync";
+ import UpgradeSheet from "@/components/billing/UpgradeSheet";
+ 
+ /** Client-side app providers: i18n, then toasts + confirm dialogs. */
+-export default function Providers({ children }: { children: React.ReactNode }) {
++export default function Providers({ initialLocale, children }: { initialLocale: Locale; children: React.ReactNode }) {
+   return (
+-    <I18nProvider>
++    <I18nProvider initialLocale={initialLocale}>
+       <FeedbackProvider>
+         <ThemeSync />
+         <UpgradeSheet />
+diff --git a/frontend/components/ThemeToggle.tsx b/frontend/components/ThemeToggle.tsx
+index 581e0e3..2003b2f 100644
+--- a/frontend/components/ThemeToggle.tsx
++++ b/frontend/components/ThemeToggle.tsx
+@@ -3,11 +3,13 @@
+ import { useEffect, useState } from "react";
+ import { usePathname } from "next/navigation";
+ import { Moon, Sun } from "lucide-react";
++import { useI18n } from "@/lib/i18n";
+ import { isAlwaysLight, setThemeChoice } from "@/lib/theme";
+ 
+ /** Light/dark button of the pages the redesign has not rebuilt yet. Renders nothing on always-light pages
+  *  (CONTRACTS §2.5). New code uses ThemeChoice (phase 03). */
+ export default function ThemeToggle() {
++  const { t } = useI18n();
+   const pathname = usePathname();
+   const [dark, setDark] = useState(false);
+ 
+@@ -22,7 +24,7 @@ export default function ThemeToggle() {
+     setDark(!dark);
+   }
+ 
+-  const label = dark ? "Switch to light theme" : "Switch to dark theme";
++  const label = dark ? t("theme.toLight") : t("theme.toDark");
+   return (
+     <button className="icon-btn ghost" onClick={toggle} title={label} aria-label={label}>
+       {dark ? <Sun size={18} /> : <Moon size={18} />}
+diff --git a/frontend/components/TopBar.tsx b/frontend/components/TopBar.tsx
+index fbd3d57..d1d5a24 100644
+--- a/frontend/components/TopBar.tsx
++++ b/frontend/components/TopBar.tsx
+@@ -50,11 +50,11 @@ export default function TopBar({ context, actions, wide }: Props) {
+           <Link
+             href="/trees"
+             className={`brand ${context ? "brand-compact" : ""}`}
+-            title={`Silsilah — ${t("brand.gloss")}`}
+-            aria-label="Silsilah"
++            title={`Jejak Silsilah · ${t("brand.gloss")}`}
++            aria-label="Jejak Silsilah"
+           >
+             <Logo size={context ? 22 : 24} />
+-            <span className={context ? "brand-word hide-md" : "brand-word"}>Silsilah</span>
++            <span className={context ? "brand-word hide-md" : "brand-word"}>Jejak Silsilah</span>
+           </Link>
+           {context && <div className="topbar-context">{context}</div>}
+         </div>
+diff --git a/frontend/components/blog/BlogChrome.tsx b/frontend/components/blog/BlogChrome.tsx
+index 4c5931a..9746cb4 100644
+--- a/frontend/components/blog/BlogChrome.tsx
++++ b/frontend/components/blog/BlogChrome.tsx
+@@ -11,8 +11,8 @@ export function BlogNav() {
+   return (
+     <header className="lp-nav">
+       <div className="lp-wrap lp-nav-inner">
+-        <Link href="/" className="brand" aria-label="Silsilah">
+-          <Logo size={24} /> Silsilah
++        <Link href="/" className="brand" aria-label="Jejak Silsilah">
++          <Logo size={24} /> Jejak Silsilah
+         </Link>
+         <nav className="lp-links" aria-label="Utama">
+           <Link href="/#features">Fitur</Link>
+@@ -46,7 +46,7 @@ export function BlogFooter() {
+     <footer className="lp-footer">
+       <div className="lp-wrap lp-footer-grid">
+         <div className="lp-footer-about">
+-          <span className="brand"><Logo size={22} /> Silsilah</span>
++          <span className="brand"><Logo size={22} /> Jejak Silsilah</span>
+           <p>Aplikasi pohon keluarga online untuk keluarga Indonesia. Dibuat di Indonesia.</p>
+         </div>
+         <nav aria-label="Produk">
+@@ -73,7 +73,7 @@ export function BlogFooter() {
+           </ul>
+         </nav>
+         <div className="lp-footer-legal">
+-          <span>© {new Date().getFullYear()} Silsilah</span>
++          <span>© {new Date().getFullYear()} Jejak Silsilah</span>
+           <span>Setiap keluarga punya cerita.</span>
+         </div>
+       </div>
+diff --git a/frontend/components/landing/Landing.tsx b/frontend/components/landing/Landing.tsx
+index 88fd8ed..6b35085 100644
+--- a/frontend/components/landing/Landing.tsx
++++ b/frontend/components/landing/Landing.tsx
+@@ -31,8 +31,8 @@ export default function Landing({ locale }: { locale: LandingLocale }) {
+       <JsonLd locale={locale} />
+       <header className="lp-nav">
+         <div className="lp-wrap lp-nav-inner">
+-          <Link href={LANDING_PATH[locale]} className="brand" aria-label="Silsilah">
+-            <Logo size={24} /> Silsilah
++          <Link href={LANDING_PATH[locale]} className="brand" aria-label="Jejak Silsilah">
++            <Logo size={24} /> Jejak Silsilah
+           </Link>
+           <nav className="lp-links" aria-label={c.nav.main}>
+             <a href="#how">{c.nav.how}</a>
+@@ -316,7 +316,7 @@ export default function Landing({ locale }: { locale: LandingLocale }) {
+       <footer className="lp-footer">
+         <div className="lp-wrap lp-footer-grid">
+           <div className="lp-footer-about">
+-            <span className="brand"><Logo size={22} /> Silsilah</span>
++            <span className="brand"><Logo size={22} /> Jejak Silsilah</span>
+             <p>{c.footer.about}</p>
+           </div>
+           <nav aria-label={c.footer.product}>
+@@ -345,7 +345,7 @@ export default function Landing({ locale }: { locale: LandingLocale }) {
+             </ul>
+           </nav>
+           <div className="lp-footer-legal">
+-            <span>© {new Date().getFullYear()} Silsilah</span>
++            <span>© {new Date().getFullYear()} Jejak Silsilah</span>
+             <span>{c.footer.tagline}</span>
+           </div>
+         </div>
+diff --git a/frontend/components/share/ShareView.tsx b/frontend/components/share/ShareView.tsx
+index fc015a3..5b9f071 100644
+--- a/frontend/components/share/ShareView.tsx
++++ b/frontend/components/share/ShareView.tsx
+@@ -173,7 +173,7 @@ export default function ShareView({
+       )}
+       {!support && (
+         <p className="ws-foot share-foot text-xs">
+-          {t("pub.madeWith")} <strong>Silsilah</strong> {t("pub.startFree")}{" "}
++          {t("pub.madeWith")} <strong>Jejak Silsilah</strong> {t("pub.startFree")}{" "}
+           <a href="/">{t("spub.cta")} →</a>
+         </p>
+       )}
+@@ -188,7 +188,7 @@ export default function ShareView({
+             {support ? (
+               <a href={support.backHref} className="btn ghost sm" aria-label="Kembali ke pohon"><ArrowLeft size={16} /></a>
+             ) : (
+-              <a href="/" className="brand brand-compact" aria-label="Silsilah">
++              <a href="/" className="brand brand-compact" aria-label="Jejak Silsilah">
+                 <Logo size={22} />
+               </a>
+             )}
+@@ -281,12 +281,12 @@ export default function ShareView({
+ }
+ 
+ /** A revoked or mistyped link is still opened by a relative: tell them how
+- * to get a working one, and where Silsilah is if they want their own. */
++ * to get a working one, and where Jejak Silsilah is if they want their own. */
+ function DeadLink({ kind, onRetry }: { kind: "gone" | "failed"; onRetry: () => void }) {
+   const { t } = useI18n();
+   return (
+     <div className="share-dead">
+-      <a href="/" className="brand" aria-label="Silsilah"><Logo size={26} /></a>
++      <a href="/" className="brand" aria-label="Jejak Silsilah"><Logo size={26} /></a>
+       <div className="share-dead-card">
+         <div className="share-dead-icon" aria-hidden>
+           {kind === "gone" ? <Sprout size={26} /> : <RotateCw size={24} />}
+diff --git a/frontend/lib/i18n-collab.ts b/frontend/lib/i18n-collab.ts
+index d77516c..dd2ed41 100644
+--- a/frontend/lib/i18n-collab.ts
++++ b/frontend/lib/i18n-collab.ts
+@@ -77,7 +77,7 @@ export const collabEn: Dict = {
+   "proposals.sub": "Changes waiting for the admin, and everything applied to this tree.",
+   "proposals.tabPending": "Waiting",
+   "proposals.tabHistory": "History",
+-  "proposals.emptyPending": "Nothing is waiting. Contributors' changes will appear here.",
++  "proposals.emptyPending": "Nothing is waiting. Editors' changes will appear here.",
+   "proposals.emptyHistory": "No changes recorded yet.",
+   "proposals.bannerOwner": "{n} proposals are waiting for your approval",
+   "proposals.bannerOwnerOne": "1 proposal is waiting for your approval",
+@@ -99,9 +99,9 @@ export const collabEn: Dict = {
+ 
+   // Settings
+   "approval.title": "Approving changes",
+-  "approval.on": "Contributors' changes need my approval",
+-  "approval.onHint": "Contributors send proposals. You approve, edit or reject them before they appear.",
+-  "approval.offHint": "Contributors change the tree directly. Every change is still recorded and you can revert it.",
++  "approval.on": "Editors' changes need my approval",
++  "approval.onHint": "Editors send proposals. You approve, edit or reject them before they appear.",
++  "approval.offHint": "Editors change the tree directly. Every change is still recorded and you can revert it.",
+   "approval.trusted": "Trusted",
+   "approval.trustedHint": "A trusted contributor's additions and edits skip the queue. Removing people or links still needs you.",
+   "approval.saved": "Saved",
+@@ -125,7 +125,7 @@ export const collabEn: Dict = {
+ 
+   // WhatsApp nudge
+   "cr.whatsapp": "Remind the admin on WhatsApp",
+-  "cr.whatsappText": "Hi, I sent a change to our family tree \"{tree}\" on Silsilah: {title}. Could you review it? {link}",
++  "cr.whatsappText": "Hi, I sent a change to our family tree \"{tree}\" on Jejak Silsilah: {title}. Could you review it? {link}",
+ 
+   // Backup admin
+   "backup.title": "Backup admin",
+@@ -426,7 +426,7 @@ export const collabEn: Dict = {
+   "codes.create": "Create code",
+   "codes.role": "Role",
+   "codes.roleViewer": "Viewer",
+-  "codes.roleEditor": "Contributor",
++  "codes.roleEditor": "Editor",
+   "codes.viewerHint": "Sees the tree and can suggest corrections. Living relatives' details stay private.",
+   "codes.editorHint": "Edits with you. Their changes follow your approval setting.",
+   "codes.forWhom": "For whom (optional)",
+@@ -459,7 +459,7 @@ export const collabEn: Dict = {
+   "codes.bigTitle": "Invite code",
+   "codes.bigHint": "Read the code out, or let relatives scan the QR with their phone camera.",
+   "codes.qrAlt": "QR code to join the tree",
+-  "codes.waText": "Join our family tree \"{tree}\" on Silsilah as {role}.\n\nInvite code: {code}\nOr open: {link}",
++  "codes.waText": "Join our family tree \"{tree}\" on Jejak Silsilah as {role}.\n\nInvite code: {code}\nOr open: {link}",
+   "joinreq.title": "Waiting to join",
+   "joinreq.says": "says they are {name}",
+   "joinreq.withCode": "code {code}",
+@@ -498,7 +498,7 @@ export const collabEn: Dict = {
+   "joincode.sentTitle": "Request sent",
+   "joincode.sentText": "The admin of {tree} will confirm. You'll find the tree in My trees once they do.",
+   "joincode.claimedNote": "That profile is already linked to someone else, so you'll join without it.",
+-  "joincode.remind": "Hi, I've asked to join our family tree \"{tree}\" on Silsilah. Could you confirm it when you have a moment?",
++  "joincode.remind": "Hi, I've asked to join our family tree \"{tree}\" on Jejak Silsilah. Could you confirm it when you have a moment?",
+   "joincode.remindBtn": "Remind the admin on WhatsApp",
+   "joincode.waiting": "Waiting for the admin of {tree}",
+   "joincode.as": "as {name}",
+@@ -650,11 +650,11 @@ export const collabId: Dict = {
+   "suggest.hint": "Admin akan meninjau saran Anda sebelum ada yang berubah.",
+ 
+   "cr.whatsapp": "Ingatkan admin via WhatsApp",
+-  "cr.whatsappText": "Halo, saya mengirim usulan di pohon keluarga \"{tree}\" di Silsilah: {title}. Mohon ditinjau ya. {link}",
++  "cr.whatsappText": "Halo, saya mengirim usulan di pohon keluarga \"{tree}\" di Jejak Silsilah: {title}. Mohon ditinjau ya. {link}",
+ 
+   "backup.title": "Admin cadangan",
+   "backup.hint":
+-    "Pilih salah satu editor. Jika Anda tidak membuka pohon ini, admin cadangan bisa meninjau usulan setelah 60 hari dan meminta mengambil alih setelah 180 hari. Anda akan mendapat email dan 7 hari untuk kembali.",
++    "Pilih salah satu Kontributor. Jika Anda tidak membuka pohon ini, admin cadangan bisa meninjau usulan setelah 60 hari dan meminta mengambil alih setelah 180 hari. Anda akan mendapat email dan 7 hari untuk kembali.",
+   "backup.none": "Tidak ada",
+   "backup.saved": "Admin cadangan tersimpan",
+   "backup.reviewing": "Admin belum membuka pohon ini selama {n} hari. Sebagai admin cadangan, Anda bisa meninjau usulan.",
+@@ -839,7 +839,7 @@ export const collabId: Dict = {
+   "media.lockedWhat": "Galeri foto ada di paket berbayar. Foto profil di atas gratis.",
+   "facts.attachLocked": "Foto dokumen ada di paket berbayar.",
+   "heritage.filesLocked": "Rekaman dan foto ada di paket berbayar. Cerita dan resep gratis.",
+-  "members.editorsLocked": "Kerabat bergabung gratis sebagai penonton dan bisa menyarankan koreksi. Agar mereka bisa ikut mengedit, tingkatkan paket pohon.",
++  "members.editorsLocked": "Kerabat bergabung gratis sebagai Pembaca dan bisa menyarankan koreksi. Agar mereka ikut mengisi, tingkatkan paket pohon.",
+   "photo.add": "Tambah foto",
+   "photo.change": "Ganti foto",
+   "photo.saved": "Foto tersimpan",
+@@ -940,7 +940,7 @@ export const collabId: Dict = {
+   "codes.sub": "Kerabat mengetik kode di 'Punya kode undangan?', atau membuka tautannya.",
+   "codes.create": "Buat kode",
+   "codes.role": "Peran",
+-  "codes.roleViewer": "Penonton",
++  "codes.roleViewer": "Pembaca",
+   "codes.roleEditor": "Kontributor",
+   "codes.viewerHint": "Melihat pohon dan bisa menyarankan koreksi. Data kerabat yang masih hidup tetap pribadi.",
+   "codes.editorHint": "Ikut mengedit bersama Anda, mengikuti pengaturan persetujuan Anda.",
+@@ -974,7 +974,7 @@ export const collabId: Dict = {
+   "codes.bigTitle": "Kode undangan",
+   "codes.bigHint": "Bacakan kodenya, atau minta kerabat memindai QR dengan kamera ponsel.",
+   "codes.qrAlt": "Kode QR untuk bergabung ke pohon",
+-  "codes.waText": "Yuk gabung ke pohon keluarga \"{tree}\" di Silsilah sebagai {role}.\n\nKode undangan: {code}\nAtau buka: {link}",
++  "codes.waText": "Yuk gabung ke pohon keluarga \"{tree}\" di Jejak Silsilah sebagai {role}.\n\nKode undangan: {code}\nAtau buka: {link}",
+   "joinreq.title": "Menunggu bergabung",
+   "joinreq.says": "mengaku sebagai {name}",
+   "joinreq.withCode": "kode {code}",
+@@ -984,7 +984,7 @@ export const collabId: Dict = {
+   "joinreq.approve": "Setujui",
+   "joinreq.decline": "Tolak",
+   "joinreq.approved": "{name} sudah bergabung",
+-  "joinreq.approvedViewer": "{name} bergabung sebagai penonton (paket belum termasuk kontributor)",
++  "joinreq.approvedViewer": "{name} bergabung sebagai Pembaca (paket ini belum termasuk Kontributor)",
+   "joinreq.declined": "Permintaan {name} ditolak",
+   "joinreq.banner": "{n} orang menunggu untuk bergabung",
+   "joinreq.bannerOne": "1 orang menunggu untuk bergabung",
+@@ -1012,7 +1012,7 @@ export const collabId: Dict = {
+   "joincode.sentTitle": "Permintaan terkirim",
+   "joincode.sentText": "Admin {tree} akan mengonfirmasi. Pohonnya akan muncul di Pohon saya setelah disetujui.",
+   "joincode.claimedNote": "Profil itu sudah terhubung ke orang lain, jadi Anda bergabung tanpa profil tersebut.",
+-  "joincode.remind": "Halo, saya sudah minta bergabung ke pohon keluarga \"{tree}\" di Silsilah. Mohon dikonfirmasi ya kalau sempat.",
++  "joincode.remind": "Halo, saya sudah minta bergabung ke pohon keluarga \"{tree}\" di Jejak Silsilah. Mohon dikonfirmasi ya kalau sempat.",
+   "joincode.remindBtn": "Ingatkan admin via WhatsApp",
+   "joincode.waiting": "Menunggu admin {tree}",
+   "joincode.as": "sebagai {name}",
+diff --git a/frontend/lib/i18n.tsx b/frontend/lib/i18n.tsx
+index 8b2b6a2..ca10fdb 100644
+--- a/frontend/lib/i18n.tsx
++++ b/frontend/lib/i18n.tsx
+@@ -1,17 +1,15 @@
+ "use client";
+ 
+ import { createContext, useCallback, useContext, useEffect, useState } from "react";
++import { LOCALE_COOKIE, isLocale, writeLocale, type Locale } from "./locale";
+ import { collabEn, collabId } from "./i18n-collab";
+ import { shareEn, shareId } from "./i18n-share";
+ 
+-export type Locale = "en" | "id";
+-
+-const STORAGE_KEY = "silsilah_locale";
++export type { Locale } from "./locale";
+ 
+ type Dict = Record<string, string>;
+ 
+-// Flat dot-keyed dictionaries. Only high-visibility surfaces are translated so
+-// far — this is the groundwork; deeper panels can be filled in incrementally.
++// Flat dot-keyed dictionaries. Indonesian is the source and the default; every key exists in both languages.
+ const en: Dict = {
+   "brand.gloss": "your family lineage",
+ 
+@@ -20,7 +18,7 @@ const en: Dict = {
+   "nav.logout": "Log out",
+   "nav.account": "Account",
+ 
+-  "login.gloss": "Silsilah · your family lineage",
++  "login.gloss": "Jejak Silsilah · your family lineage",
+   "login.heroTitle": "Every family has a story.",
+   "login.heroAccent": "Start telling yours.",
+   "login.heroSub":
+@@ -69,7 +67,7 @@ const en: Dict = {
+   "home.generations": "{n} generations",
+   "home.membersCount": "{n} members",
+   "role.owner": "Owner",
+-  "role.editor": "Contributor",
++  "role.editor": "Editor",
+   "role.viewer": "Viewer",
+   "home.creating": "Creating…",
+   "home.member": "member",
+@@ -188,7 +186,7 @@ const en: Dict = {
+   "printorder.notes": "Notes for the printer (optional)",
+   "printorder.pay": "Continue to payment · {amount}",
+   "printorder.thanks": "Thank you for your order! We'll message you on WhatsApp when it ships.",
+-  "printorder.watermark": "Silsilah · Gratis",
++  "printorder.watermark": "Jejak Silsilah · Gratis",
+   "printorder.watermarkNote": "On the free plan, poster exports carry a light watermark. Ordered prints never do.",
+   "printorder.yourOrders": "Your print orders",
+   "printorder.s.awaiting_payment": "Awaiting payment",
+@@ -210,7 +208,7 @@ const en: Dict = {
+   "billing.freeForever": "Free forever",
+   "billing.usage": "Usage",
+   "billing.people": "People",
+-  "billing.editors": "Contributors",
++  "billing.editors": "Editors",
+   "billing.storage": "Photo storage",
+   "billing.unlimited": "Unlimited",
+   "billing.ownerOnly": "Only the tree owner can change the plan. Everyone in the tree benefits from it.",
+@@ -247,7 +245,7 @@ const en: Dict = {
+   "billing.copyLink": "Copy link",
+   "billing.shareWa": "Share on WhatsApp",
+   "billing.cancel": "Cancel patungan",
+-  "billing.waText": "Let's chip in for our family tree “{tree}” on Silsilah: {url}",
++  "billing.waText": "Let's chip in for our family tree “{tree}” on Jejak Silsilah: {url}",
+   "billing.history": "Payment history",
+   "billing.noHistory": "No payments yet.",
+   "billing.status.pending": "Pending",
+@@ -310,8 +308,6 @@ const en: Dict = {
+   "timeline.dateLabel": "Event date",
+   "gender.male": "Male",
+   "gender.female": "Female",
+-  "gender.other": "Other",
+-  "gender.unspecified": "Unspecified",
+ 
+   "tree.addPersonSub": "Only a name is required — connect them to others anytime.",
+   "tree.connectSub": "Parent → child, or spouse. Direction matters for parent-child.",
+@@ -475,7 +471,7 @@ const en: Dict = {
+   "members.inviteLink": "Invite with a link",
+   "members.generateLink": "Generate invite link",
+   "members.viewer": "Viewer",
+-  "members.editor": "Contributor",
++  "members.editor": "Editor",
+   "members.copyLink": "Copy link",
+   "members.copied": "Copied",
+   "members.revoke": "Revoke",
+@@ -626,7 +622,7 @@ const en: Dict = {
+   "print.printSave": "Print / Save PDF",
+   "print.familyTree": "Family Tree",
+   "print.generated": "{count} people · generated {date}",
+-  "print.madeWith": "Made with Silsilah",
++  "print.madeWith": "Made with Jejak Silsilah",
+ 
+   "pub.readonly": "Read-only",
+   "pub.branch": " · branch",
+@@ -638,19 +634,57 @@ const en: Dict = {
+   "pub.madeWith": "Made with",
+   "pub.startFree": "— start your family's tree free.",
+   "pub.invalidLink": "This share link is invalid or has been revoked.",
++
++  // Shared words (phase 00, CONTRACTS §7.2)
++  "common.retry": "Try again",
++  "common.learnMore": "Learn more",
++  "common.review": "Review",
++  "common.add": "Add",
++  "common.none": "None yet",
++  "common.dismiss": "Dismiss notification",
++  "gender.unknown": "Not known yet",
++  "gender.empty": "Gender not added",
++  "status.failed": "Not saved",
++  "status.pending": "Waiting for approval",
++  "status.proposal": "Proposal",
++  "status.saved": "Saved",
++  "status.approved": "Approved",
++  "status.selected": "Selected",
++  "status.sample": "Sample",
++  "theme.label": "Theme",
++  "theme.system": "Match device",
++  "theme.light": "Light",
++  "theme.dark": "Dark",
++  "theme.toLight": "Use the light theme",
++  "theme.toDark": "Use the dark theme",
++  "lang.label": "Language",
++  "lang.id": "Indonesia",
++  "lang.en": "English",
++  "session.ended": "Your session has ended. Please continue.",
++  "discard.title": "Discard changes?",
++  "discard.body": "What you typed and did not save will be lost.",
++  "discard.keep": "Keep editing",
++  "discard.confirm": "Discard",
++  "sheet.expand": "Open fully",
++  "sheet.collapse": "Make smaller",
++  "state.loadFailed": "Sorry, this page could not be loaded",
++  "state.loadFailedBody": "We have recorded the problem. Your family's data is safe.",
++  "state.sectionFailed": "This section could not be loaded",
++  "state.offline": "No internet connection",
++  "state.offlineBody": "Check your signal or Wi-Fi, then try again.",
+ };
+ 
+ const id: Dict = {
+-  "brand.gloss": "kisah keluargamu",
++  "brand.gloss": "kisah keluarga Anda",
+ 
+   "nav.myTrees": "Pohon saya",
+   "nav.staff": "Backoffice",
+   "nav.logout": "Keluar",
+   "nav.account": "Akun",
+ 
+-  "login.gloss": "Silsilah · kisah keluargamu",
++  "login.gloss": "Jejak Silsilah · kisah keluarga Anda",
+   "login.heroTitle": "Setiap keluarga punya cerita.",
+-  "login.heroAccent": "Mulai ceritakan milikmu.",
++  "login.heroAccent": "Mulailah menuliskan kisah keluarga Anda.",
+   "login.heroSub":
+     "Pohon keluarga yang hidup untuk orang-orang tersayang — petakan generasi, simpan foto dan kenangan, dan temukan kembali hubungan kalian.",
+   "login.f1t": "Setiap cabang, dalam satu tempat",
+@@ -658,11 +692,11 @@ const id: Dict = {
+   "login.f2t": "Bangun bersama",
+   "login.f2x": "Undang kerabat untuk melihat atau berkontribusi. Peran menjaga semua tetap selaras.",
+   "login.f3t": "Privat secara bawaan",
+-  "login.f3x": "Detail kerabat yang masih hidup tetap tersembunyi kecuali kamu memilih membagikannya.",
++  "login.f3x": "Detail kerabat yang masih hidup tetap tersembunyi, kecuali Anda memilih membagikannya.",
+   "login.heroFoot": "Untuk keluarga 2 hingga 500+ orang · Pohon privat, khusus undangan",
+   "login.welcome": "Selamat datang kembali",
+-  "login.createAccount": "Buat akun kamu",
+-  "login.subLogin": "Lanjutkan dari mana keluargamu berhenti.",
++  "login.createAccount": "Buat akun Anda",
++  "login.subLogin": "Lanjutkan menyusun pohon keluarga Anda.",
+   "login.subRegister": "Kurang dari semenit untuk memulai.",
+   "login.tabLogin": "Masuk",
+   "login.tabSignup": "Daftar",
+@@ -684,7 +718,7 @@ const id: Dict = {
+   "home.greetMorning": "Selamat pagi",
+   "home.greetAfternoon": "Selamat siang",
+   "home.greetEvening": "Selamat malam",
+-  "home.title": "Pohon keluarga kamu",
++  "home.title": "Pohon keluarga Anda",
+   "home.subtitle":
+     "Setiap pohon adalah ruang privat untuk satu keluarga. Buka untuk terus menumbuhkannya, atau tanam yang baru di bawah.",
+   "home.plantNew": "Tanam pohon baru",
+@@ -698,7 +732,7 @@ const id: Dict = {
+   "home.membersCount": "{n} anggota",
+   "role.owner": "Pemilik",
+   "role.editor": "Kontributor",
+-  "role.viewer": "Penonton",
++  "role.viewer": "Pembaca",
+   "home.creating": "Membuat…",
+   "home.member": "anggota",
+   "home.members": "anggota",
+@@ -706,7 +740,7 @@ const id: Dict = {
+   "home.openTree": "Buka pohon",
+   "home.emptyTitle": "Belum ada pohon",
+   "home.emptyText":
+-    "Buat pohon pertamamu di atas dan tambahkan orang-orang tersayang — kamu bisa menghubungkan mereka nanti.",
++    "Mulai dari diri Anda, lalu orang tua dan kakek-nenek. Kerabat bisa ikut mengisi nanti.",
+   "home.loading": "Memuat…",
+ 
+   "tree.crumbMyTrees": "Pohon saya",
+@@ -770,7 +804,7 @@ const id: Dict = {
+   "reunion.title": "Reuni",
+   "reunion.sub": "Rencanakan acara keluarga — halal bihalal, arisan, reuni trah tahunan — dan lihat siapa yang datang.",
+   "reunion.plan": "Rencanakan reuni",
+-  "reunion.planSub": "Semua anggota pohon bisa RSVP, termasuk penonton.",
++  "reunion.planSub": "Semua anggota pohon bisa mengisi RSVP, termasuk Pembaca.",
+   "reunion.upsellTitle": "Reuni adalah bagian dari paket Paguyuban",
+   "reunion.upsellText": "Rencanakan acara, kumpulkan RSVP beserta jumlah tamu untuk konsumsi, dan simpan semua reuni di satu tempat untuk seluruh paguyuban.",
+   "reunion.emptyTitle": "Belum ada reuni mendatang",
+@@ -779,7 +813,7 @@ const id: Dict = {
+   "reunion.attended": "{n} hadir",
+   "reunion.headcount": "orang diperkirakan hadir, termasuk tamu",
+   "reunion.countLine": "{yes} datang · {maybe} mungkin · {no} tidak bisa",
+-  "reunion.areYouComing": "Kamu datang?",
++  "reunion.areYouComing": "Anda datang?",
+   "reunion.rsvp.yes": "Datang",
+   "reunion.rsvp.maybe": "Mungkin",
+   "reunion.rsvp.no": "Tidak bisa",
+@@ -797,13 +831,13 @@ const id: Dict = {
+   "reunion.deleteBody": "Semua RSVP untuk reuni ini juga akan dihapus.",
+   "printorder.cta": "Pesan cetak",
+   "printorder.title": "Pesan cetakan kenang-kenangan",
+-  "printorder.sub": "Dicetak dan dikirim oleh mitra percetakan kami. Selalu versi terbaru pohonmu.",
++  "printorder.sub": "Dicetak dan dikirim oleh mitra percetakan kami, selalu dari versi terbaru pohon Anda.",
+   "printorder.product": "Produk",
+   "printorder.p.poster_a2": "Poster A2 (42 × 59 cm)",
+   "printorder.p.poster_a1": "Poster A1 (59 × 84 cm)",
+   "printorder.p.poster_a1_framed": "Poster A1 dengan bingkai",
+   "printorder.p.book": "Buku silsilah, sampul keras",
+-  "printorder.note.book": "Kami menyusun tata letak buku dari pohonmu dan mengirim contoh untuk disetujui sebelum dicetak.",
++  "printorder.note.book": "Kami menyusun tata letak buku dari pohon Anda dan mengirim contohnya untuk Anda setujui sebelum dicetak.",
+   "printorder.bulk": "Diskon {pct}% mulai {n} eksemplar",
+   "printorder.quantity": "Jumlah",
+   "printorder.total": "Total",
+@@ -815,17 +849,17 @@ const id: Dict = {
+   "printorder.postal": "Kode pos",
+   "printorder.notes": "Catatan untuk percetakan (opsional)",
+   "printorder.pay": "Lanjut ke pembayaran · {amount}",
+-  "printorder.thanks": "Terima kasih atas pesananmu! Kami akan mengabari lewat WhatsApp saat dikirim.",
+-  "printorder.watermark": "Silsilah · Gratis",
++  "printorder.thanks": "Terima kasih atas pesanan Anda! Kami kabari lewat WhatsApp saat pesanan dikirim.",
++  "printorder.watermark": "Jejak Silsilah · Gratis",
+   "printorder.watermarkNote": "Pada paket gratis, ekspor poster memiliki watermark tipis. Hasil cetak pesanan tidak pernah memakai watermark.",
+-  "printorder.yourOrders": "Pesanan cetak kamu",
++  "printorder.yourOrders": "Pesanan cetak Anda",
+   "printorder.s.awaiting_payment": "Menunggu pembayaran",
+   "printorder.s.paid": "Lunas",
+   "printorder.s.in_production": "Sedang dicetak",
+   "printorder.s.shipped": "Dikirim",
+   "printorder.s.cancelled": "Dibatalkan",
+   "limit.people": "Pohon ini sudah mencapai batas {n} orang pada paket gratis. Tidak ada data yang dihapus — tingkatkan paket untuk terus menambah kerabat.",
+-  "limit.editors": "Kerabat bisa ikut mengedit pohon pada paket berbayar. Di paket gratis, undang mereka sebagai penonton: mereka tetap bisa menyarankan koreksi.",
++  "limit.editors": "Kerabat bisa ikut mengisi pohon pada paket berbayar. Di paket Gratis, undang mereka sebagai Pembaca: mereka tetap bisa menyarankan koreksi.",
+   "limit.generations": "Pohon gratis sampai {n} generasi. Tingkatkan paket untuk menelusuri sampai buyut dan seterusnya. Tidak ada data yang dihapus.",
+   "limit.gallery": "Galeri foto, dokumen, dan rekaman ada di paket berbayar. Foto profil setiap orang tetap gratis.",
+   "limit.storage": "Penyimpanan foto pohon ini sudah penuh. Tingkatkan paket untuk ruang lebih.",
+@@ -843,7 +877,7 @@ const id: Dict = {
+   "billing.unlimited": "Tanpa batas",
+   "billing.ownerOnly": "Hanya pemilik pohon yang bisa mengubah paket. Semua anggota pohon ikut menikmatinya.",
+   "billing.choose": "Pilih paket untuk pohon ini",
+-  "billing.chooseSub": "Satu pembayaran untuk seluruh keluarga. Penonton dan kontributor tidak pernah membayar.",
++  "billing.chooseSub": "Satu pembayaran untuk seluruh keluarga. Pembaca dan Kontributor tidak pernah membayar.",
+   "billing.yearly": "Tahunan",
+   "billing.monthly": "Bulanan",
+   "billing.perYear": "/ tahun",
+@@ -869,13 +903,13 @@ const id: Dict = {
+   "billing.p2": "Nama paguyuban di hasil cetak",
+   "billing.p3": "Diskon 15–20% buku cetak",
+   "billing.p4": "Penyimpanan 50–250 GB",
+-  "billing.alwaysFree": "Selalu gratis di semua paket: mengundang penonton, privasi kerabat yang masih hidup, dan ekspor data (GEDCOM).",
++  "billing.alwaysFree": "Selalu gratis di semua paket: mengundang Pembaca, privasi kerabat yang masih hidup, dan ekspor data (GEDCOM).",
+   "billing.patunganOpen": "Patungan yang berjalan",
+   "billing.patunganSub": "Bagikan tautan di grup WhatsApp keluarga. Paket aktif begitu target tercapai.",
+   "billing.copyLink": "Salin tautan",
+   "billing.shareWa": "Bagikan ke WhatsApp",
+   "billing.cancel": "Batalkan patungan",
+-  "billing.waText": "Ayo patungan untuk pohon keluarga “{tree}” di Silsilah: {url}",
++  "billing.waText": "Ayo patungan untuk pohon keluarga “{tree}” di Jejak Silsilah: {url}",
+   "billing.history": "Riwayat pembayaran",
+   "billing.noHistory": "Belum ada pembayaran.",
+   "billing.status.pending": "Menunggu",
+@@ -907,7 +941,7 @@ const id: Dict = {
+   "pay.raised": "{raised} dari {target} terkumpul",
+   "pay.contributors": "Yang sudah patungan",
+   "pay.noneYet": "Jadilah yang pertama ikut patungan.",
+-  "pay.yourName": "Nama kamu",
++  "pay.yourName": "Nama Anda",
+   "pay.email": "Email (opsional, untuk bukti bayar)",
+   "pay.amount": "Jumlah",
+   "pay.remaining": "Sisanya",
+@@ -917,7 +951,7 @@ const id: Dict = {
+   "pay.closed": "Patungan ini sudah ditutup.",
+   "pay.min": "Minimal {amount}.",
+   "pay.notFound": "Tautan patungan ini tidak valid.",
+-  "pay.privacy": "Hanya nama dan jumlahmu yang ditampilkan ke keluarga.",
++  "pay.privacy": "Hanya nama dan jumlah patungan Anda yang terlihat oleh keluarga.",
+   "confirm.typeToConfirm": "Untuk konfirmasi, ketik",
+   "feedback.failed": "Terjadi kesalahan. Silakan coba lagi.",
+   "feedback.archived": "{name} diarsipkan",
+@@ -932,32 +966,30 @@ const id: Dict = {
+   "comments.deleteTitle": "Hapus kenangan ini?",
+   "media.deleteTitle": "Hapus foto ini?",
+   "share.revokeTitle": "Cabut tautan ini?",
+-  "share.revokeBody": "Siapa pun yang memakai tautan ini akan langsung kehilangan akses. Kamu bisa membuat tautan baru kapan saja.",
++  "share.revokeBody": "Siapa pun yang memakai tautan ini langsung kehilangan akses. Anda bisa membuat tautan baru kapan saja.",
+   "media.dateLabel": "Tanggal foto",
+   "timeline.typeLabel": "Jenis peristiwa",
+   "timeline.dateLabel": "Tanggal peristiwa",
+   "gender.male": "Laki-laki",
+   "gender.female": "Perempuan",
+-  "gender.other": "Lainnya",
+-  "gender.unspecified": "Tidak ditentukan",
+ 
+-  "tree.addPersonSub": "Cukup nama saja — kamu bisa menghubungkannya kapan saja.",
++  "tree.addPersonSub": "Cukup nama saja. Hubungannya bisa diatur kapan saja.",
+   "tree.connectSub": "Orang tua → anak, atau pasangan. Arah penting untuk orang tua-anak.",
+-  "tree.membersSub": "Undang kerabat sebagai kontributor atau penonton.",
++  "tree.membersSub": "Undang kerabat sebagai Kontributor atau Pembaca.",
+   "tree.shareSub": "Buat tautan hanya-baca — untuk seluruh pohon atau satu cabang.",
+   "tree.dataTitle": "Impor & ekspor",
+   "tree.dataSub": "Pindahkan pohon ini masuk atau keluar dengan GEDCOM — standar silsilah.",
+   "tree.placesTitle": "Tempat & asal",
+-  "tree.placesSub": "Tempat keluargamu tinggal, menikah, dan bermigrasi.",
++  "tree.placesSub": "Tempat keluarga Anda lahir, tinggal, menikah, dan merantau.",
+   "tree.deleteConfirm": "Hapus \"{name}\"? Tindakan ini tidak bisa dibatalkan.",
+-  "tree.onboardTitle": "Mari tanam pohonmu",
+-  "tree.onboardText": "Cara termudah adalah mulai dari dirimu sendiri. Lalu tambahkan orang tuamu, dan berkembang dari sana.",
+-  "tree.startSelf": "Mulai dari dirimu",
+-  "tree.step1": "Tambahkan dirimu",
+-  "tree.step2": "Pilih dirimu, lalu + Orang tua / + Pasangan",
++  "tree.onboardTitle": "Mari mulai pohon Anda",
++  "tree.onboardText": "Cara termudah: mulai dari diri Anda sendiri, lalu tambahkan orang tua, dan lanjutkan dari sana.",
++  "tree.startSelf": "Mulai dari diri saya",
++  "tree.step1": "Tambahkan diri Anda",
++  "tree.step2": "Pilih kartu Anda, lalu + Orang tua atau + Pasangan",
+   "tree.step3": "Undang kerabat untuk membantu mengisi",
+   "tree.selectEmpty": "Pilih seseorang di pohon untuk melihat detail dan kerabatnya.",
+-  "tree.addFirstEmpty": "Tambahkan orang pertamamu untuk mulai membangun pohon ini.",
++  "tree.addFirstEmpty": "Tambahkan orang pertama untuk mulai menyusun pohon ini.",
+   "tree.searchPlaceholder": "Cari orang…",
+   "tree.rename": "Ganti nama pohon",
+   "tree.nameLabel": "Nama pohon",
+@@ -987,7 +1019,7 @@ const id: Dict = {
+   "person.family": "Keluarga",
+   "person.editDetails": "Ubah detail",
+   "person.saveChanges": "Simpan perubahan",
+-  "person.privacyHidden": "Beberapa detail disembunyikan untuk orang yang masih hidup pada level aksesmu.",
++  "person.privacyHidden": "Beberapa detail disembunyikan karena orang ini masih hidup dan Anda melihat sebagai Pembaca.",
+   "person.noRelationships": "Belum ada hubungan yang dicatat.",
+   "person.timeline": "Lini masa kehidupan",
+   "person.photos": "Foto & kenangan",
+@@ -1010,7 +1042,7 @@ const id: Dict = {
+   "feedback.saved": "Perubahan disimpan",
+ 
+   "panel.private": "Privat",
+-  "panel.privacyNote": "Beberapa detail disembunyikan untuk kerabat yang masih hidup pada level aksesmu.",
++  "panel.privacyNote": "Beberapa detail kerabat yang masih hidup disembunyikan untuk Pembaca.",
+   "panel.parents": "Orang tua",
+   "panel.spouses": "Pasangan",
+   "panel.children": "Anak",
+@@ -1102,7 +1134,7 @@ const id: Dict = {
+ 
+   "members.inviteLink": "Undang dengan tautan",
+   "members.generateLink": "Buat tautan undangan",
+-  "members.viewer": "Penonton",
++  "members.viewer": "Pembaca",
+   "members.editor": "Kontributor",
+   "members.copyLink": "Salin tautan",
+   "members.copied": "Tersalin",
+@@ -1137,7 +1169,7 @@ const id: Dict = {
+   "places.loading": "Memuat tempat…",
+   "places.empty": "Belum ada tempat. Tambahkan tempat ke peristiwa hidup orang (lahir, tempat tinggal, migrasi…) dan mereka akan berkumpul di sini.",
+ 
+-  "media.privacyHidden": "Foto disembunyikan untuk orang yang masih hidup pada level aksesmu.",
++  "media.privacyHidden": "Foto orang yang masih hidup hanya terlihat oleh Kontributor dan Pemilik.",
+   "media.none": "Belum ada foto.",
+   "media.addStart": " Tambahkan di bawah untuk memulai album.",
+   "media.addPhoto": "Tambah foto (keterangan + tanggal peristiwa opsional)",
+@@ -1160,7 +1192,7 @@ const id: Dict = {
+   "timeline.died": "Wafat",
+   "timeline.none": "Belum ada peristiwa hidup yang dicatat.",
+   "timeline.add": "Tambah peristiwa hidup",
+-  "timeline.privacyHidden": "Lini masa disembunyikan untuk orang yang masih hidup pada level aksesmu.",
++  "timeline.privacyHidden": "Lini masa orang yang masih hidup hanya terlihat oleh Kontributor dan Pemilik.",
+   "timeline.titlePh": "Judul (mis. Lulus kuliah)",
+   "timeline.placePh": "Tempat (mis. Jakarta, Indonesia)",
+   "timeline.notesPh": "Catatan (opsional)",
+@@ -1238,9 +1270,9 @@ const id: Dict = {
+   "join.unavailable": "Undangan tidak tersedia",
+   "join.invalid": "Tautan undangan tidak valid atau sudah kedaluwarsa.",
+   "join.loading": "Memuat undangan…",
+-  "join.invited": "Kamu diundang",
+-  "join.invitedBy": "{who} mengundangmu",
+-  "join.invitedGeneric": "Kamu telah diundang",
++  "join.invited": "Anda diundang",
++  "join.invitedBy": "{who} mengundang Anda",
++  "join.invitedGeneric": "Anda mendapat undangan",
+   "join.toJoinAs": "untuk bergabung sebagai",
+   "join.openTree": "Buka pohon",
+   "join.acceptJoin": "Terima & gabung",
+@@ -1254,18 +1286,56 @@ const id: Dict = {
+   "print.printSave": "Cetak / Simpan PDF",
+   "print.familyTree": "Pohon Keluarga",
+   "print.generated": "{count} orang · dibuat {date}",
+-  "print.madeWith": "Dibuat dengan Silsilah",
++  "print.madeWith": "Dibuat dengan Jejak Silsilah",
+ 
+   "pub.readonly": "Hanya-baca",
+   "pub.branch": " · cabang",
+-  "pub.buildYours": "Buat milikmu",
++  "pub.buildYours": "Buat pohon keluarga Anda",
+   "pub.eyebrow": "Pohon keluarga yang dibagikan",
+   "pub.explore": "Jelajahi keluarga di bawah. Detail kerabat yang masih hidup tetap privat.",
+   "pub.selectPerson": "Pilih seseorang untuk melihat detail.",
+   "pub.hidden": "Detail disembunyikan untuk kerabat yang masih hidup ini.",
+   "pub.madeWith": "Dibuat dengan",
+-  "pub.startFree": "— mulai pohon keluargamu gratis.",
++  "pub.startFree": "— mulai pohon keluarga Anda, gratis.",
+   "pub.invalidLink": "Tautan berbagi ini tidak valid atau telah dicabut.",
++
++  // Shared words (phase 00, CONTRACTS §7.2)
++  "common.retry": "Coba lagi",
++  "common.learnMore": "Selengkapnya",
++  "common.review": "Tinjau",
++  "common.add": "Tambah",
++  "common.none": "Belum ada",
++  "common.dismiss": "Tutup pemberitahuan",
++  "gender.unknown": "Belum tahu",
++  "gender.empty": "Jenis kelamin belum diisi",
++  "status.failed": "Gagal disimpan",
++  "status.pending": "Menunggu persetujuan",
++  "status.proposal": "Usulan",
++  "status.saved": "Tersimpan",
++  "status.approved": "Disetujui",
++  "status.selected": "Dipilih",
++  "status.sample": "Contoh",
++  "theme.label": "Tema",
++  "theme.system": "Ikuti perangkat",
++  "theme.light": "Terang",
++  "theme.dark": "Gelap",
++  "theme.toLight": "Pakai tema terang",
++  "theme.toDark": "Pakai tema gelap",
++  "lang.label": "Bahasa",
++  "lang.id": "Indonesia",
++  "lang.en": "English",
++  "session.ended": "Sesi Anda berakhir. Silakan lanjutkan.",
++  "discard.title": "Buang perubahan?",
++  "discard.body": "Isian yang belum disimpan akan hilang.",
++  "discard.keep": "Lanjut mengisi",
++  "discard.confirm": "Buang",
++  "sheet.expand": "Buka penuh",
++  "sheet.collapse": "Kecilkan",
++  "state.loadFailed": "Maaf, halaman ini gagal dimuat",
++  "state.loadFailedBody": "Kami sudah mencatat masalahnya. Data keluarga Anda aman.",
++  "state.sectionFailed": "Bagian ini belum bisa dimuat",
++  "state.offline": "Tidak ada koneksi internet",
++  "state.offlineBody": "Periksa sinyal atau Wi-Fi Anda, lalu coba lagi.",
+ };
+ 
+ const DICTS: Record<Locale, Dict> = {
+@@ -1288,27 +1358,27 @@ function interpolate(str: string, vars?: Record<string, string | number>) {
+   return str.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? `{${k}}`));
+ }
+ 
+-export function I18nProvider({ children }: { children: React.ReactNode }) {
+-  // Start "en" to match SSR, then adopt the stored locale on mount.
+-  const [locale, setLocaleState] = useState<Locale>("en");
++/** `initialLocale` is what the server rendered <html lang> with (app/layout.tsx), so the first client render matches. */
++export function I18nProvider({ initialLocale, children }: { initialLocale: Locale; children: React.ReactNode }) {
++  const [locale, setLocaleState] = useState<Locale>(initialLocale);
+ 
++  // A choice made before the cookie existed lives only in localStorage: adopt it once and give the server the cookie.
++  // Pages with a fixed language ("/", "/en", the blog) keep theirs.
+   useEffect(() => {
++    if (document.cookie.includes(`${LOCALE_COOKIE}=`) || /^\/(en)?$|^\/blog(\/|$)/.test(window.location.pathname)) return;
+     try {
+-      const saved = localStorage.getItem(STORAGE_KEY) as Locale | null;
+-      if (saved === "en" || saved === "id") setLocaleState(saved);
++      const saved = window.localStorage.getItem(LOCALE_COOKIE);
++      if (!isLocale(saved)) return;
++      writeLocale(saved);
++      setLocaleState(saved);
+     } catch {
+-      /* ignore */
++      /* storage blocked */
+     }
+   }, []);
+ 
+   const setLocale = useCallback((l: Locale) => {
+     setLocaleState(l);
+-    try {
+-      localStorage.setItem(STORAGE_KEY, l);
+-    } catch {
+-      /* ignore */
+-    }
+-    if (typeof document !== "undefined") document.documentElement.lang = l;
++    writeLocale(l);
+   }, []);
+ 
+   const t = useCallback(
+@@ -1325,9 +1395,9 @@ export function useI18n(): I18nValue {
+   if (!ctx) {
+     // Fallback so components render even outside a provider (e.g. tests).
+     return {
+-      locale: "en",
++      locale: "id",
+       setLocale: () => {},
+-      t: (key, vars) => interpolate(DICTS.en[key] ?? key, vars),
++      t: (key, vars) => interpolate(DICTS.id[key] ?? key, vars),
+     };
+   }
+   return ctx;
+diff --git a/frontend/lib/register.test.mjs b/frontend/lib/register.test.mjs
+new file mode 100644
+index 0000000..ad14f4b
+--- /dev/null
++++ b/frontend/lib/register.test.mjs
+@@ -0,0 +1,50 @@
++// lib/register.test.mjs: "Anda" everywhere and the role words Pemilik / Kontributor / Pembaca (spec-pages §0.6,
++// DECISIONS §11.16), in every Indonesian string of the dictionaries and the landing copy; and both dictionaries hold
++// the same keys.
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { readFileSync } from "node:fs";
++import { loadDicts } from "../qa/dicts.mjs";
++import { report } from "../qa/enforce.mjs";
++
++const BAD = [
++  [/\b[Kk]amu\b|(keluarga|pohon|milik|jumlah|pesanan|akun|diri|orang tua|akses|pertama|mengundang)mu\b/, 'says "kamu"/"-mu": use "Anda"'],
++  [/\bpenonton\b/i, 'says "penonton": use "Pembaca"'],
++  [/\beditor\b/i, 'says "editor": use "Kontributor"'],
++];
++const { en, id, files } = loadDicts();
++
++test("register: every Indonesian dictionary string", () => {
++  assert.ok(files.length >= 6, `found only ${files.join(", ")}`);
++  const fails = [];
++  for (const [key, text] of Object.entries(id)) {
++    for (const [re, why] of BAD) {
++      if (typeof text === "string" && re.test(text)) {
++        const bad = report("register", "lib/i18n.tsx", 0, `${key} ${why}: "${text}"`);
++        if (bad) fails.push(bad);
++      }
++    }
++  }
++  assert.deepEqual(fails, []);
++});
++
++test("register: the Indonesian half of lib/landing-copy.ts", () => {
++  const lines = readFileSync(new URL("./landing-copy.ts", import.meta.url), "utf8").split("\n");
++  const start = lines.findIndex((l) => /^ {2}id:|const id\b/.test(l));
++  assert.ok(start > 0, "lib/landing-copy.ts: no Indonesian block");
++  const fails = [];
++  for (let i = start; i < lines.length; i++) {
++    for (const [re, why] of BAD) {
++      if (re.test(lines[i])) {
++        const bad = report("register", "lib/landing-copy.ts", i + 1, why);
++        if (bad) fails.push(bad);
++      }
++    }
++  }
++  assert.deepEqual(fails, []);
++});
++
++test("register: both dictionaries hold the same keys", () => {
++  assert.deepEqual(Object.keys(en).filter((k) => !(k in id)), [], "missing in Indonesian");
++  assert.deepEqual(Object.keys(id).filter((k) => !(k in en)), [], "missing in English");
++});
+diff --git a/frontend/lib/site.ts b/frontend/lib/site.ts
+index 08c18a3..33daf04 100644
+--- a/frontend/lib/site.ts
++++ b/frontend/lib/site.ts
+@@ -4,7 +4,9 @@
+  * Set NEXT_PUBLIC_SITE_URL in each environment. */
+ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3100").replace(/\/$/, "");
+ 
+-export const SITE_NAME = "Silsilah";
++export const SITE_NAME = "Jejak Silsilah";
++/** Home-screen label only (public/manifest.webmanifest). */
++export const SITE_SHORT_NAME = "Silsilah";
+ 
+ /** Fallback prices for when the catalog API is unreachable (and for the
+  * server render). Keep in sync with backend/billing/plans.py, which is the
+diff --git a/frontend/proxy.ts b/frontend/proxy.ts
+index 39d85da..3edfd15 100644
+--- a/frontend/proxy.ts
++++ b/frontend/proxy.ts
+@@ -1,14 +1,27 @@
+ import { NextResponse, type NextRequest } from "next/server";
++import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, LOCALE_HEADER, isLocale, type Locale } from "./lib/locale";
+ 
+-/** Next 16 "proxy" (formerly middleware). Tells the root layout which language a page is in, so <html lang> is
+- * right in the server-rendered HTML. Indonesian landing at "/", English at
+- * "/en"; the blog is Indonesian; app pages keep the app's default ("en", switched on the client). */
++/** Next 16 "proxy" (formerly middleware; 01-app/03-api-reference/03-file-conventions/proxy.md). Decides the language of
++ *  each page before it renders, so <html lang> and the first paint are right (CONTRACTS §7.1): the English landing is
++ *  English, the Indonesian landing and the blog are Indonesian, every other page follows ?lang=, then the cookie,
++ *  then Indonesian. */
+ export function proxy(req: NextRequest) {
+-  const { pathname } = req.nextUrl;
+-  const lang = pathname === "/" || pathname === "/blog" || pathname.startsWith("/blog/") ? "id" : "en";
++  const { pathname, searchParams } = req.nextUrl;
++  const asked = searchParams.get("lang");
++  const saved = req.cookies.get(LOCALE_COOKIE)?.value;
++  let lang: Locale = DEFAULT_LOCALE;
++  if (pathname === "/en" || pathname.startsWith("/en/")) lang = "en";
++  else if (pathname === "/" || pathname === "/blog" || pathname.startsWith("/blog/")) lang = "id";
++  else if (isLocale(asked)) lang = asked;
++  else if (isLocale(saved)) lang = saved;
++
+   const headers = new Headers(req.headers);
+-  headers.set("x-silsilah-lang", lang);
+-  return NextResponse.next({ request: { headers } });
++  headers.set(LOCALE_HEADER, lang);
++  const res = NextResponse.next({ request: { headers } });
++  if (isLocale(asked) && asked !== saved) {
++    res.cookies.set(LOCALE_COOKIE, asked, { path: "/", maxAge: LOCALE_COOKIE_MAX_AGE, sameSite: "lax" });
++  }
++  return res;
+ }
+ 
+ export const config = {

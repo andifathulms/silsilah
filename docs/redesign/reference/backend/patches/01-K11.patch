@@ -1,0 +1,120 @@
+diff --git a/backend/people/rules.py b/backend/people/rules.py
+index 09711954f02504f41a59e4f49d41b5831f452555..bb74224af156afa5f3ea6ab02220aaabacd08089 100644
+--- a/backend/people/rules.py
++++ b/backend/people/rules.py
+@@ -17,8 +17,16 @@ PC, SP = "parent_child", "spouse"
+ # Parents per child and kind. "raised" (asuh) exists from phase 04 on.
+ LIMITS = {"bio": 2, "adopted": 2, "raised": 4}
+ 
++FIELD_WORDS = {
++    "start_date": "Tanggal mulai",
++    "end_date": "Tanggal berakhir",
++    "end_reason": "Alasan berakhir",
++    "is_biological": "Jenis hubungan orang tua",
++}
++TYPE_WORDS = {SP: "pernikahan", PC: "hubungan orang tua dan anak"}
+ DUPLICATE_LINK = "Mereka sudah terhubung seperti ini."
+ OTHER_TREE = "Kedua orang harus berada di pohon yang sama."
++IMMUTABLE_LINK = "Hubungan ini tidak bisa dipindah. Hapus, lalu buat hubungan baru."
+ 
+ 
+ class RuleError(ValidationError):
+@@ -110,6 +118,8 @@ def check_relationship(rel):
+     def changed(*fields):
+         return before is None or any(before[f] != getattr(rel, f) for f in fields)
+ 
++    if changed("type", *rel.DATA_FIELDS):
++        _check_fields_for_type(rel)
+     if changed("type", "person_a_id", "person_b_id"):
+         _check_duplicate(rel)
+         above = _ancestor_ids({rel.person_a_id})
+@@ -127,6 +137,33 @@ def _check_identity(rel):
+         raise RuleError("other_tree", OTHER_TREE)
+ 
+ 
++def _check_fields_for_type(rel):
++    """A marriage has no parent kind; a parent link has no end and, for a
++    birth parent, no dates (the birth is on the person)."""
++    if rel.type == SP:
++        wrong, belongs_to = [] if rel.is_biological else ["is_biological"], PC
++    elif rel.type == PC:
++        wrong, belongs_to = [f for f in ("end_reason", "end_date") if getattr(rel, f)], SP
++        if rel.is_biological and rel.start_date:
++            wrong.append("start_date")
++    else:
++        return
++    if wrong:
++        field = wrong[0]
++        raise RuleError(
++            "field_not_for_type",
++            f"{FIELD_WORDS[field]} hanya berlaku untuk {TYPE_WORDS[belongs_to]}.",
++            field=field, field_word=FIELD_WORDS[field], type=belongs_to, type_word=TYPE_WORDS[belongs_to],
++        )
++
++
++def check_same_link(rel, attrs):
++    """The plain endpoint edits a link's details, never whom it connects."""
++    for field in ("type", "person_a", "person_b"):
++        if field in attrs and attrs[field] != getattr(rel, field):
++            raise RuleError("immutable_link", IMMUTABLE_LINK, field=field)
++
++
+ def pair_q(a_id, b_id, type_):
+     """The rows that already connect these two this way: a marriage in either
+     order, a parent link in this order only."""
+diff --git a/backend/people/serializers.py b/backend/people/serializers.py
+index ad6dd2088834ccde7a7f7db4f159e8934996431c..ee8b32ac87a4e9517f349f31eb0d0a497128b5ad 100644
+--- a/backend/people/serializers.py
++++ b/backend/people/serializers.py
+@@ -170,6 +170,8 @@ class RelationshipSerializer(serializers.ModelSerializer):
+             },
+         )
+         try:
++            if self.instance:
++                rules.check_same_link(self.instance, attrs)
+             instance.clean()
+         except rules.RuleError as exc:
+             raise rules.Refused(rules.error_payload(exc))
+diff --git a/backend/people/tests/test_rules.py b/backend/people/tests/test_rules.py
+index 7c07633adf726272b2e2cad74c201d9a689075d0..b0f401f5108b4677e9595010e33d57b62699632e 100644
+--- a/backend/people/tests/test_rules.py
++++ b/backend/people/tests/test_rules.py
+@@ -268,3 +268,38 @@ class MergeCapTests(RuleCase):
+         copy.refresh_from_db()
+         self.assertFalse(copy.is_archived)
+         self.assertEqual(Relationship.objects.filter(person_b=copy).count(), 2)
++
++
++class LinkFieldRuleTests(RuleCase):
++    def edit(self, row, **data):
++        return self.propose({"action": "update_relationship", "payload": {"relationship": row.pk, **data}})
++
++    def refuse(self, res, field, field_word, type_, type_word, op=0):
++        self.assertRefused(
++            res, "field_not_for_type", f"{field_word} hanya berlaku untuk {type_word}.",
++            {"field": field, "field_word": field_word, "type": type_, "type_word": type_word}, op=op,
++        )
++
++    def test_marriage_fields_on_a_parent_link(self):
++        row, marriage = self.edge(PC, "Eka", "Fikri"), (SP, "pernikahan")
++        self.refuse(self.edit(row, end_reason="divorce"), "end_reason", "Alasan berakhir", *marriage)
++        self.refuse(self.edit(row, start_date="2010-01-01"), "start_date", "Tanggal mulai", *marriage)
++        self.refuse(self.edit(row, is_biological=False, end_date="2010-01-01"), "end_date", "Tanggal berakhir", *marriage)
++        # "Diangkat sejak" is a fact about an adoption.
++        self.assertEqual(self.edit(row, is_biological=False, start_date="2010-01-01").status_code, 201)
++
++    def test_parent_kind_on_a_marriage(self):
++        parent = ("is_biological", "Jenis hubungan orang tua", PC, "hubungan orang tua dan anak")
++        self.refuse(self.edit(self.edge(SP, "Dimas", "Eka"), is_biological=False), *parent)
++        self.refuse(self.post_rel(SP, "Bambang", "Lina", is_biological=False), *parent, op=None)
++
++    def test_a_link_cannot_be_moved(self):
++        row = self.edge(PC, "Eka", "Fikri")
++        url = f"{self.base}/relationships/{row.pk}/"
++        res = self.client.patch(url, {"person_b": self.t.id["Dimas"]}, format="json")
++        self.assertRefused(
++            res, "immutable_link", "Hubungan ini tidak bisa dipindah. Hapus, lalu buat hubungan baru.",
++            {"field": "person_b"},
++        )
++        res = self.client.patch(url, {"person_b": self.t.id["Fikri"], "is_biological": False}, format="json")
++        self.assertEqual((res.status_code, res.data["is_biological"]), (200, False))

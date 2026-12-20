@@ -1,0 +1,943 @@
+diff --git a/backend/backoffice/views.py b/backend/backoffice/views.py
+index f96f1aa2b4e6831611dba8b049adcd5315250168..4ce99bc374906ef4dd40cae42aab7dfc3c81de80 100644
+--- a/backend/backoffice/views.py
++++ b/backend/backoffice/views.py
+@@ -20,8 +20,10 @@ from billing import services as billing
+ from billing.models import Payment, PrintOrder
+ from billing.plans import PRODUCTS
+ from people.graph import generation_count
++from people import privacy
+ from people.models import Person, Relationship, ShareLink
+-from people.serializers import PublicPersonSerializer, RelationshipSerializer
++from people.serializers import PublicPersonSerializer
++from people.views import tree_links, with_sibling_ranks
+ from proposals.models import ChangeRequest
+ from proposals.notify import _send
+ from trees.models import Invitation, JoinRequest, Tree, TreeMembership
+@@ -310,20 +312,21 @@ class SupportTreeView(StaffView):
+             created_at__gt=timezone.now() - timedelta(minutes=SUPPORT_MINUTES),
+         ).exists():
+             record(request.user, "tree.view_full", f'Melihat pohon "{tree.name}" lengkap', tree, "")
+-        people = Person.objects.filter(tree=tree, is_archived=False)
+-        living = set() if full else set(people.filter(is_living=True).values_list("pk", flat=True))
+-        rels = RelationshipSerializer(Relationship.objects.filter(tree=tree), many=True).data
+-        for rel in rels:
+-            if rel["person_a"] in living or rel["person_b"] in living:
+-                rel["start_date"] = None
+-                rel["end_date"] = None
++        people = list(Person.objects.filter(tree=tree, is_archived=False))
++        rels, coparents, sibling_ranks = privacy.ranked_view(
++            tree_links(tree), privacy.person_facts(people), privacy.FULL if full else privacy.VIEWER
++        )
+         return Response({
+             "tree": {"id": tree.pk, "name": tree.name, "kinship_style": tree.kinship_style},
+             "scope": "whole_tree", "root_person": None, "main_root": tree.main_root_id,
+             "shared_by": "", "shared_at": session.created_at if session else timezone.now(),
+             "expires_at": session.expires_at if session else None, "full": full,
+-            "people": PublicPersonSerializer(people, many=True, context={"request": request, "full": full}).data,
++            "people": with_sibling_ranks(
++                PublicPersonSerializer(people, many=True, context={"request": request, "full": full}).data,
++                sibling_ranks,
++            ),
+             "relationships": rels,
++            "coparents": coparents,
+         })
+ 
+ 
+diff --git a/backend/people/privacy.py b/backend/people/privacy.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..64aa965d034020dd4dd5fc0a962aef22e78a280d
+--- /dev/null
++++ b/backend/people/privacy.py
+@@ -0,0 +1,453 @@
++"""Who sees what of family links (spec-kinship §4 as amended by DECISIONS
++§11.13), and the ranks the tree engine needs, computed before redaction.
++
++Audiences:
++- FULL: the owner and editors (whatever the plan), and a superadmin's full view;
++- VIEWER: a Pembaca, and staff in a support session;
++- PUBLIC: anonymous visitors (share links, trees with is_public_link_enabled).
++VIEWER and PUBLIC follow one rule set (§11.13); VIEWER adds only R6 (the
++Pembaca's own person keeps their own links).
++
++Everything below except audience_for and self_person_id is pure: `edges` is a
++list of RelationshipSerializer dicts and `people` is person_facts() of the
++tree's non-archived people. Edges with an end outside `people` (archived
++people) are left out for every audience.
++
++The ordering helpers port the reference engine
++(docs/redesign/reference/engine/tree-layout.ts): primary() is choosePrimary
++(rule P), sibling_ranks() is birthSort + twinGroups (rule B) with no earlier
++siblings, and marriage_ranks() is the union order key + unionsInOrder (rule M,
++lead A9) without server ranks. Plan phase 01 copies this file byte for byte
++to backend/people/privacy.py.
++"""
++from functools import cmp_to_key
++
++from trees.models import TreeMembership
++
++from .models import Person, Relationship
++
++FULL, VIEWER, PUBLIC = "full", "viewer", "public"
++PC, SP = Relationship.TYPE_PARENT_CHILD, Relationship.TYPE_SPOUSE
++
++# Fail closed: a link field added to Relationship.DATA_FIELDS later is hidden
++# from redacted audiences without touching this file.
++SPOUSE_HIDDEN = [f for f in Relationship.DATA_FIELDS if f not in ("is_biological", "nonbio_kind")]
++PARENT_HIDDEN = [f for f in Relationship.DATA_FIELDS if f != "end_reason"]
++
++
++# --- Audiences ---------------------------------------------------------------
++
++def audience_for(tree, user):
++    """FULL for the owner and editors (the same rule as PersonSerializer,
++    whatever the plan), VIEWER for a Pembaca, PUBLIC for everyone else."""
++    role = tree.role_for(user)
++    if role in (TreeMembership.ROLE_OWNER, TreeMembership.ROLE_EDITOR):
++        return FULL
++    if role == TreeMembership.ROLE_VIEWER:
++        return VIEWER
++    return PUBLIC
++
++
++def self_person_id(tree, user):
++    """The requester's own (claimed, non-archived) person in this tree, or None."""
++    if not getattr(user, "is_authenticated", False):
++        return None
++    return (
++        Person.objects.filter(tree=tree, claimed_by=user, is_archived=False)
++        .values_list("id", flat=True)
++        .first()
++    )
++
++
++def _iso(value):
++    if value is None or value == "":
++        return None
++    return value.isoformat() if hasattr(value, "isoformat") else str(value)
++
++
++def person_facts(persons):
++    """{id: facts} for loaded Person rows: what the rules and ranks read."""
++    return {
++        p.id: {
++            "is_living": p.is_living,
++            "gender": p.gender,
++            "birth_date": _iso(p.birth_date),
++            "birth_date_precision": p.birth_date_precision,
++            "birth_order": p.birth_order,
++        }
++        for p in persons
++    }
++
++
++# --- The graph as the engine reads it ----------------------------------------
++
++def _pair(a, b):
++    return (a, b) if a < b else (b, a)
++
++
++def _ended(edge):
++    return bool(edge.get("end_date")) or (edge.get("end_reason") or "") != ""
++
++
++def _graph(edges, people):
++    """parents and children (sorted ids), non-biological (parent, child) pairs,
++    and the spouse rows of each pair (id order)."""
++    parents, children, nonbio, rows = {}, {}, set(), {}
++    for e in sorted(edges, key=lambda e: e["id"]):
++        a, b = e["person_a"], e["person_b"]
++        if a == b or a not in people or b not in people:
++            continue
++        if e["type"] == PC:
++            if e.get("is_biological") is False:
++                nonbio.add((a, b))
++            parents.setdefault(b, []).append(a)
++            children.setdefault(a, []).append(b)
++        elif e["type"] == SP:
++            rows.setdefault(_pair(a, b), []).append(e)
++    for ids in parents.values():
++        ids.sort()
++    for ids in children.values():
++        ids.sort()
++    return parents, children, nonbio, rows
++
++
++def _marriage(rows):
++    """One marriage from the spouse rows of a pair (engine readGraph, lead
++    A10): numbered from the first wedding; the latest row says how it ended."""
++
++    def is_open(r):
++        return 0 if _ended(r) else 1
++
++    last = rows[0]
++    for r in rows:
++        start, last_start = r.get("start_date") or "", last.get("start_date") or ""
++        if is_open(r) > is_open(last) or (
++            is_open(r) == is_open(last) and (start > last_start or (start == last_start and r["id"] > last["id"]))
++        ):
++            last = r
++    starts = sorted(r["start_date"] for r in rows if r.get("start_date"))
++    return {
++        "rel_id": rows[0]["id"],
++        "rel_ids": [r["id"] for r in rows],
++        "start": starts[0] if starts else None,
++        "end": last.get("end_date"),
++        "reason": last.get("end_reason") or "",
++    }
++
++
++def _primary(child, ps, nonbio, rows, children, people):
++    adoptive = [p for p in ps if (p, child) in nonbio]
++    bio = [p for p in ps if (p, child) not in nonbio]
++    if adoptive:
++        cand = adoptive + [b for b in bio if any(_pair(a, b) in rows for a in adoptive)]
++    else:
++        cand = bio
++    if len(cand) <= 2:
++        return sorted(cand)
++    best = None
++    for i in range(len(cand)):
++        for j in range(i + 1, len(cand)):
++            pair_rows = rows.get(_pair(cand[i], cand[j]))
++            if not pair_rows:
++                continue
++            m = _marriage(pair_rows)
++            theirs = set(children.get(cand[j], []))
++            shared = sum(1 for k in children.get(cand[i], []) if k in theirs)
++            start = m["start"] or "~"
++            if best is None or shared > best[1] or (
++                shared == best[1] and (start < best[2] or (start == best[2] and m["rel_id"] < best[3]))
++            ):
++                best = ([cand[i], cand[j]], shared, start, m["rel_id"])
++    if best is not None:
++        return sorted(best[0])
++    man = next((p for p in cand if people[p]["gender"] == "male"), None)
++    woman = next((p for p in cand if people[p]["gender"] == "female"), None)
++    if man is not None and woman is not None:
++        return sorted([man, woman])
++    return cand[:2]
++
++
++def primary(edges, people):
++    """Rule P (spec-structures L10/L11; engine choosePrimary): child id -> the
++    one or two parent ids the child is drawn from. Adoptive parents, plus a
++    birth parent married to one of them; else the birth parents; with more
++    than two candidates the married pair with the most shared children (tie:
++    the earliest wedding, then the lower relationship id), else a man and a
++    woman, else the first two."""
++    parents, children, nonbio, rows = _graph(edges, people)
++    return {c: _primary(c, ps, nonbio, rows, children, people) for c, ps in parents.items()}
++
++
++# --- Sibling ranks (rule B) --------------------------------------------------
++
++def _exact(p):
++    return bool(p["birth_date"]) and p["birth_date_precision"] in (None, "", "exact")
++
++
++def _date_key(p):
++    """Within one year: exact dates first (by day), then year-only, then
++    about/before/after; no date last."""
++    d = p["birth_date"]
++    if not d:
++        return "~"
++    pr = p["birth_date_precision"] or "exact"
++    if pr == "exact":
++        return f"{d[:4]}|0|{d[5:]}"
++    return f"{d[:4]}|{1 if pr == 'year' else 2}|{pr}"
++
++
++def _twins(ids, people):
++    """Twin sets among one family's children (L16): the same birth_order or
++    the same exact birth date; an equal birth_order with two different exact
++    dates is a data slip, not twins (n19). Returns {id: smallest id of its set}."""
++    parent = {k: k for k in ids}
++
++    def find(x):
++        while parent[x] != x:
++            x = parent[x]
++        return x
++
++    first = {}
++    for k in ids:
++        p = people[k]
++        keys = [
++            f"o{p['birth_order']}" if p["birth_order"] is not None else "",
++            f"d{p['birth_date']}" if _exact(p) else "",
++        ]
++        for key in keys:
++            if not key:
++                continue
++            f = first.get(key)
++            if f is None:
++                first[key] = k
++                continue
++            o = people[f]
++            if key[0] == "o" and _exact(p) and _exact(o) and p["birth_date"] != o["birth_date"]:
++                continue
++            parent[find(k)] = find(f)
++    groups = {}
++    for k in ids:
++        groups.setdefault(find(k), []).append(k)
++    out = {}
++    for group in groups.values():
++        if len(group) > 1:
++            for k in group:
++                out[k] = min(group)
++    return out
++
++
++def _birth_sort(ids, twin_of, people):
++    """Engine birthSort without ranks and with no earlier siblings: birth_order
++    is a slot ("anak ke-N" takes the Nth place); the others fill the free
++    slots by birth date, then id; a twin set moves as one unit."""
++
++    def by_date(x, y):
++        dx, dy = _date_key(people[x]), _date_key(people[y])
++        if dx != dy:
++            return -1 if dx < dy else 1
++        return x - y
++
++    def in_unit(x, y):
++        ox, oy = people[x]["birth_order"], people[y]["birth_order"]
++        if ox is not None and oy is not None and ox != oy:
++            return ox - oy
++        return by_date(x, y)
++
++    units = {}
++    for pid in ids:
++        units.setdefault(twin_of.get(pid, pid), []).append(pid)
++    all_units = []
++    for members in units.values():
++        members.sort(key=cmp_to_key(in_unit))
++        orders = [people[m]["birth_order"] for m in members if people[m]["birth_order"] is not None]
++        all_units.append({"ids": members, "order": min(orders) if orders else None, "head": members[0]})
++    numbered = sorted(
++        (u for u in all_units if u["order"] is not None),
++        key=cmp_to_key(lambda x, y: (x["order"] - y["order"]) or by_date(x["head"], y["head"])),
++    )
++    rest = sorted((u for u in all_units if u["order"] is None), key=cmp_to_key(lambda x, y: by_date(x["head"], y["head"])))
++    out, i, j = [], 0, 0
++    while i < len(numbered) or j < len(rest):
++        slot = len(out)
++        if i < len(numbered) and (j >= len(rest) or numbered[i]["order"] - 1 <= slot):
++            out.extend(numbered[i]["ids"])
++            i += 1
++        else:
++            out.extend(rest[j]["ids"])
++            j += 1
++    return out
++
++
++def sibling_ranks(edges, people):
++    """person id -> 1-based place among the children of the same primary
++    parent set, in rule B order. People without parents have no entry."""
++    groups = {}
++    for child, pair in sorted(primary(edges, people).items()):
++        groups.setdefault(tuple(pair), []).append(child)
++    ranks = {}
++    for kids in groups.values():
++        for n, pid in enumerate(_birth_sort(kids, _twins(kids, people), people), start=1):
++            ranks[pid] = n
++    return ranks
++
++
++# --- Marriage ranks (rule M) -------------------------------------------------
++
++def _a9(unions):
++    """Lead A9: an ended marriage with no start date and no children that
++    sorts after the person's first ongoing marriage moves to just before it."""
++    ongoing = next((i for i, u in enumerate(unions) if not u["ended"]), -1)
++    if ongoing < 0:
++        return unions
++    late = [u for i, u in enumerate(unions) if i > ongoing and u["ended_only"]]
++    if not late:
++        return unions
++    moved = {id(u) for u in late}
++    rest = [u for u in unions if id(u) not in moved]
++    at = next(i for i, u in enumerate(rest) if u is unions[ongoing])
++    return rest[:at] + late + rest[at:]
++
++
++def marriage_ranks(edges, people):
++    """spouse relationship id -> {person id: n}: the 1-based place of the
++    marriage among each partner's marriages. Order key: the first wedding;
++    else the eldest child's birth (an ended marriage without a wedding date
++    that has children: the earlier of that birth and the end date, §12.6);
++    else, for an ended childless one, the end date; ties by relationship id;
++    then lead A9. Every row of a pair gets the pair's rank."""
++    parents, children, nonbio, rows = _graph(edges, people)
++    kids_of = {}
++    for child, ps in parents.items():
++        pair = _primary(child, ps, nonbio, rows, children, people)
++        if len(pair) == 2:
++            kids_of.setdefault(tuple(pair), []).append(child)
++    unions = []
++    for key, pair_rows in rows.items():
++        m = _marriage(pair_rows)
++        kids = kids_of.get(key, [])
++        births = [people[k]["birth_date"] for k in kids if people[k]["birth_date"]]
++        first = min(births) if births else None
++        ended = bool(m["end"]) or m["reason"] in ("divorce", "death")
++        end = m["end"] if ended else None
++        ended_only = ended and not m["start"] and not kids
++        if m["start"]:
++            order = m["start"]
++        elif end and kids:
++            order = first if first is not None and first < end else end
++        elif first is not None:
++            order = first
++        else:
++            order = (m["end"] or "~") if ended_only else "~"
++        unions.append({"pair": key, "m": m, "order": order, "ended": ended, "ended_only": ended_only})
++    unions.sort(key=lambda u: (u["order"], u["m"]["rel_id"]))
++    by_person = {}
++    for u in unions:
++        for pid in u["pair"]:
++            by_person.setdefault(pid, []).append(u)
++    place = {}
++    for pid, theirs in by_person.items():
++        for n, u in enumerate(_a9(theirs), start=1):
++            place[(u["m"]["rel_id"], pid)] = n
++    out = {}
++    for u in unions:
++        rank = {pid: place[(u["m"]["rel_id"], pid)] for pid in u["pair"]}
++        for rid in u["m"]["rel_ids"]:
++            out[rid] = dict(rank)
++    return out
++
++
++# --- Redaction -----------------------------------------------------------------
++
++def _shown(edges, people):
++    return [e for e in edges if e["person_a"] in people and e["person_b"] in people]
++
++
++def _omitted(edge, people, audience, self_id):
++    """R2: an ended marriage between two living people is left out for
++    redacted audiences (not for the Pembaca's own marriages, R6)."""
++    a, b = edge["person_a"], edge["person_b"]
++    if audience == VIEWER and self_id is not None and self_id in (a, b):
++        return False
++    return people[a]["is_living"] and people[b]["is_living"] and _ended(edge)
++
++
++def redact_edges(edges, people, audience, self_id=None):
++    """The links an audience may see (spec-kinship §4.2 with the Public column
++    for VIEWER too, DECISIONS §11.13). Returns new dicts; FULL gets them
++    unchanged. R1 + R3: a marriage touching a living person loses its dates,
++    precisions and end_reason. R2: see _omitted. R4: a living child keeps only
++    the edges from primary() (computed on these unredacted edges), with
++    is_biological, nonbio_kind, dates and precisions nulled. R5: a non-living
++    child's edges are unchanged. R6 (VIEWER): the requester's own parent edges
++    and marriages are unchanged. Every changed edge carries "_redacted": True."""
++    shown = _shown(edges, people)
++    if audience == FULL:
++        return [dict(e) for e in shown]
++    me = self_id if audience == VIEWER else None
++    keep = primary(shown, people)
++    out = []
++    for e in shown:
++        a, b = e["person_a"], e["person_b"]
++        r = dict(e)
++        if e["type"] == SP:
++            if me is not None and me in (a, b):
++                out.append(r)
++                continue
++            if not (people[a]["is_living"] or people[b]["is_living"]):
++                out.append(r)
++                continue
++            if _omitted(e, people, audience, me):
++                continue
++            for f in SPOUSE_HIDDEN:
++                r[f] = None
++            r["_redacted"] = True
++        else:
++            if b == me or not people[b]["is_living"]:
++                out.append(r)
++                continue
++            if a not in keep.get(b, []):
++                continue
++            for f in PARENT_HIDDEN:
++                r[f] = None
++            r["_redacted"] = True
++        out.append(r)
++    return out
++
++
++def omitted_marriages(edges, people, audience, self_id=None):
++    """The `coparents` entries: one {person_a, person_b, marriage_rank} per
++    marriage R2 left out (no dates, no reason), so the engine still orders
++    that union in its place. [] for FULL."""
++    if audience == FULL:
++        return []
++    shown = _shown(edges, people)
++    ranks = marriage_ranks(shown, people)
++    out, seen = [], set()
++    for e in sorted(shown, key=lambda e: e["id"]):
++        if e["type"] != SP or not _omitted(e, people, audience, self_id):
++            continue
++        key = _pair(e["person_a"], e["person_b"])
++        if key in seen:
++            continue
++        seen.add(key)
++        out.append({"person_a": e["person_a"], "person_b": e["person_b"], "marriage_rank": ranks[e["id"]]})
++    return out
++
++
++def ranked_view(edges, people, audience, self_id=None, keep_ids=None):
++    """(relationships, coparents, sibling ranks) as one audience sees them:
++    ranks on the unredacted edges first, then redact_edges and
++    omitted_marriages, then (share links) only what lies inside `keep_ids`.
++    Each spouse edge gets "marriage_rank" for every audience."""
++    shown = _shown(edges, people)
++    marriage = marriage_ranks(shown, people)
++    siblings = sibling_ranks(shown, people)
++    rels = redact_edges(shown, people, audience, self_id)
++    coparents = omitted_marriages(shown, people, audience, self_id)
++    if keep_ids is not None:
++        rels = [e for e in rels if e["person_a"] in keep_ids and e["person_b"] in keep_ids]
++        coparents = [c for c in coparents if c["person_a"] in keep_ids and c["person_b"] in keep_ids]
++    for e in rels:
++        if e["type"] == SP:
++            e["marriage_rank"] = marriage[e["id"]]
++    return rels, coparents, siblings
+diff --git a/backend/people/tests/test_privacy.py b/backend/people/tests/test_privacy.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..d934b04aa1b11a202c336c38e328d704de8bb3fd
+--- /dev/null
++++ b/backend/people/tests/test_privacy.py
+@@ -0,0 +1,123 @@
++"""Who sees what of family links (people/privacy.py, spec-kinship §4.4 as
++amended by DECISIONS §11.13): the plain relationships endpoint."""
++from rest_framework.test import APITestCase
++
++from people import structures
++from people.models import Person
++from people.privacy import FULL, PUBLIC, VIEWER, audience_for, self_person_id
++from people.tests.factory import build, link, member
++
++PC, SP = "parent_child", "spouse"
++
++
++class PrivacyCase(APITestCase):
++    plan = staticmethod(structures.uji4)
++
++    def setUp(self):
++        self.t = build(self.plan())
++        self.viewer = member(self.t.tree, "pembaca", "viewer")
++        self.url = f"/api/trees/{self.t.tree.id}/relationships/"
++
++    def rows(self, user):
++        self.client.force_authenticate(user)
++        res = self.client.get(self.url)
++        self.assertEqual(res.status_code, 200, res.data)
++        return res.data["results"]
++
++    def parents_of(self, rows, child):
++        names = {pk: name for name, pk in self.t.id.items()}
++        return {names[r["person_a"]]: r for r in rows if r["type"] == PC and r["person_b"] == self.t.id[child]}
++
++    def marriage(self, rows, a, b):
++        ids = {self.t.id[a], self.t.id[b]}
++        return next((r for r in rows if r["type"] == SP and {r["person_a"], r["person_b"]} == ids), None)
++
++
++class AudienceTests(PrivacyCase):
++    def test_audience_per_role(self):
++        editor = member(self.t.tree, "kontributor", "editor")
++        stranger = member(build(structures.uji2()).tree, "orang-lain", "owner")
++        for user, audience in ((self.t.owner, FULL), (editor, FULL), (self.viewer, VIEWER), (stranger, PUBLIC)):
++            self.assertEqual(audience_for(self.t.tree, user), audience)
++
++    def test_own_person_must_be_claimed_and_not_archived(self):
++        self.assertIsNone(self_person_id(self.t.tree, self.viewer))
++        putri = self.t.id["Putri Rahmawati"]
++        Person.objects.filter(pk=putri).update(claimed_by=self.viewer)
++        self.assertEqual(self_person_id(self.t.tree, self.viewer), putri)
++        Person.objects.filter(pk=putri).update(is_archived=True)
++        self.assertIsNone(self_person_id(self.t.tree, self.viewer))
++
++
++class AdoptionTests(PrivacyCase):
++    """Uji 4: Putri has adoptive and birth parents, Rudi is raised by others."""
++
++    def test_owner_sees_everything(self):
++        rows = self.rows(self.t.owner)
++        self.assertEqual(
++            {name: r["is_biological"] for name, r in self.parents_of(rows, "Putri Rahmawati").items()},
++            {"Rahmat Hidayat": False, "Nur Fadilah": False, "Tono": True, "Sari": True},
++        )
++        self.assertFalse(any("_redacted" in r for r in rows))
++
++    def test_viewer_gets_the_drawn_parents_without_the_kind(self):
++        rows = self.rows(self.viewer)
++        putri = self.parents_of(rows, "Putri Rahmawati")
++        self.assertEqual(set(putri), {"Rahmat Hidayat", "Nur Fadilah"})
++        for row in [*putri.values(), *self.parents_of(rows, "Rudi").values()]:
++            self.assertIsNone(row["is_biological"])
++            self.assertIs(row["_redacted"], True)
++        self.assertEqual(len(self.parents_of(rows, "Rudi")), 2)
++        couple = self.marriage(rows, "Rahmat Hidayat", "Nur Fadilah")
++        self.assertEqual((couple["start_date"], couple["end_date"], couple["end_reason"]), (None, None, None))
++
++    def test_a_hidden_link_is_not_found(self):
++        hidden = link(self.t.tree, self.t.p["Tono"], self.t.p["Putri Rahmawati"])
++        shown = link(self.t.tree, self.t.p["Nur Fadilah"], self.t.p["Putri Rahmawati"])
++        self.client.force_authenticate(self.viewer)
++        self.assertEqual(self.client.get(f"{self.url}{hidden.id}/").status_code, 404)
++        res = self.client.get(f"{self.url}{shown.id}/")
++        self.assertEqual((res.status_code, res.data["is_biological"]), (200, None))
++        self.client.force_authenticate(self.t.owner)
++        self.assertEqual(self.client.get(f"{self.url}{hidden.id}/").status_code, 200)
++
++    def test_viewers_see_their_own_links_as_they_are(self):
++        Person.objects.filter(pk=self.t.id["Putri Rahmawati"]).update(claimed_by=self.viewer)
++        rows = self.rows(self.viewer)
++        self.assertEqual(
++            {name: r["is_biological"] for name, r in self.parents_of(rows, "Putri Rahmawati").items()},
++            {"Rahmat Hidayat": False, "Nur Fadilah": False, "Tono": True, "Sari": True},
++        )
++        self.assertEqual(self.marriage(rows, "Putri Rahmawati", "Andika Pratama")["start_date"], "2016-12-12")
++        self.assertIsNone(self.parents_of(rows, "Rudi")["Nur Fadilah"]["is_biological"])
++
++    def test_anonymous_needs_the_public_link(self):
++        self.client.force_authenticate(None)
++        self.assertIn(self.client.get(self.url).status_code, (401, 403))
++        self.t.tree.is_public_link_enabled = True
++        self.t.tree.save()
++        self.assertEqual(len(self.parents_of(self.rows(None), "Putri Rahmawati")), 2)
++
++    def test_the_person_filter_is_redacted_too(self):
++        self.client.force_authenticate(self.viewer)
++        rows = self.client.get(self.url, {"person": self.t.id["Putri Rahmawati"]}).data["results"]
++        self.assertEqual(set(self.parents_of(rows, "Putri Rahmawati")), {"Rahmat Hidayat", "Nur Fadilah"})
++
++
++class MarriageTests(PrivacyCase):
++    """Uji 2: a divorce between two living people, and a widower."""
++
++    plan = staticmethod(structures.uji2)
++
++    def test_viewer(self):
++        rows = self.rows(self.viewer)
++        self.assertIsNone(self.marriage(rows, "Budi Santoso", "Ani Wulandari"))  # left out, not marked
++        self.assertEqual(set(self.parents_of(rows, "Eko Prasetyo")), {"Budi Santoso", "Ani Wulandari"})
++        for a, b in (("Dodi Hermawan", "Ina Marlina"), ("Budi Santoso", "Citra Dewi")):
++            row = self.marriage(rows, a, b)
++            self.assertEqual((row["start_date"], row["end_date"], row["end_reason"]), (None, None, None))
++            self.assertIs(row["_redacted"], True)
++
++    def test_owner_sees_the_divorce(self):
++        row = self.marriage(self.rows(self.t.owner), "Budi Santoso", "Ani Wulandari")
++        self.assertEqual((row["end_date"], row["end_reason"]), ("1995-03-20", "divorce"))
+diff --git a/backend/people/tests/test_share_privacy.py b/backend/people/tests/test_share_privacy.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..fcfcad993724de8f15520b486c0408daf31e74e3
+--- /dev/null
++++ b/backend/people/tests/test_share_privacy.py
+@@ -0,0 +1,140 @@
++"""Share links and the support view: redacted links, and the ranks the tree
++engine orders them with (DECISIONS §11.13)."""
++from django.contrib.auth.models import User
++from rest_framework.test import APITestCase
++
++from people import structures
++from people.models import ShareLink
++from people.tests.factory import build
++
++PC, SP = "parent_child", "spouse"
++
++
++def rahman():
++    """Keluarga Besar Rahman, the canvas family (BOARDS §1.2-§1.4)."""
++    p = structures.Plan("rahman", "Keluarga Besar Rahman")
++    bapak = p.person("Bapak Rahman", "L", "1940-03-12", "2015-06-01")
++    ibu = p.person("Ibu Siti", "P", "~1943", "2020-01-15")
++    ahmad = p.person("Ahmad Rahman", "L", "1965-11-02", order=1)
++    dewi = p.person("Dewi Rahman", "P", "1968-04-19", order=2)
++    nadia = p.person("Nadia", "P", "1967-02-10")
++    rina = p.person("Rina", "P", "1972-09-30")
++    budi = p.person("Budi", "L", "1992-01-05")
++    citra = p.person("Citra", "P", "1994-10-11")
++    eka = p.person("Eka", "P", "2005-12-01")
++    fajar = p.person("Fajar", "L", "2008-05-14")
++    gita = p.person("Gita", "P", "1993-07-07")
++    hana = p.person("Hana", "P", "2020-02-20")
++    p.marry(bapak, ibu, "1962-05-01", "2015-06-01", "death")
++    p.marry(ahmad, nadia, "1990-06-01", "2001-03-15", "divorce")
++    p.marry(ahmad, rina, "2003-07-20")
++    p.marry(budi, gita, "2018-11-11")
++    p.kids([bapak, ibu], [ahmad, dewi])
++    p.kids([ahmad, nadia], [budi, citra])
++    p.kids([ahmad, rina], [eka])
++    p.kids([ahmad, rina], [fajar], bio=False, kind="adopted")
++    p.kids([budi, gita], [hana])
++    return p
++
++
++class ShareCase(APITestCase):
++    def share(self, plan, root=None):
++        self.t = build(plan)
++        link = ShareLink.objects.create(tree=self.t.tree, root_person=self.t.p.get(root), created_by=self.t.owner)
++        res = self.client.get(f"/api/share/{link.token}/")
++        self.assertEqual(res.status_code, 200)
++        return res.json()
++
++    def marriage(self, data, a, b):
++        ids = {self.t.id[a], self.t.id[b]}
++        return next(
++            (r for r in data["relationships"] if r["type"] == SP and {r["person_a"], r["person_b"]} == ids), None
++        )
++
++    def ranks(self, data):
++        return {p["name"]: p["sibling_rank"] for p in data["people"]}
++
++    def per_person(self, **by_name):
++        return {str(self.t.id[name.replace("_", " ")]): n for name, n in by_name.items()}
++
++
++class RahmanShareTests(ShareCase):
++    def test_public_payload_hides_the_divorce_but_keeps_the_order(self):
++        data = self.share(rahman())
++        self.assertIsNone(self.marriage(data, "Ahmad Rahman", "Nadia"))
++        self.assertEqual(
++            data["coparents"],
++            [{
++                "person_a": self.t.id["Ahmad Rahman"], "person_b": self.t.id["Nadia"],
++                "marriage_rank": self.per_person(Ahmad_Rahman=1, Nadia=1),
++            }],
++        )
++        second = self.marriage(data, "Ahmad Rahman", "Rina")
++        self.assertEqual(second["marriage_rank"], self.per_person(Ahmad_Rahman=2, Rina=1))
++        self.assertEqual(
++            (second["start_date"], second["end_date"], second["end_reason"], second["_redacted"]),
++            (None, None, None, True),
++        )
++        self.assertEqual(
++            self.ranks(data),
++            {"Ahmad Rahman": 1, "Dewi Rahman": 2, "Budi": 1, "Citra": 2, "Eka": 1, "Fajar": 2, "Hana": 1,
++             "Bapak Rahman": None, "Ibu Siti": None, "Nadia": None, "Rina": None, "Gita": None},
++        )
++        fajar = [r for r in data["relationships"] if r["type"] == PC and r["person_b"] == self.t.id["Fajar"]]
++        self.assertEqual([r["is_biological"] for r in fajar], [None, None])
++        founders = self.marriage(data, "Bapak Rahman", "Ibu Siti")  # both deceased: public
++        self.assertEqual((founders["start_date"], founders["end_reason"]), ("1962-05-01", "death"))
++        self.assertNotIn("divorce", str(data))
++
++    def test_a_branch_link_keeps_whole_tree_ranks(self):
++        """Ahmad's branch has no parents of his in it, yet he stays child 1."""
++        data = self.share(rahman(), root="Ahmad Rahman")
++        self.assertNotIn("Dewi Rahman", self.ranks(data))
++        self.assertEqual(self.ranks(data)["Ahmad Rahman"], 1)
++        self.assertEqual(self.marriage(data, "Ahmad Rahman", "Rina")["marriage_rank"][str(self.t.id["Ahmad Rahman"])], 2)
++
++
++class UjiShareTests(ShareCase):
++    def test_deceased_couples_stay_public(self):
++        data = self.share(structures.uji1())
++        row = self.marriage(data, "Umar", "Fatimah")
++        self.assertEqual((row["start_date"], row["end_reason"]), ("1946-01-20", "death"))
++        self.assertNotIn("_redacted", row)
++        self.assertIsNone(self.marriage(data, "Hasan", "Nur Aini")["start_date"])
++        wives = [self.marriage(data, "Abdullah", w)["marriage_rank"] for w in ("Siti Aminah", "Fatimah", "Khadijah")]
++        self.assertEqual([r[str(self.t.id["Abdullah"])] for r in wives], [1, 2, 3])
++        self.assertEqual(wives[1][str(self.t.id["Fatimah"])], 2)  # her second marriage too
++
++    def test_a_deceased_childs_links_are_unchanged(self):
++        data = self.share(structures.uji5())
++        kids = {r["person_b"]: r for r in data["relationships"] if r["type"] == PC}
++        self.assertIs(kids[self.t.id["Cahaya"]]["is_biological"], True)
++        self.assertIsNone(kids[self.t.id["Bima"]]["is_biological"])
++        ranks = self.ranks(data)
++        order = sorted((n, name) for name, n in ranks.items() if n)
++        self.assertEqual([name for _, name in order], ["Rama", "Shinta", "Aqila", "Aqil", "Aqsa", "Bima", "Cahaya"])
++
++
++class SupportViewTests(ShareCase):
++    def view(self, *, superuser):
++        self.t = build(rahman())
++        staff = User.objects.create_user("staf", "staf@example.com", "pass12345", is_staff=True, is_superuser=superuser)
++        self.client.force_authenticate(staff)
++        base = f"/api/staff/trees/{self.t.tree.id}/support"
++        if not superuser:
++            self.assertEqual(self.client.post(f"{base}/", {"reason": "Bantu pengurus"}).status_code, 201)
++        res = self.client.get(f"{base}/view/")
++        self.assertEqual(res.status_code, 200, res.data)
++        return res.json()
++
++    def test_support_session_is_viewer_level(self):
++        data = self.view(superuser=False)
++        self.assertIsNone(self.marriage(data, "Ahmad Rahman", "Nadia"))
++        self.assertEqual(len(data["coparents"]), 1)
++        self.assertEqual(self.ranks(data)["Citra"], 2)
++
++    def test_superadmin_sees_links_unredacted_with_ranks(self):
++        data = self.view(superuser=True)
++        row = self.marriage(data, "Ahmad Rahman", "Nadia")
++        self.assertEqual((row["end_reason"], row["marriage_rank"]), ("divorce", self.per_person(Ahmad_Rahman=1, Nadia=1)))
++        self.assertEqual(data["coparents"], [])
+diff --git a/backend/people/views.py b/backend/people/views.py
+index 99dae8aabdee83270b8495f7f037b6ad4aaa3b67..65ae873a49e2b63468d995c608298fed0bf5d00e 100644
+--- a/backend/people/views.py
++++ b/backend/people/views.py
+@@ -3,7 +3,7 @@ from django.shortcuts import get_object_or_404
+ from django.utils import timezone
+ from rest_framework import status, viewsets
+ from rest_framework.decorators import action
+-from rest_framework.exceptions import PermissionDenied
++from rest_framework.exceptions import NotFound, PermissionDenied
+ from rest_framework.permissions import AllowAny, IsAuthenticated
+ from rest_framework.response import Response
+ from rest_framework.views import APIView
+@@ -12,6 +12,7 @@ from billing import entitlements
+ from trees.models import Tree
+ from trees.permissions import CanShareTree, IsTreeMember, IsTreeMemberAnyRole
+ 
++from . import privacy
+ from .models import (
+     Comment,
+     HeritageItem,
+@@ -200,6 +201,17 @@ class PersonViewSet(TreeScopedMixin, viewsets.ModelViewSet):
+         return Response(PersonChangeLogSerializer(logs, many=True).data)
+ 
+ 
++def tree_links(tree):
++    """Every link of a tree as RelationshipSerializer rows, by id: the input
++    of people/privacy.py, which needs the whole tree."""
++    return RelationshipSerializer(Relationship.objects.filter(tree=tree).order_by("id"), many=True).data
++
++
++def with_sibling_ranks(rows, ranks):
++    """Serialized people + sibling_rank (null without parents)."""
++    return [{**row, "sibling_rank": ranks.get(row["id"])} for row in rows]
++
++
+ class RelationshipViewSet(TreeScopedMixin, viewsets.ModelViewSet):
+     serializer_class = RelationshipSerializer
+     approval_gated = True
+@@ -209,7 +221,34 @@ class RelationshipViewSet(TreeScopedMixin, viewsets.ModelViewSet):
+         person_id = self.request.query_params.get("person")
+         if person_id:
+             qs = qs.filter(person_a_id=person_id) | qs.filter(person_b_id=person_id)
+-        return qs
++        return qs.order_by("id")
++
++    def visible(self):
++        """{id: row as this requester may see it}, or None for the owner and
++        editors, who see every link as it is."""
++        tree = self.get_tree()
++        audience = privacy.audience_for(tree, self.request.user)
++        if audience == privacy.FULL:
++            return None
++        people = privacy.person_facts(Person.objects.filter(tree=tree, is_archived=False))
++        me = privacy.self_person_id(tree, self.request.user)
++        return {e["id"]: e for e in privacy.redact_edges(tree_links(tree), people, audience, me)}
++
++    def list(self, request, *args, **kwargs):
++        rows = self.visible()
++        if rows is None:
++            return super().list(request, *args, **kwargs)
++        ids = self.get_queryset().values_list("id", flat=True)
++        return self.get_paginated_response(self.paginate_queryset([rows[i] for i in ids if i in rows]))
++
++    def retrieve(self, request, *args, **kwargs):
++        rows = self.visible()
++        rel = self.get_object()
++        if rows is None:
++            return Response(self.get_serializer(rel).data)
++        if rel.id not in rows:
++            raise NotFound()
++        return Response(rows[rel.id])
+ 
+     def perform_create(self, serializer):
+         tree = self.get_tree()
+@@ -655,19 +694,12 @@ class PublicShareView(APIView):
+     def get(self, request, token=None):
+         share = get_object_or_404(ShareLink, token=token)
+         allowed_ids = share.allowed_person_ids()
+-        people = Person.objects.filter(pk__in=allowed_ids, is_archived=False)
+-        # Only relationships fully inside the branch, so no edges dangle out.
+-        relationships = Relationship.objects.filter(
+-            tree=share.tree, person_a_id__in=allowed_ids, person_b_id__in=allowed_ids
++        # Rules and ranks read the whole tree; the link then shows its branch.
++        everyone = list(Person.objects.filter(tree=share.tree, is_archived=False))
++        people = [p for p in everyone if p.id in allowed_ids]
++        rels, coparents, sibling_ranks = privacy.ranked_view(
++            tree_links(share.tree), privacy.person_facts(everyone), privacy.PUBLIC, keep_ids=allowed_ids
+         )
+-        living = set(people.filter(is_living=True).values_list("pk", flat=True))
+-        rels = RelationshipSerializer(relationships, many=True).data
+-        for rel in rels:
+-            # A marriage or adoption date of a living person is as private as
+-            # their birth date.
+-            if rel["person_a"] in living or rel["person_b"] in living:
+-                rel["start_date"] = None
+-                rel["end_date"] = None
+         creator = share.created_by
+         return Response(
+             {
+@@ -685,10 +717,11 @@ class PublicShareView(APIView):
+                 # First name only: enough for "Dibagikan oleh Andi".
+                 "shared_by": (creator.first_name or "").split(" ")[0] if creator else "",
+                 "shared_at": share.created_at,
+-                "people": PublicPersonSerializer(
+-                    people, many=True, context={"request": request}
+-                ).data,
++                "people": with_sibling_ranks(
++                    PublicPersonSerializer(people, many=True, context={"request": request}).data, sibling_ranks
++                ),
+                 "relationships": rels,
++                "coparents": coparents,
+             }
+         )
+ 
+diff --git a/frontend/lib/types.ts b/frontend/lib/types.ts
+index be1790cccbb471a710f2abf40016072c5b321ae0..a97316fc782ef54b2b2b04d767d0247871d43539 100644
+--- a/frontend/lib/types.ts
++++ b/frontend/lib/types.ts
+@@ -101,6 +101,9 @@ export interface Person {
+   _pending?: number;
+   /** Client-only: number of pending proposals that change this person. */
+   _pending_edits?: number;
++  /** Place among the children of the same parents (1 = eldest); null without
++   * parents. Only in the graph, share and support payloads. */
++  sibling_rank?: number | null;
+ }
+ 
+ export type DatePrecision = "exact" | "year" | "about" | "before" | "after";
+@@ -124,6 +127,10 @@ export interface Relationship {
+   end_reason?: "" | "divorce" | "death" | null;
+   /** parent_child only; null when hidden from this viewer. */
+   is_biological: boolean | null;
++  /** Some details were hidden from this viewer (people/privacy.py). */
++  _redacted?: true;
++  /** spouse only: person id → which of that person's marriages this is (1 = first). */
++  marriage_rank?: Record<number, number>;
+   /** Client-only: id of the pending proposal that would create this link. */
+   _pending?: number;
+ }
+@@ -138,6 +145,14 @@ export const RELATIONSHIP_DATA_DEFAULTS: { [K in RelationshipDataField]: Relatio
+ };
+ export const RELATIONSHIP_DATA_FIELDS = Object.keys(RELATIONSHIP_DATA_DEFAULTS) as RelationshipDataField[];
+ 
++/** A couple whose ended marriage this viewer may not see: only its place in
++ * each partner's order, so their children stay under both of them. */
++export interface Coparent {
++  person_a: number;
++  person_b: number;
++  marriage_rank: Record<number, number>;
++}
++
+ export interface Relatives {
+   parents: Person[];
+   children: Person[];
+@@ -329,6 +344,7 @@ export interface PublicShare {
+   shared_at: string;
+   people: PublicPerson[];
+   relationships: Relationship[];
++  coparents: Coparent[];
+ }
+ 
+ // --- Billing ---------------------------------------------------------------

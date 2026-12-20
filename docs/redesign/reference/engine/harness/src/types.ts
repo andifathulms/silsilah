@@ -1,0 +1,588 @@
+export type Role = "owner" | "editor" | "viewer" | null;
+
+export interface User {
+  id: number;
+  username: string;
+  email: string;
+  first_name?: string;
+  last_name?: string;
+  /** Silsilah staff: writes the blog at /staf/blog. */
+  is_staff?: boolean;
+  is_superuser?: boolean;
+}
+
+export interface Tree {
+  id: number;
+  name: string;
+  owner: number;
+  is_public_link_enabled: boolean;
+  created_at: string;
+  my_role: Role;
+  member_count: number;
+  /** Dashboard stats, computed server-side on read. */
+  people_count?: number;
+  generation_count?: number;
+  preview_people?: { id: number; name: string; gender: string }[];
+  plan?: PlanRef;
+  plan_expires_at?: string | null;
+  entitlements?: Entitlements;
+  /** Regional kinship terms shown beside the formal label. */
+  kinship_style?: KinshipStyleCode;
+  /** Founder of the main family line the tree opens on (null = automatic). */
+  main_root?: number | null;
+  /** "contributors" = editors' changes wait for the owner's approval. */
+  approval_mode?: ApprovalMode;
+  /** How the requester's writes land in this tree. */
+  my_write_mode?: WriteMode;
+  /** Pending proposals the requester can see. */
+  pending_count?: number;
+  /** Backup admin (Admin cadangan). */
+  backup_owner?: number | null;
+  backup_owner_username?: string | null;
+  /** Can the requester approve proposals (owner, or backup while owner is away)? */
+  my_can_review?: boolean;
+  /** Days since the owner opened the tree (owner and backup only). */
+  owner_inactive_days?: number | null;
+  /** Backup admin handover: null | "request" | "waiting" | "confirm". */
+  takeover_state?: "request" | "waiting" | "confirm" | null;
+  takeover_requested_at?: string | null;
+  /** Pending join requests (reviewers only). */
+  join_request_count?: number;
+  /** The requester's own (claimed) person in this tree. */
+  my_person?: number | null;
+  /** Person the requester's pending claim is for. */
+  my_claim_pending?: number | null;
+}
+
+export type ApprovalMode = "off" | "contributors";
+export type WriteMode = "direct" | "trusted" | "propose" | null;
+
+export interface Person {
+  id: number;
+  tree: number;
+  name: string;
+  gender: string;
+  birth_date: string | null;
+  death_date: string | null;
+  is_living: boolean;
+  photo: string | null;
+  notes: string | null;
+  is_archived: boolean;
+  created_at: string;
+  _private_redacted?: boolean;
+  /** "Ini saya": the member who claimed this person as their profile. */
+  claimed_by?: number | null;
+  claimed_by_username?: string | null;
+  nickname?: string;
+  title_prefix?: string;
+  title_suffix?: string;
+  marga?: string;
+  other_names?: string[];
+  birth_date_precision?: DatePrecision;
+  death_date_precision?: DatePrecision;
+  birth_order?: number | null;
+  birth_place?: string | null;
+  death_place?: string;
+  origin_place?: string;
+  domicile?: string | null;
+  burial_place?: string;
+  burial_plot?: string;
+  burial_lat?: string | number | null;
+  burial_lng?: string | number | null;
+  /** Contact details: only present when the claimant lets the requester see them. */
+  phone?: string;
+  contact_email?: string;
+  /** Only sent to the claimant themselves. */
+  contact_visibility?: "admin" | "members" | "nobody";
+  /** Private: only editors and the person themselves get these. */
+  religion?: string | null;
+  ethnicity?: string | null;
+  /** Client-only: id of the pending proposal that would create this person. */
+  _pending?: number;
+  /** Client-only: number of pending proposals that change this person. */
+  _pending_edits?: number;
+}
+
+export type DatePrecision = "exact" | "year" | "about" | "before" | "after";
+
+export type RelationshipType = "parent_child" | "spouse";
+
+export interface Relationship {
+  id: number;
+  tree: number;
+  type: RelationshipType;
+  person_a: number;
+  person_b: number;
+  start_date: string | null;
+  end_date: string | null;
+  /** spouse only: why the marriage ended. */
+  end_reason?: "" | "divorce" | "death";
+  is_biological: boolean;
+  /** Client-only: id of the pending proposal that would create this link. */
+  _pending?: number;
+}
+
+export interface Relatives {
+  parents: Person[];
+  children: Person[];
+  spouses: Person[];
+  siblings_full: Person[];
+  siblings_half: Person[];
+  grandparents: Person[];
+}
+
+export interface ChangeLogEntry {
+  id: number;
+  person: number;
+  changed_by: number | null;
+  changed_by_username: string | null;
+  changed_at: string;
+  diff: Record<string, [unknown, unknown]>;
+}
+
+export interface Membership {
+  id: number;
+  user: number;
+  username: string;
+  email: string;
+  role: Role;
+  is_trusted?: boolean;
+  /** The invite code they joined with, e.g. "DARMO-7K4PQ9". */
+  joined_via_code?: string | null;
+  joined_at?: string | null;
+}
+
+export interface JoinRequest {
+  id: number;
+  tree: number;
+  tree_name: string;
+  user: number;
+  username: string;
+  role: "editor" | "viewer";
+  /** Their role now, when asking for a higher one. */
+  current_role: Role;
+  person: number | null;
+  person_name: string | null;
+  person_claimed_by_other: boolean;
+  /** "I'm not in the tree yet": who to add, under which parents. */
+  new_person: { name: string; gender: string; parents: number[] } | null;
+  new_person_label: { name: string; parents: string[] } | null;
+  code: string | null;
+  status: "pending" | "approved" | "declined" | "withdrawn";
+  created_at: string;
+  decided_at: string | null;
+  note: string;
+}
+
+export interface JoinResult {
+  status: "member" | "joined" | "pending";
+  tree: number;
+  role: Role;
+  request?: number;
+  downgraded?: boolean;
+  claim_pending?: boolean;
+  warning?: "already_claimed" | "has_profile" | "claim_failed" | null;
+}
+
+export interface JoinMatch {
+  id: number;
+  name: string;
+  years: string | null;
+  claimed: boolean;
+}
+
+export interface Invitation {
+  id: number;
+  tree: number;
+  tree_name: string;
+  email: string;
+  role: "editor" | "viewer";
+  token: string;
+  invited_by_username: string | null;
+  accepted_by: number | null;
+  accepted_at: string | null;
+  created_at: string;
+  code: string;
+  display_code: string;
+  max_uses: number | null;
+  uses: number;
+  expires_at: string | null;
+  needs_approval: boolean;
+  person: number | null;
+  person_name: string | null;
+  label: string;
+  revoked_at: string | null;
+  problem: "revoked" | "expired" | "used_up" | null;
+}
+
+export interface InvitePreview {
+  tree: { id: number; name: string };
+  role: "editor" | "viewer";
+  code: string;
+  invited_by: string | null;
+  already_accepted: boolean;
+  already_member: boolean;
+  my_role: Role;
+  problem: "revoked" | "expired" | "used_up" | null;
+  needs_approval: boolean;
+  for_person: { id: number; name: string } | null;
+}
+
+export interface MediaItem {
+  id: number;
+  person: number;
+  image: string;
+  caption: string;
+  event_date: string | null;
+  created_at: string;
+}
+
+export interface Comment {
+  id: number;
+  person: number;
+  author: number | null;
+  author_username: string | null;
+  body: string;
+  created_at: string;
+}
+
+export type LifeEventType =
+  | "birth"
+  | "marriage"
+  | "death"
+  | "education"
+  | "career"
+  | "residence"
+  | "immigration"
+  | "military"
+  | "religious"
+  | "other";
+
+export interface LifeEvent {
+  id: number;
+  person: number;
+  type: LifeEventType;
+  type_display: string;
+  title: string;
+  date: string | null;
+  place: string;
+  description: string;
+  created_at: string;
+}
+
+export interface ShareLink {
+  id: number;
+  token: string;
+  root_person: number | null;
+  root_person_name: string | null;
+  include_ancestors: boolean;
+  scope: "branch" | "whole_tree";
+  can_revoke: boolean;
+  created_at: string;
+}
+
+export interface PublicPerson extends Person {
+  media: MediaItem[];
+}
+
+export interface Occasion {
+  kind: "birthday" | "anniversary" | "memorial";
+  person: number;
+  name: string;
+  date: string;
+  days_until: number;
+  turning?: number;
+  years?: number;
+  years_ago?: number;
+}
+
+export interface PlaceGroup {
+  place: string;
+  count: number;
+  entries: { person: number; name: string; kind: string; date: string | null }[];
+}
+
+export interface PublicShare {
+  tree: { id: number; name: string; kinship_style?: KinshipStyleCode };
+  scope: "branch" | "whole_tree";
+  root_person: number | null;
+  /** The owner's pinned main line, when it is inside this link. */
+  main_root: number | null;
+  /** First name of whoever made the link ("" when unknown). */
+  shared_by: string;
+  shared_at: string;
+  people: PublicPerson[];
+  relationships: Relationship[];
+}
+
+// --- Billing ---------------------------------------------------------------
+export interface PlanRef {
+  code: string;
+  name: string;
+  family: "gratis" | "keluarga" | "paguyuban";
+}
+
+export interface Entitlements {
+  max_people: number | null;
+  /** Longest parent → child chain the plan allows (null = unlimited). */
+  max_generations: number | null;
+  /** Photo gallery, document scans and recordings. */
+  gallery: boolean;
+  max_editors: number | null;
+  storage_mb: number;
+  hd_export: boolean;
+  full_history: boolean;
+  reunions: boolean;
+  branding: boolean;
+  print_discount_pct: number;
+}
+
+export interface CatalogPlan extends Entitlements, PlanRef {}
+
+export interface Product {
+  code: string;
+  name: string;
+  kind: "plan" | "print";
+  price: number;
+  plan: string | null;
+  days: number | null;
+  bulk_min: number | null;
+  bulk_discount_pct: number;
+  available: boolean;
+  note: string;
+}
+
+export interface Catalog {
+  currency: "IDR";
+  plans: CatalogPlan[];
+  products: Product[];
+  warisan_cap: number;
+  warisan_left: number;
+  min_contribution: number;
+}
+
+export interface PaymentRecord {
+  order_id: string;
+  kind: "plan" | "contribution" | "print";
+  product: string;
+  description: string;
+  amount: number;
+  status: "pending" | "paid" | "failed" | "expired";
+  provider: string;
+  payer_name: string;
+  created_at: string;
+  paid_at: string | null;
+}
+
+export interface PaymentStatus extends PaymentRecord {
+  tree_name: string;
+  return_path: string;
+  can_simulate: boolean;
+  bank_transfer: string;
+}
+
+export interface Patungan {
+  token: string;
+  tree: number;
+  tree_name: string;
+  product: string;
+  product_name: string;
+  target_amount: number;
+  raised: number;
+  status: "open" | "funded" | "cancelled";
+  message: string;
+  contributors: { name: string; amount: number; paid_at: string | null }[];
+  created_at: string;
+  funded_at: string | null;
+}
+
+export interface TreeBilling {
+  plan: PlanRef;
+  plan_expires_at: string | null;
+  entitlements: Entitlements;
+  usage: { people: number; editors: number; storage_bytes: number };
+  is_owner: boolean;
+  payments?: PaymentRecord[];
+  patungan?: Patungan[];
+}
+
+export interface PrintOrder {
+  id: number;
+  product: string;
+  product_name: string;
+  quantity: number;
+  unit_price: number;
+  discount_pct: number;
+  amount: number;
+  recipient_name: string;
+  phone: string;
+  address: string;
+  city: string;
+  postal_code: string;
+  notes: string;
+  status: "awaiting_payment" | "paid" | "in_production" | "shipped" | "cancelled";
+  tracking_number: string;
+  payment_status: string | null;
+  order_id: string | null;
+  created_at: string;
+  shipped_at: string | null;
+}
+
+export interface PlanLimitDetail {
+  code: "plan_limit";
+  limit: "people" | "editors" | "storage" | "reunions" | string;
+  allowed: number | null;
+  plan: string;
+  detail: string;
+}
+
+// --- Reunions --------------------------------------------------------------
+export type RsvpStatus = "yes" | "maybe" | "no";
+
+export interface Reunion {
+  id: number;
+  title: string;
+  starts_at: string;
+  location: string;
+  description: string;
+  created_by_username: string | null;
+  created_at: string;
+  counts: { yes: number; maybe: number; no: number; headcount: number };
+  my_rsvp: { status: RsvpStatus; guests: number; note: string } | null;
+  attendees: { name: string; status: RsvpStatus; guests: number }[];
+}
+
+// --- Proposals (Usulan) ----------------------------------------------------
+export type ChangeAction =
+  | "create_person"
+  | "update_person"
+  | "archive_person"
+  | "restore_person"
+  | "create_relationship"
+  | "delete_relationship"
+  | "update_relationship"
+  | "claim_person"
+  | "merge_person";
+
+/** A person reference inside a proposal: an existing id or "new:1". */
+export type PersonRef = number | string;
+
+export interface ChangeOpInput {
+  action: ChangeAction;
+  target_person?: number;
+  temp_ref?: string;
+  payload?: Record<string, unknown>;
+}
+
+export interface ChangeOp {
+  id: number;
+  order: number;
+  action: ChangeAction;
+  target_person: number | null;
+  target_name: string | null;
+  temp_ref: string;
+  payload: Record<string, unknown>;
+  base: Record<string, unknown>;
+  original_payload: Record<string, unknown> | null;
+  result_id: number | null;
+  conflicts: string[];
+}
+
+export type ChangeStatus =
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "withdrawn"
+  | "stale"
+  | "reverted"
+  | "alternative";
+
+export type FactField =
+  | "name"
+  | "birth_date"
+  | "death_date"
+  | "birth_place"
+  | "death_place"
+  | "burial_place"
+  | "parents"
+  | "other";
+
+/** Evidence ("source") or a disputed version ("alternative") of a fact. */
+export interface PersonFact {
+  id: number;
+  person: number;
+  field: FactField;
+  kind: "source" | "alternative";
+  value: string;
+  source: string;
+  confidence: "sure" | "likely" | "unsure";
+  attachment: string | null;
+  created_by: number | null;
+  created_by_username: string | null;
+  created_at: string;
+}
+
+export interface ChangeRequestComment {
+  id: number;
+  author: number | null;
+  author_username: string | null;
+  body: string;
+  created_at: string;
+}
+
+export interface ChangeRequest {
+  id: number;
+  tree: number;
+  author: number | null;
+  author_username: string | null;
+  author_role: Role;
+  kind: "proposal" | "suggestion";
+  status: ChangeStatus;
+  note: string;
+  auto_applied: boolean;
+  created_at: string;
+  updated_at: string;
+  reviewed_by_username: string | null;
+  reviewed_at: string | null;
+  review_note: string;
+  reverted_by_username: string | null;
+  reverted_at: string | null;
+  ops: ChangeOp[];
+  comments: ChangeRequestComment[];
+  names: Record<string, string>;
+  is_mine: boolean;
+  /** On submit: temp_ref → new person id, for applied requests. */
+  refs?: Record<string, number>;
+  /** On revert: ops that couldn't be fully undone. */
+  skipped_ops?: number[];
+}
+
+/** Warisan: a voice recording, story, recipe or heirloom tied to a person. */
+export interface HeritageItem {
+  id: number;
+  person: number;
+  kind: "recording" | "story" | "recipe" | "heirloom";
+  title: string;
+  body: string;
+  file: string | null;
+  file_kind: "audio" | "image" | null;
+  date: string | null;
+  created_by: number | null;
+  created_by_username: string | null;
+  created_at: string;
+}
+
+/** What a link preview needs, from /share/<token>/summary/. */
+export interface PublicShareSummary {
+  tree_name: string;
+  scope: "branch" | "whole_tree";
+  people: number;
+  generations: number;
+  since: number | null;
+  shared_by: string;
+  /** Anonymous outline of the main line: x in 0..1, generation row. */
+  shape: { nodes: [number, number][]; edges: [number, number][] };
+}
+
+export type KinshipStyleCode = "umum" | "jawa" | "sunda" | "batak" | "minang" | "bugis";
+

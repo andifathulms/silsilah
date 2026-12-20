@@ -1,0 +1,348 @@
+--- a/backend/people/models.py
++++ b/backend/people/models.py
+@@ -501,6 +501,8 @@
+         related_name="share_links",
+     )
+     include_ancestors = models.BooleanField(default=False)
++    # Visitors with an account may ask to join through this link.
++    allow_join_requests = models.BooleanField(default=True)
+     created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
+     created_at = models.DateTimeField(auto_now_add=True)
+ 
+--- a/backend/people/serializers.py
++++ b/backend/people/serializers.py
+@@ -240,6 +240,7 @@
+             "root_person",
+             "root_person_name",
+             "include_ancestors",
++            "allow_join_requests",
+             "scope",
+             "can_revoke",
+             "created_at",
+--- a/backend/people/urls.py
++++ b/backend/people/urls.py
+@@ -12,6 +12,7 @@
+     PersonFactViewSet,
+     PersonViewSet,
+     PlacesView,
++    PublicShareJoinRequestView,
+     PublicShareSummaryView,
+     PublicShareView,
+     RelationshipViewSet,
+@@ -51,7 +52,7 @@
+ comment_detail = CommentViewSet.as_view({"delete": "destroy"})
+ 
+ share_list = ShareLinkViewSet.as_view({"get": "list", "post": "create"})
+-share_detail = ShareLinkViewSet.as_view({"delete": "destroy"})
++share_detail = ShareLinkViewSet.as_view({"patch": "partial_update", "delete": "destroy"})
+ 
+ urlpatterns = [
+     path("trees/<int:tree_id>/people/", person_list, name="person-list"),
+@@ -167,4 +168,5 @@
+     # Public, tokenized, anonymous read-only access
+     path("share/<str:token>/", PublicShareView.as_view(), name="public-share"),
+     path("share/<str:token>/summary/", PublicShareSummaryView.as_view(), name="public-share-summary"),
++    path("share/<str:token>/join-request/", PublicShareJoinRequestView.as_view(), name="public-share-join-request"),
+ ]
+--- a/backend/people/views.py
++++ b/backend/people/views.py
+@@ -22,6 +22,7 @@
+     Relationship,
+     ShareLink,
+ )
++from .share_summary import family_summary
+ from .serializers import (
+     CommentSerializer,
+     HeritageItemSerializer,
+@@ -391,7 +392,20 @@
+     def perform_create(self, serializer):
+         serializer.save(tree=self.get_tree(), created_by=self.request.user)
+ 
++    def partial_update(self, request, *args, **kwargs):
++        """Only the join switch can change; a link keeps its branch and its address for life."""
++        share = self.get_object()
++        allow = request.data.get("allow_join_requests")
++        if not isinstance(allow, bool):
++            return Response(
++                {"detail": "allow_join_requests must be true or false.", "allow_join_requests": ["invalid"]},
++                status=status.HTTP_400_BAD_REQUEST,
++            )
++        share.allow_join_requests = allow
++        share.save(update_fields=["allow_join_requests"])
++        return Response(self.get_serializer(share).data)
+ 
++
+ class PersonContactView(APIView):
+     """A member's own contact details (WhatsApp, email) and who may see them.
+     Only the member who claimed the profile can set them."""
+@@ -685,6 +699,7 @@
+                 # First name only: enough for "Dibagikan oleh Andi".
+                 "shared_by": (creator.first_name or "").split(" ")[0] if creator else "",
+                 "shared_at": share.created_at,
++                "allow_join": share.allow_join_requests,
+                 "people": PublicPersonSerializer(
+                     people, many=True, context={"request": request}
+                 ).data,
+@@ -702,75 +717,34 @@
+     authentication_classes = []
+ 
+     def get(self, request, token=None):
+-        from .graph import generation_depths, line_shape
+-
+         share = get_object_or_404(ShareLink.objects.select_related("tree", "created_by"), token=token)
+-        allowed = share.allowed_person_ids()
+-        people = {
+-            p["id"]: p
+-            for p in Person.objects.filter(pk__in=allowed, is_archived=False).values(
+-                "id", "is_living", "birth_date", "birth_order"
+-            )
+-        }
+-        ids = set(people)
+-        edges = [
+-            (a, b)
+-            for a, b in Relationship.objects.filter(
+-                tree=share.tree, type=Relationship.TYPE_PARENT_CHILD
+-            ).values_list("person_a_id", "person_b_id")
+-            if a in ids and b in ids
+-        ]
+-        spouse_pairs = [
+-            (a, b)
+-            for a, b in Relationship.objects.filter(
+-                tree=share.tree, type=Relationship.TYPE_SPOUSE
+-            ).values_list("person_a_id", "person_b_id")
+-            if a in ids and b in ids
+-        ]
+-        children_of, parents_of, spouses_of = {}, {}, {}
+-        for a, b in edges:
+-            children_of.setdefault(a, []).append(b)
+-            parents_of.setdefault(b, []).append(a)
+-        for a, b in spouse_pairs:
+-            spouses_of.setdefault(a, []).append(b)
+-            spouses_of.setdefault(b, []).append(a)
+-
+-        def descendants(start):
+-            seen, stack = set(), [start]
+-            while stack:
+-                for kid in children_of.get(stack.pop(), ()):
+-                    if kid not in seen:
+-                        seen.add(kid)
+-                        stack.append(kid)
+-            return len(seen)
+-
+-        root = share.root_person_id
+-        if root is None and share.tree.main_root_id in ids:
+-            root = share.tree.main_root_id
+-        if root is None:
+-            tops = [i for i in ids if i not in parents_of]
+-            root = max(tops, key=lambda i: (descendants(i), -i), default=None)
+-
+-        def sort_key(pid):
+-            p = people[pid]
+-            return (p["birth_order"] or 999, str(p["birth_date"] or "9999"), pid)
+-
+-        shape = (
+-            line_shape([root] + sorted(spouses_of.get(root, [])), children_of, sort_key)
+-            if root is not None
+-            else {"nodes": [], "edges": []}
+-        )
+-        # Only the dead give away a birth year: living people's are private.
+-        years = [p["birth_date"].year for p in people.values() if p["birth_date"] and not p["is_living"]]
+         creator = share.created_by
+         return Response(
+             {
++                "tree_id": share.tree_id,
+                 "tree_name": share.tree.name,
++                "kinship_style": share.tree.kinship_style,
+                 "scope": "branch" if share.root_person_id else "whole_tree",
+-                "people": len(ids),
+-                "generations": max(generation_depths(ids, edges).values(), default=0),
+-                "since": min(years) if years else None,
++                # First name only: enough for "Dibagikan oleh Dewi".
+                 "shared_by": (creator.first_name or "").split(" ")[0] if creator else "",
+-                "shape": shape,
++                "shared_at": share.created_at,
++                "allow_join": share.allow_join_requests,
++                **family_summary(share.tree, share.allowed_person_ids(), share.root_person_id),
+             }
++        )
++
++
++class PublicShareJoinRequestView(APIView):
++    """POST {person?, new_person?, message?}: ask to join the tree from its share link. The admin decides."""
++
++    permission_classes = [IsAuthenticated]
++
++    def post(self, request, token=None):
++        from trees import joining
++
++        share = get_object_or_404(ShareLink.objects.select_related("tree"), token=token)
++        return Response(
++            joining.request_from_share(
++                share, request.user, request.data.get("person"), request.data.get("new_person"), request.data.get("message")
++            )
+         )
+--- a/backend/trees/joining.py
++++ b/backend/trees/joining.py
+@@ -38,6 +38,28 @@
+         super().__init__({"code": reason, "detail": messages.get(reason, "This code can't be used.")})
+ 
+ 
++class JoinClosed(APIException):
++    """The share link's owner switched asking to join off."""
++
++    status_code = status.HTTP_403_FORBIDDEN
++    default_code = "join_closed"
++
++    def __init__(self):
++        super().__init__({"code": "join_closed", "detail": "This link doesn't take join requests."})
++
++
++class TooManyRequests(APIException):
++    status_code = status.HTTP_429_TOO_MANY_REQUESTS
++    default_code = "too_many_requests"
++
++    def __init__(self):
++        super().__init__({"code": "too_many_requests", "detail": "Too many requests. Try again in an hour."})
++
++
++# Requests one account may send from share links per hour.
++MAX_SHARE_REQUESTS = 5
++
++
+ def _client_keys(request):
+     ip = (request.META.get("HTTP_X_FORWARDED_FOR") or request.META.get("REMOTE_ADDR") or "").split(",")[0].strip()
+     keys = [f"join-fail:ip:{ip}"]
+@@ -162,7 +184,7 @@
+     admin is approving their join; otherwise a proposal for the admin."""
+     from proposals import services as proposals
+ 
+-    note = f"Bergabung lewat kode {inv.code}" if inv is not None else ""
++    note = f"Bergabung lewat kode {inv.code}" if inv is not None else "Bergabung lewat tautan berbagi"
+     return proposals.submit_for_author(
+         tree, user, new_person_ops(new_person), note, approved_by=approved_by, claim_ref="new:1"
+     )
+@@ -216,6 +238,53 @@
+         "claim_pending": claim_pending,
+         "warning": warning,
+     }
++
++
++@transaction.atomic
++def request_from_share(share, user, person_id=None, new_person=None, message=""):
++    """Ask to join from a public share link. Always a request for the viewer role: the admin checks who it is and may
++    give more. Only people inside the link can be named."""
++    from .models import JoinRequest
++
++    if not share.allow_join_requests:
++        raise JoinClosed()
++    tree = share.tree
++    role = tree.role_for(user)
++    if role:
++        return {"status": "member", "tree": tree.id, "role": role}
++    waiting = JoinRequest.objects.filter(tree=tree, user=user, status=JoinRequest.STATUS_PENDING).first()
++    if waiting and waiting.invitation_id:
++        # Asked with a code already (perhaps for a higher role): keep that one.
++        return {"status": "pending", "request": waiting.id, "created_at": waiting.created_at}
++
++    key = f"share-join:user:{user.id}"
++    cache.add(key, 0, FAIL_WINDOW)
++    if (cache.get(key) or 0) >= MAX_SHARE_REQUESTS:
++        raise TooManyRequests()
++
++    allowed = share.allowed_person_ids()
++    person, _ = _usable_person(tree, user, person_id if person_id in allowed else None)
++    new_person = None if person else clean_new_person(tree, new_person)
++    if new_person:
++        new_person["parents"] = [pid for pid in new_person["parents"] if pid in allowed]
++    req, _ = JoinRequest.objects.update_or_create(
++        tree=tree,
++        user=user,
++        status=JoinRequest.STATUS_PENDING,
++        defaults={
++            "invitation": None,
++            "share_link": share,
++            "role": TreeMembership.ROLE_VIEWER,
++            "person": person,
++            "new_person": new_person,
++            "message": str(message or "").strip()[:300],
++        },
++    )
++    try:
++        cache.incr(key)
++    except ValueError:  # the hour ended in between
++        cache.set(key, 1, FAIL_WINDOW)
++    return {"status": "pending", "request": req.id, "created_at": req.created_at}
+ 
+ 
+ def _grant(tree, inv, user, role):
+--- a/backend/trees/models.py
++++ b/backend/trees/models.py
+@@ -295,6 +295,11 @@
+     decided_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+     decided_at = models.DateTimeField(null=True, blank=True)
+     note = models.CharField(max_length=300, blank=True)
++    # Asked from a public share link instead of with a code.
++    share_link = models.ForeignKey(
++        "people.ShareLink", on_delete=models.SET_NULL, null=True, blank=True, related_name="join_requests"
++    )
++    message = models.CharField(max_length=300, blank=True)
+ 
+     class Meta:
+         ordering = ["-created_at"]
+--- a/backend/trees/serializers.py
++++ b/backend/trees/serializers.py
+@@ -1,6 +1,8 @@
+ from django.contrib.auth.models import User
+ from rest_framework import serializers
+ 
++from accounts.display import display_name
++
+ from .models import Invitation, JoinRequest, Tree, TreeMembership, display_code
+ 
+ 
+@@ -100,6 +102,8 @@
+ 
+ class JoinRequestSerializer(serializers.ModelSerializer):
+     username = serializers.CharField(source="user.username", read_only=True)
++    user_name = serializers.SerializerMethodField()
++    via_share_link_by = serializers.SerializerMethodField()
+     tree_name = serializers.CharField(source="tree.name", read_only=True)
+     person_name = serializers.CharField(source="person.name", read_only=True, default=None)
+     person_claimed_by_other = serializers.SerializerMethodField()
+@@ -112,8 +116,15 @@
+         fields = [
+             "id", "tree", "tree_name", "user", "username", "role", "current_role", "person", "person_name",
+             "person_claimed_by_other", "new_person", "new_person_label", "code", "status",
+-            "created_at", "decided_at", "note",
++            "created_at", "decided_at", "note", "user_name", "message", "via_share_link_by",
+         ]
++
++    def get_user_name(self, obj):
++        return display_name(obj.user)
++
++    def get_via_share_link_by(self, obj):
++        """Who made the share link this came through; None for requests made with a code."""
++        return display_name(obj.share_link.created_by) or "" if obj.share_link_id else None
+ 
+     def get_code(self, obj):
+         return display_code(obj.invitation.code) if obj.invitation_id else None
+--- a/backend/trees/views.py
++++ b/backend/trees/views.py
+@@ -254,7 +254,7 @@
+ 
+     def get_queryset(self):
+         qs = JoinRequest.objects.filter(tree_id=self.kwargs["tree_id"]).select_related(
+-            "user", "invitation", "person", "decided_by"
++            "user", "invitation", "person", "decided_by", "share_link__created_by"
+         )
+         status_param = self.request.query_params.get("status")
+         if status_param:
+@@ -281,7 +281,7 @@
+     permission_classes = [IsAuthenticated]
+ 
+     def get(self, request):
+-        qs = JoinRequest.objects.filter(user=request.user).select_related("tree", "invitation", "person")[:20]
++        qs = JoinRequest.objects.filter(user=request.user).select_related("tree", "user", "invitation", "person", "share_link__created_by")[:20]
+         return Response(JoinRequestSerializer(qs, many=True).data)
+ 
+     def post(self, request, pk=None):

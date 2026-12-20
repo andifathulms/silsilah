@@ -1,0 +1,412 @@
+diff --git a/backend/people/models.py b/backend/people/models.py
+index 3d2908d7a8824c7aaa044ece2a153e9e44f62ed0..22132c9240214ff8e112df0838fb1e9874d6c2ce 100644
+--- a/backend/people/models.py
++++ b/backend/people/models.py
+@@ -223,6 +223,13 @@ class Relationship(models.Model):
+     END_REASONS = [("", "—"), ("divorce", "Divorce"), ("death", "Death")]
+     end_reason = models.CharField(max_length=8, choices=END_REASONS, blank=True)
+ 
++    # What a link records besides its type and its two people, with the value
++    # of a row that doesn't say. Every path that creates, edits, copies,
++    # reverts or redacts a link iterates this list; a new field is added here
++    # and in frontend/lib/types.ts (RelationshipDataField), nowhere else.
++    DATA_DEFAULTS = {"start_date": None, "end_date": None, "end_reason": "", "is_biological": True}
++    DATA_FIELDS = list(DATA_DEFAULTS)
++
+     class Meta:
+         constraints = [
+             models.CheckConstraint(
+diff --git a/backend/people/serializers.py b/backend/people/serializers.py
+index db795a74028a49180e4eefacd7b47fed585490dd..ad6dd2088834ccde7a7f7db4f159e8934996431c 100644
+--- a/backend/people/serializers.py
++++ b/backend/people/serializers.py
+@@ -150,10 +150,7 @@ class RelationshipSerializer(serializers.ModelSerializer):
+             "type",
+             "person_a",
+             "person_b",
+-            "start_date",
+-            "end_date",
+-            "end_reason",
+-            "is_biological",
++            *Relationship.DATA_FIELDS,
+         ]
+         read_only_fields = ["id", "tree"]
+ 
+@@ -162,13 +159,15 @@ class RelationshipSerializer(serializers.ModelSerializer):
+         # prevention lives in one place (the model), not duplicated here.
+         tree = self.context.get("tree")
+         instance = Relationship(
++            pk=getattr(self.instance, "pk", None),
+             tree=tree,
+             type=attrs.get("type", getattr(self.instance, "type", None)),
+             person_a=attrs.get("person_a", getattr(self.instance, "person_a", None)),
+             person_b=attrs.get("person_b", getattr(self.instance, "person_b", None)),
+-            start_date=attrs.get("start_date"),
+-            end_date=attrs.get("end_date"),
+-            is_biological=attrs.get("is_biological", True),
++            **{
++                f: attrs.get(f, getattr(self.instance, f, default))
++                for f, default in Relationship.DATA_DEFAULTS.items()
++            },
+         )
+         try:
+             instance.clean()
+diff --git a/backend/proposals/merge.py b/backend/proposals/merge.py
+index 91206367eb20330d21baebbd6b88c8232e3a7ca5..9562f9d2d987289b5a72c1a765935ab5c0e15d61 100644
+--- a/backend/proposals/merge.py
++++ b/backend/proposals/merge.py
+@@ -50,14 +50,11 @@ def check(tree, drop, keep):
+ 
+ 
+ def _snapshot(rel):
+-    return {
+-        "type": rel.type,
+-        "person_a": rel.person_a_id,
+-        "person_b": rel.person_b_id,
+-        "start_date": rel.start_date.isoformat() if rel.start_date else None,
+-        "end_date": rel.end_date.isoformat() if rel.end_date else None,
+-        "end_reason": rel.end_reason,
+-        "is_biological": rel.is_biological,
++    def plain(value):
++        return value.isoformat() if hasattr(value, "isoformat") else value
++
++    return {"type": rel.type, "person_a": rel.person_a_id, "person_b": rel.person_b_id} | {
++        f: plain(getattr(rel, f)) for f in Relationship.DATA_FIELDS
+     }
+ 
+ 
+@@ -183,8 +180,7 @@ def unmerge(tree, drop_id, record, actor):
+         try:
+             Relationship.objects.create(
+                 tree=tree, type=snap["type"], person_a=a, person_b=b,
+-                start_date=snap.get("start_date"), end_date=snap.get("end_date"),
+-                end_reason=snap.get("end_reason") or "", is_biological=snap.get("is_biological", True),
++                **{f: snap.get(f, default) for f, default in Relationship.DATA_DEFAULTS.items()},
+             )
+         except DjangoValidationError:
+             complete = False
+diff --git a/backend/proposals/services.py b/backend/proposals/services.py
+index 5a65c45ea05e9bfd8d30b9b0f317668ff8a87745..d73f645ddc7d30cfc730828a97a2070d846245a2 100644
+--- a/backend/proposals/services.py
++++ b/backend/proposals/services.py
+@@ -63,9 +63,9 @@ PERSON_FIELDS = [
+     "religion",
+     "ethnicity",
+ ]
+-RELATIONSHIP_FIELDS = ["type", "person_a", "person_b", "start_date", "end_date", "end_reason", "is_biological"]
++RELATIONSHIP_FIELDS = ["type", "person_a", "person_b", *Relationship.DATA_FIELDS]
+ # What update_relationship may change (marriage dates and status, adoption).
+-RELATIONSHIP_EDIT_FIELDS = ["start_date", "end_date", "end_reason", "is_biological"]
++RELATIONSHIP_EDIT_FIELDS = list(Relationship.DATA_FIELDS)
+ 
+ MODE_DIRECT = "direct"  # applied on submit
+ MODE_TRUSTED = "trusted"  # applied on submit unless it removes something
+@@ -88,7 +88,7 @@ class _DryRun(Exception):
+ class RelationshipEditSerializer(serializers.ModelSerializer):
+     class Meta:
+         model = Relationship
+-        fields = ["start_date", "end_date", "end_reason", "is_biological"]
++        fields = Relationship.DATA_FIELDS
+ 
+ 
+ class PersonWriteSerializer(serializers.ModelSerializer):
+@@ -361,14 +361,21 @@ def apply_ops(tree, ops, actor, *, check_limits=True):
+ 
+             elif op.action == ChangeOp.CREATE_RELATIONSHIP:
+                 p = op.payload
++                # An empty date field means "no date"; the rest is validated
++                # like an edit, so every DATA_FIELDS value survives.
++                data = {
++                    f: None if f.endswith("_date") and p[f] == "" else p[f]
++                    for f in Relationship.DATA_FIELDS
++                    if f in p
++                }
++                ser = RelationshipEditSerializer(data=data, partial=True)
++                ser.is_valid(raise_exception=True)
+                 rel = Relationship(
+                     tree=tree,
+                     type=p.get("type"),
+                     person_a=resolve(p.get("person_a")),
+                     person_b=resolve(p.get("person_b")),
+-                    start_date=p.get("start_date") or None,
+-                    end_date=p.get("end_date") or None,
+-                    is_biological=p.get("is_biological", True),
++                    **{**Relationship.DATA_DEFAULTS, **ser.validated_data},
+                 )
+                 if Relationship.objects.filter(
+                     tree=tree, type=rel.type, person_a=rel.person_a, person_b=rel.person_b
+@@ -786,9 +793,7 @@ def revert(cr, user):
+                     type=snap["type"],
+                     person_a=a,
+                     person_b=b,
+-                    start_date=snap.get("start_date"),
+-                    end_date=snap.get("end_date"),
+-                    is_biological=snap.get("is_biological", True),
++                    **{f: snap.get(f, default) for f, default in Relationship.DATA_DEFAULTS.items()},
+                 )
+             except DjangoValidationError:
+                 skipped.append(op.id)
+diff --git a/backend/proposals/test_relationship_fields.py b/backend/proposals/test_relationship_fields.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..ee1fa7c837315bdd1f22ee244c2b05ca4e7a5e7d
+--- /dev/null
++++ b/backend/proposals/test_relationship_fields.py
+@@ -0,0 +1,115 @@
++"""Every Relationship.DATA_FIELDS value survives every path that writes a
++link: create, update, delete + revert, merge and unmerge. A field added to
++the model's list without a sample here fails with a KeyError."""
++from django.contrib.auth.models import User
++from rest_framework.test import APITestCase
++
++from people.models import Person, Relationship
++from trees.models import Tree, TreeMembership
++
++PC, SP = "parent_child", "spouse"
++
++# field -> (link type it belongs to, a value that isn't the default)
++SAMPLES = {
++    "start_date": (SP, "1998-06-06"),
++    "end_date": (SP, "2004-02-01"),
++    "end_reason": (SP, "death"),
++    "is_biological": (PC, False),
++}
++
++
++def stored(rel, field):
++    value = getattr(rel, field)
++    return value.isoformat() if hasattr(value, "isoformat") else value
++
++
++class LinkFieldParityTests(APITestCase):
++    def setUp(self):
++        self.owner = User.objects.create_user("dewi", "dewi@example.com", "pass12345")
++        self.tree = Tree.objects.create(name="Keluarga Uji", owner=self.owner, plan="keluarga")
++        TreeMembership.objects.create(tree=self.tree, user=self.owner, role="owner")
++        self.client.force_authenticate(self.owner)
++        self.url = f"/api/trees/{self.tree.id}/change-requests/"
++        self.a = self.person("Sekar", "female")
++        self.b = self.person("Damar", "male")
++
++    def person(self, name, gender=""):
++        return Person.objects.create(tree=self.tree, name=name, gender=gender)
++
++    def send(self, *ops):
++        res = self.client.post(self.url, {"ops": list(ops)}, format="json")
++        self.assertEqual(res.status_code, 201, res.data)
++        return res.data["id"]
++
++    def revert(self, request_id):
++        res = self.client.post(f"{self.url}{request_id}/revert/")
++        self.assertEqual(res.status_code, 200, res.data)
++
++    def create_op(self, type_, a, b, **data):
++        return {
++            "action": "create_relationship",
++            "payload": {"type": type_, "person_a": a.id, "person_b": b.id, **data},
++        }
++
++    def the_link(self, a, b):
++        return Relationship.objects.get(tree=self.tree, person_a=a, person_b=b)
++
++    def each_field(self):
++        for field in Relationship.DATA_FIELDS:
++            type_, value = SAMPLES[field]
++            with self.subTest(field):
++                yield field, type_, value
++                Relationship.objects.filter(tree=self.tree).delete()
++
++    def test_defaults_match_the_model(self):
++        rel = Relationship.objects.create(tree=self.tree, type=SP, person_a=self.a, person_b=self.b)
++        rel.refresh_from_db()
++        self.assertEqual({f: getattr(rel, f) for f in Relationship.DATA_FIELDS}, Relationship.DATA_DEFAULTS)
++
++    def test_create(self):
++        for field, type_, value in self.each_field():
++            self.send(self.create_op(type_, self.a, self.b, **{field: value}))
++            self.assertEqual(stored(self.the_link(self.a, self.b), field), value)
++
++    def test_update_and_revert(self):
++        for field, type_, value in self.each_field():
++            self.send(self.create_op(type_, self.a, self.b))
++            rel = self.the_link(self.a, self.b)
++            sent = self.send({"action": "update_relationship", "payload": {"relationship": rel.id, field: value}})
++            rel.refresh_from_db()
++            self.assertEqual(stored(rel, field), value)
++            self.revert(sent)
++            rel.refresh_from_db()
++            self.assertEqual(getattr(rel, field), Relationship.DATA_DEFAULTS[field])
++
++    def test_delete_then_revert(self):
++        for field, type_, value in self.each_field():
++            self.send(self.create_op(type_, self.a, self.b, **{field: value}))
++            rel = self.the_link(self.a, self.b)
++            self.revert(self.send({"action": "delete_relationship", "payload": {"relationship": rel.id}}))
++            self.assertEqual(stored(self.the_link(self.a, self.b), field), value)
++
++    def test_merge_then_unmerge(self):
++        """Both a link that moves to the kept person and one that is dropped
++        because the kept person already has it."""
++        for field, type_, value in self.each_field():
++            for kept_has_it in (False, True):
++                keep = self.person("Sekar")
++                drop = self.person("Sekar")
++                self.send(self.create_op(type_, drop, self.b, **{field: value}))
++                if kept_has_it:
++                    self.send(self.create_op(type_, keep, self.b))
++                merged = self.send({"action": "merge_person", "target_person": drop.id, "payload": {"into": keep.id}})
++                if not kept_has_it:
++                    self.assertEqual(stored(self.the_link(keep, self.b), field), value)
++                self.revert(merged)
++                self.assertEqual(stored(self.the_link(drop, self.b), field), value)
++
++    def test_plain_endpoint_reads_and_writes_them(self):
++        for field, type_, value in self.each_field():
++            res = self.client.post(
++                f"/api/trees/{self.tree.id}/relationships/",
++                self.create_op(type_, self.a, self.b, **{field: value})["payload"], format="json",
++            )
++            self.assertEqual(res.status_code, 201, res.data)
++            self.assertEqual(res.data[field], value)
+diff --git a/frontend/components/proposals/ProposalCard.tsx b/frontend/components/proposals/ProposalCard.tsx
+index 023192f9d599b2142afd3123cc6dccd1066b9de4..da9c6206e9303a43e8e9fa628effbbcdaec18c60 100644
+--- a/frontend/components/proposals/ProposalCard.tsx
++++ b/frontend/components/proposals/ProposalCard.tsx
+@@ -8,6 +8,7 @@ import { day } from "@/lib/format";
+ import { humanizeError } from "@/lib/errors";
+ import { useI18n } from "@/lib/i18n";
+ import { editableOp, proposalTitle, refName, relativeTime } from "@/lib/proposals";
++import { RELATIONSHIP_DATA_FIELDS } from "@/lib/types";
+ import type { ChangeOp, ChangeRequest, Person } from "@/lib/types";
+ import { useFeedback } from "@/components/ui/Feedback";
+ 
+@@ -368,7 +369,7 @@ function OpRow({
+       </dl>
+     );
+   } else if (op.action === "update_relationship") {
+-    const fields = ["start_date", "end_date", "end_reason", "is_biological"].filter((f) => f in op.payload);
++    const fields = RELATIONSHIP_DATA_FIELDS.filter((f) => f in op.payload);
+     body = (
+       <>
+         <p className="cr-rel">
+diff --git a/frontend/lib/changes.ts b/frontend/lib/changes.ts
+index 0f65234ecba44f86b666eb09a1603747009855e3..21cce94b66d575dc6eb81f3fb6a7501089af2a48 100644
+--- a/frontend/lib/changes.ts
++++ b/frontend/lib/changes.ts
+@@ -1,12 +1,14 @@
+ "use client";
+ 
+ import { api } from "./api";
++import { RELATIONSHIP_DATA_DEFAULTS, RELATIONSHIP_DATA_FIELDS } from "./types";
+ import type {
+   ChangeOpInput,
+   ChangeRequest,
+   Person,
+   PersonRef,
+   Relationship,
++  RelationshipDataField,
+   RelationshipType,
+   WriteMode,
+ } from "./types";
+@@ -113,7 +115,7 @@ export class ChangeSet {
+     type: RelationshipType,
+     a: PersonRef,
+     b: PersonRef,
+-    extra: Partial<Pick<Relationship, "start_date" | "end_date" | "is_biological">> = {}
++    extra: Partial<Pick<Relationship, RelationshipDataField>> = {}
+   ): this {
+     this.ops.push({ action: "create_relationship", payload: { type, person_a: a, person_b: b, ...extra } });
+     return this;
+@@ -121,18 +123,19 @@ export class ChangeSet {
+ 
+   /** Re-create a relationship exactly (used by Undo). */
+   relink(rel: Relationship): this {
+-    return this.link(rel.type, rel.person_a, rel.person_b, {
+-      start_date: rel.start_date,
+-      end_date: rel.end_date,
+-      is_biological: rel.is_biological,
+-    });
++    return this.link(
++      rel.type,
++      rel.person_a,
++      rel.person_b,
++      Object.fromEntries(RELATIONSHIP_DATA_FIELDS.map((f) => [f, rel[f] ?? RELATIONSHIP_DATA_DEFAULTS[f]]))
++    );
+   }
+ 
+   /** Marriage dates and status, or adoption, of an existing link. Only
+    * changed fields are sent. */
+   updateRelationship(
+     rel: Relationship,
+-    values: Partial<Pick<Relationship, "start_date" | "end_date" | "end_reason" | "is_biological">>
++    values: Partial<Pick<Relationship, RelationshipDataField>>
+   ): this {
+     const changed: Record<string, unknown> = {};
+     for (const [k, v] of Object.entries(values)) {
+diff --git a/frontend/lib/proposals.ts b/frontend/lib/proposals.ts
+index d4df23cae194ddb89d9fada043f9ae06e8611999..70765ede389b389098e707b3f115c96579ee183e 100644
+--- a/frontend/lib/proposals.ts
++++ b/frontend/lib/proposals.ts
+@@ -1,4 +1,5 @@
+-import type { ChangeOp, ChangeRequest, Person, Relationship } from "./types";
++import { RELATIONSHIP_DATA_DEFAULTS, RELATIONSHIP_DATA_FIELDS } from "./types";
++import type { ChangeOp, ChangeRequest, Person, Relationship, RelationshipDataField } from "./types";
+ 
+ /**
+  * Pending proposals drawn on the tree: people they would add become "ghost"
+@@ -68,9 +69,9 @@ export function buildGhosts(requests: ChangeRequest[], treeId: number): Ghosts {
+           type: op.payload.type as Relationship["type"],
+           person_a: a,
+           person_b: b,
+-          start_date: (op.payload.start_date as string) ?? null,
+-          end_date: (op.payload.end_date as string) ?? null,
+-          is_biological: (op.payload.is_biological as boolean) ?? true,
++          ...(Object.fromEntries(
++            RELATIONSHIP_DATA_FIELDS.map((f) => [f, op.payload[f] ?? RELATIONSHIP_DATA_DEFAULTS[f]])
++          ) as Pick<Relationship, RelationshipDataField>),
+           _pending: cr.id,
+         });
+         // Linking two existing people is a pending change to both.
+diff --git a/frontend/lib/types.ts b/frontend/lib/types.ts
+index e31b45048a1ed7da3223a2e450a91dc6503b7381..be1790cccbb471a710f2abf40016072c5b321ae0 100644
+--- a/frontend/lib/types.ts
++++ b/frontend/lib/types.ts
+@@ -107,6 +107,11 @@ export type DatePrecision = "exact" | "year" | "about" | "before" | "after";
+ 
+ export type RelationshipType = "parent_child" | "spouse";
+ 
++/** What a link records besides its type and its two people: the same list as
++ * Relationship.DATA_FIELDS in backend/people/models.py. Everything that
++ * creates, copies or edits a link iterates RELATIONSHIP_DATA_FIELDS. */
++export type RelationshipDataField = "start_date" | "end_date" | "end_reason" | "is_biological";
++
+ export interface Relationship {
+   id: number;
+   tree: number;
+@@ -115,13 +120,24 @@ export interface Relationship {
+   person_b: number;
+   start_date: string | null;
+   end_date: string | null;
+-  /** spouse only: why the marriage ended. */
+-  end_reason?: "" | "divorce" | "death";
+-  is_biological: boolean;
++  /** spouse only: why the marriage ended; null when hidden from this viewer. */
++  end_reason?: "" | "divorce" | "death" | null;
++  /** parent_child only; null when hidden from this viewer. */
++  is_biological: boolean | null;
+   /** Client-only: id of the pending proposal that would create this link. */
+   _pending?: number;
+ }
+ 
++/** The value of a link that says nothing about a field. A field missing here
++ * is a type error, so this list can't fall behind RelationshipDataField. */
++export const RELATIONSHIP_DATA_DEFAULTS: { [K in RelationshipDataField]: Relationship[K] } = {
++  start_date: null,
++  end_date: null,
++  end_reason: "",
++  is_biological: true,
++};
++export const RELATIONSHIP_DATA_FIELDS = Object.keys(RELATIONSHIP_DATA_DEFAULTS) as RelationshipDataField[];
++
+ export interface Relatives {
+   parents: Person[];
+   children: Person[];

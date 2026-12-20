@@ -1,0 +1,522 @@
+diff --git a/frontend/app/layout.tsx b/frontend/app/layout.tsx
+index e7cd533..7da168c 100644
+--- a/frontend/app/layout.tsx
++++ b/frontend/app/layout.tsx
+@@ -7,6 +7,7 @@ import "./ui.css";
+ import { fontVariables } from "./fonts";
+ import Providers from "@/components/Providers";
+ import { SITE_NAME, SITE_URL } from "@/lib/site";
++import { THEME_SCRIPT } from "@/lib/theme";
+ 
+ export const metadata: Metadata = {
+   metadataBase: new URL(SITE_URL),
+@@ -44,13 +45,8 @@ export default async function RootLayout({
+   return (
+     <html lang={lang} className={fontVariables} suppressHydrationWarning>
+       <head>
+-        <script
+-          dangerouslySetInnerHTML={{
+-            // Stored choice wins; otherwise follow the OS. Always set an
+-            // explicit value so CSS needs only one dark-theme block.
+-            __html: `(function(){var t;try{t=localStorage.getItem('silsilah_theme')}catch(e){}if(t!=='dark'&&t!=='light'){t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)})()`,
+-          }}
+-        />
++        {/* Before paint: 01-app/02-guides/preventing-flash-before-hydration.md */}
++        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+       </head>
+       <body>
+         <Providers>{children}</Providers>
+diff --git a/frontend/components/Providers.tsx b/frontend/components/Providers.tsx
+index 5dfb75f..2a5278f 100644
+--- a/frontend/components/Providers.tsx
++++ b/frontend/components/Providers.tsx
+@@ -2,6 +2,7 @@
+ 
+ import { I18nProvider } from "@/lib/i18n";
+ import { FeedbackProvider } from "@/components/ui/Feedback";
++import ThemeSync from "@/components/chrome/ThemeSync";
+ import UpgradeSheet from "@/components/billing/UpgradeSheet";
+ 
+ /** Client-side app providers: i18n, then toasts + confirm dialogs. */
+@@ -9,6 +10,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
+   return (
+     <I18nProvider>
+       <FeedbackProvider>
++        <ThemeSync />
+         <UpgradeSheet />
+         {children}
+       </FeedbackProvider>
+diff --git a/frontend/components/ThemeToggle.tsx b/frontend/components/ThemeToggle.tsx
+index 6fe6ce2..581e0e3 100644
+--- a/frontend/components/ThemeToggle.tsx
++++ b/frontend/components/ThemeToggle.tsx
+@@ -1,26 +1,25 @@
+ "use client";
+ 
+ import { useEffect, useState } from "react";
++import { usePathname } from "next/navigation";
+ import { Moon, Sun } from "lucide-react";
++import { isAlwaysLight, setThemeChoice } from "@/lib/theme";
+ 
+-/** Light/dark toggle. Persists to localStorage; layout applies it pre-paint. */
++/** Light/dark button of the pages the redesign has not rebuilt yet. Renders nothing on always-light pages
++ *  (CONTRACTS §2.5). New code uses ThemeChoice (phase 03). */
+ export default function ThemeToggle() {
++  const pathname = usePathname();
+   const [dark, setDark] = useState(false);
+ 
+   useEffect(() => {
+     setDark(document.documentElement.getAttribute("data-theme") === "dark");
+-  }, []);
++  }, [pathname]);
++
++  if (isAlwaysLight(pathname)) return null;
+ 
+   function toggle() {
+-    const next = dark ? "light" : "dark";
++    setThemeChoice(dark ? "light" : "dark");
+     setDark(!dark);
+-    // Always explicit: removing the attribute would fall back to the OS theme.
+-    document.documentElement.setAttribute("data-theme", next);
+-    try {
+-      localStorage.setItem("silsilah_theme", next);
+-    } catch {
+-      /* ignore */
+-    }
+   }
+ 
+   const label = dark ? "Switch to light theme" : "Switch to dark theme";
+diff --git a/frontend/components/chrome/ThemeSync.tsx b/frontend/components/chrome/ThemeSync.tsx
+new file mode 100644
+index 0000000..f911a77
+--- /dev/null
++++ b/frontend/components/chrome/ThemeSync.tsx
+@@ -0,0 +1,20 @@
++"use client";
++
++import { useEffect } from "react";
++import { usePathname } from "next/navigation";
++import { readThemeChoice, resolveTheme } from "@/lib/theme";
++
++/** THEME_SCRIPT sets the theme on a full page load; this keeps it right after a client navigation between an
++ *  always-light page and an app page, and while the device switches between light and dark. */
++export default function ThemeSync() {
++  const pathname = usePathname();
++  useEffect(() => {
++    const apply = () =>
++      document.documentElement.setAttribute("data-theme", resolveTheme(readThemeChoice(), pathname));
++    apply();
++    const mql = window.matchMedia("(prefers-color-scheme: dark)");
++    mql.addEventListener("change", apply);
++    return () => mql.removeEventListener("change", apply);
++  }, [pathname]);
++  return null;
++}
+diff --git a/frontend/lib/breakpoints.ts b/frontend/lib/breakpoints.ts
+new file mode 100644
+index 0000000..1f9774a
+--- /dev/null
++++ b/frontend/lib/breakpoints.ts
+@@ -0,0 +1,24 @@
++// lib/breakpoints.ts: the two layout breakpoints (DECISIONS §5.6) and the JS-only 1280 rule (§12.10, §12.12).
++import { useMediaQuery } from "./useMediaQuery";
++
++export const TABLET = 760;
++export const DESKTOP = 1024;
++/** JS only: the workspace control row (DECISIONS §12.10). Never a CSS breakpoint. */
++export const WIDE = 1280;
++
++export const MQ = {
++  tablet: "(min-width: 760px)",
++  desktop: "(min-width: 1024px)",
++  wide: "(min-width: 1280px)",
++  fine: "(pointer: fine)",
++  coarse: "(pointer: coarse)",
++} as const;
++
++export type Breakpoint = "phone" | "tablet" | "desktop";
++
++/** "phone" on the server and in the first client render, then the real value (useMediaQuery is false until mounted). */
++export function useBreakpoint(): Breakpoint {
++  const tablet = useMediaQuery(MQ.tablet);
++  const desktop = useMediaQuery(MQ.desktop);
++  return desktop ? "desktop" : tablet ? "tablet" : "phone";
++}
+diff --git a/frontend/lib/layers.test.mjs b/frontend/lib/layers.test.mjs
+new file mode 100644
+index 0000000..12dc676
+--- /dev/null
++++ b/frontend/lib/layers.test.mjs
+@@ -0,0 +1,66 @@
++// lib/layers.test.mjs: Escape and Back close the top layer only (spec-editor §6.3), against a small fake history.
++import { test } from "node:test";
++import assert from "node:assert/strict";
++
++const entries = [{ state: { n: 0 }, path: "/trees" }, { state: { n: 1 }, path: "/trees/1" }];
++let at = 1;
++const on = { keydown: [], popstate: [] };
++const location = { get pathname() { return entries[at].path; } };
++const fire = (type, extra = {}) => {
++  let stopped = false;
++  const e = { preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() { stopped = true; }, ...extra };
++  for (const f of on[type]) if (!stopped) f(e);
++  return stopped;
++};
++const history = {
++  get state() { return entries[at].state; },
++  pushState(state) { entries.splice(at + 1, Infinity, { state, path: entries[at].path }); at++; },
++  back() { if (at > 0) { at--; fire("popstate"); } },
++};
++globalThis.window = { history, location, addEventListener: (t, f) => on[t].push(f) };
++globalThis.document = { addEventListener: (t, f) => on[t].push(f) };
++const { pushLayer, topLayer } = await import("./layers.ts");
++const tick = () => new Promise((r) => setTimeout(r, 1));
++
++test("layers: Escape closes only the top layer", () => {
++  const log = [];
++  const a = pushLayer(() => { log.push("a"); a(); });
++  const b = pushLayer(() => { log.push("b"); b(); });
++  fire("keydown", { key: "Escape" });
++  assert.deepEqual(log, ["b"]);
++  fire("keydown", { key: "Escape" });
++  assert.deepEqual(log, ["b", "a"]);
++  assert.equal(topLayer(), null);
++});
++
++test("layers: Back after a button close leaves the page in one press", () => {
++  assert.equal(entries.length, 4); // two left-over entries
++  history.back();
++  assert.equal(location.pathname, "/trees");
++});
++
++test("layers: Back closes the open layer and stays on the page; a refusal keeps the layer and its entry", async () => {
++  at = 1; entries.length = 2;
++  let dirty = true, closed = 0;
++  const off = pushLayer(() => { if (!dirty) { closed++; off(); } });
++  history.back();
++  await tick();
++  assert.equal(closed, 0);
++  assert.equal(history.state.silsilahDepth, 1);
++  dirty = false;
++  history.back();
++  await tick();
++  assert.equal(closed, 1);
++  assert.equal(location.pathname, "/trees/1");
++  assert.equal(history.state.silsilahDepth, undefined);
++});
++
++test("layers: a layer mounted twice (React StrictMode) adds one entry", () => {
++  assert.equal(history.state.silsilahDepth, undefined);
++  const off1 = pushLayer(() => {});
++  off1();
++  const off2 = pushLayer(() => {});
++  assert.equal(history.state.silsilahDepth, 1);
++  assert.equal(entries.length, 3);
++  off2();
++});
+diff --git a/frontend/lib/layers.ts b/frontend/lib/layers.ts
+new file mode 100644
+index 0000000..7d10bcc
+--- /dev/null
++++ b/frontend/lib/layers.ts
+@@ -0,0 +1,66 @@
++// lib/layers.ts: one stack of open layers (dialogs, sheets, popovers, menus), so Escape and the system Back button
++// close only the top one (spec-editor §6.3). Plain DOM, no React.
++//
++// Back: every open layer stands on one extra history entry with the same URL; `history.state.silsilahDepth` says how
++// many. Closing a layer with a button leaves its entry behind (calling history.back() there would race with a link
++// that closes the menu and navigates); the next layer reuses it, and a Back press that finds only left-over entries
++// walks through them at once.
++
++const stack: (() => void)[] = [];
++let listening = false;
++/** Depth and path of the entry we were last on. */
++let last = { depth: 0, path: "" };
++
++const here = (): number => (window.history.state as { silsilahDepth?: number } | null)?.silsilahDepth ?? 0;
++
++/** Give every open layer its history entry. */
++function sync() {
++  while (here() < stack.length) {
++    window.history.pushState({ ...(window.history.state ?? {}), silsilahDepth: here() + 1 }, "");
++  }
++  last = { depth: here(), path: window.location.pathname };
++}
++
++function onKey(e: KeyboardEvent) {
++  if (e.key !== "Escape" || !stack.length) return;
++  e.preventDefault();
++  e.stopPropagation();
++  stack[stack.length - 1]();
++}
++
++function onPop(e: PopStateEvent) {
++  const prev = last;
++  last = { depth: here(), path: window.location.pathname };
++  if (last.path !== prev.path || last.depth >= prev.depth) return; // another page, or Forward
++  if (stack.length) {
++    e.stopImmediatePropagation(); // same page: the router has nothing to restore
++    stack[stack.length - 1]();
++    setTimeout(sync, 0); // it refused (dirty guard) or asked a question: put its entry back
++  } else {
++    e.stopImmediatePropagation();
++    window.history.back(); // only left-over entries: do what the person meant
++  }
++}
++
++/** Register an open layer. Escape and Back call `close`, which may refuse (dirty guard). Returns the function the
++ *  owner calls once the layer is gone, whoever closed it. */
++export function pushLayer(close: () => void): () => void {
++  if (typeof window === "undefined") return () => {};
++  if (!listening) {
++    listening = true;
++    // Capture: a layer's Escape never reaches the page underneath, and Back is seen before the router sees it.
++    document.addEventListener("keydown", onKey, true);
++    window.addEventListener("popstate", onPop, true);
++  }
++  stack.push(close);
++  sync();
++  return () => {
++    const i = stack.lastIndexOf(close);
++    if (i >= 0) stack.splice(i, 1);
++  };
++}
++
++/** The close function of the top layer, or null when nothing is open. */
++export function topLayer(): (() => void) | null {
++  return stack.length ? stack[stack.length - 1] : null;
++}
+diff --git a/frontend/lib/locale.ts b/frontend/lib/locale.ts
+new file mode 100644
+index 0000000..71cab26
+--- /dev/null
++++ b/frontend/lib/locale.ts
+@@ -0,0 +1,25 @@
++// lib/locale.ts: the two languages and where the choice is kept (CONTRACTS §4.1, §7.1, §8.1). Indonesian is the
++// default on every route. No React and no imports: proxy.ts, server components and node tests use it.
++
++export type Locale = "id" | "en";
++export const LOCALES = ["id", "en"] as const;
++export const DEFAULT_LOCALE: Locale = "id";
++export const LOCALE_COOKIE = "silsilah_locale";
++export const LOCALE_HEADER = "x-silsilah-lang";
++export const LOCALE_COOKIE_MAX_AGE = 31_536_000; // one year, in seconds
++
++export function isLocale(v: unknown): v is Locale {
++  return v === "id" || v === "en";
++}
++
++/** Client only: remember the choice for the server (cookie) and other tabs (localStorage), and set <html lang>. */
++export function writeLocale(l: Locale): void {
++  if (typeof document === "undefined") return;
++  document.cookie = `${LOCALE_COOKIE}=${l}; Path=/; Max-Age=${LOCALE_COOKIE_MAX_AGE}; SameSite=Lax`;
++  try {
++    window.localStorage.setItem(LOCALE_COOKIE, l);
++  } catch {
++    /* storage blocked: the cookie is enough */
++  }
++  document.documentElement.lang = l;
++}
+diff --git a/frontend/lib/motion.test.mjs b/frontend/lib/motion.test.mjs
+new file mode 100644
+index 0000000..6ecc12f
+--- /dev/null
++++ b/frontend/lib/motion.test.mjs
+@@ -0,0 +1,38 @@
++// lib/motion.test.mjs: lib/motion.ts equals the motion tokens of app/tokens.css (DECISIONS §7.1).
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { readFileSync } from "node:fs";
++import { DUR, EASE, STAGGER_ITEM, STAGGER_ROW, easing, firstRevealThisSession, prefersReducedMotion } from "./motion.ts";
++
++const css = readFileSync(new URL("../app/tokens.css", import.meta.url), "utf8");
++const ms = (name) => Number(new RegExp(`--${name}:\\s*(\\d+)ms`).exec(css)?.[1]);
++
++test("motion: durations, staggers and curves are the tokens", () => {
++  for (const [k, v] of Object.entries(DUR)) assert.equal(v, ms(`dur-${k}`), k);
++  assert.equal(STAGGER_ROW, ms("stagger-row"));
++  assert.equal(STAGGER_ITEM, ms("stagger-item"));
++  for (const [k, v] of Object.entries(EASE)) {
++    const m = new RegExp(`--ease-${k}:\\s*cubic-bezier\\(([^)]+)\\)`).exec(css);
++    assert.deepEqual(m[1].split(",").map(Number), [...v], k);
++  }
++});
++
++test("motion: easing() runs from 0 to 1, rises, never overshoots", () => {
++  for (const name of Object.keys(EASE)) {
++    const f = easing(name);
++    assert.equal(f(0), 0);
++    assert.equal(f(1), 1);
++    let prev = 0;
++    for (let i = 1; i <= 50; i++) {
++      const y = f(i / 50);
++      assert.ok(y >= prev - 1e-6 && y <= 1 + 1e-6, `${name} at ${i / 50}`);
++      prev = y;
++    }
++  }
++  assert.ok(Math.abs(easing("move")(0.5) - 0.5) < 1e-3);
++});
++
++test("motion: safe without a window", () => {
++  assert.equal(prefersReducedMotion(), false);
++  assert.equal(firstRevealThisSession("/"), false);
++});
+diff --git a/frontend/lib/motion.ts b/frontend/lib/motion.ts
+new file mode 100644
+index 0000000..05b323d
+--- /dev/null
++++ b/frontend/lib/motion.ts
+@@ -0,0 +1,59 @@
++// lib/motion.ts: the JS twin of the motion tokens in app/tokens.css (DECISIONS §7.1, §7.2, §7.6). No imports, so
++// node --test can load it. CSS animates with the tokens; only script-driven motion (the tree camera, exit timers)
++// reads these numbers.
++
++export const DUR = { press: 90, state: 160, exit: 160, enter: 240, move: 280, view: 320, camera: 400 } as const;
++
++export const STAGGER_ROW = 80;
++export const STAGGER_ROW_MAX = 4;
++export const STAGGER_ITEM = 30;
++export const STAGGER_ITEM_MAX = 4;
++
++export const EASE = {
++  standard: [0.2, 0, 0, 1],
++  enter: [0.05, 0.7, 0.1, 1],
++  exit: [0.3, 0, 0.8, 0.15],
++  move: [0.65, 0, 0.35, 1],
++} as const;
++
++/** The cubic-bezier of EASE[name] as a function of progress (0..1). */
++export function easing(name: keyof typeof EASE): (t: number) => number {
++  const [x1, y1, x2, y2] = EASE[name];
++  const at = (a: number, b: number, s: number) => ((1 - 3 * b + 3 * a) * s + (3 * b - 6 * a)) * s * s + 3 * a * s;
++  return (t) => {
++    if (t <= 0) return 0;
++    if (t >= 1) return 1;
++    let lo = 0;
++    let hi = 1;
++    for (let i = 0; i < 30; i++) {
++      const mid = (lo + hi) / 2;
++      if (at(x1, x2, mid) < t) lo = mid;
++      else hi = mid;
++    }
++    return at(y1, y2, (lo + hi) / 2);
++  };
++}
++
++/** Pan inertia: at most this long, and this much speed kept per 16.7 ms frame (DECISIONS §7.5). */
++export const INERTIA_MAX_MS = 600;
++export const INERTIA_DECAY = 0.94;
++export const SAVE_SEQUENCE_MAX_MS = 600;
++/** A spinner appears only when the wait is longer than this (DECISIONS §7.2). */
++export const SPINNER_DELAY_MS = 400;
++
++export function prefersReducedMotion(): boolean {
++  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
++}
++
++/** True once per browser session and path: the first reveal may play (DECISIONS §7.2 rule 12). */
++export function firstRevealThisSession(path: string): boolean {
++  if (typeof window === "undefined") return false;
++  const key = `silsilah_reveal_${path}`;
++  try {
++    if (window.sessionStorage.getItem(key)) return false;
++    window.sessionStorage.setItem(key, "1");
++    return true;
++  } catch {
++    return false; // storage blocked: show the final state
++  }
++}
+diff --git a/frontend/lib/theme.test.mjs b/frontend/lib/theme.test.mjs
+new file mode 100644
+index 0000000..7bec42f
+--- /dev/null
++++ b/frontend/lib/theme.test.mjs
+@@ -0,0 +1,37 @@
++// lib/theme.test.mjs: which pages are always light (CONTRACTS §2.5), and that the inline script agrees.
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { THEME_SCRIPT, isAlwaysLight } from "./theme.ts";
++
++const LIGHT = ["/", "/en", "/blog", "/blog/a-b", "/checkout/SIL-1", "/pay/x", "/login", "/login/lupa", "/join", "/join/X"];
++const APP = ["/trees", "/trees/1/billing", "/share/x", "/staf", "/qa", "/english", "/blogs"];
++
++function run(pathname, stored, deviceDark) {
++  let theme;
++  const scope = {
++    localStorage: { getItem: () => stored },
++    location: { pathname },
++    window: { matchMedia: true },
++    matchMedia: () => ({ matches: deviceDark }),
++    document: { documentElement: { setAttribute: (_, v) => { theme = v; } } },
++  };
++  Function(...Object.keys(scope), THEME_SCRIPT)(...Object.values(scope));
++  return theme;
++}
++
++test("theme: always-light pages ignore the stored choice and the device", () => {
++  for (const p of LIGHT) {
++    assert.equal(isAlwaysLight(p), true, p);
++    assert.equal(run(p, "dark", true), "light", p);
++  }
++});
++
++test("theme: app pages follow the choice, then the device", () => {
++  for (const p of APP) {
++    assert.equal(isAlwaysLight(p), false, p);
++    assert.equal(run(p, "dark", false), "dark", p);
++    assert.equal(run(p, "light", true), "light", p);
++    assert.equal(run(p, null, true), "dark", p);
++    assert.equal(run(p, null, false), "light", p);
++  }
++});
+diff --git a/frontend/lib/theme.ts b/frontend/lib/theme.ts
+new file mode 100644
+index 0000000..8a5c020
+--- /dev/null
++++ b/frontend/lib/theme.ts
+@@ -0,0 +1,45 @@
++// lib/theme.ts: light or dark ("Teduh"), one key, one rule for the always-light pages (DECISIONS §3.1,
++// CONTRACTS §2.5). No imports.
++
++export type ThemeChoice = "system" | "light" | "dark";
++export const THEME_KEY = "silsilah_theme";
++
++/** Pages that stay light whatever the stored choice says: the landing, blog, checkout, pay, login and join pages.
++ *  A phase that adds an always-light route adds it here in the same commit. Used by THEME_SCRIPT too, so keep it a
++ *  plain regular expression without flags. */
++const ALWAYS_LIGHT = /^\/(en|blog|checkout|pay|login|join)(\/|$)|^\/$/;
++
++export function isAlwaysLight(pathname: string): boolean {
++  return ALWAYS_LIGHT.test(pathname);
++}
++
++export function readThemeChoice(): ThemeChoice {
++  try {
++    const v = window.localStorage.getItem(THEME_KEY);
++    return v === "light" || v === "dark" ? v : "system";
++  } catch {
++    return "system";
++  }
++}
++
++/** What <html data-theme> must be now for this choice and page. */
++export function resolveTheme(c: ThemeChoice, pathname: string): "light" | "dark" {
++  if (isAlwaysLight(pathname)) return "light";
++  if (c !== "system") return c;
++  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
++}
++
++export function setThemeChoice(c: ThemeChoice): void {
++  try {
++    if (c === "system") window.localStorage.removeItem(THEME_KEY);
++    else window.localStorage.setItem(THEME_KEY, c);
++  } catch {
++    /* storage blocked: the choice lasts for this page */
++  }
++  document.documentElement.setAttribute("data-theme", resolveTheme(c, window.location.pathname));
++}
++
++/** Inline in <head>, before paint (node_modules/next/dist/docs/01-app/02-guides/preventing-flash-before-hydration.md). */
++export const THEME_SCRIPT = `(function(){var t;try{t=localStorage.getItem('${THEME_KEY}')}catch(e){}if(new RegExp(${JSON.stringify(
++  ALWAYS_LIGHT.source
++)}).test(location.pathname))t='light';else if(t!=='dark'&&t!=='light')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)})()`;

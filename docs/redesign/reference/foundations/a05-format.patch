@@ -1,0 +1,803 @@
+diff --git a/frontend/app/staf/(shell)/blog/[id]/page.tsx b/frontend/app/staf/(shell)/blog/[id]/page.tsx
+index 6a0dd07..5bc5ee2 100644
+--- a/frontend/app/staf/(shell)/blog/[id]/page.tsx
++++ b/frontend/app/staf/(shell)/blog/[id]/page.tsx
+@@ -7,6 +7,7 @@ import {
+   ArrowLeft, Bold, ExternalLink, Heading2, Heading3, ImagePlus, Italic, Link2, List, ListOrdered, Minus, Quote, Trash2, Upload,
+ } from "lucide-react";
+ import { ApiError, staffBlog, type ArticleFields, type StaffArticle } from "@/lib/api";
++import { num } from "@/lib/format";
+ import { STATE_LABEL, toWibInput, wibLabel } from "@/components/staff/useStaff";
+ import { useStaffUser } from "@/components/staff/ui";
+ import "@/components/blog/blog.css";
+@@ -211,7 +212,7 @@ export default function ArticleEditorPage({ params }: { params: Promise<{ id: st
+           <div className="st-pane-tabs" role="tablist" aria-label="Isi">
+             <button role="tab" aria-selected={tab === "write"} className="st-tab" onClick={() => setTab("write")}>Tulis</button>
+             <button role="tab" aria-selected={tab === "preview"} className="st-tab" onClick={() => setTab("preview")}>Pratinjau</button>
+-            {preview && <span className="muted text-xs st-wc">{preview.words.toLocaleString("id-ID")} kata · {preview.reading_minutes} menit baca</span>}
++            {preview && <span className="muted text-xs st-wc">{num(preview.words)} kata · {preview.reading_minutes} menit baca</span>}
+           </div>
+ 
+           <div className={`st-panes show-${tab}`}>
+@@ -328,9 +329,9 @@ export default function ArticleEditorPage({ params }: { params: Promise<{ id: st
+           <section className="st-box">
+             <h2>Pembaca</h2>
+             <dl className="st-kpis small">
+-              <div><dt>Dibaca</dt><dd className="num">{article.stats.views.toLocaleString("id-ID")}</dd></div>
+-              <div><dt>{article.stats.days} hari</dt><dd className="num">{article.stats.views_period.toLocaleString("id-ID")}</dd></div>
+-              <div><dt>Dibagikan</dt><dd className="num">{article.stats.shares.toLocaleString("id-ID")}</dd></div>
++              <div><dt>Dibaca</dt><dd className="num">{num(article.stats.views)}</dd></div>
++              <div><dt>{article.stats.days} hari</dt><dd className="num">{num(article.stats.views_period)}</dd></div>
++              <div><dt>Dibagikan</dt><dd className="num">{num(article.stats.shares)}</dd></div>
+             </dl>
+           </section>
+ 
+diff --git a/frontend/app/staf/(shell)/blog/page.tsx b/frontend/app/staf/(shell)/blog/page.tsx
+index ca6215d..98a9084 100644
+--- a/frontend/app/staf/(shell)/blog/page.tsx
++++ b/frontend/app/staf/(shell)/blog/page.tsx
+@@ -5,6 +5,7 @@ import Link from "next/link";
+ import { useRouter } from "next/navigation";
+ import { ExternalLink, Plus, Search } from "lucide-react";
+ import { ApiError, staffBlog, type BlogAnalytics, type StaffArticleRow } from "@/lib/api";
++import { num } from "@/lib/format";
+ import { STATE_LABEL, wibLabel } from "@/components/staff/useStaff";
+ import { useStaffUser } from "@/components/staff/ui";
+ 
+@@ -111,12 +112,12 @@ export default function StaffBlogPage() {
+                     <span className="st-row-main">
+                       <span className="st-row-title">{a.title}</span>
+                       <span className="st-row-sub muted">
+-                        {a.category_label} · {a.words.toLocaleString("id-ID")} kata · diubah {wibLabel(a.updated_at)}
++                        {a.category_label} · {num(a.words)} kata · diubah {wibLabel(a.updated_at)}
+                       </span>
+                     </span>
+                     <span className="st-row-nums num">
+-                      <span title="Pembaca">{a.views.toLocaleString("id-ID")} baca</span>
+-                      <span title="Dibagikan" className="muted">{a.shares.toLocaleString("id-ID")} bagi</span>
++                      <span title="Pembaca">{num(a.views)} baca</span>
++                      <span title="Dibagikan" className="muted">{num(a.shares)} bagi</span>
+                     </span>
+                     <span className={`st-state ${a.state}`}>
+                       {STATE_LABEL[a.state]}
+@@ -176,9 +177,9 @@ function Analytics() {
+         </div>
+       </div>
+       <dl className="st-kpis">
+-        <div><dt>{days} hari terakhir</dt><dd className="num">{data.total_period.toLocaleString("id-ID")}</dd></div>
+-        <div><dt>Sepanjang waktu</dt><dd className="num">{data.total_all_time.toLocaleString("id-ID")}</dd></div>
+-        <div><dt>Dibagikan ({days} hari)</dt><dd className="num">{data.shares_period.toLocaleString("id-ID")}</dd></div>
++        <div><dt>{days} hari terakhir</dt><dd className="num">{num(data.total_period)}</dd></div>
++        <div><dt>Sepanjang waktu</dt><dd className="num">{num(data.total_all_time)}</dd></div>
++        <div><dt>Dibagikan ({days} hari)</dt><dd className="num">{num(data.shares_period)}</dd></div>
+       </dl>
+       <div className="st-bars" role="img" aria-label={`Pembaca per hari selama ${days} hari`}>
+         {data.daily.map((d) => (
+diff --git a/frontend/app/trees/[treeId]/billing/page.tsx b/frontend/app/trees/[treeId]/billing/page.tsx
+index b43cdf8..810c40f 100644
+--- a/frontend/app/trees/[treeId]/billing/page.tsx
++++ b/frontend/app/trees/[treeId]/billing/page.tsx
+@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
+ import { Check, Copy, Crown, Infinity as InfinityIcon, MessageCircle, Sparkles, Users, X } from "lucide-react";
+ import { api } from "@/lib/api";
+ import { isAuthenticated } from "@/lib/auth";
++import { num } from "@/lib/format";
+ import { useI18n } from "@/lib/i18n";
+ import { formatBytes, formatIDR } from "@/lib/money";
+ import { formatDate } from "@/lib/people";
+@@ -208,7 +209,7 @@ export default function BillingPage() {
+                   icon={<InfinityIcon size={18} />}
+                   price={warisan.price}
+                   per={t("billing.once")}
+-                  note={catalog.warisan_left > 0 ? t("billing.left", { n: catalog.warisan_left.toLocaleString("id-ID"), cap: catalog.warisan_cap.toLocaleString("id-ID") }) : t("billing.soldOut")}
++                  note={catalog.warisan_left > 0 ? t("billing.left", { n: num(catalog.warisan_left), cap: num(catalog.warisan_cap) }) : t("billing.soldOut")}
+                   features={[t("billing.w1"), t("billing.w2"), t("billing.w3")]}
+                   isCurrent={lifetime}
+                   disabled={lifetime || catalog.warisan_left <= 0}
+@@ -301,7 +302,7 @@ function Meter({
+   used,
+   max,
+   unlimited,
+-  format = (n) => n.toLocaleString("id-ID"),
++  format = (n) => num(n),
+ }: {
+   label: string;
+   used: number;
+diff --git a/frontend/app/trees/[treeId]/person/[id]/page.tsx b/frontend/app/trees/[treeId]/person/[id]/page.tsx
+index 19b9ad8..aac499b 100644
+--- a/frontend/app/trees/[treeId]/person/[id]/page.tsx
++++ b/frontend/app/trees/[treeId]/person/[id]/page.tsx
+@@ -33,7 +33,8 @@ import Menu, { MenuItem, MenuSeparator } from "@/components/ui/Menu";
+ import Tabs, { TabPanel } from "@/components/ui/Tabs";
+ import { useI18n } from "@/lib/i18n";
+ import { useFeedback } from "@/components/ui/Feedback";
+-import { genderLabel, lifeLine } from "@/components/person-detail/PersonDetailPanel";
++import { genderLabel } from "@/components/person-detail/PersonDetailPanel";
++import { lifeLine, stamp } from "@/lib/format";
+ import { formatDate, formatPersonDate, fullName, genderClass, initials, year } from "@/lib/people";
+ 
+ const FIELD_KEYS: Record<string, string> = {
+@@ -49,7 +50,7 @@ type TabId = "overview" | "family" | "timeline" | "photos" | "stories" | "herita
+ const TAB_IDS: TabId[] = ["overview", "family", "timeline", "photos", "stories", "heritage", "history"];
+ 
+ function ChangeLog({ entries }: { entries: ChangeLogEntry[] }) {
+-  const { t } = useI18n();
++  const { t, locale } = useI18n();
+   if (!entries.length) return <p className="muted mb-0">{t("person.noHistory")}</p>;
+   return (
+     <div className="timeline">
+@@ -59,7 +60,7 @@ function ChangeLog({ entries }: { entries: ChangeLogEntry[] }) {
+           <div className="grow">
+             <div className="muted text-sm">
+               <strong className="history-who">{e.changed_by_username ?? "—"}</strong>{" "}
+-              · <time>{new Date(e.changed_at).toLocaleString()}</time>
++              · <time dateTime={e.changed_at}>{stamp(e.changed_at, locale)}</time>
+             </div>
+             <ul className="diff-list">
+               {Object.entries(e.diff).map(([field, [oldV, newV]]) => (
+@@ -270,7 +271,7 @@ export default function PersonDetailPage() {
+           <div>
+             <h1 className="profile-name">{fullName(person)}</h1>
+             {person.nickname && <p className="profile-nick">&ldquo;{person.nickname}&rdquo;</p>}
+-            <p className="profile-life num">{lifeLine(person, t, locale)}</p>
++            <p className="profile-life num">{lifeLine(person, locale)}</p>
+           </div>
+           {person._private_redacted && (
+             <p className="legacy-note mb-0"><Lock size={15} /> {t("person.privacyHidden")}</p>
+diff --git a/frontend/app/trees/[treeId]/print/page.tsx b/frontend/app/trees/[treeId]/print/page.tsx
+index f6a6081..3388479 100644
+--- a/frontend/app/trees/[treeId]/print/page.tsx
++++ b/frontend/app/trees/[treeId]/print/page.tsx
+@@ -9,6 +9,7 @@ import { isAuthenticated } from "@/lib/auth";
+ import type { Catalog, Person, PrintOrder, Relationship, Tree } from "@/lib/types";
+ import TreeView from "@/components/tree-view/TreeView";
+ import { useI18n } from "@/lib/i18n";
++import { dayLong, todayIso } from "@/lib/format";
+ import { formatIDR } from "@/lib/money";
+ import Logo from "@/components/Logo";
+ import Modal from "@/components/Modal";
+@@ -21,7 +22,7 @@ export default function PrintPage() {
+   const params = useParams();
+   const router = useRouter();
+   const search = useSearchParams();
+-  const { t } = useI18n();
++  const { t, locale } = useI18n();
+   const treeId = Number(params.treeId);
+ 
+   const [tree, setTree] = useState<Tree | null>(null);
+@@ -49,11 +50,7 @@ export default function PrintPage() {
+     api.listPrintOrders(treeId).then(setOrders).catch(() => setOrders([]));
+   }, [treeId, router]);
+ 
+-  const today = new Date().toLocaleDateString(undefined, {
+-    year: "numeric",
+-    month: "long",
+-    day: "numeric",
+-  });
++  const today = dayLong(todayIso(), locale);
+ 
+   const canOrder = tree?.my_role === "owner" || tree?.my_role === "editor";
+   const watermark = tree ? !tree.entitlements?.hd_export : false;
+diff --git a/frontend/app/trees/[treeId]/reunions/page.tsx b/frontend/app/trees/[treeId]/reunions/page.tsx
+index d3d5f03..e481754 100644
+--- a/frontend/app/trees/[treeId]/reunions/page.tsx
++++ b/frontend/app/trees/[treeId]/reunions/page.tsx
+@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
+ import { CalendarPlus, Check, MapPin, Minus, Plus, Trash2, Users } from "lucide-react";
+ import { api } from "@/lib/api";
+ import { isAuthenticated } from "@/lib/auth";
++import { MONTHS, event } from "@/lib/format";
+ import { useI18n } from "@/lib/i18n";
+ import type { Reunion, RsvpStatus, Tree } from "@/lib/types";
+ import TopBar from "@/components/TopBar";
+@@ -157,10 +158,9 @@ export default function ReunionsPage() {
+ function DateChip({ iso, small }: { iso: string; small?: boolean }) {
+   const { locale } = useI18n();
+   const d = new Date(iso);
+-  const loc = locale === "id" ? "id-ID" : "en-GB";
+   return (
+     <span className={`date-chip ${small ? "sm" : ""}`} aria-hidden>
+-      <span className="date-chip-m">{d.toLocaleDateString(loc, { month: "short" })}</span>
++      <span className="date-chip-m">{MONTHS[locale].short[d.getMonth()]}</span>
+       <span className="date-chip-d num">{d.getDate()}</span>
+     </span>
+   );
+@@ -183,14 +183,7 @@ function ReunionCard({
+   const [busy, setBusy] = useState(false);
+   const [guests, setGuests] = useState(r.my_rsvp?.guests ?? 0);
+   const [showWho, setShowWho] = useState(false);
+-  const when = new Date(r.starts_at).toLocaleString(locale === "id" ? "id-ID" : "en-GB", {
+-    weekday: "long",
+-    day: "numeric",
+-    month: "long",
+-    year: "numeric",
+-    hour: "2-digit",
+-    minute: "2-digit",
+-  });
++  const when = event(r.starts_at, locale);
+ 
+   async function answer(status: RsvpStatus, g = guests) {
+     setBusy(true);
+diff --git a/frontend/components/comments/Comments.tsx b/frontend/components/comments/Comments.tsx
+index 6206a66..2115849 100644
+--- a/frontend/components/comments/Comments.tsx
++++ b/frontend/components/comments/Comments.tsx
+@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
+ import { api } from "@/lib/api";
+ import type { Comment } from "@/lib/types";
+ import { Trash2 } from "lucide-react";
++import { relative } from "@/lib/format";
+ import { useI18n } from "@/lib/i18n";
+ import { useFeedback } from "@/components/ui/Feedback";
+ 
+@@ -16,7 +17,7 @@ interface Props {
+ 
+ /** Collaborative memories/stories on a person. */
+ export default function Comments({ treeId, personId, personName, canPost }: Props) {
+-  const { t } = useI18n();
++  const { t, locale } = useI18n();
+   const { confirm } = useFeedback();
+   const [comments, setComments] = useState<Comment[]>([]);
+   const [body, setBody] = useState("");
+@@ -76,8 +77,8 @@ export default function Comments({ treeId, personId, personName, canPost }: Prop
+               <div className="grow">
+                 <div className="row spread gap-sm">
+                   <strong className="text-sm">{c.author_username ?? "—"}</strong>
+-                  <time className="muted text-xs">
+-                    {new Date(c.created_at).toLocaleDateString()}
++                  <time className="muted text-xs" dateTime={c.created_at}>
++                    {relative(c.created_at, new Date(), locale)}
+                   </time>
+                 </div>
+                 <p className="comment-body">{c.body}</p>
+diff --git a/frontend/components/person-detail/PersonDetailPanel.tsx b/frontend/components/person-detail/PersonDetailPanel.tsx
+index 038b687..189fd5e 100644
+--- a/frontend/components/person-detail/PersonDetailPanel.tsx
++++ b/frontend/components/person-detail/PersonDetailPanel.tsx
+@@ -25,7 +25,8 @@ import type { KinshipStyleCode, MediaItem, Person, Relationship, Relatives } fro
+ import { kinLabel, regionalTerm } from "@/lib/kinship";
+ import { birthPosition, kinStruct, shareGraph } from "@/lib/share-family";
+ import { useI18n } from "@/lib/i18n";
+-import { ageFrom, formatPersonDate, fullName, genderClass, initials, preciseYear, year } from "@/lib/people";
++import { lifeLine } from "@/lib/format";
++import { fullName, genderClass, initials, year } from "@/lib/people";
+ import Menu, { MenuItem, MenuSeparator } from "@/components/ui/Menu";
+ 
+ export function genderLabel(t: (k: string) => string, gender: string): string {
+@@ -75,24 +76,6 @@ interface Props {
+   kinshipStyle?: KinshipStyleCode;
+ }
+ 
+-/** One-line life summary: "Born 2 Nov 1965 · age 61" / "1940 – 2015 · aged 75". */
+-export function lifeLine(p: Person, t: (k: string, v?: Record<string, string | number>) => string, locale: string): string {
+-  // An age from "about"/"before"/"after" dates would look falsely exact.
+-  const fuzzy = [p.birth_date_precision, p.death_date_precision].some(
+-    (x) => x === "about" || x === "before" || x === "after"
+-  );
+-  const age = fuzzy ? null : ageFrom(p.birth_date, p.is_living ? null : p.death_date);
+-  if (p.is_living) {
+-    if (!p.birth_date) return t("person.living");
+-    const born = `${t("person.born")} ${formatPersonDate(p.birth_date, p.birth_date_precision, locale)}`;
+-    return age != null ? `${born} · ${t("panel.age", { n: age })}` : born;
+-  }
+-  const b = preciseYear(p.birth_date, p.birth_date_precision);
+-  const d = preciseYear(p.death_date, p.death_date_precision);
+-  const span = b || d ? `${b || "?"} – ${d || "?"}` : "";
+-  return age != null && p.death_date ? `${span} · ${t("panel.aged", { n: age })}` : span;
+-}
+-
+ /**
+  * The docked person panel: identity, one primary action, immediate family,
+  * quick-add, then derived relatives (from the backend `/relatives/`
+@@ -208,7 +191,7 @@ export default function PersonDetailPanel({
+           <h2 className="pd-name">{fullName(person)}</h2>
+           {person.nickname && <div className="pd-nick">&ldquo;{person.nickname}&rdquo;</div>}
+           <div className="pd-life num">
+-            {[lifeLine(person, t, locale), position ? t("spub.birthPos", { n: position.n, of: position.of }) : ""]
++            {[lifeLine(person, locale), position ? t("spub.birthPos", { n: position.n, of: position.of }) : ""]
+               .filter(Boolean)
+               .join(" · ")}
+           </div>
+diff --git a/frontend/components/proposals/ProposalCard.tsx b/frontend/components/proposals/ProposalCard.tsx
+index 9b44b5d..5122d5b 100644
+--- a/frontend/components/proposals/ProposalCard.tsx
++++ b/frontend/components/proposals/ProposalCard.tsx
+@@ -4,6 +4,7 @@ import GenderSwitch from "@/components/person-form/GenderSwitch";
+ import { useId, useState } from "react";
+ import { AlertTriangle, Check, Layers, MessageCircle, Pencil, RotateCcw, Send, Undo2, X } from "lucide-react";
+ import { api, isPlanLimit } from "@/lib/api";
++import { day } from "@/lib/format";
+ import { useI18n } from "@/lib/i18n";
+ import { editableOp, proposalTitle, refName, relativeTime } from "@/lib/proposals";
+ import type { ChangeOp, ChangeRequest, Person } from "@/lib/types";
+@@ -75,12 +76,7 @@ export default function ProposalCard({ treeId, cr, people, canReview, treeName,
+     if (field === "end_reason") return t(`marriage.reason.${value}`);
+     if (field === "is_biological") return value ? t("cr.biological") : t("cr.adopted");
+     if (Array.isArray(value)) return value.length ? value.join(", ") : t("cr.empty");
+-    if (field.endsWith("_date")) {
+-      const d = new Date(String(value));
+-      return isNaN(d.getTime())
+-        ? String(value)
+-        : d.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
+-    }
++    if (field.endsWith("_date")) return day(String(value), "exact", locale);
+     return String(value);
+   }
+ 
+diff --git a/frontend/components/share/ShareView.tsx b/frontend/components/share/ShareView.tsx
+index 09eaf2a..fc015a3 100644
+--- a/frontend/components/share/ShareView.tsx
++++ b/frontend/components/share/ShareView.tsx
+@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Lock, RotateCw, Search, Sprout } from "lucide-re
+ import { ApiError, fetchPublicShare } from "@/lib/api";
+ import type { PublicPerson, PublicShare } from "@/lib/types";
+ import TreeView from "@/components/tree-view/TreeView";
++import { stamp } from "@/lib/format";
+ import { useI18n } from "@/lib/i18n";
+ import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
+ import LangToggle from "@/components/LangToggle";
+@@ -200,7 +201,7 @@ export default function ShareView({
+                     {support.full
+                       ? "Superadmin · pohon lengkap · hanya lihat · tercatat di log"
+                       : "Mode bantuan · hanya lihat · data orang hidup disamarkan"}
+-                    {expiresAt && ` · sampai ${new Date(expiresAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })} WIB`}
++                    {expiresAt && ` · sampai ${stamp(expiresAt, "id", { wib: true })}`}
+                   </span>
+                 ) : (
+                   <>
+diff --git a/frontend/components/staff/ui.tsx b/frontend/components/staff/ui.tsx
+index b177b5b..8dbf2ca 100644
+--- a/frontend/components/staff/ui.tsx
++++ b/frontend/components/staff/ui.tsx
+@@ -2,6 +2,7 @@
+ 
+ import { createContext, useContext } from "react";
+ import type { Kpi } from "@/lib/api";
++import { num } from "@/lib/format";
+ import type { User } from "@/lib/types";
+ 
+ /** The signed-in staff member, provided by app/staf/(shell)/layout.tsx. */
+@@ -12,7 +13,7 @@ const NUM = new Intl.NumberFormat("id-ID");
+ export const n = (v: number | null | undefined) => (v == null ? "–" : NUM.format(v));
+ export const rupiah = (v: number) => `Rp ${NUM.format(v)}`;
+ export const rupiahShort = (v: number) =>
+-  v >= 1_000_000 ? `Rp ${(v / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt` : rupiah(v);
++  v >= 1_000_000 ? `Rp ${num(v / 1_000_000, "id", 1)} jt` : rupiah(v);
+ 
+ export function bytes(v: number | null | undefined): string {
+   if (v == null) return "–";
+@@ -23,7 +24,7 @@ export function bytes(v: number | null | undefined): string {
+     x /= 1024;
+     i++;
+   }
+-  return `${x.toLocaleString("id-ID", { maximumFractionDigits: i ? 1 : 0 })} ${units[i]}`;
++  return `${num(x, "id", i ? 1 : 0)} ${units[i]}`;
+ }
+ 
+ const DAY = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", year: "numeric" });
+diff --git a/frontend/lib/blog.ts b/frontend/lib/blog.ts
+index eb287ae..75ef0d5 100644
+--- a/frontend/lib/blog.ts
++++ b/frontend/lib/blog.ts
+@@ -1,3 +1,4 @@
++import { num } from "./format";
+ import { SITE_URL } from "./site";
+ 
+ /** The blog's shapes (backend/blog/services.py) and helpers shared by the
+@@ -70,4 +71,4 @@ export const articleDate = (iso: string | null) => (iso ? DAY.format(new Date(is
+ const COMPACT = new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 });
+ /** "120 pembaca", "1,2 rb pembaca"; empty below the public threshold. */
+ export const readers = (n: number | null) =>
+-  n == null ? "" : `${n < 1000 ? n.toLocaleString("id-ID") : COMPACT.format(n)} pembaca`;
++  n == null ? "" : `${n < 1000 ? num(n) : COMPACT.format(n)} pembaca`;
+diff --git a/frontend/lib/format.test.mjs b/frontend/lib/format.test.mjs
+new file mode 100644
+index 0000000..600373a
+--- /dev/null
++++ b/frontend/lib/format.test.mjs
+@@ -0,0 +1,90 @@
++// lib/format.test.mjs: every row of DECISIONS §4.7 and §11.17, the spec-pages §0.5 table, and the dash and "±" rules.
++process.env.TZ = "Asia/Jakarta";
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { MONTHS, age, day, dayLong, event, lifeLine, lifespan, num, relative, stamp, todayIso } from "./format.ts";
++
++const TODAY = "2026-12-13";
++const life = (o) => ({ is_living: true, birth_date: null, death_date: null, birth_date_precision: "exact", death_date_precision: "exact", ...o });
++const dead = (o) => life({ is_living: false, ...o });
++
++// [case, person, card, panel]
++const ROWS = [
++  ["living, exact", life({ birth_date: "1965-11-02" }), "lahir 1965", "Lahir 2 November 1965 · 61 tahun"],
++  ["living, year only", life({ birth_date: "1965-01-01", birth_date_precision: "year" }), "lahir 1965", "Lahir 1965 · 61 tahun"],
++  ["living, about", life({ birth_date: "1943-01-01", birth_date_precision: "about" }), "lahir ± 1943", "Lahir sekitar 1943"],
++  ["deceased, both exact", dead({ birth_date: "1940-03-12", death_date: "2015-06-01" }), "1940–2015", "Lahir 12 Maret 1940 · Wafat 1 Juni 2015 · usia 75"],
++  ["deceased, years only", dead({ birth_date: "1940-01-01", death_date: "2015-01-01", birth_date_precision: "year", death_date_precision: "year" }), "1940–2015", "1940–2015 · usia 75"],
++  ["approximate", dead({ birth_date: "1943-01-01", birth_date_precision: "about", death_date: "2020-01-15" }), "± 1943–2020", "Lahir sekitar 1943 · Wafat 2020"],
++  ["death year unknown", dead({ birth_date: "1880-01-01", birth_date_precision: "year" }), "1880–?", "Lahir 1880 · sudah wafat"],
++  ["birth year unknown", dead({ death_date: "2015-01-01", death_date_precision: "year" }), "wafat 2015", "Wafat 2015"],
++  ["deceased, no year", dead({}), "wafat, tahun belum diisi", "Sudah wafat · tahun belum diisi"],
++  ["living, redacted", life({ _private_redacted: true }), "Masih hidup", "Masih hidup"],
++  ["living, no year", life({}), "tahun belum diisi", "Tahun lahir belum diisi"],
++];
++
++for (const [name, p, card, panel] of ROWS) {
++  test(`format §4.7: ${name}`, () => {
++    assert.equal(lifespan(p), card);
++    assert.equal(lifeLine(p, "id", TODAY), panel);
++  });
++}
++
++test("format: English life strings", () => {
++  const ahmad = life({ birth_date: "1965-11-02" });
++  assert.equal(lifespan(ahmad, "en"), "born 1965");
++  assert.equal(lifeLine(ahmad, "en", TODAY), "Born 2 November 1965 · aged 61");
++  assert.equal(lifespan(dead({}), "en"), "died, year not added");
++  assert.equal(lifespan(life({ _private_redacted: true }), "en"), "Living");
++});
++
++test("format: a compact range has an en dash and no spaces; ± has one space", () => {
++  for (const [, p] of ROWS) {
++    const s = lifespan(p);
++    assert.doesNotMatch(s, /\s–|–\s| - |±\S|±\s\s/);
++  }
++});
++
++test("format: day, dayLong, event", () => {
++  assert.equal(day("1965-11-02"), "2 Nov 1965");
++  assert.equal(day("1931-01-01", "year"), "1931");
++  assert.equal(day("1943-01-01", "about"), "sekitar 1943");
++  assert.equal(day("1950-01-01", "before"), "sebelum 1950");
++  assert.equal(day("1950-01-01", "after"), "setelah 1950");
++  assert.equal(day("1943-01-01", "about", "en"), "about 1943");
++  assert.equal(day(null), "");
++  assert.equal(dayLong("1965-11-02"), "2 November 1965");
++  assert.equal(event("2027-04-12T03:00:00Z"), "Senin, 12 April 2027 · 10.00");
++  assert.equal(event("2027-04-12T03:00:00Z", "en"), "Monday, 12 April 2027 · 10:00");
++});
++
++test("format: month tables", () => {
++  for (const l of ["id", "en"]) assert.deepEqual([MONTHS[l].short.length, MONTHS[l].long.length], [12, 12]);
++  assert.equal(MONTHS.id.short.join(" "), "Jan Feb Mar Apr Mei Jun Jul Agu Sep Okt Nov Des");
++  assert.equal(MONTHS.id.long[7], "Agustus");
++});
++
++test("format: relative, with a fixed now", () => {
++  const now = "2026-12-13T13:29:00+07:00";
++  const at = (s) => relative(s, now);
++  assert.equal(at("2026-12-13T13:28:30+07:00"), "baru saja");
++  assert.equal(at("2026-12-13T13:15:00+07:00"), "14 menit lalu");
++  assert.equal(at("2026-12-13T11:20:00+07:00"), "2 jam lalu");
++  assert.equal(at("2026-12-12T10:00:00+07:00"), "kemarin");
++  assert.equal(at("2026-12-10T10:00:00+07:00"), "3 hari lalu");
++  assert.equal(at("2026-11-02T10:00:00+07:00"), "2 Nov");
++  assert.equal(at("2025-11-02T10:00:00+07:00"), "2 Nov 2025");
++  assert.equal(relative("2026-12-12T10:00:00+07:00", now, "en"), "yesterday");
++});
++
++test("format: stamp, age, todayIso, num", () => {
++  assert.equal(stamp("2026-12-13T13:29:00+07:00"), "13 Des 2026, 13.29");
++  assert.equal(stamp("2026-12-13T13:29:00+07:00", "en"), "13 Dec 2026, 13:29");
++  assert.equal(stamp("2026-12-13T18:29:00Z", "id", { wib: true }), "14 Des 2026, 01.29 WIB");
++  assert.equal(age("1940-03-12", "2015-03-11"), 74);
++  assert.equal(age("1940-03-12", "2015-03-12"), 75);
++  assert.equal(age(null), null);
++  assert.equal(todayIso(new Date("2026-12-12T17:30:00Z")), "2026-12-13");
++  assert.equal(num(1490000), "1.490.000");
++  assert.equal(num(2.34, "id", 1), "2,3");
++});
+diff --git a/frontend/lib/format.ts b/frontend/lib/format.ts
+new file mode 100644
+index 0000000..2df5023
+--- /dev/null
++++ b/frontend/lib/format.ts
+@@ -0,0 +1,173 @@
++// lib/format.ts: every date, year, age and time string of the app (DECISIONS §4.7, §11.17; spec-pages §0.5).
++// Fixed month tables and no toLocale* calls, so the server and the browser always print the same text.
++// Dates ("2015-06-01") are plain calendar dates and never pass through a time zone. Timestamps are shown in the
++// device's zone, or in WIB with stamp(…, { wib: true }).
++import type { Locale } from "./locale.ts";
++import type { DatePrecision, Person } from "./types.ts";
++
++export const MONTHS: Record<Locale, { short: string[]; long: string[] }> = {
++  id: {
++    short: ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"],
++    long: ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"],
++  },
++  en: {
++    short: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
++    long: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
++  },
++};
++const DAYS: Record<Locale, string[]> = {
++  id: ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"],
++  en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
++};
++
++const WORDS = {
++  id: {
++    about: "sekitar", before: "sebelum", after: "setelah",
++    born: "lahir", died: "wafat", Born: "Lahir", Died: "Wafat",
++    living: "Masih hidup", noYear: "tahun belum diisi", diedNoYear: "wafat, tahun belum diisi",
++    NoBirthYear: "Tahun lahir belum diisi", DeceasedNoYear: "Sudah wafat · tahun belum diisi", deceased: "sudah wafat",
++    ageLiving: "{n} tahun", ageAtDeath: "usia {n}",
++    justNow: "baru saja", minutes: "{n} menit lalu", hours: "{n} jam lalu", yesterday: "kemarin", days: "{n} hari lalu",
++  },
++  en: {
++    about: "about", before: "before", after: "after",
++    born: "born", died: "died", Born: "Born", Died: "Died",
++    living: "Living", noYear: "year not added", diedNoYear: "died, year not added",
++    NoBirthYear: "Birth year not added", DeceasedNoYear: "Deceased · year not added", deceased: "deceased",
++    ageLiving: "aged {n}", ageAtDeath: "aged {n}",
++    justNow: "just now", minutes: "{n} min ago", hours: "{n} h ago", yesterday: "yesterday", days: "{n} days ago",
++  },
++} as const;
++
++export type LifeFields = Pick<
++  Person,
++  "is_living" | "birth_date" | "death_date" | "birth_date_precision" | "death_date_precision" | "_private_redacted"
++>;
++
++const fill = (s: string, n: number) => s.replace("{n}", String(n));
++const two = (n: number) => String(n).padStart(2, "0");
++
++/** [year, month 1-12, day] of an ISO date or the date part of a timestamp; null when it is not one. */
++function parts(date: string | null | undefined): [number, number, number] | null {
++  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(date ?? "");
++  if (!m) return null;
++  const month = Number(m[2]);
++  return month >= 1 && month <= 12 ? [Number(m[1]), month, Number(m[3])] : null;
++}
++const yearOf = (date: string | null | undefined) => parts(date)?.[0] ?? null;
++const isFuzzy = (p: DatePrecision | undefined) => p === "about" || p === "before" || p === "after";
++
++/** "2 Nov 1965" · "1931" · "sekitar 1943" · "sebelum 1950" · "setelah 1950"; "" without a date. */
++export function day(date: string | null, precision: DatePrecision = "exact", locale: Locale = "id"): string {
++  const d = parts(date);
++  if (!d) return date ?? "";
++  if (precision === "year") return String(d[0]);
++  if (precision !== "exact") return `${WORDS[locale][precision]} ${d[0]}`;
++  return `${d[2]} ${MONTHS[locale].short[d[1] - 1]} ${d[0]}`;
++}
++
++/** "2 November 1965". */
++export function dayLong(date: string, locale: Locale = "id"): string {
++  const d = parts(date);
++  return d ? `${d[2]} ${MONTHS[locale].long[d[1] - 1]} ${d[0]}` : date;
++}
++
++const clock = (d: Date, locale: Locale) => `${two(d.getHours())}${locale === "id" ? "." : ":"}${two(d.getMinutes())}`;
++
++/** "Sabtu, 12 April 2027 · 10.00". */
++export function event(iso: string, locale: Locale = "id"): string {
++  const d = new Date(iso);
++  if (Number.isNaN(d.getTime())) return iso;
++  return `${DAYS[locale][d.getDay()]}, ${d.getDate()} ${MONTHS[locale].long[d.getMonth()]} ${d.getFullYear()} · ${clock(d, locale)}`;
++}
++
++/** The years line of a card, row, chip or poster (DECISIONS §4.7, column "Card years line"). */
++export function lifespan(p: LifeFields, locale: Locale = "id"): string {
++  const w = WORDS[locale];
++  if (p.is_living && p._private_redacted) return w.living;
++  const b = yearOf(p.birth_date);
++  const d = yearOf(p.death_date);
++  const fuzzy = (b !== null && isFuzzy(p.birth_date_precision)) || (d !== null && isFuzzy(p.death_date_precision));
++  const mark = fuzzy ? "± " : "";
++  if (p.is_living) return b === null ? w.noYear : `${w.born} ${mark}${b}`;
++  if (b !== null) return `${mark}${b}–${d ?? "?"}`;
++  return d === null ? w.diedNoYear : `${w.died} ${mark}${d}`;
++}
++
++/** Whole years between two ISO dates, or until today (WIB); null when unknown or negative. */
++export function age(birth: string | null, until?: string | null): number | null {
++  const b = parts(birth);
++  const u = parts(until ?? todayIso());
++  if (!b || !u) return null;
++  const n = u[0] - b[0] - (u[1] < b[1] || (u[1] === b[1] && u[2] < b[2]) ? 1 : 0);
++  return n >= 0 ? n : null;
++}
++
++/** The life line of the panel, sheet and profile (DECISIONS §4.7, column "Panel"). `today`: an ISO date. */
++export function lifeLine(p: LifeFields, locale: Locale = "id", today?: string): string {
++  const w = WORDS[locale];
++  if (p.is_living && p._private_redacted) return w.living;
++  const bp = p.birth_date_precision ?? "exact";
++  const dp = p.death_date_precision ?? "exact";
++  const b = yearOf(p.birth_date);
++  const d = yearOf(p.death_date);
++  const full = (date: string | null, precision: DatePrecision) =>
++    precision === "exact" ? dayLong(date ?? "", locale) : day(date, precision, locale);
++  if (p.is_living) {
++    if (b === null) return w.NoBirthYear;
++    const born = `${w.Born} ${full(p.birth_date, bp)}`;
++    const n = isFuzzy(bp) ? null : age(p.birth_date, today ?? null);
++    return n === null ? born : `${born} · ${fill(w.ageLiving, n)}`;
++  }
++  if (b === null && d === null) return w.DeceasedNoYear;
++  if (d === null) return `${w.Born} ${full(p.birth_date, bp)} · ${w.deceased}`;
++  if (b === null) return `${w.Died} ${full(p.death_date, dp)}`;
++  if (isFuzzy(bp) || isFuzzy(dp)) {
++    // One date is uncertain: years only, and no age (it would look exact).
++    const yearly = (date: string | null, precision: DatePrecision) => day(date, isFuzzy(precision) ? precision : "year", locale);
++    return `${w.Born} ${yearly(p.birth_date, bp)} · ${w.Died} ${yearly(p.death_date, dp)}`;
++  }
++  const n = age(p.birth_date, p.death_date);
++  const tail = n === null ? "" : ` · ${fill(w.ageAtDeath, n)}`;
++  if (bp === "exact" && dp === "exact") return `${w.Born} ${dayLong(p.birth_date!, locale)} · ${w.Died} ${dayLong(p.death_date!, locale)}${tail}`;
++  return `${b}–${d}${tail}`;
++}
++
++/** "baru saja" · "5 menit lalu" · "2 jam lalu" · "kemarin" · "3 hari lalu" · "2 Nov" · "2 Nov 2025". */
++export function relative(iso: string, now: Date | string, locale: Locale = "id"): string {
++  const w = WORDS[locale];
++  const then = new Date(iso);
++  const ref = new Date(now);
++  if (Number.isNaN(then.getTime())) return iso;
++  const minutes = Math.floor((ref.getTime() - then.getTime()) / 60_000);
++  if (minutes < 1) return w.justNow;
++  if (minutes < 60) return fill(w.minutes, minutes);
++  const hours = Math.floor(minutes / 60);
++  if (hours < 24) return fill(w.hours, hours);
++  if (hours < 48) return w.yesterday;
++  if (hours < 168) return fill(w.days, Math.floor(hours / 24));
++  const date = `${then.getDate()} ${MONTHS[locale].short[then.getMonth()]}`;
++  return then.getFullYear() === ref.getFullYear() ? date : `${date} ${then.getFullYear()}`;
++}
++
++/** "13 Des 2026, 13.29"; with { wib: true } in Jakarta time: "13 Des 2026, 13.29 WIB". */
++export function stamp(iso: string, locale: Locale = "id", opts?: { wib?: boolean }): string {
++  const d = new Date(iso);
++  if (Number.isNaN(d.getTime())) return iso;
++  if (opts?.wib) {
++    const j = new Date(d.getTime() + 7 * 3_600_000); // WIB = UTC+7, no summer time
++    const time = `${two(j.getUTCHours())}${locale === "id" ? "." : ":"}${two(j.getUTCMinutes())}`;
++    return `${j.getUTCDate()} ${MONTHS[locale].short[j.getUTCMonth()]} ${j.getUTCFullYear()}, ${time} WIB`;
++  }
++  return `${d.getDate()} ${MONTHS[locale].short[d.getMonth()]} ${d.getFullYear()}, ${clock(d, locale)}`;
++}
++
++/** Today's date in WIB as "2026-12-13". */
++export function todayIso(now: Date = new Date()): string {
++  return new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
++}
++
++/** "1.490.000" (ID), "1,490,000" (EN); up to `maxFraction` decimals. Intl with a fixed locale never mismatches. */
++export function num(n: number, locale: Locale = "id", maxFraction = 0): string {
++  return new Intl.NumberFormat(locale === "id" ? "id-ID" : "en-US", { maximumFractionDigits: maxFraction }).format(n);
++}
+diff --git a/frontend/lib/money.ts b/frontend/lib/money.ts
+index 702847c..b5b96ef 100644
+--- a/frontend/lib/money.ts
++++ b/frontend/lib/money.ts
+@@ -1,14 +1,14 @@
++import { num } from "./format.ts";
++
+ /** "Rp 249.000" — whole rupiah, Indonesian grouping in both locales. */
+ export function formatIDR(amount: number): string {
+-  return "Rp " + Math.round(amount).toLocaleString("id-ID");
++  return "Rp " + num(Math.round(amount));
+ }
+ 
+ /** "Rp 2,5 jt" style compact amount for tight spots. */
+ export function formatIDRShort(amount: number, locale: string): string {
+   if (amount >= 1_000_000) {
+-    const v = (amount / 1_000_000).toLocaleString(locale === "id" ? "id-ID" : "en-US", {
+-      maximumFractionDigits: 1,
+-    });
++    const v = num(amount / 1_000_000, locale === "id" ? "id" : "en", 1);
+     return `Rp ${v} ${locale === "id" ? "jt" : "M"}`;
+   }
+   return formatIDR(amount);
+diff --git a/frontend/lib/people.ts b/frontend/lib/people.ts
+index 545bd65..439d908 100644
+--- a/frontend/lib/people.ts
++++ b/frontend/lib/people.ts
+@@ -1,4 +1,7 @@
+ /** Small, pure helpers for presenting people consistently across the UI. */
++import { age, day, lifespan as formatLifespan, type LifeFields } from "./format.ts";
++import type { Locale } from "./locale.ts";
++import type { DatePrecision } from "./types.ts";
+ 
+ /** "Ahmad Rahman" → "AR", "Citra" → "C". Handles extra whitespace. */
+ export function initials(name: string): string {
+@@ -17,80 +20,43 @@ export function genderClass(gender: string | null | undefined): "male" | "female
+   return "genderless";
+ }
+ 
++/* Format wrappers kept for the pages the redesign has not rebuilt yet; new code calls lib/format.ts with an explicit
++ * locale. Phase 10 deletes them. */
++type Precision = DatePrecision | undefined;
++const asLocale = (l: string): Locale => (l === "en" ? "en" : "id");
++/** The page language, for the wrappers whose callers never passed one. */
++const pageLocale = (): Locale => asLocale(typeof document === "undefined" ? "id" : document.documentElement.lang);
++
+ /** Year part of an ISO date ("1965-11-02" → "1965"), or "". */
+ export function year(date: string | null | undefined): string {
+-  return date ? date.slice(0, 4) : "";
++  return day(date ?? null, "year");
+ }
+ 
+-type Precision = "exact" | "year" | "about" | "before" | "after" | undefined;
+-
+-const SHORT_MARK: Record<string, string> = { about: "±", before: "<", after: ">" };
+-
+-/** Year with a compact uncertainty mark: "± 1943", "< 1945", "1931". */
++/** "± 1943", "1931", or "". */
+ export function preciseYear(date: string | null | undefined, precision?: Precision): string {
+   const y = year(date);
+-  if (!y) return "";
+-  const mark = precision ? SHORT_MARK[precision] : undefined;
+-  return mark ? `${mark} ${y}` : y;
++  return y && precision && precision !== "exact" && precision !== "year" ? `± ${y}` : y;
+ }
+ 
+-/** Compact life span: "1965 –", "1940 – 2015", "± 1943 – 2020", or "". */
+-export function lifespan(p: {
+-  birth_date?: string | null;
+-  death_date?: string | null;
+-  is_living?: boolean;
+-  birth_date_precision?: Precision;
+-  death_date_precision?: Precision;
+-}): string {
+-  const b = preciseYear(p.birth_date, p.birth_date_precision);
+-  const d = preciseYear(p.death_date, p.death_date_precision);
+-  if (b && d) return `${b} – ${d}`;
+-  if (d) return `– ${d}`;
+-  if (b) return p.is_living === false ? `${b} – ?` : `${b} –`;
+-  return "";
++/** The card years line (lib/format.ts lifespan). */
++export function lifespan(p: Partial<LifeFields>): string {
++  const full: LifeFields = { is_living: true, birth_date: null, death_date: null, ...p };
++  return formatLifespan(full, pageLocale());
+ }
+ 
+ /** Whole years between two ISO dates (or until today). */
+ export function ageFrom(birth: string | null | undefined, until?: string | null): number | null {
+-  if (!birth) return null;
+-  const b = new Date(birth);
+-  const e = until ? new Date(until) : new Date();
+-  if (Number.isNaN(b.getTime()) || Number.isNaN(e.getTime())) return null;
+-  let age = e.getFullYear() - b.getFullYear();
+-  const m = e.getMonth() - b.getMonth();
+-  if (m < 0 || (m === 0 && e.getDate() < b.getDate())) age--;
+-  return age >= 0 ? age : null;
++  return age(birth ?? null, until);
+ }
+ 
+-/** Locale-aware long date: "2 Nov 1965". */
++/** "2 Nov 1965". */
+ export function formatDate(date: string | null | undefined, locale: string): string {
+-  if (!date) return "";
+-  const d = new Date(date + "T00:00:00");
+-  if (Number.isNaN(d.getTime())) return date;
+-  return d.toLocaleDateString(locale === "id" ? "id-ID" : "en-GB", {
+-    day: "numeric",
+-    month: "short",
+-    year: "numeric",
+-  });
++  return day(date ?? null, "exact", asLocale(locale));
+ }
+ 
+-const PRECISION_WORDS: Record<string, Record<string, string>> = {
+-  en: { about: "about", before: "before", after: "after" },
+-  id: { about: "sekitar", before: "sebelum", after: "setelah" },
+-};
+-
+-/** Date as precise as it's known: "2 Nov 1965", "1931", "sekitar 1943". */
+-export function formatPersonDate(
+-  date: string | null | undefined,
+-  precision: Precision,
+-  locale: string
+-): string {
+-  if (!date) return "";
+-  if (!precision || precision === "exact") return formatDate(date, locale);
+-  const y = year(date);
+-  if (precision === "year") return y;
+-  const word = (PRECISION_WORDS[locale] ?? PRECISION_WORDS.en)[precision];
+-  return word ? `${word} ${y}` : y;
++/** "2 Nov 1965", "1931", "sekitar 1943". */
++export function formatPersonDate(date: string | null | undefined, precision: Precision, locale: string): string {
++  return day(date ?? null, precision, asLocale(locale));
+ }
+ 
+ /** Name with titles: "H. Darmo Wiryo, S.Pd." */

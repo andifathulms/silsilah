@@ -1,0 +1,93 @@
+# RULINGS-LOG: edits made to apply CRITIC.md (issues 1-39) and lead rulings A1-A7
+
+One line per edit: file · section · what changed.
+
+- DECISIONS.md · intro (lines 3-6) · §11 declared part of this file and winning over every spec; §11.1 lists voided spec sections.
+- DECISIONS.md · Conventions · "Members" = Pemilik + Kontributor; Viewer = Pembaca; "redacted audiences" defined (critic 14, A2).
+- DECISIONS.md · §1.2 G14 · lock note copy changed to "... hanya terlihat oleh Pemilik dan Kontributor pohon ini." (critic 8).
+- DECISIONS.md · §1.2 G16 · landing sentence changed to the A5 two-line form with "bibi" (critic 11, A5).
+- DECISIONS.md · §3.1 · theme row label "Tema" with "Ikuti perangkat · Terang · Gelap"; "Tampilan" = tree view; always-light list gains `/pay/*`, the 8 legal routes, 404, emails, `.poster-sheet`; `/akun` follows the app theme (critic 23, 29).
+- DECISIONS.md · §3.5 · rows added: placeholder person (solid, `circle-help` + "Belum diketahui"), reference card ("sudah tampil"), co-parent line; line chip fill named `--chip-bg`, text `--ink-soft` only (critic 3, 29, A1).
+- DECISIONS.md · §3.9 · pair "line chip text" (`--ink`) renamed "fold pill / overview label text"; "line chip text soft" renamed "line chip text"; 3 poster pairs per theme added; note on fixed poster values (critic 29, 32).
+- DECISIONS.md · intro + §3 intro · pair count 158 → 164.
+- synth/palette.py · pairs · renamed the two chip pairs; added `paper`, `paper-ink`, `paper-ink-muted`, `paper-line` to both themes and 3 poster pairs; rerun: 164 pairs, 0 failures; synth/pairs.md regenerated.
+- tokens.css · header · pair count 164; lint rule note (§11.2).
+- tokens.css · light and dark blocks · `--chip-bg: var(--surface)` added (critic 9, 29).
+- tokens.css · new `.poster-sheet` scope · `color-scheme: light`, `--paper #FFFFFF`, `--paper-ink #14201A`, `--paper-ink-muted #535E56`, `--paper-line #56635A` (critic 9, 32).
+- tokens.css · breakpoints · `--rail-w: 64px` moved from the 760 block to the 1024 block (36 below 1024) (critic 10, 29).
+- tokens.css · `.line-chip` · background `var(--chip-bg)`.
+- DECISIONS.md · §4.7 · formats moved to one `lib/format.ts` (dates.ts content merged); card strings unchanged; panel strings per critic 15 (exact deceased "Lahir 12 Maret 1940 · Wafat 1 Juni 2015 · usia 75", years-only "1940–2015 · usia 75", approximate "Lahir sekitar 1943 · Wafat 2020"); rows added "living, birth year only", "deceased, no year at all" = card "wafat, tahun belum diisi" (critic 16); share relation word replaces "Masih hidup"; spacing rule for ranges and "±".
+- DECISIONS.md · §7.2 rule 2 · exit keyframes have only a `to`, element removed after `animationend` or the token-duration timer (critic 29).
+- DECISIONS.md · §7.3 · workspace row allows the relayout connector crossfade; share row: reveal after the cover leaves, key `silsilah_reveal_/share/{token}`, cover static; billing row: meter colour only (critic 6).
+- DECISIONS.md · §7.4 · row "Connectors during a relayout" added exactly as critic 6.
+- DECISIONS.md · §7.5 · landing hero final state per A5 (Citra centred, Dewi selected, path Citra–Ahmad–founders–Dewi), two-line sentence, no "Putar ulang", key `silsilah_reveal_/` (critic 11, 37, A5).
+- DECISIONS.md · §8.1 · GEOMETRY_FULL / GEOMETRY_COMPACT presets and the `{ geometry }` option on `computeTreeLayout` / `computePedigreeLayout`; preset choice by breakpoint (critic 13, A7).
+- DECISIONS.md · §8.2 · deceased panel string per §4.7 and "wafat, tahun belum diisi"; redacted living: relation word on share, new lock-note copy; rows added: placeholder person (stored, after K17), reference card; claimed icon in the state slot (critic 3, 8, 15, 16).
+- DECISIONS.md · §8.3 · table rebuilt: new "Data gate" column (K2 divorce, K4 asuh, K14+K15 kembar, K17 placeholder); rows added: non-adjacent union bracket under the row as "=" (A6), co-parents bracket (A1), reference card link, placeholder person, secondary parents (nothing drawn); "Who sees" per A2 (divorce members only; redacted: ended living marriage omitted → co-parents, other ended = plain "="; "hingga" from the deceased partner's death year; `marriage_rank`); rules line adds the co-parent meaning and "no hover fading" (critic 3, 8, 28, 34).
+- DECISIONS.md · §8.4 · chip placement for bracketed unions (4 px below the bracket), no chip on co-parent brackets; fold pill is the only canvas fold control, no chevron, no "+N" pill (critic 2, 3f).
+- DECISIONS.md · §8.5 · rows added: "=" also as bracket, co-parent bracket, "sudah tampil" card, "Belum diketahui" (critic 3).
+- DECISIONS.md · §8.6 · binds on every tree surface; no other LODs or short names; opening frame k 1 centred at 40 % of the safe viewport height with the start-person order; "Lihat semua" stops at 0.2 with toast "Pohon terlalu besar untuk ditampilkan sekaligus. Gunakan Cari untuk pindah ke seseorang."; 48 px screen hit targets; wheel pans, Ctrl/⌘ + wheel zooms (critic 4, 20).
+- DECISIONS.md · §8.7 · spouse order rule M and order key (start date, eldest child's birth, id; `marriage_rank` for redacted audiences); rows rewritten: remarriage "Nadia (ke-1) | Ahmad | Rina (ke-2)", polygamy3 "Aminah Fatma | Hasan | Salmah" with Aminah's bracket; widowed year from the death date; rows added: co-parents, secondary parents, placeholder person, pedigree collapse reference card, hidden in-law family (panel link); deceased panel string; gates renamed to commits (critic 2, 3, 8, 15, 28, 29, A1, A6).
+- DECISIONS.md · §8.8 · rail 36 px below 1024, 64 px from 1024; numerals only below 1024 (critic 10, 29).
+- DECISIONS.md · §8.9 · legend rows added "Orang tua bersama, tanpa garis pernikahan" (A1), "Anak asuh", "Kembar" (gated), "Belum diketahui siapa", "Sudah tampil di tempat lain"; which rows each audience sees; spec-editor labels void (critic 3, 33, A1).
+- DECISIONS.md · §9 intro · reworded: primitives only; named composites built from them add no new colours, sizes, radii, shadows or motion (critic 26).
+- DECISIONS.md · §9 rows 12, 13, 14, 24, 27, 28, 32 · toast 6 s / 8 s with "Urungkan" / errors sticky; dialog enter opacity + translateY 8, sheet below 760; sheet detents for workspace and share; zoom bar no readout below 760, share position, "Ke Anda"; share phone search placeholder; skeleton opacity pulse only; meter "Penuh" at 100 % (critic 5, 6, 7, 30, 33).
+- DECISIONS.md · §9 rows 33-35 · RadioCard, ConfirmDialog, Lightbox added (critic 26).
+- DECISIONS.md · §9.1 · cover lock line + "Selengkapnya"; "Saya yang mana?" text button under the filled one; founders with 2+ spouses; share top bar and chip row "Pohon · Daftar" / "Saya yang mana?" / "Keterangan"; views in `⋯`; no theme item; only the zoom bar floats; living cards; hover edge only; Daftar rules; tablet drawer 400; FamilyOutline/shape v2 cut; OG image spec; "Mengenang" (critic 7, 8, 17, 34, 36).
+- DECISIONS.md · §9.2 · top bar adds "Undang" (≥ 1024 only), `⋯` with "Anggota", account menu "Tema"; panel tablet drawer, no wide breakpoint/minimap; panel first line = the path's relation (A4); "Tambah orang" behaviour, context bar as the only desktop add entry, no [+] rows, "Belum ada" + "Tambah"; phone footer; notice row; Usulan → Kotak masuk popover → `/trees/{id}/usulan`; controls copy (critic 5, 21, A4).
+- DECISIONS.md · §10 rows 2, 3, 5, 7, 10 · "Tema" wording; row 3 default = the A2 relationship-privacy rule, old default and "show to everyone"/per-tree setting as alternatives; row 5 gates by commit (K4, K14 + K15); row 7 roman + EN H1; row 10 points to §11.15 (critic 8, 11, 23, 28, A2).
+- DECISIONS.md · §10 rows 11-24 · merged owner questions from critic 20 (placeholders count, role words, wheel pans, month-year precision, rujuk, join requests, call terms, showcase tree, legal values, "Pilihan kami", "Natal", Paguyuban self-serve, Gratis proposals) + row 24 seed titles (A3).
+- DECISIONS.md · §11 header + §11.1 · precedence order, amended precedence lines of spec-pages and spec-structures, the overrides table (one row per voided spec section, incl. engine rows not marked) (critic 1-18, 23-25, 30, 33, 34, 36, 37).
+- DECISIONS.md · §11.2 · token alias table (critic 9 list plus `--line-raised`, `--t-meta`/`--text-ui` → `--t-small`, `--t-num` → `--t-stat`, `--stroke-*` → `.line-*` classes, motion names); lint test `tokens-lint.test.mjs` fails on any custom property not in tokens.css.
+- DECISIONS.md · §11.3 · tree marks: spec/engine variants void; additions co-parents (A1), secondary parents, reference card, unknown other parent, nothing tappable but nodes and fold pill, data gates by commit, colour acceptance (critic 3, 28, A1).
+- DECISIONS.md · §11.4 · spouse order rule M, order key, side-by-side and bracket routing with lanes 12 + 8, "ke-n" chip 4 px below the bracket, visible-marriage numbering for redacted audiences, voids, acceptance (critic 2, 29, A6).
+- DECISIONS.md · §11.5 · "Jalur" defined once; panel first line states the same relation (A4).
+- DECISIONS.md · §11.6 · zoom and opening frame on every surface; "Lihat semua" floor 0.2 + toast; 48 px hit targets (critic 4).
+- DECISIONS.md · §11.7 · engine geometry API and presets, preset choice, tests under both presets, CLAUDE.md note (critic 13, A7).
+- DECISIONS.md · §11.8 · breakpoints, widths, paddings, control sizes, header heights 64/56, landing scroll-margin 80/72, dock below 760, rail, class mapping (critic 10, 36).
+- DECISIONS.md · §11.9 · workspace chrome and entry points; spec-editor elements not named in §9.2 keep their placement (critic 5, 21).
+- DECISIONS.md · §11.10 · component additions and details: danger confirm, toast, meter, dialog, gender input (critic 26, 30).
+- DECISIONS.md · §11.11 · motion additions, token mapping, save status, share arrival, voids (critic 6).
+- DECISIONS.md · §11.12 · share cover and chrome summary pointing to §9.1 (critic 7, 34, 36).
+- DECISIONS.md · §11.13 · relationship privacy (Public column of spec-kinship §4.2 for both redacted audiences), "hingga" from death year, `marriage_rank` / `sibling_rank` / `coparents` entry before redaction, visible-marriage chips, kinship on the redacted graph, A1 panel wording, rewritten test (the critic's "labels Nadia ke-1" contradicted R2 for two living divorced people), privacy copy set (critic 8, A1, A2).
+- DECISIONS.md · §11.14 · landing hero H1, seeded fixture with titles, engine order (Dewi right of Ahmad), final state per A5, build-time sentence, tap behaviour, reveal key (critic 11, 37, A3, A5).
+- DECISIONS.md · §11.15 · kinship rule set = spec-kinship §3.4; cases.json golden; spec-share §1.8.2 steps 2-3 void (critic 12).
+- DECISIONS.md · §11.16 · role words, "Tema" vs "Tampilan", copy sets (critic 14, 23, 33).
+- DECISIONS.md · §11.17 · formats summary (critic 15, 16).
+- DECISIONS.md · §11.18 · no automatic "Alm.", screen-reader name, stored names, AC rewrite, composer parse + confirm chip (critic 16).
+- DECISIONS.md · §11.19 · sentence case labels, `--t-label`, no tracking, ui-rules test (critic 17).
+- DECISIONS.md · §11.20 · brass replacement table (critic 18).
+- DECISIONS.md · §11.21 · Literata digits in OG, Georgia in emails, acceptance (critic 22).
+- DECISIONS.md · §11.22 · print poster (one style, `.poster-sheet` tokens) and email template (critic 32).
+- DECISIONS.md · §11.23 · legal routes and gating (critic 25).
+- DECISIONS.md · §11.24 · landing navigation ids/labels, server header, JS budget (critic 24).
+- DECISIONS.md · §11.25 · placeholder person drawing, counts toward limits, phase 8 after K17 (critic 3e, 27).
+- DECISIONS.md · §11.26 · CLAUDE.md docs commits at end of phases 2 and 8 (critic 31).
+- DECISIONS.md · §11.27 · Gratis proposals = no; BE-5 with the "Review rights" edit (critic 35).
+- DECISIONS.md · §11.28 · storage keys with the `silsilah_` prefix (critic 37).
+- DECISIONS.md · §11.29 · catalog facts interpolated from `lib/catalog.json` (critic 38).
+- DECISIONS.md · §11.30 · seed titles "H. Bapak Rahman", "Hj. Ibu Siti" (critic 39, A3).
+- DECISIONS.md · §11.31 · build order phases 0-9 and scope cuts (critic 19).
+- spec-*.md (all six) · top · inserted "> Binding order: DECISIONS.md (including §11) wins over this file. Headings marked [VOID → DECISIONS §x] are replaced." after the title (critic 1).
+- spec-editor.md · 21 headings · void markers: 2.1 (VOID), 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.9, 3.4, 3.5, 3.7 (VOID), 4.2, 4.5, 4.6, 5.2, 6.1, 6.5, 10, 11.2, 11.4, 13.3.
+- spec-share.md · 12 headings · void markers: 0, 1.1, 1.3, 1.5, 1.6, 1.8.2, 1.11, 1.13, 2, 3.2, 5.3, 8.
+- spec-landing.md · 21 headings · void markers: 0, 1.3, 2.1, 3.1, 3.2, 3.6, 3.7, 3.9, 3.10, 3.11, 3.12, 3.13, 4, 4.1-4.4 (VOID), F8, 6.2, 8, 9.
+- spec-pages.md · line 10 (was 8) · precedence sentence replaced: structure and copy bind only where DECISIONS.md is silent; components, sizes, tokens, motion, tree visuals from DECISIONS.md (critic 1).
+- spec-pages.md · 16 headings · void markers: 0.1, 0.2 (VOID), 0.3, 0.4, 0.5, 0.7, 0.8, 0.10, 0.11, 1.1, 1.2, 1.5, 1.8, 1.14, 4, 5.
+- spec-structures.md · lines 7-8 (were 5-6) · precedence sentence replaced: §2 binds only where DECISIONS.md §8 is silent (critic 1).
+- spec-structures.md · 13 headings · void markers: 2, 2.1, 2.2, 2.3 (VOID), 2.4 (VOID), 3.1, 3.2, 3.3, 3.5, 3.6, 4.3, 6.1 (VOID), 6.3.
+- spec-kinship.md · 5 headings · void markers: 2.4, 4.2, 4.3, 4.4, 8.
+- DECISIONS.md · §3.5 · centred and claimed icons moved to the state slot (were "top-right" / "after the name", contradicting §8.2) (critic 3).
+- DECISIONS.md · §9 row 5 · segmented control: workspace views (share views in `⋯`) and the share "Pohon · Daftar" switch (critic 7).
+- DECISIONS.md · whole file · leftover check (step 6): no "1st right", "marriage_order" (only the statement that no such field exists, reworded), "Tampilan:" for theme, "anggota keluarga" lock note, "Wafat 2015 · usia 75", "model S2"/"after D5" gates, "tante Budi", "build these, nothing more", "Nothing floats over the tree"; every §11.x reference resolves.
+- DECISIONS.md · §11.4 · lead A8-A10 added after the engine's fix round 2: a spouse with other partners takes the outer end of their side; undated childless ended marriages order before ongoing ones; a couple married twice (rujuk) is one union numbered from the first wedding, chip "ke-1 · rujuk 2010".
+- DECISIONS.md · §12 (new) · round 3 rulings from the canvas reviews: full-size two-line reference card; years-line fit cascade; compact Anda tab without icon; casing at line crossings; k 0.9 text; engine order key for ended undated marriages with children; disabled-hover, placeholder, context-bar reason, scrim, toast, zoom bar, RadioCard, card title, phone h1, empty and error states, current nav item, measured pairs; composer preview sentence in the sticky footer; fixture code RAHMA-5MX2TC, Citra claim line, Masuk reason line. Amended §3.2 (6.71), §3 tree table and §8.2 reference card rows, §4.8 suffix rule, §11.3 item 3.
+- DECISIONS.md · §12.10 (new) · workspace canvas bottom controls: two tiers on desktop (context bar bottom at 80 px), below 1280 no zoom readout and no context-bar label, phone Keterangan one row above the zoom bar. §12.11 (new) · wide600 label and gendered names; Garis keturunan includes co-parents (lineageSet bug).
+- DECISIONS.md · §12.12 (new) · answers to the round-3 kit agents: a suffix that fits nowhere is dropped from the card; a reference-card tap selects that person; the selected path stays whole at a crossing; chip metrics re-measured; disabled-with-a-reason uses aria-disabled and keeps its focus ring; the placeholder rule is a page basic; accepted-as-built items; the app patch scope. Amended in place: §4.8, §8.2 reference-card row, §11.3 item 3, §12.1, §12.2 step 1, §12.4, §12.7
+- DECISIONS.md · §12.12 (additions) · the suffix ruling now keeps titles (normal 2-line clamp, "Dewi" / "Rahman,…"); helmet a:hover scoped; composer empty hint --muted; renderer reference-card padding; folding follows drawn families (co-parent families fold with their head); the 1280 control rule in JS, tablet keeps the zoom readout
+- DECISIONS.md · §12.13 (new) · final kit check: a fold belongs to a family (stand-in child keeps a co-parent pair joined; no folded-away clause); no islands in any line (ancestors only through drawn parents); a group of options disabled for one reason uses disabled options and a group description; an unavailable link without a reason is plain text
+- DECISIONS.md · §12.14 (new) · §12.13 check: folding hides every descendant (in-law with another partner stays, their children with the line hide); Keturunan includes co-parents; pending children never counted or folded; automatic folding deterministic and only when it narrows; fold pills never collide (stand-in under its own parents, later pill moves down its stem); default line root is a founder by birth; known limit of rows shifting in Semua
+- DECISIONS.md · §12.15 (new) · §12.14 check: automatic folds recomputed when a fold opens (no kept folds that gain nothing); partners of fold-protected people never hidden; a pending child with a hidden parent stays under the visible one; stand-in offset and Semua auto-fold splits documented as known limits
+- DECISIONS.md · §12.16 (new) · part-1 board update: StateScreen titles on the h1 scale (32/38 desktop); tablists always named (kit tabs label); legend glyph fill follows its surface; a refused or blocked composer shows the refusal in the footer line; option rows with a reason named via aria-describedby inside a named listbox
+- DECISIONS.md · §12.17 (new) · finished boards: one "belum terhubung" form; share top bar under 760 without the language control; legends by audience; icon-only "Ke Anda" on the phone workspace; camera after an add; first frames never cut cards; every board within 8000 px (Landing and Gerak shrink); Landing lede at 390; accepted-as-built items
+- DECISIONS.md · §12.18 (new) · consistency pass: Landing continuation board (Landing-akhir); Masuk h1 32/38; share peek one-line belum terhubung, one "Ada yang salah?" per sheet; Gabung/Masuk keep EN; Composer refusal in alert and footer; legend wafat row with hingga chip; Pohon-saya empty title 32/38; Paket 402 Usulan badge; accepted items

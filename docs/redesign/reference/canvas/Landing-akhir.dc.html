@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Halaman depan · bagian akhir</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400..700&amp;family=Literata:wght@400..700&amp;display=swap" rel="stylesheet">
+<style>
+/* kit:helmet v2 (copy whole; never edit per board; kit/README.md "The helmet") */
+body{margin:0}
+a{color:#17664A;text-decoration-thickness:1px;text-underline-offset:3px}a:not([aria-disabled="true"]):hover{color:#14201A}
+input::placeholder,textarea::placeholder{color:#5E685F;opacity:1}
+@font-face{font-family:"Angka";font-style:normal;font-weight:400 700;font-display:swap;src:url(/_blob/dec4500d125a5276c7dcb0f63e7251f3) format("woff2");unicode-range:U+0025,U+0030-0039,U+00B1,U+2013}
+/* interaction states. Inline styles win over classes, so these carry !important. Light values; .k-teduh = dark frame. */
+.k-btn:not(:disabled):not([aria-disabled="true"]):hover,.k-chip:not(:disabled):not([aria-disabled="true"]):hover{background:#E3E8DC!important;border-color:#34433A!important}
+.k-btn-filled:not(:disabled):not([aria-disabled="true"]):hover{background:#0F4A32!important;border-color:#0F4A32!important}
+.k-btn-text:not(:disabled):not([aria-disabled="true"]):hover,.k-link:not(:disabled):not([aria-disabled="true"]):hover,.k-tab:not(:disabled):not([aria-disabled="true"]):hover,.k-seg:not(:disabled):not([aria-disabled="true"]):hover{color:#14201A!important}
+.k-btn-danger:not(:disabled):not([aria-disabled="true"]):hover{background:#FBE9E4!important;border-color:#A12E1E!important}
+.k-btn-deep:not(:disabled):not([aria-disabled="true"]):hover{background:#C6D8CB!important}
+.k-icon:not(:disabled):not([aria-disabled="true"]):hover,.k-row:not(:disabled):not([aria-disabled="true"]):hover{background:#E3E8DC!important}
+.k-field:not(:disabled):not([aria-disabled="true"]):hover{border-color:#34433A!important}
+.k-btn:not(:disabled):not([aria-disabled="true"]):active,.k-btn-filled:not(:disabled):not([aria-disabled="true"]):active,.k-btn-danger:not(:disabled):not([aria-disabled="true"]):active,.k-btn-deep:not(:disabled):not([aria-disabled="true"]):active,.k-chip:not(:disabled):not([aria-disabled="true"]):active,.k-node:not(:disabled):not([aria-disabled="true"]):active,.k-node-d:not(:disabled):not([aria-disabled="true"]):active{transform:scale(0.98)}
+.k-pill:not(:disabled):not([aria-disabled="true"]):hover>span{border-color:#34433A!important}
+.k-pill-d:not(:disabled):not([aria-disabled="true"]):hover>span{border-color:#C5CFC6!important}
+@media (hover:hover) and (pointer:fine){.k-node:not(:disabled):not([aria-disabled="true"]):hover{border-color:#34433A!important}.k-node-d:not(:disabled):not([aria-disabled="true"]):hover{border-color:#C5CFC6!important}}
+.k-btn:focus-visible,.k-btn-filled:focus-visible,.k-btn-text:focus-visible,.k-btn-danger:focus-visible,.k-btn-deep:focus-visible,.k-icon:focus-visible,.k-row:focus-visible,.k-field:focus-visible,.k-seg:focus-visible,.k-tab:focus-visible,.k-chip:focus-visible,.k-link:focus-visible,.k-pill:focus-visible{outline:3px solid #17664A!important;outline-offset:2px}
+.k-node:focus-visible{outline:3px solid #17664A!important;outline-offset:3px}
+.k-node-d:focus-visible,.k-pill-d:focus-visible{outline:3px solid #7FD0A0!important;outline-offset:3px}
+.k-teduh .k-btn:not(:disabled):not([aria-disabled="true"]):hover,.k-teduh .k-chip:not(:disabled):not([aria-disabled="true"]):hover{background:#1E2A22!important;border-color:#C5CFC6!important}
+.k-teduh .k-btn-filled:not(:disabled):not([aria-disabled="true"]):hover{background:#1F6E47!important;border-color:#1F6E47!important}
+.k-teduh .k-btn-text:not(:disabled):not([aria-disabled="true"]):hover,.k-teduh .k-link:not(:disabled):not([aria-disabled="true"]):hover,.k-teduh .k-tab:not(:disabled):not([aria-disabled="true"]):hover,.k-teduh .k-seg:not(:disabled):not([aria-disabled="true"]):hover{color:#ECF1EC!important}
+.k-teduh .k-btn-danger:not(:disabled):not([aria-disabled="true"]):hover{background:#3A1D17!important;border-color:#F29A86!important}
+.k-teduh .k-icon:not(:disabled):not([aria-disabled="true"]):hover,.k-teduh .k-row:not(:disabled):not([aria-disabled="true"]):hover{background:#1E2A22!important}
+.k-teduh .k-float .k-row:not(:disabled):not([aria-disabled="true"]):hover,.k-teduh .k-float .k-icon:not(:disabled):not([aria-disabled="true"]):hover{background:#2B372E!important}
+.k-teduh .k-field:not(:disabled):not([aria-disabled="true"]):hover{border-color:#C5CFC6!important}
+.k-teduh input::placeholder,.k-teduh textarea::placeholder{color:#97A399}
+.k-teduh .k-btn:focus-visible,.k-teduh .k-btn-filled:focus-visible,.k-teduh .k-btn-text:focus-visible,.k-teduh .k-btn-danger:focus-visible,.k-teduh .k-icon:focus-visible,.k-teduh .k-row:focus-visible,.k-teduh .k-field:focus-visible,.k-teduh .k-seg:focus-visible,.k-teduh .k-tab:focus-visible,.k-teduh .k-chip:focus-visible,.k-teduh .k-link:focus-visible{outline-color:#7FD0A0!important}
+/* motion: base styles are the final state; these run only when motion is allowed */
+@media (prefers-reduced-motion:no-preference){
+.k-btn,.k-btn-filled,.k-btn-text,.k-btn-danger,.k-btn-deep,.k-icon,.k-row,.k-field,.k-seg,.k-tab,.k-chip,.k-link,.k-node,.k-node-d{transition:background-color 160ms cubic-bezier(0.2,0,0,1),border-color 160ms cubic-bezier(0.2,0,0,1),color 160ms cubic-bezier(0.2,0,0,1),transform 90ms cubic-bezier(0.2,0,0,1)}
+.k-pill>span,.k-pill-d>span{transition:border-color 160ms cubic-bezier(0.2,0,0,1)}
+.k-in{animation:k-in 240ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-in-toast{animation:k-in-toast 240ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-in-menu{animation:k-in-menu 160ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-in-sheet{animation:k-in-sheet 280ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-in-panel{animation:k-in-panel 240ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-in-fade{animation:k-fade 240ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-grow-y{transform-origin:50% 0;animation:k-grow-y 200ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-grow-x{animation:k-grow-x 200ms cubic-bezier(0.05,0.7,0.1,1) both}
+.k-out{animation:k-out 160ms cubic-bezier(0.3,0,0.8,0.15) forwards}
+.k-skel::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#FCFDF9;opacity:0;animation:k-skel 1.4s linear infinite}
+.k-teduh .k-skel::after{background:#2B372E}
+.k-spin{animation:k-spin 1s linear infinite}
+}
+@keyframes k-in{from{opacity:0;transform:translateY(8px)}}
+@keyframes k-in-toast{from{opacity:0;transform:translateY(16px)}}
+@keyframes k-in-menu{from{opacity:0;transform:translateY(-4px)}}
+@keyframes k-in-sheet{from{transform:translateY(100%)}}
+@keyframes k-in-panel{from{opacity:0;transform:translateX(24px)}}
+@keyframes k-fade{from{opacity:0}}
+@keyframes k-grow-y{from{transform:scaleY(0)}}
+@keyframes k-grow-x{from{transform:scaleX(0)}}
+@keyframes k-out{to{opacity:0;transform:scale(0.96)}}
+@keyframes k-skel{0%,100%{opacity:0}50%{opacity:0.6}}
+@keyframes k-spin{to{transform:rotate(360deg)}}
+/* "Gerak dikurangi" switch for a board: put k-still on its root */
+.k-still,.k-still *{animation:none!important;transition:none!important}
+/* width switches (PAGE boards only: Landing). Never set the switched property inline on these elements. */
+.k-pad{padding-left:20px;padding-right:20px}
+.k-h1{font-size:32px;line-height:38px}.k-h2{font-size:24px;line-height:30px}.k-lede{font-size:20px;line-height:30px}
+@media (max-width:759.98px){.k-hide-sm{display:none!important}.k-stack-sm{flex-direction:column!important;align-items:stretch!important}.k-full-sm{width:100%!important;min-height:56px!important}.k-h1{font-size:28px;line-height:34px}.k-h2{font-size:22px;line-height:28px}.k-lede{font-size:18px;line-height:28px}}
+@media (min-width:760px){.k-only-sm{display:none!important}.k-pad{padding-left:32px;padding-right:32px}}
+@media (max-width:1023.98px){.k-hide-md{display:none!important}}
+@media (min-width:1024px){.k-only-md{display:none!important}.k-pad{padding-left:48px;padding-right:48px}}
+/* /kit:helmet */
+</style>
+</helmet>
+<div style="box-sizing: border-box; min-width: 0; background: #EDF1E7; color: #14201A; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 16px; line-height: 24px;">
+<main style="display: flex; flex-direction: column; gap: 64px; padding-top: 64px;">
+<section id="faq" style="scroll-margin-top: 80px;"><div class="k-pad" style="box-sizing: content-box; max-width: 1120px; margin: 0 auto;"><div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 48px 64px;"><div style="flex: 4 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 16px;"><p style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: #535E56;">Tanya jawab</p><h2 class="k-h1" style="margin: 0; font-family: 'Angka', 'Literata', Georgia, 'Times New Roman', serif; font-weight: 600; letter-spacing: -0.005em; color: #14201A; text-wrap: balance;">Pertanyaan yang sering diajukan.</h2><div style="margin-left: -8px;"><a href="/kontak" class="k-btn-text" style="box-sizing: border-box; height: 48px; padding: 0 8px; margin: 0; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px solid transparent; border-radius: 10px; background: transparent; color: #17664A; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 16px; line-height: 20px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; white-space: nowrap; cursor: pointer;">Belum terjawab? Hubungi kami<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="display: block; flex: none;"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></a></div></div><div style="flex: 8 1 520px; min-width: 0; border-top: 1px solid #D3D9CC;"><div style="border-bottom: 1px solid #D3D9CC;">
+<h3 style="margin: 0;"><button type="button" id="faq-q1" class="k-row" aria-expanded="{{ faq.q1.expanded }}" aria-controls="faq-a1" onClick="{{ faq.q1.toggle }}" style="box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 12px; border: 0; border-radius: 10px; background: transparent; text-align: left; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 18px; line-height: 26px; font-weight: 600; color: #14201A; cursor: pointer;">Benar-benar gratis?<span ref="{{ faq.q1.iconRef }}" style="{{ faq.q1.iconStyle }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="display: block; flex: none;"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></span></button></h3>
+<sc-if value="{{ faq.q1.open }}" hint-placeholder-val="{{ true }}"><div id="faq-a1" role="region" aria-labelledby="faq-q1" ref="{{ faq.q1.bodyRef }}" style="padding: 0 12px 20px;"><p style="margin: 0; max-width: 68ch; font-size: 16px; line-height: 24px; color: #34433A; font-variant-numeric: lining-nums tabular-nums;">Ya. Pohon hingga 50 orang dalam 4 generasi gratis selamanya, dengan Pembaca tanpa batas. Pilih paket Keluarga bila pohon melebihi itu, bila kerabat ingin ikut menambah cabang, atau untuk galeri foto.</p></div></sc-if>
+</div>
+<div style="border-bottom: 1px solid #D3D9CC;">
+<h3 style="margin: 0;"><button type="button" id="faq-q2" class="k-row" aria-expanded="{{ faq.q2.expanded }}" aria-controls="faq-a2" onClick="{{ faq.q2.toggle }}" style="box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 12px; border: 0; border-radius: 10px; background: transparent; text-align: left; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 18px; line-height: 26px; font-weight: 600; color: #14201A; cursor: pointer;">Apa yang bisa dilakukan kerabat di paket Gratis?<span ref="{{ faq.q2.iconRef }}" style="{{ faq.q2.iconStyle }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="display: block; flex: none;"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></span></button></h3>
+<sc-if value="{{ faq.q2.open }}" hint-placeholder-val="{{ false }}"><div id="faq-a2" role="region" aria-labelledby="faq-q2" ref="{{ faq.q2.bodyRef }}" style="padding: 0 12px 20px;"><p style="margin: 0; max-width: 68ch; font-size: 16px; line-height: 24px; color: #34433A; font-variant-numeric: lining-nums tabular-nums;">Melihat pohon, menandai profilnya sendiri dengan “Ini saya” lalu memperbaruinya, menyarankan koreksi, dan menulis kenangan tentang kerabat yang telah wafat. Menambah orang dan cabang baru dilakukan pemilik; di paket Keluarga, kerabat juga bisa menambah sebagai Kontributor, dengan persetujuan Anda.</p></div></sc-if>
+</div>
+<div style="border-bottom: 1px solid #D3D9CC;">
+<h3 style="margin: 0;"><button type="button" id="faq-q3" class="k-row" aria-expanded="{{ faq.q3.expanded }}" aria-controls="faq-a3" onClick="{{ faq.q3.toggle }}" style="box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 12px; border: 0; border-radius: 10px; background: transparent; text-align: left; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 18px; line-height: 26px; font-weight: 600; color: #14201A; cursor: pointer;">Bisakah orang tua kami memakainya?<span ref="{{ faq.q3.iconRef }}" style="{{ faq.q3.iconStyle }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="display: block; flex: none;"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></span></button></h3>
+<sc-if value="{{ faq.q3.open }}" hint-placeholder-val="{{ false }}"><div id="faq-a3" role="region" aria-labelledby="faq-q3" ref="{{ faq.q3.bodyRef }}" style="padding: 0 12px 20px;"><p style="margin: 0; max-width: 68ch; font-size: 16px; line-height: 24px; color: #34433A; font-variant-numeric: lining-nums tabular-nums;">Bisa. Tidak perlu memasang aplikasi: tautan dari WhatsApp langsung terbuka di ponsel, dan melihat pohon tidak perlu akun. Anda yang menyiapkan pohonnya; mereka cukup melihat, lalu menandai dirinya bila mau.</p></div></sc-if>
+</div>
+<div style="border-bottom: 1px solid #D3D9CC;">
+<h3 style="margin: 0;"><button type="button" id="faq-q4" class="k-row" aria-expanded="{{ faq.q4.expanded }}" aria-controls="faq-a4" onClick="{{ faq.q4.toggle }}" style="box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 12px; border: 0; border-radius: 10px; background: transparent; text-align: left; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 18px; line-height: 26px; font-weight: 600; color: #14201A; cursor: pointer;">Apakah tanggal lahir ibu saya akan terlihat orang lain?<span ref="{{ faq.q4.iconRef }}" style="{{ faq.q4.iconStyle }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="display: block; flex: none;"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></span></button></h3>
+<sc-if value="{{ faq.q4.open }}" hint-placeholder-val="{{ false }}"><div id="faq-a4" role="region" aria-labelledby="faq-q4" ref="{{ faq.q4.bodyRef }}" style="padding: 0 12px 20px;"><p style="margin: 0; max-width: 68ch; font-size: 16px; line-height: 24px; color: #34433A; font-variant-numeric: lining-nums tabular-nums;">Tidak. Untuk kerabat yang masih hidup, tanggal dan tempat lahir, tempat tinggal, foto, catatan dan kontak disembunyikan dari Pembaca dan tautan publik, langsung di server. Nama tetap terlihat supaya keluarga saling mengenali. Tautan publik bisa Anda matikan kapan saja.</p></div></sc-if>
+</div>
+<div style="border-bottom: 1px solid #D3D9CC;">
+<h3 style="margin: 0;"><button type="button" id="faq-q5" class="k-row" aria-expanded="{{ faq.q5.expanded }}" aria-controls="faq-a5" onClick="{{ faq.q5.toggle }}" style="box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 12px; border: 0; border-radius: 10px; background: transparent; text-align: left; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 18px; line-height: 26px; font-weight: 600; color: #14201A; cursor: pointer;">Siapa yang membayar, dan apa itu patungan?<span ref="{{ faq.q5.iconRef }}" style="{{ faq.q5.iconStyle }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="display: block; flex: none;"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></span></button></h3>
+<sc-if value="{{ faq.q5.open }}" hint-placeholder-val="{{ false }}"><div id="faq-a5" role="region" aria-labelledby="faq-q5" ref="{{ faq.q5.bodyRef }}" style="padding: 0 12px 20px;"><p style="margin: 0; max-width: 68ch; font-size: 16px; line-height: 24px; color: #34433A; font-variant-numeric: lining-nums tabular-nums;">Hanya pemilik pohon, satu pembayaran untuk seluruh keluarga. Dengan patungan, pemilik membagikan tautan dan kerabat ikut membayar mulai Rp&nbsp;10.000 sampai paket terbayar.</p></div></sc-if>
+</div>
+<div style="border-bottom: 1px solid #D3D9CC;">
+<h3 style="margin: 0;"><button type="button" id="faq-q6" class="k-row" aria-expanded="{{ faq.q6.expanded }}" aria-controls="faq-a6" onClick="{{ faq.q6.toggle }}" style="box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 12px; border: 0; border-radius: 10px; background: transparent; text-align: left; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 18px; line-height: 26px; font-weight: 600; color: #14201A; cursor: pointer;">Apa yang terjadi kalau berhenti membayar?<span ref="{{ faq.q6.iconRef }}" style="{{ faq.q6.iconStyle }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="display: block; flex: none;"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></span></button></h3>
+<sc-if value="{{ faq.q6.open }}" hint-placeholder-val="{{ false }}"><div id="faq-a6" role="region" aria-labelledby="faq-q6" ref="{{ faq.q6.bodyRef }}" style="padding: 0 12px 20px;"><p style="margin: 0; max-width: 68ch; font-size: 16px; line-height: 24px; color: #34433A; font-variant-numeric: lining-nums tabular-nums;">Tidak ada yang dihapus. Pohon, foto dan cerita tetap ada dan tetap bisa disunting. Anda hanya tidak bisa menambah melebihi batas paket Gratis sampai paket diperpanjang.</p></div></sc-if>
+</div>
+<div style="border-bottom: 1px solid #D3D9CC;">
+<h3 style="margin: 0;"><button type="button" id="faq-q7" class="k-row" aria-expanded="{{ faq.q7.expanded }}" aria-controls="faq-a7" onClick="{{ faq.q7.toggle }}" style="box-sizing: border-box; width: 100%; min-height: 56px; margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 12px; border: 0; border-radius: 10px; background: transparent; text-align: left; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 18px; line-height: 26px; font-weight: 600; color: #14201A; cursor: pointer;">Kami sudah punya pohon di aplikasi lain. Bisa dipindahkan?<span ref="{{ faq.q7.iconRef }}" style="{{ faq.q7.iconStyle }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="display: block; flex: none;"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></span></button></h3>
+<sc-if value="{{ faq.q7.open }}" hint-placeholder-val="{{ false }}"><div id="faq-a7" role="region" aria-labelledby="faq-q7" ref="{{ faq.q7.bodyRef }}" style="padding: 0 12px 20px;"><p style="margin: 0; max-width: 68ch; font-size: 16px; line-height: 24px; color: #34433A; font-variant-numeric: lining-nums tabular-nums;">Bisa, lewat file GEDCOM: orang beserta hubungannya ikut pindah. Pohon lebih dari 50 orang atau 4 generasi perlu paket Keluarga. Ekspor kembali ke GEDCOM bisa kapan saja, di paket apa pun.</p></div></sc-if>
+</div></div></div></div></section>
+<section style="position: relative; overflow: hidden; padding: 64px 0; background: #123F2C; color: #F1F5EF;"><span class="k-hide-md" style="position: absolute; top: 24px; left: max(calc(100% - 384px), calc(50% + 324px)); display: block; width: 360px; height: 240px;"><svg aria-hidden="true" width="360" height="240" viewBox="0 0 180 120" fill="none" stroke="#C6D8CB" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.22" style="display: block; flex: none;"><path vector-effect="non-scaling-stroke" d="M24 8.25H156M24 11.75H156M90 12V52M24 52H156M24 52V82M90 52V82M156 52V80"></path><rect vector-effect="non-scaling-stroke" x="13" y="82" width="22" height="22" rx="2"></rect><circle vector-effect="non-scaling-stroke" cx="90" cy="93" r="11"></circle><path vector-effect="non-scaling-stroke" d="M156 80L169 93L156 106L143 93Z"></path></svg></span><div class="k-pad" style="box-sizing: content-box; max-width: 1120px; margin: 0 auto;"><div style="position: relative; max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 24px; text-align: center;">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 16px;"><p style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: #C6D8CB;">Mulai minggu ini</p><h2 style="margin: 0; font-family: 'Angka', 'Literata', Georgia, 'Times New Roman', serif; font-size: clamp(30px, 1.2rem + 2.4vw, 40px); line-height: 1.1; font-weight: 600; letter-spacing: -0.01em; color: #F1F5EF; text-wrap: balance;">Tuliskan sekarang, selagi mereka yang mengingat masih ada.</h2><p style="margin: 0; font-size: 18px; line-height: 28px; color: #C6D8CB;">Tiga generasi pertama hanya butuh sepuluh menit.</p></div>
+<div class="k-stack-sm" style="display: flex; flex-direction: column; align-items: center; gap: 8px;"><a href="/login?mode=register&amp;lang=id" class="k-btn-deep k-full-sm" style="box-sizing: border-box; height: 56px; padding: 0 24px; margin: 0; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px solid #F1F5EF; border-radius: 10px; background: #F1F5EF; color: #123F2C; font-family: 'Angka', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 16px; line-height: 20px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer;">Buat pohon keluarga, gratis<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="display: block; flex: none;"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></a><a href="/join?lang=id" style="box-sizing: border-box; display: inline-flex; align-items: center; min-height: 48px; padding: 0 8px; font-size: 16px; line-height: 20px; font-weight: 600; color: #F1F5EF; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px;">Punya kode undangan? Gabung di sini</a></div>
+</div></div></section>
+</main>
+<footer style="background: #FCFDF9; border-top: 1px solid #D3D9CC;"><div class="k-pad" style="box-sizing: content-box; max-width: 1120px; margin: 0 auto;"><div style="display: flex; flex-direction: column; gap: 40px; padding: 48px 0 32px;"><div style="display: flex; flex-wrap: wrap; gap: 40px 32px;"><div style="flex: 1.2 1 260px; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 12px;"><a href="/" aria-label="Jejak Silsilah, beranda" style="flex: none; display: inline-flex; align-items: center; gap: 10px; min-height: 48px; text-decoration: none; color: #14201A;"><svg aria-hidden="true" viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="#175A3E" stroke-linecap="round" stroke-linejoin="round" style="display: block; flex: none;"><rect x="2" y="4" width="10" height="10" rx="1.5" stroke-width="2"></rect><circle cx="25" cy="9" r="5" stroke-width="2"></circle><path d="M13 7.5H19M13 10.5H19" stroke-width="1.5"></path><path d="M16 10.5V19" stroke-width="2"></path><path d="M16 19.5 21.5 25 16 30.5 10.5 25Z" fill="#2E9150" stroke="none"></path></svg><span style="font-family: 'Angka', 'Literata', Georgia, 'Times New Roman', serif; font-size: 22px; line-height: 24px; font-weight: 600; letter-spacing: -0.005em; color: #14201A; white-space: nowrap;">Jejak Silsilah</span></a><p style="margin: 0; max-width: 32ch; font-size: 16px; line-height: 24px; color: #34433A;">Aplikasi silsilah keluarga online, dibuat di Indonesia.</p><p style="margin: 0; font-size: 14px; line-height: 20px; color: #535E56;">jejaksilsilah.id</p></div><nav aria-label="Produk" style="flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; gap: 4px;"><p style="margin: 0; padding-bottom: 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: #535E56;">Produk</p><a href="/#how" class="k-link" style="box-sizing: border-box; display: flex; align-items: center; min-height: 48px; font-size: 16px; line-height: 20px; color: #34433A; text-decoration: none;">Cara kerja</a><a href="/#pricing" class="k-link" style="box-sizing: border-box; display: flex; align-items: center; min-height: 48px; font-size: 16px; line-height: 20px; color: #34433A; text-decoration: none;">Harga</a><a href="/#print" class="k-link" style="box-sizing: border-box; display: flex; align-items: center; min-height: 48px; font-size: 16px; line-height: 20px; color: #34433A; text-decoration: none;">Cetak poster &amp; buku</a><a href="/#pricing" class="k-link" style="box-sizing: border-box; display: flex; align-items: center; min-height: 48px; font-size: 16px; line-height: 20px; color: #34433A; text-decoration: none;">Paguyuban</a><a href="/blog" class="k-link" style="box-sizing: border-box; display: flex; align-items: center; min-height: 48px; font-size: 16px; line-height: 20px; color: #34433A; text-decoration: none;">Blog</a></nav><nav aria-label="Bantuan" style="flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; gap: 4px;"><p style="margin: 0; padding-bottom: 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: #535E56;">Bantuan</p><a href="/#faq" class="k-link" style="box-sizing: border-box; display: flex; align-items: center; min-height: 48px; font-size: 16px; line-height: 20px; color: #34433A; text-decoration: none;">Tanya jawab</a><a href="/join?lang=id" class="k-link" style="box-sizing: border-box; display: flex; align-items: center; min-height: 48px; font-size: 16px; line-height: 20px; color: #34433A; text-decoration: none;">Punya kode undangan?</a><a href="/login?lang=id" class="k-link" style="box-sizing: border-box; display: flex; align-items: center; min-height: 48px; font-size: 16px; line-height: 20px; color: #34433A; text-decoration: none;">Masuk</a><a href="/login?mode=register&amp;lang=id" class="k-link" style="box-sizing: border-box; display: flex; align-items: center; min-height: 48px; font-size: 16px; line-height: 20px; color: #34433A; text-decoration: none;">Buat akun</a><a href="/kontak" class="k-link" style="box-sizing: border-box; display: flex; align-items: center; min-height: 48px; font-size: 16px; line-height: 20px; color: #34433A; text-decoration: none;">Kontak</a></nav><nav aria-label="Legal" style="flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; gap: 4px;"><p style="margin: 0; padding-bottom: 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: #535E56;">Legal</p><a href="/privasi" class="k-link" style="box-sizing: border-box; display: flex; align-items: center; min-height: 48px; font-size: 16px; line-height: 20px; color: #34433A; text-decoration: none;">Kebijakan privasi</a><a href="/ketentuan" class="k-link" style="box-sizing: border-box; display: flex; align-items: center; min-height: 48px; font-size: 16px; line-height: 20px; color: #34433A; text-decoration: none;">Syarat dan ketentuan</a><a href="/pengembalian-dana" class="k-link" style="box-sizing: border-box; display: flex; align-items: center; min-height: 48px; font-size: 16px; line-height: 20px; color: #34433A; text-decoration: none;">Kebijakan pengembalian dana</a></nav><nav aria-label="Bahasa" style="flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; gap: 4px;"><p style="margin: 0; padding-bottom: 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: #535E56;">Bahasa</p><a href="/" class="k-link" style="box-sizing: border-box; display: flex; align-items: center; min-height: 48px; font-size: 16px; line-height: 20px; color: #34433A; text-decoration: none;">Indonesia</a><a href="/en" class="k-link" style="box-sizing: border-box; display: flex; align-items: center; min-height: 48px; font-size: 16px; line-height: 20px; color: #34433A; text-decoration: none;">English</a></nav></div><div style="padding-top: 24px; border-top: 1px solid #D3D9CC;"><p style="margin: 0; font-size: 14px; line-height: 20px; color: #535E56; font-variant-numeric: lining-nums tabular-nums;">© 2026 Jejak Silsilah · Setiap keluarga punya cerita.</p></div></div></div></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1546}}'>
+// Landing, end of page (DECISIONS §12.18): faqOpen only (default [1]), as on the Landing board.
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { faqOpen: [1] };
+    this.refFns = {};
+    this.faqEls = {};
+  }
+  reduced() {
+    return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+  refFor(bag, key) {
+    var id = bag + '|' + key;
+    if (!this.refFns[id]) this.refFns[id] = (el) => { if (el) this[bag][key] = el; else if (this[bag][key] && !this[bag][key].isConnected) delete this[bag][key]; };
+    return this.refFns[id];
+  }
+  toggleFaq(i) {
+    var open = this.state.faqOpen.slice();
+    var at = open.indexOf(i);
+    if (at >= 0) open.splice(at, 1); else open.push(i);
+    this.setState({ faqOpen: open });
+  }
+  renderVals() {
+    var faq = {};
+    for (var i = 1; i <= 7; i++) {
+      var on = this.state.faqOpen.indexOf(i) >= 0;
+      faq['q' + i] = {
+        open: on, expanded: on ? 'true' : 'false', toggle: this.toggleFaq.bind(this, i),
+        iconStyle: 'display: flex; flex: none; color: #34433A; transform: ' + (on ? 'rotate(45deg)' : 'none') + ';',
+        iconRef: this.refFor('faqEls', 'i' + i), bodyRef: this.refFor('faqEls', 'b' + i),
+      };
+    }
+    return { faq: faq };
+  }
+  componentDidUpdate(prevProps, prevState) {
+    if (this.reduced()) return;
+    var STD = 'cubic-bezier(0.2, 0, 0, 1)';
+    // FAQ: the plus turns 45 degrees (160); an opened answer fades in (160); its height snaps
+    if (prevState.faqOpen !== this.state.faqOpen) {
+      for (var i = 1; i <= 7; i++) {
+        var was = prevState.faqOpen.indexOf(i) >= 0, now = this.state.faqOpen.indexOf(i) >= 0;
+        if (was === now) continue;
+        var ic = this.faqEls['i' + i], b = this.faqEls['b' + i];
+        if (ic && ic.animate) ic.animate([{ transform: was ? 'rotate(45deg)' : 'none' }, { transform: now ? 'rotate(45deg)' : 'none' }], { duration: 160, easing: STD });
+        if (now && b && b.animate) b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: STD });
+      }
+    }
+  }
+}
+
+</script>
+</body>
+</html>
