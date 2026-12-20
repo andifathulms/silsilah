@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from rest_framework.test import APITestCase
 
 from people import structures
-from people.models import Relationship
+from people.models import Person, Relationship
 from people.rules import RuleError, error_payload, first_error
 from people.tests.factory import build
 
@@ -134,3 +134,47 @@ class DuplicateRuleTests(RuleCase):
         res = self.client.post(f"{self.base}/change-requests/{unlink.data['id']}/revert/")
         self.assertEqual(res.status_code, 200, res.data)
         self.assertEqual(self.edge(SP, "Dimas", "Eka").person_a_id, self.t.id["Eka"])
+
+
+class DirectLineRuleTests(RuleCase):
+    """Uji 6: Dimas and Eka are married cousins, with a son Fikri."""
+
+    def refuse(self, res, a, b, op=0):
+        self.assertRefused(
+            res, "direct_line_spouse",
+            f"{a} dan {b} satu garis keturunan langsung, jadi tidak bisa dicatat menikah.",
+            {"a": a, "b": b, "a_id": self.t.id[a], "b_id": self.t.id[b]}, op=op,
+        )
+
+    def test_no_marriage_with_an_ancestor(self):
+        self.refuse(self.propose(self.rel(SP, "Dimas", "Anton")), "Dimas", "Anton")
+        self.refuse(self.propose(self.rel(SP, "Mbah Sastro", "Fikri")), "Mbah Sastro", "Fikri")
+        self.refuse(self.post_rel(SP, "Fikri", "Mbah Sastro"), "Fikri", "Mbah Sastro", op=None)
+
+    def test_no_parent_link_between_spouses(self):
+        self.refuse(self.propose(self.rel(PC, "Eka", "Dimas")), "Dimas", "Eka")
+
+    def test_no_parent_link_that_joins_a_couple_from_further_away(self):
+        """Dimas as Bambang's father would make his wife Eka his granddaughter."""
+        self.refuse(self.propose(self.rel(PC, "Dimas", "Bambang")), "Dimas", "Eka")
+
+    def test_archived_people_still_connect_the_line(self):
+        Person.objects.filter(pk=self.t.id["Anton"]).update(is_archived=True)
+        self.refuse(self.propose(self.rel(SP, "Dimas", "Mbah Sastro")), "Dimas", "Mbah Sastro")
+
+    def test_cousins_and_in_laws_may_marry(self):
+        row = self.edge(SP, "Dimas", "Eka")
+        res = self.propose(
+            {"action": "delete_relationship", "payload": {"relationship": row.pk}},
+            self.rel(SP, "Dimas", "Eka"),
+            self.rel(SP, "Bambang", "Lina"),
+        )
+        self.assertEqual(res.status_code, 201, res.data)
+
+
+class AdoptiveLineRuleTests(RuleCase):
+    plan = staticmethod(structures.uji4)
+
+    def test_adoption_counts_as_the_line(self):
+        res = self.propose(self.rel(SP, "Rahmat Hidayat", "Putri Rahmawati"))
+        self.assertEqual((res.status_code, res.data["code"]), (400, "direct_line_spouse"))

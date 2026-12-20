@@ -141,6 +141,7 @@ class RelationshipEditTests(APITestCase):
         self.assertEqual((self.rel.end_date, self.rel.end_reason), (None, ""))
 
     def test_cycle_error_names_the_people(self):
+        Relationship.objects.all().delete()  # a couple can't also be parent and child
         Relationship.objects.create(tree=self.tree, type="parent_child", person_a=self.a, person_b=self.b)
         res = self.client.post(
             self.url,

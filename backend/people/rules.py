@@ -112,8 +112,10 @@ def check_relationship(rel):
 
     if changed("type", "person_a_id", "person_b_id"):
         _check_duplicate(rel)
+        above = _ancestor_ids({rel.person_a_id})
         if rel.type == PC:
-            _check_no_cycle(rel)
+            _check_no_cycle(rel, above)
+        _check_direct_line(rel, above)
 
 
 def _check_identity(rel):
@@ -163,12 +165,43 @@ def _ancestor_ids(start_ids):
     return _walk(start_ids, up=True)
 
 
-def _check_no_cycle(rel):
+def _descendant_ids(start_ids):
+    return _walk(start_ids, up=False)
+
+
+def _check_no_cycle(rel, above):
     """The child may not already be an ancestor of the parent."""
-    if rel.person_b_id in _ancestor_ids({rel.person_a_id}):
+    if rel.person_b_id in above:
         a, b = rel.person_a, rel.person_b
         raise RuleError(
             "cycle",
             f"{a.name} tidak bisa menjadi orang tua {b.name}, karena {b.name} sudah tercatat sebagai leluhur {a.name}.",
             a=a.name, b=b.name, a_id=a.pk, b_id=b.pk,
         )
+
+
+def _check_direct_line(rel, above):
+    """No marriage between an ancestor and a descendant, and no parent link
+    that would put an existing couple on one line. Siblings, cousins, uncles
+    and nieces and in-laws are not refused: families record real marriages."""
+    from .models import Relationship
+
+    a, b = rel.person_a, rel.person_b
+    if rel.type == PC:
+        up, down = above | {a.pk}, _descendant_ids({b.pk}) | {b.pk}
+        clash = (
+            Relationship.objects.filter(type=SP)
+            .filter(Q(person_a__in=up, person_b__in=down) | Q(person_a__in=down, person_b__in=up))
+            .select_related("person_a", "person_b")
+            .first()
+        )
+        if clash is None:
+            return
+        a, b = clash.person_a, clash.person_b
+    elif rel.type != SP or (b.pk not in above and a.pk not in _ancestor_ids({b.pk})):
+        return
+    raise RuleError(
+        "direct_line_spouse",
+        f"{a.name} dan {b.name} satu garis keturunan langsung, jadi tidak bisa dicatat menikah.",
+        a=a.name, b=b.name, a_id=a.pk, b_id=b.pk,
+    )
