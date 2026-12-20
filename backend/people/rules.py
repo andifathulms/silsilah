@@ -12,6 +12,8 @@ from django.db.models import Q
 from rest_framework import serializers, status
 from rest_framework.exceptions import APIException
 
+from .kinship.dates import bounds, certainly_before
+
 PC, SP = "parent_child", "spouse"
 
 # Parents per child and kind. "raised" (asuh) exists from phase 04 on.
@@ -120,6 +122,7 @@ def check_relationship(rel):
 
     if changed("type", *rel.DATA_FIELDS):
         _check_fields_for_type(rel)
+        _check_dates(rel)
     if changed("type", "person_a_id", "person_b_id"):
         _check_duplicate(rel)
         above = _ancestor_ids({rel.person_a_id})
@@ -155,6 +158,11 @@ def _check_fields_for_type(rel):
             f"{FIELD_WORDS[field]} hanya berlaku untuk {TYPE_WORDS[belongs_to]}.",
             field=field, field_word=FIELD_WORDS[field], type=belongs_to, type_word=TYPE_WORDS[belongs_to],
         )
+
+
+def _check_dates(rel):
+    if certainly_before(bounds(rel.end_date, "exact"), bounds(rel.start_date, "exact")):
+        raise RuleError("date_order", "Tanggal berakhir tidak boleh sebelum tanggal mulai.", field="end_date")
 
 
 def check_same_link(rel, attrs):
@@ -284,3 +292,34 @@ def check_restore(person):
         others = [kind for pk, kind in _parent_kinds(link.person_b_id).items() if pk != link.pk]
         if others.count(bucket) >= LIMITS[bucket]:
             raise _too_many_parents(link.person_b, bucket)
+
+
+# --- People ------------------------------------------------------------------
+
+LIFE_FIELDS = ("birth_date", "birth_date_precision", "death_date", "death_date_precision", "is_living")
+
+
+def check_person_dates(attrs, instance=None):
+    """Refuse impossible life dates. `attrs` are validated values about to be
+    written over `instance` (None for a new person); returned with is_living
+    switched off when a death date arrives without a word about it. Nothing is
+    checked when no life field changes, so an old bad row stays editable."""
+    if instance is not None and all(attrs.get(f, getattr(instance, f)) == getattr(instance, f) for f in LIFE_FIELDS):
+        return attrs
+    if attrs.get("death_date") and "is_living" not in attrs:
+        attrs = {**attrs, "is_living": False}
+
+    def value(field, default=None):
+        return attrs[field] if field in attrs else getattr(instance, field, default)
+
+    death = value("death_date")
+    if death and value("is_living", True):
+        raise RuleError(
+            "living_with_death_date", "Orang yang masih hidup tidak bisa punya tanggal wafat."
+        )
+    if certainly_before(
+        bounds(death, value("death_date_precision", "exact")),
+        bounds(value("birth_date"), value("birth_date_precision", "exact")),
+    ):
+        raise RuleError("date_order", "Tanggal wafat tidak boleh sebelum tanggal lahir.", field="death_date")
+    return attrs

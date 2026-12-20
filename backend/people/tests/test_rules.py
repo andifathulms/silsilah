@@ -303,3 +303,55 @@ class LinkFieldRuleTests(RuleCase):
         )
         res = self.client.patch(url, {"person_b": self.t.id["Fikri"], "is_biological": False}, format="json")
         self.assertEqual((res.status_code, res.data["is_biological"]), (200, False))
+
+
+class DateRuleTests(RuleCase):
+    DEATH = "Tanggal wafat tidak boleh sebelum tanggal lahir."
+
+    def edit(self, name, **payload):
+        return self.propose({"action": "update_person", "target_person": self.t.id[name], "payload": payload})
+
+    def test_a_marriage_ends_after_it_starts(self):
+        row = self.edge(SP, "Dimas", "Eka")
+        data = {"start_date": "1985-01-01", "end_date": "1980-01-01"}
+        text = "Tanggal berakhir tidak boleh sebelum tanggal mulai."
+        res = self.propose({"action": "update_relationship", "payload": {"relationship": row.pk, **data}})
+        self.assertRefused(res, "date_order", text, {"field": "end_date"}, op=0)
+        self.assertRefused(self.post_rel(SP, "Bambang", "Lina", **data), "date_order", text, {"field": "end_date"})
+
+    def test_only_certainly_wrong_dates_are_refused(self):
+        ok = self.edit(
+            "Fikri", birth_date="1990-06-01", death_date="1990-01-01", death_date_precision="year", is_living=False
+        )
+        self.assertEqual(ok.status_code, 201, ok.data)
+        res = self.edit("Dimas", birth_date="1990-01-01", birth_date_precision="year", death_date="1989-12-31")
+        self.assertRefused(res, "date_order", self.DEATH, {"field": "death_date"}, op=0)
+
+    def test_plain_endpoint(self):
+        url = f"{self.base}/people/"
+        res = self.client.post(url, {"name": "Laras", "birth_date": "1990-05-05", "death_date": "1980-05-05"}, format="json")
+        self.assertRefused(res, "date_order", self.DEATH, {"field": "death_date"})
+        res = self.client.post(url, {"name": "Laras", "death_date": "1980-05-05"}, format="json")
+        self.assertEqual((res.status_code, res.data["is_living"]), (201, False))
+
+    def test_a_death_date_makes_a_person_deceased_and_a_revert_undoes_both(self):
+        res = self.edit("Dimas", death_date="2021-01-01")
+        self.assertEqual(res.status_code, 201, res.data)
+        dimas = Person.objects.get(pk=self.t.id["Dimas"])
+        self.assertFalse(dimas.is_living)
+        self.client.post(f"{self.base}/change-requests/{res.data['id']}/revert/")
+        dimas.refresh_from_db()
+        self.assertEqual((dimas.is_living, dimas.death_date), (True, None))
+
+    def test_living_again_must_drop_the_death_date(self):
+        res = self.edit("Mbah Sumi", is_living=True)
+        self.assertRefused(
+            res, "living_with_death_date", "Orang yang masih hidup tidak bisa punya tanggal wafat.",
+            {}, op=0,
+        )
+        self.assertEqual(self.edit("Mbah Sumi", is_living=True, death_date=None).status_code, 201)
+
+    def test_an_old_contradiction_does_not_block_other_edits(self):
+        Person.objects.filter(pk=self.t.id["Dimas"]).update(death_date="2021-01-01")  # still marked living
+        self.assertEqual(self.edit("Dimas", nickname="Mas Dim").status_code, 201)
+        self.assertEqual(self.edit("Dimas", birth_place="Solo", is_living=False).status_code, 201)

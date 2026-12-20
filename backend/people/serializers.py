@@ -42,6 +42,12 @@ class PersonSerializer(serializers.ModelSerializer):
     def validate_gender(self, value):
         return normalize_gender(value)
 
+    def validate(self, attrs):
+        try:
+            return rules.check_person_dates(attrs, self.instance)
+        except rules.RuleError as exc:
+            raise rules.Refused(rules.error_payload(exc))
+
     class Meta:
         model = Person
         fields = [

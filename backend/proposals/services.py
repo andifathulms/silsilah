@@ -33,6 +33,13 @@ def _check_gender(payload, i):
             raise serializers.ValidationError({"ops": f"Change {i + 1}: {exc.detail[0]}"})
 
 
+def _death_means_deceased(payload):
+    """A death date sent without is_living makes the person deceased. Written
+    into the op, so the proposal shows it and a revert undoes it."""
+    if payload.get("death_date") and "is_living" not in payload:
+        payload["is_living"] = False
+
+
 PERSON_FIELDS = [
     "name",
     "gender",
@@ -95,6 +102,12 @@ class PersonWriteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Person
         fields = PERSON_FIELDS
+
+    def validate(self, attrs):
+        try:
+            return rules.check_person_dates(attrs, self.instance)
+        except rules.RuleError as exc:
+            raise rules.Refused(rules.error_payload(exc))
 
 
 # --- Who writes how ---------------------------------------------------------
@@ -224,6 +237,7 @@ def normalize_ops(tree, raw_ops):
             op["temp_ref"] = ref
             op["payload"] = {k: v for k, v in payload.items() if k in PERSON_FIELDS}
             _check_gender(op["payload"], i)
+            _death_means_deceased(op["payload"])
 
         elif action in (
             ChangeOp.UPDATE_PERSON,
@@ -240,6 +254,8 @@ def normalize_ops(tree, raw_ops):
                 if not fields:
                     raise serializers.ValidationError({"ops": f"Change {i + 1}: nothing to change."})
                 _check_gender(fields, i)
+                if person.is_living:
+                    _death_means_deceased(fields)
                 op["payload"] = fields
                 op["base"] = _person_snapshot(person, fields.keys())
             else:
@@ -731,7 +747,11 @@ def revert(cr, user):
                 skipped.append(op.id)
             if restore:
                 ser = PersonWriteSerializer(person, data=restore, partial=True)
-                ser.is_valid(raise_exception=True)
+                try:
+                    ser.is_valid(raise_exception=True)
+                except rules.Refused:
+                    skipped.append(op.id)  # the old values no longer fit the rest
+                    continue
                 for k, v in ser.validated_data.items():
                     setattr(person, k, v)
                 person._changed_by = user
