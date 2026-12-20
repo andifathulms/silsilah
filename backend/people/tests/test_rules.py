@@ -178,3 +178,93 @@ class AdoptiveLineRuleTests(RuleCase):
     def test_adoption_counts_as_the_line(self):
         res = self.propose(self.rel(SP, "Rahmat Hidayat", "Putri Rahmawati"))
         self.assertEqual((res.status_code, res.data["code"]), (400, "direct_line_spouse"))
+
+
+class ParentCapTests(RuleCase):
+    """Uji 4: Putri has two adoptive (Rahmat, Nur) and two birth parents (Tono, Sari)."""
+
+    plan = staticmethod(structures.uji4)
+
+    def refuse(self, res, child, kind, word, op=0):
+        self.assertRefused(
+            res, "too_many_parents", f"{child} sudah punya dua orang tua {word}.",
+            {"child": child, "child_id": self.t.id[child], "kind": kind, "kind_word": word, "limit": 2}, op=op,
+        )
+
+    def archive(self, name):
+        res = self.propose({"action": "archive_person", "target_person": self.t.id[name]})
+        self.assertEqual(res.status_code, 201, res.data)
+        return res.data["id"]
+
+    def test_third_parent_of_either_kind(self):
+        putri = "Putri Rahmawati"
+        self.refuse(self.propose(self.rel(PC, "Rudi", putri)), putri, "bio", "kandung")
+        self.refuse(self.post_rel(PC, "Rudi", putri), putri, "bio", "kandung", op=None)
+        self.refuse(self.propose(self.rel(PC, "Rudi", putri, is_biological=False)), putri, "adopted", "angkat")
+
+    def test_changing_the_kind_counts(self):
+        row = self.edge(PC, "Rahmat Hidayat", "Putri Rahmawati")
+        res = self.propose(
+            {"action": "update_relationship", "payload": {"relationship": row.pk, "is_biological": True}}
+        )
+        self.refuse(res, "Putri Rahmawati", "bio", "kandung")
+
+    def test_an_archived_parent_can_be_replaced_but_not_brought_back(self):
+        putri = "Putri Rahmawati"
+        request = self.archive("Tono")
+        self.assertEqual(self.propose(self.rel(PC, "Rudi", putri)).status_code, 201)
+        restore = {"action": "restore_person", "target_person": self.t.id["Tono"]}
+        self.refuse(self.propose(restore), putri, "bio", "kandung")
+        res = self.client.patch(f"{self.base}/people/{self.t.id['Tono']}/", {"is_archived": False}, format="json")
+        self.refuse(res, putri, "bio", "kandung", op=None)
+        res = self.client.post(f"{self.base}/change-requests/{request}/revert/")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(len(res.data["skipped_ops"]), 1)
+        self.assertTrue(Person.objects.get(pk=self.t.id["Tono"]).is_archived)
+
+    def test_unlink_before_link_in_one_bundle(self):
+        unlink = {
+            "action": "delete_relationship",
+            "payload": {"relationship": self.edge(PC, "Tono", "Putri Rahmawati").pk},
+        }
+        link = self.rel(PC, "Rudi", "Putri Rahmawati")
+        self.assertEqual(self.propose(link, unlink).status_code, 400)
+        self.assertEqual(self.propose(unlink, link).status_code, 201)
+
+    def test_a_row_over_the_cap_can_still_be_put_right(self):
+        extra = Relationship.objects.bulk_create(
+            [Relationship(tree=self.t.tree, type=PC, person_a=self.t.p["Rudi"], person_b=self.t.p["Alya"])]
+        )[0]
+        res = self.propose(
+            {"action": "update_relationship", "payload": {"relationship": extra.pk, "is_biological": False}}
+        )
+        self.assertEqual(res.status_code, 201, res.data)
+
+
+class CoParentTests(RuleCase):
+    """Uji 1: Abdullah and his three wives."""
+
+    plan = staticmethod(structures.uji1)
+
+    def test_a_child_of_all_three_wives(self):
+        child = {"action": "create_person", "temp_ref": "new:1", "payload": {"name": "Maryam", "gender": "female"}}
+        parents = [self.rel(PC, p, "new:1") for p in ("Abdullah", "Siti Aminah", "Fatimah", "Khadijah")]
+        res = self.propose(child, *parents)
+        self.assertEqual((res.status_code, res.data["code"], res.data["op"]), (400, "too_many_parents", 3))
+        self.assertFalse(self.t.tree.people.filter(name="Maryam").exists())
+
+
+class MergeCapTests(RuleCase):
+    plan = staticmethod(structures.uji7)
+
+    def test_a_merge_that_would_give_three_birth_parents(self):
+        copy = Person.objects.create(tree=self.t.tree, name="Rizal (2)")
+        for parent in ("Suparman", "Suparmi"):
+            Relationship.objects.create(tree=self.t.tree, type=PC, person_a=self.t.p[parent], person_b=copy)
+        res = self.propose(
+            {"action": "merge_person", "target_person": copy.pk, "payload": {"into": self.t.id["Rizal"]}}
+        )
+        self.assertEqual((res.status_code, res.data["code"], res.data["op"]), (400, "too_many_parents", 0))
+        copy.refresh_from_db()
+        self.assertFalse(copy.is_archived)
+        self.assertEqual(Relationship.objects.filter(person_b=copy).count(), 2)

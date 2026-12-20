@@ -116,6 +116,8 @@ def check_relationship(rel):
         if rel.type == PC:
             _check_no_cycle(rel, above)
         _check_direct_line(rel, above)
+    if rel.type == PC and changed("type", "person_b_id", "is_biological"):
+        _check_parent_caps(rel)
 
 
 def _check_identity(rel):
@@ -205,3 +207,43 @@ def _check_direct_line(rel, above):
         f"{a.name} dan {b.name} satu garis keturunan langsung, jadi tidak bisa dicatat menikah.",
         a=a.name, b=b.name, a_id=a.pk, b_id=b.pk,
     )
+
+
+def _parent_kinds(child_id):
+    """How many non-archived parents of each kind a child has, per edge id."""
+    from .models import Relationship
+
+    rows = Relationship.objects.filter(type=PC, person_b_id=child_id, person_a__is_archived=False)
+    return {pk: parent_bucket(bio) for pk, bio in rows.values_list("pk", "is_biological")}
+
+
+def _too_many_parents(child, bucket):
+    word = {"bio": "kandung", "adopted": "angkat", "raised": "asuh"}[bucket]
+    number = {2: "dua", 4: "empat"}[LIMITS[bucket]]
+    return RuleError(
+        "too_many_parents",
+        f"{child.name} sudah punya {number} orang tua {word}.",
+        child=child.name, child_id=child.pk, kind=bucket, kind_word=word, limit=LIMITS[bucket],
+    )
+
+
+def _check_parent_caps(rel):
+    """At most two birth, two adoptive and four raising parents. Archived
+    parents don't count, so a wrong one can be archived and replaced."""
+    bucket = parent_bucket(rel.is_biological)
+    others = [kind for pk, kind in _parent_kinds(rel.person_b_id).items() if pk != rel.pk]
+    if others.count(bucket) >= LIMITS[bucket]:
+        raise _too_many_parents(rel.person_b, bucket)
+
+
+def check_restore(person):
+    """Refuse to bring back an archived parent whose child has since been
+    given others, when that would put the child over a cap."""
+    from .models import Relationship
+
+    links = Relationship.objects.filter(type=PC, person_a=person).select_related("person_b").order_by("id")
+    for link in links:
+        bucket = parent_bucket(link.is_biological)
+        others = [kind for pk, kind in _parent_kinds(link.person_b_id).items() if pk != link.pk]
+        if others.count(bucket) >= LIMITS[bucket]:
+            raise _too_many_parents(link.person_b, bucket)

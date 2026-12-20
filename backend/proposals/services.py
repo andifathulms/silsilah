@@ -354,6 +354,8 @@ def apply_ops(tree, ops, actor, *, check_limits=True):
 
             elif op.action in (ChangeOp.ARCHIVE_PERSON, ChangeOp.RESTORE_PERSON):
                 person = _live_target(op)
+                if op.action == ChangeOp.RESTORE_PERSON and person.is_archived:
+                    rules.check_restore(person)
                 person.is_archived = op.action == ChangeOp.ARCHIVE_PERSON
                 person._changed_by = actor
                 person.save()
@@ -741,6 +743,11 @@ def revert(cr, user):
                 if op.action == ChangeOp.ARCHIVE_PERSON and person.is_archived:
                     # Un-archiving brings them back into the plan's count.
                     entitlements.check_people(cr.tree)
+                    try:
+                        rules.check_restore(person)
+                    except rules.RuleError:
+                        skipped.append(op.id)  # a child has other parents now
+                        continue
                 person.is_archived = op.action == ChangeOp.RESTORE_PERSON
                 person._changed_by = user
                 person.save()
@@ -763,7 +770,10 @@ def revert(cr, user):
                 ser.is_valid(raise_exception=True)
                 for k, v in ser.validated_data.items():
                     setattr(rel, k, v)
-                rel.save()
+                try:
+                    rel.save()
+                except DjangoValidationError:
+                    skipped.append(op.id)  # the old value no longer fits
 
         elif op.action == ChangeOp.MERGE_PERSON:
             # The duplicate comes back into the plan's people count.

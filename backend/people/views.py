@@ -17,7 +17,7 @@ from billing import entitlements
 from trees.models import Tree
 from trees.permissions import CanShareTree, IsTreeMember, IsTreeMemberAnyRole
 
-from . import privacy
+from . import privacy, rules
 from .models import (
     Comment,
     HeritageItem,
@@ -112,6 +112,10 @@ class PersonViewSet(TreeScopedMixin, viewsets.ModelViewSet):
         restoring = serializer.instance.is_archived and serializer.validated_data.get("is_archived") is False
         if restoring:
             entitlements.check_people(tree)
+            try:
+                rules.check_restore(serializer.instance)
+            except rules.RuleError as exc:
+                raise rules.Refused(rules.error_payload(exc))
         with transaction.atomic():
             before = entitlements.generations_before(tree) if restoring else 0
             super().perform_update(serializer)
