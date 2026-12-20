@@ -1,2 +1,146 @@
 /* Primitive classes that tokens.css lacks (CONTRACTS §2.1). Values only through var(--…) tokens; no literal
    colours, durations, easings or radii. Later phases append one block per primitive they own. */
+
+/* ---------------------------------------------------------- everywhere -- */
+.lucide { stroke-width: 1.75; }
+/* Disabled is a lighter edge and --muted text; opacity is never the only cue (DECISIONS §9). */
+button:disabled, input:disabled, select:disabled, textarea:disabled { opacity: 1; cursor: not-allowed; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner { display: block; width: 16px; height: 16px; flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .spinner { animation: spin calc(var(--dur-camera) * 2.5) linear infinite; }
+}
+
+.label { text-transform: none; }
+
+/* Page widths (DECISIONS §11.8) */
+.page-narrow, .page-content, .page-wide { width: 100%; margin-inline: auto; padding-inline: var(--page-pad); }
+.page-narrow { max-width: calc(var(--w-read) + 2 * var(--page-pad)); }
+.page-content { max-width: calc(var(--w-content) + 2 * var(--page-pad)); }
+.page-wide { max-width: calc(var(--w-wide) + 2 * var(--page-pad)); }
+
+/* -------------------------------------------------------- 1. Button -- */
+.btn { max-width: 100%; white-space: nowrap; }
+a.btn:hover { color: var(--ink); }
+a.btn-filled:hover { color: var(--on-accent); }
+.btn-danger:hover, a.btn-danger:hover { color: var(--danger); }
+.btn-deep { background: var(--on-deep); border-color: var(--on-deep); color: var(--deep); }
+.btn-deep:hover, a.btn-deep:hover { background: var(--on-deep-soft); border-color: var(--on-deep-soft); color: var(--deep); }
+.btn-block { width: 100%; }
+.btn[aria-disabled="true"]:hover, .btn[disabled]:hover,
+.btn[aria-disabled="true"]:active, .btn[disabled]:active { border-color: var(--border); background: var(--surface); color: var(--muted); transform: none; }
+.btn-filled[aria-disabled="true"], .btn-filled[disabled],
+.btn-filled[aria-disabled="true"]:hover, .btn-filled[disabled]:hover { background: var(--surface-2); border-color: var(--border); color: var(--muted); }
+.btn-text[aria-disabled="true"], .btn-text[disabled],
+.btn-text[aria-disabled="true"]:hover, .btn-text[disabled]:hover { background: transparent; border-color: transparent; color: var(--muted); text-decoration: none; }
+.btn.has-reason { padding-block: 6px; white-space: normal; text-align: left; }
+.btn-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.btn-off { border-color: transparent; background: transparent; color: var(--muted); cursor: default; } /* a link with nowhere to go (§12.13) */
+.btn-off:hover, .btn-off:active { border-color: transparent; background: transparent; transform: none; }
+
+/* ---------------------------------------------------- 2. IconButton -- */
+.icon-btn.is-48 { width: 48px; height: 48px; }
+.icon-btn[aria-pressed="true"] { background: var(--accent-tint); color: var(--link); }
+.icon-btn:disabled, .icon-btn:disabled:hover { background: transparent; color: var(--muted); }
+.float .icon-btn:hover, .dialog .icon-btn:hover { background: var(--border); }
+.float .icon-btn:disabled:hover, .dialog .icon-btn:disabled:hover { background: transparent; }
+
+/* --------------------------------------------------------- 3. Field -- */
+.field.is-flush { margin: 0; } /* legacy forms keep their own 1rem under a .field */
+.field > label { margin: 0; }
+.field .help, .field .error { margin: 0; padding: 0; border: 0; background: none; }
+.field .error .icon { width: 16px; height: 16px; }
+@media (prefers-reduced-motion: no-preference) { .field .error { animation: fade-in var(--dur-state) var(--ease-enter) both; } }
+textarea.input { display: block; min-height: 96px; padding: var(--s-3) var(--s-4); resize: vertical; }
+.input:disabled, .input[aria-disabled="true"] { border-color: var(--border); color: var(--muted); background: var(--surface); }
+.input:disabled:hover, .input[aria-disabled="true"]:hover { border-color: var(--border); }
+.input[aria-invalid="true"]:hover { border-color: var(--danger-edge); }
+.select { position: relative; display: block; }
+.select .input { appearance: none; background-image: none; padding-right: 44px; cursor: pointer; }
+.select .icon { position: absolute; right: 14px; top: 14px; color: var(--ink-soft); pointer-events: none; }
+
+/* ---------------------------------- 4. Checkbox, RadioGroup, Switch -- */
+.choice { display: flex; align-items: center; gap: var(--s-3); min-height: 48px; margin: 0; font: 400 var(--t-body)/var(--lh-body) var(--font-sans); color: var(--ink); cursor: pointer; }
+.choice.is-off { color: var(--muted); cursor: not-allowed; }
+.choice-control { position: relative; display: inline-flex; flex: none; }
+.choice-control input {
+  appearance: none; width: 24px; height: 24px; min-height: 0; margin: 0; padding: 0; flex: none; font-size: 16px;
+  border: 1.5px solid var(--border-control); border-radius: var(--r-sm); background: var(--surface); cursor: inherit;
+  transition: background-color var(--dur-state) var(--ease-standard), border-color var(--dur-state) var(--ease-standard);
+}
+.choice:not(.is-off):hover .choice-control input:not(:checked) { border-color: var(--ink-soft); }
+.choice-control input:checked { background: var(--accent); border-color: var(--accent); }
+.choice-control .icon { position: absolute; left: 4px; top: 4px; width: 16px; height: 16px; stroke-width: 2.5; color: var(--on-accent); opacity: 0; pointer-events: none; }
+.choice-control input:checked + .icon { opacity: 1; }
+.choice-control input[type="radio"] { border-radius: var(--r-pill); }
+.choice-control input[type="radio"]:checked { background: var(--surface); border-width: 2px; }
+.choice-dot { position: absolute; left: 6px; top: 6px; width: 12px; height: 12px; border-radius: var(--r-pill); background: var(--accent); opacity: 0; pointer-events: none; }
+.choice-control input:checked + .choice-dot { opacity: 1; }
+.choice-control input[role="switch"] { width: 52px; height: 32px; border-radius: var(--r-pill); }
+.switch-knob {
+  position: absolute; left: 4px; top: 4px; width: 24px; height: 24px; border-radius: var(--r-pill);
+  background: var(--muted); transform: scale(0.8334); pointer-events: none;
+  transition: transform var(--dur-state) var(--ease-standard), background-color var(--dur-state) var(--ease-standard);
+}
+.choice-control input:checked + .switch-knob { background: var(--on-accent); transform: translateX(20px); }
+.choice.is-off input, .choice.is-off input:checked { background: var(--surface-2); border-color: var(--border); }
+.choice.is-off .icon { color: var(--muted); }
+.choice.is-off .choice-dot, .choice.is-off .switch-knob, .choice.is-off input:checked + .switch-knob { background: var(--border); }
+.choice-words { display: flex; flex-direction: column; min-width: 0; }
+.choice-words .small, .choice-words .reason { color: var(--muted); }
+.choice-state { margin-left: auto; }
+.reason { font: 400 14px/20px var(--font-sans); color: var(--muted); }
+.radio-group { margin: 0; padding: 0; border: 0; min-width: 0; }
+.radio-group > legend { padding: 0; }
+
+/* ------------------------------------------------------ 5. Segmented -- */
+.seg { width: fit-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; border-radius: var(--r-pill); }
+.seg button { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); flex: none; border-radius: var(--r-pill); white-space: nowrap; }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-checked="true"] { background: var(--surface); border-color: var(--border-control); color: var(--ink); }
+.seg button:disabled, .seg button:disabled:hover { color: var(--muted); }
+/* 48 px of touch: the 4 px track padding belongs to the buttons */
+.seg button { position: relative; }
+.seg button::before { content: ""; position: absolute; inset: -5.5px -3.5px; }
+
+/* ----------------------------------------------------------- 6. Tabs -- */
+.tabbar { display: flex; gap: var(--s-2); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.tabbar-tab {
+  appearance: none; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+  height: 48px; margin: 0; padding: 0 var(--s-4); border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent;
+  color: var(--ink-soft); font: 600 var(--t-button)/var(--lh-button) var(--font-sans); white-space: nowrap; cursor: pointer;
+  transition: color var(--dur-state) var(--ease-standard), border-color var(--dur-state) var(--ease-standard);
+}
+.tabbar-tab:hover { background: transparent; color: var(--ink); }
+.tabbar-tab[aria-selected="true"] { color: var(--link); border-bottom-color: var(--accent); }
+.tabbar-tab:focus-visible { outline-offset: -3px; }
+
+/* ----------------------------------------------------------- 7. Chip -- */
+.chip-hit { appearance: none; display: inline-flex; align-items: center; min-height: 48px; padding: 4px 0; border: 0; border-radius: var(--r-sm); background: transparent; cursor: pointer; }
+.chip-hit:hover { background: transparent; }
+.chip { border-radius: var(--r-sm); white-space: nowrap; transition: background-color var(--dur-state) var(--ease-standard), border-color var(--dur-state) var(--ease-standard); }
+.chip .icon { width: 16px; height: 16px; }
+.chip .n { color: var(--muted); font-variant-numeric: lining-nums tabular-nums; }
+.chip-hit:not(:disabled):hover .chip { border-color: var(--ink-soft); background: var(--surface-2); }
+.chip-hit[aria-pressed="true"] .chip, .chip-hit[aria-pressed="true"]:not(:disabled):hover .chip { background: var(--accent-tint); border-color: var(--accent); }
+.chip-hit[aria-pressed="true"] .chip .n { color: var(--ink-soft); }
+.chip-hit:disabled .chip { border-color: var(--border); color: var(--muted); }
+.chip-group { display: flex; flex-wrap: wrap; gap: 0 var(--s-2); }
+
+/* ---------------------------------------- 8-11. Tag, count, status, notice -- */
+.tag { white-space: nowrap; }
+.tag .icon, .status .icon { width: 16px; height: 16px; }
+.tag.is-danger { background: var(--danger-tint); color: var(--danger); }
+.tag.is-pending { background: var(--pending-tint); color: var(--pending); }
+.tag.is-success { background: var(--success-tint); color: var(--success); }
+.tag.is-info { background: var(--info-tint); color: var(--info); }
+.status { white-space: nowrap; }
+.notice { padding: 4px var(--page-pad); }
+@media (prefers-reduced-motion: no-preference) { .notice { animation: fade-in var(--dur-enter) var(--ease-enter) both; } }
+.notice p { margin: 0; flex: 1 1 auto; min-width: 0; max-width: none; }
+.notice .btn, .notice .icon-btn { flex: none; }
+.notice .icon-btn { margin-right: calc(-1 * var(--s-2)); color: var(--ink-soft); }

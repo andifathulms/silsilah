@@ -34,7 +34,7 @@ export default function Tabs({ tabs, active, onChange, label, idPrefix }: Props)
   }
 
   return (
-    <div className="tabs" role="tablist" aria-label={label}>
+    <div className="tabbar" role="tablist" aria-label={label}>
       {tabs.map((tab, i) => {
         const selected = tab.id === active;
         return (
@@ -48,13 +48,14 @@ export default function Tabs({ tabs, active, onChange, label, idPrefix }: Props)
             aria-selected={selected}
             aria-controls={`${idPrefix}-panel-${tab.id}`}
             tabIndex={selected ? 0 : -1}
-            className={`tab ${selected ? "active" : ""}`}
+            type="button"
+            className="tabbar-tab"
             onClick={() => onChange(tab.id)}
             onKeyDown={(e) => onKeyDown(e, i)}
           >
             {tab.icon}
             {tab.label}
-            {tab.count != null && tab.count > 0 && <span className="tab-count num">{tab.count}</span>}
+            {tab.count != null && tab.count > 0 && <span className="count">{tab.count}</span>}
           </button>
         );
       })}
