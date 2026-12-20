@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 interface Props {
   title: string;
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export default function Modal({ title, subtitle, onClose, children, size = "md" }: Props) {
+  const { t } = useI18n();
   const titleId = useId();
   const cardRef = useRef<HTMLDivElement>(null);
   // Rendered into <body>: a dialog opened from inside the top bar would
@@ -61,7 +63,7 @@ export default function Modal({ title, subtitle, onClose, children, size = "md" 
             <h3 id={titleId} className="modal-title">{title}</h3>
             {subtitle && <p className="modal-sub">{subtitle}</p>}
           </div>
-          <button className="icon-btn sm ghost modal-close" onClick={onClose} aria-label="Close">
+          <button className="icon-btn sm ghost modal-close" onClick={onClose} aria-label={t("common.close")}>
             <X size={18} />
           </button>
         </div>

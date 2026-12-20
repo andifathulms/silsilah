@@ -144,3 +144,202 @@ textarea.input { display: block; min-height: 96px; padding: var(--s-3) var(--s-4
 .notice p { margin: 0; flex: 1 1 auto; min-width: 0; max-width: none; }
 .notice .btn, .notice .icon-btn { flex: none; }
 .notice .icon-btn { margin-right: calc(-1 * var(--s-2)); color: var(--ink-soft); }
+
+/* ---------------------------------------------------------- 12. Toast -- */
+.toast-host {
+  position: fixed; z-index: var(--z-toast); inset-inline: var(--s-4); margin: 0; pointer-events: none;
+  bottom: max(calc(var(--s-4) + env(safe-area-inset-bottom, 0px)), calc(var(--sheet-top) + var(--s-3)));
+  display: flex; justify-content: center;
+}
+/* Inside an open dialog the toast stands at the top, clear of the footer buttons. */
+.dialog .toast-host { top: calc(var(--s-4) + env(safe-area-inset-top, 0px)); bottom: auto; }
+.toast { padding: 4px var(--s-4); width: 100%; pointer-events: auto; }
+.toast.has-action { padding: 4px var(--s-2) 4px var(--s-4); }
+.toast p { margin: 0; padding: var(--s-2) 0; flex: 1 1 auto; min-width: 0; max-width: none; overflow-wrap: anywhere; }
+.toast button { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: var(--r-md); white-space: nowrap; }
+.toast button:hover { background: transparent; color: var(--toast-ink); text-decoration-thickness: 2px; }
+.toast button:disabled { background: transparent; color: var(--toast-ink); }
+.toast .toast-close { width: 48px; padding: 0; margin-right: calc(-1 * var(--s-4)); }
+.toast.has-action .toast-close { margin-right: calc(-1 * var(--s-2)); }
+.toast button:focus-visible { outline-color: var(--toast-ink); outline-offset: -4px; }
+@media (min-width: 760px) { .toast { width: auto; min-width: 320px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .toast { animation: toast-in var(--dur-enter) var(--ease-enter) both; }
+  .toast.is-leaving { animation: toast-out var(--dur-exit) var(--ease-exit) forwards; }
+}
+@keyframes toast-in { from { opacity: 0; transform: translateY(16px); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(16px); } }
+
+/* ------------------------------------ 13, 34. Dialog, ConfirmDialog -- */
+/* From 760: centred, 560 or 440 wide. Below 760: a sheet from the bottom, full height (forms) or as tall as its
+   content (440 and `auto`). The top layer needs no z-index; --z-modal documents the order. */
+.dialog {
+  position: fixed; inset: 0; margin: auto auto 0; z-index: var(--z-modal);
+  width: 100%; max-width: none; height: 92dvh; max-height: 92dvh; padding: 0; overflow: hidden;
+  border: 1px solid var(--border); border-bottom: 0; border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: var(--float-surface); color: var(--ink); box-shadow: var(--shadow-float);
+}
+.dialog.is-440, .dialog.is-auto { height: fit-content; }
+.dialog[open] { display: flex; flex-direction: column; }
+.dialog::backdrop { background: var(--scrim); }
+.scrim { position: fixed; inset: 0; z-index: var(--z-overlay); background: var(--scrim); }
+html:has(.dialog[open]) { overflow: hidden; }
+.dialog-head { flex: none; display: flex; align-items: flex-start; gap: var(--s-4); padding: var(--s-5) var(--s-4) 0 var(--s-6); }
+.dialog-head h2 { flex: 1 1 auto; min-width: 0; margin: 0; padding-top: 10px; font: 700 var(--t-h3)/var(--lh-h3) var(--font-sans); }
+.dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--s-4); padding: var(--s-4) var(--s-6) var(--s-6); }
+.dialog-body > p { margin: 0; color: var(--ink-soft); }
+.dialog-foot { flex: none; display: flex; gap: var(--s-2); padding: var(--s-4) var(--s-6) calc(var(--s-4) + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--border); background: var(--float-surface); }
+.dialog-foot > .btn { flex: 1 1 0; min-height: var(--h-primary); }
+@media (min-width: 760px) {
+  .dialog, .dialog.is-440, .dialog.is-auto {
+    margin: auto; width: calc(100% - 48px); max-width: 560px; height: fit-content; max-height: 80dvh;
+    border-bottom: 1px solid var(--border); border-radius: var(--r-lg);
+  }
+  .dialog.is-440 { max-width: 440px; }
+  .dialog-foot { justify-content: flex-end; padding-bottom: var(--s-4); }
+  .dialog-foot > .btn { flex: none; min-height: var(--h-control); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* backwards, not both: a filled transform would make the dialog the frame of the fixed toast inside it */
+  .dialog[open] { animation: sheet-in var(--dur-move) var(--ease-enter) backwards; }
+  .dialog.is-leaving { animation: sheet-out calc(var(--dur-exit) * 1.125) var(--ease-exit) forwards; }
+  .dialog[open]::backdrop, .scrim { animation: fade-in var(--dur-enter) var(--ease-enter) both; }
+  .dialog.is-leaving::backdrop { animation: fade-out var(--dur-exit) var(--ease-exit) forwards; }
+}
+@media (min-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .dialog[open] { animation-name: pop-in; animation-duration: var(--dur-enter); }
+  .dialog.is-leaving { animation-name: pop-out; animation-duration: var(--dur-exit); }
+}
+@keyframes sheet-out { to { transform: translateY(100%); } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes pop-out { to { opacity: 0; transform: translateY(8px); } }
+
+/* ---------------------------------------------------- 14. BottomSheet -- */
+.detent-sheet {
+  position: fixed; inset-inline: 0; bottom: 0; z-index: var(--z-panel); height: 92dvh;
+  display: flex; flex-direction: column; padding: 0; overflow: hidden; touch-action: none;
+}
+.detent-sheet.is-modal { z-index: var(--z-modal); }
+.detent-sheet.is-dragging { transition: none; }
+.detent-handle { flex: none; height: 24px; display: flex; align-items: center; justify-content: center; cursor: grab; }
+.detent-handle .handle { margin: 0; }
+.detent-view { display: flex; flex-direction: column; min-height: 0; }
+.detent-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 var(--page-pad) var(--s-4); }
+.detent-sheet[data-detent="peek"] .detent-body { overflow: hidden; touch-action: none; }
+.detent-key { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); }
+.detent-key:not(:focus-visible) { width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+
+/* ------------------------------------------------ 15. Menu, Popover -- */
+.menu {
+  position: absolute; right: 0; top: calc(100% + var(--s-2)); z-index: var(--z-popover);
+  width: 320px; max-width: calc(100vw - 2 * var(--page-pad)); max-height: min(70dvh, 560px); overflow-y: auto;
+  padding: var(--s-2); border-radius: var(--r-md); text-align: left;
+}
+.menu.is-start { right: auto; left: 0; }
+.menu.is-up { top: auto; bottom: calc(100% + var(--s-2)); }
+.menu-row {
+  appearance: none; display: flex; align-items: center; justify-content: flex-start; gap: var(--s-3); width: 100%; min-height: 48px; padding: 0 var(--s-3);
+  border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink); text-decoration: none; text-align: left; white-space: normal;
+  font: 400 var(--t-button)/var(--lh-button) var(--font-sans); cursor: pointer; transition: background-color var(--dur-state) var(--ease-standard);
+}
+.menu-row:hover, .menu-row:focus-visible { background: var(--surface-2); color: var(--ink); }
+.float .menu-row:hover, .dialog .menu-row:hover { background: var(--border); }
+.menu-row:focus-visible { outline-offset: -3px; }
+.menu-row .icon, .menu-row .lucide { width: 20px; height: 20px; color: var(--ink-soft); }
+.menu-row.is-danger, .menu-row.is-danger .lucide, .menu-row.is-danger:hover { color: var(--danger); }
+.menu-row:disabled, .menu-row:disabled .lucide, .menu-row:disabled:hover { background: transparent; color: var(--muted); }
+.menu-words { flex: 1 1 auto; min-width: 0; }
+.menu-hint { font: 400 14px/20px var(--font-sans); color: var(--muted); font-variant-numeric: lining-nums tabular-nums; }
+.menu-rule { height: 1px; margin: 4px 0; background: var(--border); }
+.menu-caption { padding: var(--s-2) var(--s-3) 4px; font: 600 var(--t-label)/var(--lh-label) var(--font-sans); color: var(--muted); }
+.popover { position: fixed; z-index: var(--z-popover); display: flex; flex-direction: column; max-width: calc(100vw - 2 * var(--s-4)); max-height: calc(100dvh - 2 * var(--s-4)); }
+.popover-head { flex: none; display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-2) var(--s-2) var(--s-5); border-bottom: 1px solid var(--border); }
+.popover-head h2 { flex: 1 1 auto; margin: 0; font: 700 var(--t-h3)/var(--lh-h3) var(--font-sans); }
+.popover-body { overflow-y: auto; padding: var(--s-3) var(--s-5) var(--s-4); }
+@media (prefers-reduced-motion: no-preference) {
+  .menu, .popover { animation: menu-in var(--dur-state) var(--ease-enter) both; }
+  .menu.is-leaving, .popover.is-leaving { animation: menu-out calc(var(--dur-exit) * 0.75) var(--ease-exit) forwards; }
+}
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes menu-out { to { opacity: 0; transform: translateY(-4px); } }
+
+/* ----------------------------------------- 16-19. Card, rows, people -- */
+.card { margin: 0; }
+.card.is-interactive { display: block; color: var(--ink); text-decoration: none; transition: background-color var(--dur-state) var(--ease-standard), border-color var(--dur-state) var(--ease-standard); }
+.card.is-interactive:hover { border-color: var(--ink-soft); background: var(--surface-2); }
+.person-row {
+  appearance: none; display: flex; align-items: center; justify-content: flex-start; gap: var(--s-3); width: 100%; min-height: 56px; margin: 0; padding: 0 var(--s-3);
+  border: 0; border-radius: var(--r-md); background: transparent; color: var(--ink); text-decoration: none; text-align: left; white-space: normal;
+  font: 600 var(--t-button)/var(--lh-button) var(--font-sans); cursor: pointer; transition: background-color var(--dur-state) var(--ease-standard);
+}
+.person-row:hover { background: var(--surface-2); color: var(--ink); }
+.float .person-row:hover, .dialog .person-row:hover { background: var(--border); }
+.person-row.is-selected, .person-row.is-selected:hover { background: var(--accent-tint); }
+.person-row[aria-disabled="true"], .person-row[aria-disabled="true"]:hover { background: transparent; color: var(--muted); cursor: not-allowed; transform: none; }
+.person-row:focus-visible { outline-offset: -3px; }
+.person-row .nm { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-row .meta { flex: none; max-width: 60%; font: 400 14px/20px var(--font-sans); color: var(--muted); font-variant-numeric: lining-nums tabular-nums; }
+.portrait { display: inline-grid; place-items: center; flex: none; overflow: hidden; width: 64px; height: 64px; border: 1.5px solid; border-radius: var(--r-md); font: 700 22px/24px var(--font-sans); }
+.portrait.is-40 { width: 40px; height: 40px; font-size: 16px; line-height: 20px; }
+.portrait.is-32 { width: 32px; height: 32px; font-size: 14px; line-height: 18px; border-radius: var(--r-sm); }
+.portrait.is-m { background: var(--male-tint); border-color: var(--male-edge); color: var(--male-edge); }
+.portrait.is-f { background: var(--female-tint); border-color: var(--female-edge); color: var(--female-edge); border-radius: 50%; }
+.portrait.is-x { background: var(--none-tint); border-color: var(--none-edge); color: var(--none-edge); }
+.portrait img { width: 100%; height: 100%; object-fit: cover; }
+
+/* --------------------------------------------------- 28-29. States -- */
+.state-block { display: flex; flex-direction: column; align-items: center; gap: var(--s-6); max-width: 440px; margin: 0 auto; padding: var(--s-7) var(--s-6); text-align: center; }
+.state-block p { margin: 0; max-width: 40ch; color: var(--ink-soft); }
+.state-words { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); }
+.state-block.is-start { align-items: flex-start; gap: var(--s-3); max-width: none; margin: 0; padding: 0; text-align: left; }
+.state-block.is-start .state-words { align-items: flex-start; gap: 4px; }
+.state-block.is-start .state-title { font: 600 var(--t-body)/var(--lh-body) var(--font-sans); color: var(--ink); }
+.state-block.is-start p { max-width: 68ch; }
+.state-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--r-md); background: var(--danger-tint); color: var(--danger); }
+.state-block h2 { font: 700 var(--t-h3)/var(--lh-h3) var(--font-sans); }
+.state-screen { max-width: calc(var(--w-read) + 2 * var(--page-pad)); margin: 12vh auto var(--s-10); padding: 0 var(--page-pad); display: flex; flex-direction: column; align-items: center; gap: var(--s-6); text-align: center; }
+.state-screen p { margin: 0; max-width: 52ch; font-size: var(--t-read); line-height: 28px; color: var(--ink-soft); }
+.state-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s-3); }
+@media (max-width: 759.98px) { .state-screen .state-actions { flex-direction: column; align-self: stretch; } }
+
+/* ----------------------------------------------------- 30. Brand -- */
+.wordmark { display: inline-flex; align-items: center; gap: 10px; flex: none; min-height: 48px; color: var(--ink); text-decoration: none; }
+.wordmark .word { font: 600 var(--t-wordmark)/var(--lh-wordmark) var(--font-serif); letter-spacing: -0.005em; white-space: nowrap; }
+.wordmark:hover { color: var(--ink); }
+.wordmark.is-deep, .wordmark.is-deep:hover { color: var(--on-deep); }
+/* Under 360 px of window the mark stands alone: the word gets 0 width there and all it needs from 360 up. */
+.wordmark .word { max-width: calc((100vw - 359px) * 999); overflow-x: clip; }
+.mark { display: block; flex: none; }
+.motif { display: block; flex: none; stroke: var(--line); opacity: 0.18; }
+.motif.is-deep { stroke: var(--on-deep-soft); opacity: 0.22; }
+
+/* ------------------------------------------------- 33. RadioCardGroup -- */
+.radio-cards { display: grid; gap: var(--s-3); margin: 0; padding: 0; border: 0; min-width: 0; }
+.radio-cards > legend { padding: 0 0 var(--s-2); }
+.radio-card {
+  position: relative; display: flex; align-items: flex-start; gap: var(--s-3); min-height: 48px; margin: 0; padding: var(--s-4);
+  border: 1.5px solid var(--border-control); border-radius: var(--r-md); background: var(--surface); color: var(--ink); cursor: pointer;
+  transition: border-color var(--dur-state) var(--ease-standard);
+}
+.radio-card:hover { border-color: var(--ink-soft); }
+.radio-card input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; font-size: 16px; cursor: pointer; }
+.radio-card:has(input:checked) { border-color: var(--selected-edge); box-shadow: 0 0 0 1.5px var(--selected-edge); }
+.radio-card:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.radio-card .words { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.radio-card .title { font: 600 var(--t-button)/var(--lh-button) var(--font-sans); }
+.radio-card .text { font: 400 14px/20px var(--font-sans); color: var(--ink-soft); font-variant-numeric: lining-nums tabular-nums; }
+.radio-card .picked { flex: none; display: inline-flex; align-items: center; gap: 4px; font: 600 14px/20px var(--font-sans); color: var(--link); }
+.radio-card .picked .icon { width: 16px; height: 16px; }
+
+/* ------------------------------------------------------ PageHeader -- */
+.page-header { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-4); }
+.page-header .words { min-width: 0; }
+.page-header .over { margin: 0 0 4px; font: 600 var(--t-label)/var(--lh-label) var(--font-sans); letter-spacing: 0; color: var(--muted); }
+.page-header h1 { margin: 0; }
+.page-header .sub { margin: var(--s-2) 0 0; max-width: 60ch; color: var(--muted); }
+.page-header .actions { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+@media (min-width: 760px) {
+  .page-header { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: var(--s-6); }
+  .page-header .words { flex: 1 1 auto; }
+  .page-header .actions { flex: none; justify-content: flex-end; }
+}

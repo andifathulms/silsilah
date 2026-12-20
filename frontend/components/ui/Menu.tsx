@@ -2,14 +2,20 @@
 
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
+import { pushLayer } from "@/lib/layers";
+import { MQ } from "@/lib/breakpoints";
+import { useMediaQuery } from "@/lib/useMediaQuery";
+import { DUR } from "@/lib/motion";
+import Dialog from "./Dialog";
+import { useExit } from "./useExit";
 
 /**
- * Accessible dropdown menu. Arrow keys move between items, Escape closes and
- * returns focus to the trigger, clicking outside closes.
+ * Row 15. Arrow keys move between items; Escape, Back or a click outside closes and focus returns to the trigger.
+ * Below 760 px the same items open as their own sheet.
  */
 const MenuCtx = createContext<{ close: () => void }>({ close: () => {} });
 
-interface MenuProps {
+export interface MenuProps {
   trigger: React.ReactNode;
   /** Accessible name when the trigger is icon-only. */
   label: string;
@@ -44,6 +50,8 @@ export default function Menu({
   const btnRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const id = useId();
+  const wide = useMediaQuery(MQ.tablet);
+  const exit = useExit(open && wide, DUR.exit * 0.75);
 
   const items = () =>
     Array.from(popRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])') ?? []);
@@ -53,22 +61,28 @@ export default function Menu({
     function onDown(e: MouseEvent) {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
     }
-    document.addEventListener("mousedown", onDown);
+    if (wide) document.addEventListener("mousedown", onDown);
     // Focus the first item when opened.
-    requestAnimationFrame(() => items()[0]?.focus());
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
+    const frame = requestAnimationFrame(() => items()[0]?.focus());
+    // On phones the Dialog around the items is the layer.
+    const pop = wide
+      ? pushLayer(() => {
+          setOpen(false);
+          btnRef.current?.focus();
+        })
+      : undefined;
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      cancelAnimationFrame(frame);
+      pop?.();
+    };
+  }, [open, wide]);
 
   function onKeyDown(e: React.KeyboardEvent) {
     if (!open) return;
     const list = items();
     const idx = list.indexOf(document.activeElement as HTMLElement);
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      setOpen(false);
-      btnRef.current?.focus();
-    } else if (e.key === "ArrowDown") {
+    if (e.key === "ArrowDown") {
       e.preventDefault();
       list[(idx + 1) % list.length]?.focus();
     } else if (e.key === "ArrowUp") {
@@ -100,25 +114,35 @@ export default function Menu({
       >
         {trigger}
       </button>
-      {open && (
-        <MenuCtx.Provider value={{ close: () => setOpen(false) }}>
-          <div
-            ref={popRef}
-            id={id}
-            role="menu"
-            aria-label={label}
-            className={`menu-pop ${align === "start" ? "start" : ""} ${placement === "up" ? "up" : ""}`}
-          >
-            {header}
-            {children}
-          </div>
-        </MenuCtx.Provider>
-      )}
+      <MenuCtx.Provider value={{ close: () => setOpen(false) }}>
+        {wide ? (
+          exit.mounted && (
+            <div
+              ref={popRef}
+              inert={exit.leaving}
+              id={id}
+              role="menu"
+              aria-label={label}
+              className={`menu float${align === "start" ? " is-start" : ""}${placement === "up" ? " is-up" : ""}${exit.leaving ? " is-leaving" : ""}`}
+            >
+              {header}
+              {children}
+            </div>
+          )
+        ) : (
+          <Dialog open={open} onClose={() => setOpen(false)} title={label} auto>
+            <div ref={popRef} id={id} role="menu" aria-label={label}>
+              {header}
+              {children}
+            </div>
+          </Dialog>
+        )}
+      </MenuCtx.Provider>
     </div>
   );
 }
 
-interface ItemProps {
+export interface MenuItemProps {
   children: React.ReactNode;
   icon?: React.ReactNode;
   onSelect?: () => void;
@@ -128,13 +152,13 @@ interface ItemProps {
   hint?: React.ReactNode;
 }
 
-export function MenuItem({ children, icon, onSelect, href, danger, disabled, hint }: ItemProps) {
+export function MenuItem({ children, icon, onSelect, href, danger, disabled, hint }: MenuItemProps) {
   const { close } = useContext(MenuCtx);
-  const cls = `menu-item ${danger ? "danger-text" : ""}`;
+  const cls = `menu-row${danger ? " is-danger" : ""}`;
   const body = (
     <>
-      {icon && <span className="menu-icon">{icon}</span>}
-      <span className="grow">{children}</span>
+      {icon}
+      <span className="menu-words">{children}</span>
       {hint && <span className="menu-hint">{hint}</span>}
     </>
   );
@@ -164,9 +188,9 @@ export function MenuItem({ children, icon, onSelect, href, danger, disabled, hin
 }
 
 export function MenuSeparator() {
-  return <div className="menu-sep" role="separator" />;
+  return <div className="menu-rule" role="separator" />;
 }
 
 export function MenuLabel({ children }: { children: React.ReactNode }) {
-  return <div className="menu-label">{children}</div>;
+  return <div className="menu-caption">{children}</div>;
 }

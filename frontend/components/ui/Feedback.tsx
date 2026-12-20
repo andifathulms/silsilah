@@ -1,37 +1,29 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, X } from "lucide-react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Check, CircleAlert, Info, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { DUR, prefersReducedMotion } from "@/lib/motion";
+import ConfirmDialog from "./ConfirmDialog";
+import { LAYERS_EVENT } from "./Dialog";
+import Field, { Input } from "./Field";
 
-/* ============================================================
-   Toasts — transient confirmation, with optional Undo.
-   Reversible actions (archive, disconnect) run immediately and
-   offer Undo here instead of asking "are you sure?" first.
-   ============================================================ */
-
-interface ToastInput {
+export interface ToastInput {
   message: React.ReactNode;
   tone?: "default" | "success" | "error";
+  /** Reversible actions run at once and offer "Urungkan" here instead of asking first. */
   action?: { label: string; onAction: () => void | Promise<void> };
-  /** ms before auto-dismiss (default 6000; 0 = sticky). */
+  /** ms before it closes: 6000, or 8000 with an action; 0 = stays. Errors always stay. */
   duration?: number;
 }
-interface ToastItem extends ToastInput {
-  id: number;
-}
 
-/* ============================================================
-   Confirm — an in-app dialog for permanent actions. Optionally
-   requires typing a phrase (e.g. the tree name) to enable it.
-   ============================================================ */
-
-interface ConfirmInput {
+export interface ConfirmInput {
   title: string;
   body?: React.ReactNode;
   confirmLabel: string;
   danger?: boolean;
-  /** When set, the confirm button stays disabled until this is typed. */
+  /** The confirm button waits until this is typed (e.g. the tree name). */
   requireText?: string;
 }
 
@@ -42,177 +34,140 @@ interface FeedbackValue {
 
 const FeedbackCtx = createContext<FeedbackValue | null>(null);
 
+/** The dialog on top, or the page: a modal dialog makes everything outside it inert, toasts included. */
+function topHost(): HTMLElement {
+  const open = document.querySelectorAll<HTMLElement>("dialog[open]:not(.is-leaving)");
+  return open[open.length - 1] ?? document.body;
+}
+
+/** Rows 12 and 34. One toast at a time: a new one replaces the current one. */
 export function FeedbackProvider({ children }: { children: React.ReactNode }) {
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [item, setItem] = useState<(ToastInput & { id: number }) | null>(null);
+  const [host, setHost] = useState<HTMLElement | null>(null);
   const [pending, setPending] = useState<(ConfirmInput & { resolve: (v: boolean) => void }) | null>(null);
   const nextId = useRef(1);
 
-  const dismiss = useCallback((id: number) => {
-    setToasts((list) => list.filter((x) => x.id !== id));
+  useEffect(() => {
+    const update = () => setHost(topHost());
+    update();
+    window.addEventListener(LAYERS_EVENT, update);
+    return () => window.removeEventListener(LAYERS_EVENT, update);
   }, []);
 
-  const toast = useCallback(
-    (input: ToastInput) => {
-      const id = nextId.current++;
-      // Keep at most 3 on screen; newest at the bottom.
-      setToasts((list) => [...list.slice(-2), { ...input, id }]);
-      const ms = input.duration ?? 6000;
-      if (ms > 0) setTimeout(() => dismiss(id), ms);
-    },
-    [dismiss]
-  );
-
-  const confirm = useCallback(
-    (input: ConfirmInput) =>
-      new Promise<boolean>((resolve) => {
-        setPending({ ...input, resolve });
-      }),
-    []
-  );
-
-  // Stable identity so the dialog's focus/keyboard effect doesn't re-run
-  // whenever the provider re-renders (e.g. a toast appears).
+  const toast = useCallback((input: ToastInput) => {
+    setHost(topHost());
+    setItem({ ...input, id: nextId.current++ });
+  }, []);
+  const dismiss = useCallback((id: number) => setItem((cur) => (cur?.id === id ? null : cur)), []);
+  const confirm = useCallback((input: ConfirmInput) => new Promise<boolean>((resolve) => setPending({ ...input, resolve })), []);
   const settle = useCallback((v: boolean) => {
     setPending((p) => {
       p?.resolve(v);
       return null;
     });
   }, []);
+  const value = useMemo(() => ({ toast, confirm }), [toast, confirm]);
 
   return (
-    <FeedbackCtx.Provider value={{ toast, confirm }}>
+    <FeedbackCtx.Provider value={value}>
       {children}
-      <div className="toast-region" role="status" aria-live="polite">
-        {toasts.map((x) => (
-          <Toast key={x.id} item={x} onDismiss={() => dismiss(x.id)} />
-        ))}
-      </div>
-      {pending && <ConfirmDialog input={pending} onSettle={settle} />}
+      {host && createPortal(
+        <div className="toast-host" data-testid="toasts">{item && <Toast key={item.id} item={item} onDismiss={dismiss} />}</div>,
+        host
+      )}
+      {pending && <Confirm input={pending} onSettle={settle} />}
     </FeedbackCtx.Provider>
   );
 }
 
-function Toast({ item, onDismiss }: { item: ToastItem; onDismiss: () => void }) {
+const ICON = { default: Info, success: Check, error: CircleAlert };
+const TONE = { default: "", success: "ok", error: "err" };
+
+function Toast({ item, onDismiss }: { item: ToastInput & { id: number }; onDismiss: (id: number) => void }) {
   const { t } = useI18n();
+  const tone = item.tone ?? "default";
   const [busy, setBusy] = useState(false);
+  const [held, setHeld] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const ms = tone === "error" ? 0 : item.duration ?? (item.action ? 8000 : 6000);
+
+  const leave = useCallback(() => {
+    setLeaving(true);
+    setTimeout(() => onDismiss(item.id), prefersReducedMotion() ? 0 : DUR.exit);
+  }, [item.id, onDismiss]);
+
+  // Hover or focus stops the clock; leaving starts it again in full.
+  useEffect(() => {
+    if (!ms || held || busy) return;
+    const id = setTimeout(leave, ms);
+    return () => clearTimeout(id);
+  }, [ms, held, busy, leave]);
+
+  const Icon = ICON[tone];
   return (
-    <div className={`toast ${item.tone ?? "default"}`}>
-      {item.tone === "error" ? (
-        <AlertTriangle size={16} className="toast-icon" />
-      ) : item.tone === "success" ? (
-        <CheckCircle2 size={16} className="toast-icon" />
-      ) : null}
-      <span className="toast-msg">{item.message}</span>
+    <div
+      className={`toast${item.action ? " has-action" : ""}${leaving ? " is-leaving" : ""}`}
+      role={tone === "error" ? "alert" : "status"}
+      onMouseEnter={() => setHeld(true)}
+      onMouseLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
+    >
+      <Icon className={`icon ${TONE[tone]}`} aria-hidden />
+      <p>{item.message}</p>
       {item.action && (
         <button
-          className="toast-action"
+          type="button"
           disabled={busy}
           onClick={async () => {
             setBusy(true);
             try {
               await item.action!.onAction();
             } finally {
-              onDismiss();
+              leave();
             }
           }}
         >
           {item.action.label}
         </button>
       )}
-      <button className="toast-close" onClick={onDismiss} aria-label={t("common.close")}>
-        <X size={14} />
-      </button>
+      {(tone === "error" || ms === 0) && (
+        <button type="button" className="toast-close" onClick={leave} aria-label={t("common.dismiss")}>
+          <X className="icon" aria-hidden />
+        </button>
+      )}
     </div>
   );
 }
 
-function ConfirmDialog({
-  input,
-  onSettle,
-}: {
-  input: ConfirmInput;
-  onSettle: (v: boolean) => void;
-}) {
+function Confirm({ input, onSettle }: { input: ConfirmInput; onSettle: (v: boolean) => void }) {
   const { t } = useI18n();
   const [typed, setTyped] = useState("");
-  const titleId = useId();
-  const inputId = useId();
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  const typeRef = useRef<HTMLInputElement>(null);
   const ok = !input.requireText || typed.trim() === input.requireText.trim();
-
-  useEffect(() => {
-    // Safe default focus: the text field if required, otherwise Cancel.
-    (input.requireText ? typeRef.current : cancelRef.current)?.focus();
-    // Capture phase + stopPropagation so Escape closes only this dialog,
-    // not a Modal underneath that also listens on document.
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onSettle(false);
-      }
-    }
-    document.addEventListener("keydown", onKey, true);
-    return () => document.removeEventListener("keydown", onKey, true);
-  }, [input.requireText, onSettle]);
-
   return (
-    <div className="modal-overlay confirm-overlay" onMouseDown={() => onSettle(false)}>
-      <form
-        className="modal-card confirm-card"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onMouseDown={(e) => e.stopPropagation()}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (ok) onSettle(true);
-        }}
-      >
-        <div className="confirm-body">
-          {input.danger && (
-            <span className="confirm-icon" aria-hidden>
-              <AlertTriangle size={20} />
-            </span>
+    <ConfirmDialog
+      open
+      title={input.title}
+      confirmLabel={input.confirmLabel}
+      danger={input.danger}
+      disabled={!ok}
+      onCancel={() => onSettle(false)}
+      onConfirm={() => ok && onSettle(true)}
+      body={
+        <>
+          {typeof input.body === "string" ? <p>{input.body}</p> : input.body}
+          {input.requireText && (
+            <Field label={`${t("confirm.typeToConfirm")} ${input.requireText}`}>
+              <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />
+            </Field>
           )}
-          <div className="grow">
-            <h3 id={titleId} className="modal-title">{input.title}</h3>
-            {input.body && <div className="confirm-text">{input.body}</div>}
-            {input.requireText && (
-              <div className="confirm-type">
-                <label htmlFor={inputId}>
-                  {t("confirm.typeToConfirm")} <strong>{input.requireText}</strong>
-                </label>
-                <input
-                  id={inputId}
-                  ref={typeRef}
-                  value={typed}
-                  onChange={(e) => setTyped(e.target.value)}
-                  autoComplete="off"
-                  spellCheck={false}
-                />
-              </div>
-            )}
-          </div>
-        </div>
-        <div className="confirm-actions">
-          <button type="button" ref={cancelRef} onClick={() => onSettle(false)}>
-            {t("common.cancel")}
-          </button>
-          <button type="submit" className={input.danger ? "danger-solid" : "primary"} disabled={!ok}>
-            {input.confirmLabel}
-          </button>
-        </div>
-      </form>
-    </div>
+        </>
+      }
+    />
   );
 }
 
 export function useFeedback(): FeedbackValue {
-  const ctx = useContext(FeedbackCtx);
-  if (!ctx) {
-    // Outside the provider (tests): degrade to no-ops that never confirm.
-    return { toast: () => {}, confirm: async () => false };
-  }
-  return ctx;
+  // Outside the provider (tests): no-ops that never confirm.
+  return useContext(FeedbackCtx) ?? { toast: () => {}, confirm: async () => false };
 }
