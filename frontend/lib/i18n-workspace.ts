@@ -31,6 +31,8 @@ export const workspaceEn: Dict = {
   "workspace.backToTree": "Back to the tree",
   "workspace.emptyTitle": "This tree is still empty",
   "workspace.emptyBody": "The tree's owner is setting it up.",
+  "workspace.emptyWriterTitle": "This tree is still empty.",
+  "workspace.emptyWriterBody": "Start with yourself or the oldest relative you remember.",
   "workspace.overLimit": "This tree's plan doesn't include contributors yet, so for now you can suggest corrections. The tree's admin can upgrade the plan. No data is lost.",
   // save status
   "save.saving": "Saving…",
@@ -232,6 +234,8 @@ export const workspaceId: Dict = {
   "workspace.backToTree": "Kembali ke pohon",
   "workspace.emptyTitle": "Pohon ini masih kosong",
   "workspace.emptyBody": "Pemilik pohon sedang menyiapkannya.",
+  "workspace.emptyWriterTitle": "Pohon ini masih kosong.",
+  "workspace.emptyWriterBody": "Mulai dari diri Anda atau orang tertua yang Anda ingat.",
   "workspace.overLimit": "Paket pohon ini belum termasuk kontributor, jadi untuk sementara Anda bisa menyarankan koreksi. Admin pohon bisa meningkatkan paket. Tidak ada data yang hilang.",
   // save status
   "save.saving": "Menyimpan…",

@@ -103,13 +103,21 @@ export function WorkspaceError({ denied, onRetry }: { denied: boolean; onRetry: 
   );
 }
 
-/** A tree without people: members who can write get today's onboarding (phase 04 rewrites it); everyone else learns
- *  that the owner is setting it up. */
-export function EmptyTree() {
+/** A tree without people. Members who may add people (`onAdd`) see where to start and a button that reopens the
+ *  guided start (owner ruling 21 Dec); everyone else learns that the owner is setting it up. */
+export function EmptyTree({ onAdd }: { onAdd?: () => void }) {
   const { t } = useI18n();
   return (
     <div className="wk-state">
-      <EmptyState title={t("workspace.emptyTitle")} body={t("workspace.emptyBody")} />
+      {onAdd ? (
+        <EmptyState
+          title={t("workspace.emptyWriterTitle")}
+          body={t("workspace.emptyWriterBody")}
+          action={<Button variant="filled" onClick={onAdd}>{t("tree.addPerson")}</Button>}
+        />
+      ) : (
+        <EmptyState title={t("workspace.emptyTitle")} body={t("workspace.emptyBody")} />
+      )}
     </div>
   );
 }

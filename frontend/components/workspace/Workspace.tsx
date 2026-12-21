@@ -1309,7 +1309,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
           ) : status === "error" || status === "denied" ? (
             <WorkspaceError denied={status === "denied"} onRetry={refresh} />
           ) : people.length === 0 ? (
-            !guided && <EmptyTree />
+            !guided && <EmptyTree onAdd={tree?.my_write_mode != null ? () => setGuided(guidedMode.current) : undefined} />
           ) : (
             <div className="wk-tree anim-fade-in">{treeView}</div>
           )}
