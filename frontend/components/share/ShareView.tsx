@@ -6,6 +6,9 @@ import { ApiError, fetchPublicShare } from "@/lib/api";
 import type { PublicPerson, PublicShare } from "@/lib/types";
 import TreeView, { type TreeCameraHandle, type TreeViewMode } from "@/components/tree-view/TreeView";
 import { treeWords, wordFill } from "@/lib/tree-words";
+import ZoomBar from "@/components/tree-view/ZoomBar";
+import SegmentedControl from "@/components/ui/SegmentedControl";
+import { useBreakpoint } from "@/lib/breakpoints";
 import { stamp } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
@@ -20,6 +23,7 @@ import PublicProfile from "./PublicProfile";
 import ShareCover from "./ShareCover";
 import KinshipCard from "./KinshipCard";
 
+const VIEW_ORDER: TreeViewMode[] = ["lineage", "all", "ancestors", "descendants"];
 const PANEL_W = 340;
 const PANEL_GAP = 12;
 const SHEET_PEEK = 176;
@@ -47,6 +51,7 @@ export default function ShareView({
   const [view, setView] = useState<TreeViewMode>("lineage");
   const cameraRef = useRef<TreeCameraHandle>(null);
   const [zoomK, setZoomK] = useState(1);
+  const bp = useBreakpoint();
 
   const [share, setShare] = useState<PublicShare | null>(null);
   // "gone": revoked or mistyped link; "failed": couldn't reach the server.
@@ -253,6 +258,20 @@ export default function ShareView({
               onCamera={(k) => setZoomK(k)}
               label={wordFill(words.canvas.label, { tree: share.tree.name })}
             />
+          )}
+          {cover === "done" && (
+            <>
+              {/* Interim view switch and zoom bar (phase 05 places them for good). */}
+              <div style={{ position: "absolute", zIndex: "var(--z-canvas-chrome)", top: 10, left: 10, right: 10, padding: 6, overflowX: "auto", pointerEvents: "none" }}>
+                <div style={{ width: "max-content", pointerEvents: "auto" }}>
+                  <SegmentedControl label={words.viewsLabel} value={view} onChange={setView}
+                    options={VIEW_ORDER.map((v) => ({ value: v, label: words.views[v] }))} />
+                </div>
+              </div>
+              <div style={{ position: "absolute", zIndex: "var(--z-canvas-chrome)", right: 16 + (isPhone ? 0 : PANEL_W + PANEL_GAP * 2), bottom: isPhone ? SHEET_PEEK + 12 : 16 }}>
+                <ZoomBar camera={cameraRef} k={zoomK} showReadout={bp !== "phone"} />
+              </div>
+            </>
           )}
         </div>
         {cover === "done" &&

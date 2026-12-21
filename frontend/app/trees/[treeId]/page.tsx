@@ -43,6 +43,9 @@ import type { ChangeRequest, Coparent, Person, Relationship, Tree } from "@/lib/
 import TopBar from "@/components/TopBar";
 import TreeView, { type TreeCameraHandle, type TreeViewMode } from "@/components/tree-view/TreeView";
 import { treeWords, wordFill } from "@/lib/tree-words";
+import ZoomBar from "@/components/tree-view/ZoomBar";
+import SegmentedControl from "@/components/ui/SegmentedControl";
+import { MQ, useBreakpoint } from "@/lib/breakpoints";
 import CommandPalette, { type PaletteAction } from "@/components/tree-view/CommandPalette";
 import OnThisDay from "@/components/occasions/OnThisDay";
 import DataPanel from "@/components/data/DataPanel";
@@ -68,6 +71,7 @@ import { likelyDuplicates } from "@/lib/duplicates";
 import MarriageForm from "@/components/relationship-form/MarriageForm";
 import GuidedStart from "@/components/onboarding/GuidedStart";
 
+const VIEW_ORDER: TreeViewMode[] = ["lineage", "all", "ancestors", "descendants"];
 const PANEL_W = 340;
 const PANEL_GAP = 12;
 /** Visible height of the phone bottom sheet when collapsed ("peek"). */
@@ -98,6 +102,8 @@ export default function TreePage() {
   const [view, setView] = useState<TreeViewMode>("lineage");
   const cameraRef = useRef<TreeCameraHandle>(null);
   const [zoomK, setZoomK] = useState(1);
+  const bp = useBreakpoint();
+  const wide = useMediaQuery(MQ.wide);
   const isPhone = useMediaQuery(PHONE_QUERY);
   const compact = useMediaQuery("(max-width: 820px)");
 
@@ -731,6 +737,25 @@ export default function TreePage() {
               onCamera={(k) => setZoomK(k)}
               label={wordFill(words.canvas.label, { tree: tree?.name ?? "" })}
             />
+          )}
+          {people.length > 0 && (
+            <>
+              {/* Interim view switch and zoom bar (phase 03 places them for good, §12.10). */}
+              <div style={{ position: "absolute", zIndex: "var(--z-canvas-chrome)", top: 10, left: 10, right: 10, padding: 6, overflowX: "auto", pointerEvents: "none" }}>
+                <div style={{ width: "max-content", pointerEvents: "auto" }}>
+                  <SegmentedControl label={words.viewsLabel} value={view} onChange={setView}
+                    options={VIEW_ORDER.map((v) => ({ value: v, label: words.views[v] }))} />
+                </div>
+              </div>
+              <div style={{ position: "absolute", zIndex: "var(--z-canvas-chrome)", right: 16 + (docked ? PANEL_W + PANEL_GAP * 2 : 0), bottom: isPhone ? SHEET_PEEK + 12 : 16 }}>
+                <ZoomBar camera={cameraRef} k={zoomK} showReadout={bp === "tablet" || (bp === "desktop" && wide)}
+                  toMe={tree?.my_person != null ? () => {
+                    const p = tree.my_person as number;
+                    setSelectedId(p);
+                    cameraRef.current?.centerOn(p);
+                  } : undefined} />
+              </div>
+            </>
           )}
         </div>
 

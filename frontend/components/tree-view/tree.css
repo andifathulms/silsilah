@@ -48,3 +48,17 @@
 .tree-world .fold-hit:focus-visible { outline: none; }
 .tree-world .fold-hit:focus-visible .fold-pill { outline: 3px solid var(--focus); outline-offset: 2px; }
 @media (hover: hover) and (pointer: fine) { .tree-world .fold-hit:hover .fold-pill { border-color: var(--ink-soft); } }
+
+/* zoom bar (§9 row 24, §12.7, §12.10; the kit recipe zoomBar): 48 x 48 buttons over the bar's 1.5 px border (Appendix 1) */
+.zoom-wrap { display: inline-flex; align-items: center; gap: var(--s-2); }
+.zoom-bar > button { box-sizing: border-box; height: 48px; margin-block: -1.5px; padding: 0; border: 0; background: transparent;
+  color: var(--ink); display: inline-grid; place-items: center; border-radius: var(--r-sm); position: relative; isolation: isolate; cursor: pointer; }
+.zoom-bar > button.icon { width: 48px; }
+.zoom-bar > button.text { display: inline-flex; gap: 8px; padding: 0 14px 0 12px; font: 600 16px/20px var(--font-sans); }
+.zoom-bar > button::before { content: ""; position: absolute; inset: 1.5px 0; border-radius: var(--r-sm); z-index: -1; }
+@media (hover: hover) and (pointer: fine) { .zoom-bar > button:not(:disabled):hover::before { background: var(--surface-2); } }
+.zoom-bar > button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.zoom-bar > button:disabled { color: var(--muted); cursor: default; }
+.zoom-bar .sep { width: 1px; height: 24px; background: var(--border); }
+.zoom-float { display: inline-flex; border-radius: var(--r-md); box-shadow: var(--shadow-float); }
+.zoom-float .btn.to-me { width: 48px; padding: 0; }
