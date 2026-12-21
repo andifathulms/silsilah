@@ -10,9 +10,7 @@ import Modal from "@/components/Modal";
 import PersonForm from "@/components/person-form/PersonForm";
 import RelationshipForm from "@/components/relationship-form/RelationshipForm";
 import AddRelativeForm from "@/components/relationship-form/AddRelativeForm";
-import MembersPanel from "@/components/members/MembersPanel";
 import ShareLinksPanel from "@/components/share/ShareLinksPanel";
-import ProposalsPanel from "@/components/proposals/ProposalsPanel";
 import ChangeParentsForm from "@/components/relationship-form/ChangeParentsForm";
 import MergeForm from "@/components/relationship-form/MergeForm";
 import BirthOrderForm from "@/components/relationship-form/BirthOrderForm";
@@ -234,25 +232,6 @@ export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
               closeDialog();
               await refresh();
             }}
-          />
-        </Modal>
-      )}
-
-      {dialog === "members" && tree && (
-        <Modal title={t("tree.members")} subtitle={t("tree.membersSub")} onClose={closeDialog} size="lg">
-          <MembersPanel treeId={treeId} tree={tree} people={people} onTreeChanged={refresh} />
-        </Modal>
-      )}
-
-      {dialog === "proposals" && tree && (
-        <Modal title={t("proposals.title")} subtitle={t("proposals.sub")} onClose={closeDialog} size="lg">
-          <ProposalsPanel
-            treeId={treeId}
-            people={people}
-            canReview={ws.canReview}
-            treeName={tree.name}
-            personId={ws.proposalsPerson}
-            onChanged={refresh}
           />
         </Modal>
       )}

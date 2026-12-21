@@ -347,3 +347,9 @@ html:has(.dialog[open]) { overflow: hidden; }
   .page-header .words { flex: 1 1 auto; }
   .page-header .actions { flex: none; justify-content: flex-end; }
 }
+
+/* ------------------------------------------------ upgrade sheet (phase 03) -- */
+.upgrade-sheet { display: grid; gap: var(--s-4); }
+.upgrade-sheet .upgrade-reason { display: flex; gap: var(--s-2); align-items: flex-start; margin: 0; font: 400 16px/24px var(--font-sans); color: var(--ink); }
+.upgrade-reason .upgrade-lock { flex: none; margin-top: 2px; color: var(--pending); }
+.upgrade-sheet .upgrade-safe { margin: 0; font: 400 14px/20px var(--font-sans); color: var(--ink-soft); }

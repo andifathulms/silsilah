@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import { Lock } from "lucide-react";
-import { PLAN_LIMIT_EVENT } from "@/lib/api";
-import type { PlanLimitDetail } from "@/lib/types";
+import { usePathname } from "next/navigation";
+import { Lock, MessageCircle } from "lucide-react";
+import { PLAN_LIMIT_EVENT, api } from "@/lib/api";
+import type { PlanLimitDetail, Tree, TreeBilling } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
-import Modal from "@/components/Modal";
+import Button from "@/components/ui/Button";
+import Dialog from "@/components/ui/Dialog";
+import PlanMeter from "./PlanMeter";
 
 /** Ask any component to show the upgrade sheet without a server round trip
  * (e.g. tapping a locked "+" handle). */
@@ -15,15 +17,17 @@ export function openUpgradeSheet(detail: Pick<PlanLimitDetail, "limit" | "allowe
 }
 
 /**
- * One sheet for every plan limit (people, generations, editors, gallery…):
- * a one-sentence reason and three ways forward — upgrade, ask the family to
- * chip in (patungan), or carry on within the limit. Never an error.
+ * One sheet for every plan limit (people, generations, editors, gallery…): a one-sentence reason and the ways forward.
+ * Never an error, never red (DECISIONS §3.4). The owner can upgrade or ask the family to chip in; everyone else can
+ * tell the owner, or join a patungan that is already open.
  */
 export default function UpgradeSheet() {
   const { t } = useI18n();
-  const router = useRouter();
   const pathname = usePathname();
   const [detail, setDetail] = useState<PlanLimitDetail | null>(null);
+  const [billing, setBilling] = useState<TreeBilling | null>(null);
+  const [tree, setTree] = useState<Tree | null>(null);
+  const treeId = Number(pathname?.match(/^\/trees\/(\d+)/)?.[1] ?? 0) || null;
 
   useEffect(() => {
     function onLimit(e: Event) {
@@ -33,35 +37,68 @@ export default function UpgradeSheet() {
     return () => window.removeEventListener(PLAN_LIMIT_EVENT, onLimit);
   }, []);
 
-  if (!detail) return null;
-  const treeId = pathname?.match(/^\/trees\/(\d+)/)?.[1];
-  const key = `limit.${detail.limit}`;
-  const message = t(key, { n: detail.allowed ?? "" });
-  const titleKey = `upgrade.title.${detail.limit}`;
-  const title = t(titleKey) === titleKey ? t("upgrade.title.default") : t(titleKey);
+  // Who is asking decides the footer: read when the sheet opens.
+  useEffect(() => {
+    if (!detail || !treeId) return;
+    setBilling(null);
+    let alive = true;
+    api.treeBilling(treeId).then((b) => alive && setBilling(b)).catch(() => {});
+    api.getTree(treeId).then((tr) => alive && setTree(tr)).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [detail, treeId]);
+
+  const key = detail ? `limit.${detail.limit}` : "";
+  const message = detail ? t(key, { n: detail.allowed ?? "" }) : "";
+  const titleKey = detail ? `upgrade.title.${detail.limit}` : "";
+  const title = !detail ? "" : t(titleKey) === titleKey ? t("upgrade.title.default") : t(titleKey);
   const close = () => setDetail(null);
-  const go = (suffix: string) => {
-    close();
-    if (treeId) router.push(`/trees/${treeId}/billing${suffix}`);
-  };
+  const ent = billing?.entitlements;
+  const owner = billing?.is_owner;
+  const open = billing?.patungan?.find((p) => p.status === "open");
+  const billingUrl = typeof window !== "undefined" && treeId ? `${window.location.origin}/trees/${treeId}/billing` : "";
+  const wa = `https://wa.me/?text=${encodeURIComponent(t("upgrade.waText", { tree: tree?.name ?? "", url: billingUrl }))}`;
+
+  const later = (
+    <Button variant="text" onClick={close}>
+      {t("upgrade.later")}
+    </Button>
+  );
+  const footer = !treeId || billing == null ? (
+    later
+  ) : owner ? (
+    <>
+      {later}
+      <Button href={`/trees/${treeId}/billing?split=1`} onClick={close}>{t("upgrade.patungan")}</Button>
+      <Button variant="filled" href={`/trees/${treeId}/billing`} onClick={close}>{t("upgrade.cta")}</Button>
+    </>
+  ) : (
+    <>
+      {later}
+      <Button icon={MessageCircle} href={wa} onClick={close}>{t("upgrade.tellOwner")}</Button>
+      {open && <Button href={`/pay/${open.token}`} onClick={close}>{t("upgrade.join")}</Button>}
+    </>
+  );
 
   return (
-    <Modal title={title} onClose={close}>
-      <div className="upgrade-sheet">
-        <p className="upgrade-reason">
-          <Lock size={16} aria-hidden /> <span>{message === key ? detail.detail : message}</span>
-        </p>
-        <p className="muted text-sm mb-0">{t("upgrade.safe")}</p>
-        <div className="form-actions upgrade-actions">
-          <button type="button" onClick={close}>{t("upgrade.later")}</button>
-          {treeId && (
-            <>
-              <button type="button" onClick={() => go("?split=1")}>{t("upgrade.patungan")}</button>
-              <button type="button" className="primary" onClick={() => go("")}>{t("upgrade.cta")}</button>
-            </>
+    <Dialog open={detail != null} onClose={close} title={title} footer={footer}>
+      {detail && (
+        <div className="upgrade-sheet">
+          <p className="upgrade-reason">
+            <Lock size={20} aria-hidden className="upgrade-lock" />
+            <span>{message === key ? detail.detail : message}</span>
+          </p>
+          <p className="upgrade-safe">{t("upgrade.safe")}</p>
+          {detail.limit === "people" && billing && (
+            <PlanMeter kind="people" used={billing.usage.people} max={detail.allowed ?? ent?.max_people ?? null} />
           )}
+          {detail.limit === "generations" && tree?.generation_count != null && (
+            <PlanMeter kind="generations" used={tree.generation_count} max={detail.allowed ?? ent?.max_generations ?? null} />
+          )}
+          {billing && !owner && <p className="upgrade-safe">{t("upgrade.ownerOnly")}</p>}
         </div>
-      </div>
-    </Modal>
+      )}
+    </Dialog>
   );
 }

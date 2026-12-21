@@ -53,13 +53,11 @@ const POLL_GAP_MS = 5_000;
 export type WorkspaceDialog =
   | "addPerson"
   | "connect"
-  | "members"
   | "share"
   | "data"
   | "places"
   | "archived"
   | "rename"
-  | "proposals"
   | "editPerson"
   | "changeParents"
   | "merge"
@@ -119,7 +117,6 @@ export interface WorkspaceState {
   setMarriageRelId: (id: number | null) => void;
   guided: boolean;
   setGuided: (on: boolean) => void;
-  proposalsPerson: number | null;
   review: (cr: ChangeRequest) => void;
   takeover: () => void;
 }
@@ -355,7 +352,6 @@ export default function Workspace({ treeId }: { treeId: number }) {
   // ---- dialogs and forms ----
   const [dialog, setDialog] = useState<WorkspaceDialog>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
-  const [proposalsPerson, setProposalsPerson] = useState<number | null>(null);
   const [marriageRelId, setMarriageRelId] = useState<number | null>(null);
   const [guided, setGuided] = useState(false);
   const [addRelative, setAddRelative] = useState<RelativeKind | null>(null);
@@ -466,8 +462,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
   }
 
   function openProposals(personId: number | null = null) {
-    setProposalsPerson(personId);
-    setDialog("proposals");
+    router.push(`/trees/${treeId}/usulan${personId != null ? `?p=${personId}` : ""}`);
   }
 
   /** Toast for a change that went to the admin instead of the tree. */
@@ -687,7 +682,6 @@ export default function Workspace({ treeId }: { treeId: number }) {
     setMarriageRelId,
     guided,
     setGuided,
-    proposalsPerson,
     review,
     takeover,
   };
