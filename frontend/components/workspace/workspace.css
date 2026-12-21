@@ -395,3 +395,10 @@ a.wk-chip { min-height: 48px; text-decoration: none; }
 .btn-text.is-danger, .btn-text.is-danger:hover { color: var(--danger); }
 .pf-foot-left { display: flex; align-items: center; }
 .pf-foot-danger { display: flex; flex-direction: column; }
+.pv-row { display: flex; align-items: center; gap: var(--s-1); }
+.pv-row > .person-row { flex: 1 1 auto; min-width: 0; }
+.pv-row > .menu-root { flex: none; }
+.pf-danger-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); }
+.pf-danger-wrap.is-section { padding-top: var(--s-4); border-top: 1px solid var(--border); }
+.pf-foot-danger .pf-danger-wrap { align-items: stretch; }
+.pf-foot-left .btn-text { padding-inline: 0; white-space: normal; text-align: left; }

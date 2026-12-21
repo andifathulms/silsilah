@@ -11,6 +11,7 @@ import {
   Ellipsis,
   Flower2,
   FoldVertical,
+  Heart,
   HeartPulse,
   Link2,
   LocateFixed,
@@ -26,6 +27,7 @@ import { useI18n } from "@/lib/i18n";
 import { fullName } from "@/lib/people";
 import { panelFamily, type FamilyGroup } from "@/lib/panel-family";
 import { touchesPerson } from "@/lib/proposals";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import type { MediaItem, Person } from "@/lib/types";
 import Avatar from "@/components/ui/Avatar";
 import Button from "@/components/ui/Button";
@@ -254,7 +256,6 @@ function PersonActions({
             <MenuItem icon={<ArrowUpDown size={20} aria-hidden />} onSelect={() => ws.setOrderParentIds(parentIds)}>{t("order.title")}</MenuItem>
           )}
           <MenuItem icon={<Combine size={20} aria-hidden />} onSelect={() => ws.openMerge()}>{t("merge.menu")}</MenuItem>
-          <MenuItem icon={<Link2 size={20} aria-hidden />} onSelect={() => ws.openDialog("connections")}>{t("person.editConnections")}</MenuItem>
           {isOwner && (
             <MenuItem icon={<Crown size={20} aria-hidden />} onSelect={ws.pinMainLine}>
               {t(tree?.main_root === id ? "lineage.unpin" : "lineage.pin")}
@@ -301,6 +302,27 @@ function Groups({
     return g.kind !== "sibling" || hasParent;
   });
   const hidden = ws.hiddenFamily;
+  const fine = useMediaQuery("(pointer: fine)");
+  // Members who write: a spouse row opens "Ubah pernikahan", a parent or child row "Ubah hubungan" (phase 04 Task 19).
+  const rowMenu = (kind: FamilyGroup["kind"], row: FamilyGroup["sections"][number]["rows"][number]) => {
+    if (!writes || row.pending || row.relId == null || kind === "sibling") return null;
+    const relId = row.relId;
+    const spouse = kind === "spouse";
+    return (
+      <Menu
+        label={t("panel.options", { name: fullName(row.person) })}
+        triggerClassName={`icon-btn${fine ? "" : " is-48"}`}
+        trigger={<Ellipsis className="icon" aria-hidden />}
+      >
+        <MenuItem
+          icon={spouse ? <Heart size={20} aria-hidden /> : <Link2 size={20} aria-hidden />}
+          onSelect={() => void ws.openView({ view: spouse ? "marriage" : "link", relationshipId: relId })}
+        >
+          {t(spouse ? "marriage.open" : "link.open")}
+        </MenuItem>
+      </Menu>
+    );
+  };
 
   return (
     <>
@@ -314,15 +336,25 @@ function Groups({
               {g.sections.map((s, i) => (
                 <div key={i} className="pv-section">
                   {s.label && <p className="pv-sub">{s.label}</p>}
-                  {s.rows.map((r) => (
-                    <PersonRow
-                      key={r.person.id}
-                      person={r.person}
-                      meta={r.meta || undefined}
-                      onSelect={(pid) => ws.select(pid, { centre: true })}
-                      trailing={r.pending ? <Clock size={16} aria-hidden className="pv-pending" /> : undefined}
-                    />
-                  ))}
+                  {s.rows.map((r) => {
+                    const row = (
+                      <PersonRow
+                        key={r.person.id}
+                        person={r.person}
+                        meta={r.meta || undefined}
+                        onSelect={(pid) => ws.select(pid, { centre: true })}
+                        trailing={r.pending ? <Clock size={16} aria-hidden className="pv-pending" /> : undefined}
+                      />
+                    );
+                    const menu = rowMenu(g.kind, r);
+                    // The menu stands beside the row: a button inside the row's button would not work.
+                    return menu ? (
+                      <div key={r.person.id} className="pv-row">
+                        {row}
+                        {menu}
+                      </div>
+                    ) : row;
+                  })}
                 </div>
               ))}
               {g.missing.map((line, i) => (

@@ -57,6 +57,9 @@ function clean(values: PersonValues): PersonValues {
   return out;
 }
 
+/** Link fields stored as text: "" is empty. */
+const TEXT_FIELDS = new Set(["end_reason", "nonbio_kind"]);
+
 /**
  * One user action's worth of tree changes, sent as a single bundle. The
  * server decides whether it applies now (owner, trusted editor, approval
@@ -139,8 +142,9 @@ export class ChangeSet {
     const changed: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(values)) {
       const cur = (rel as unknown as Record<string, unknown>)[k];
-      const next = v === "" && k !== "end_reason" ? null : v;
-      if ((cur ?? null) !== (next ?? null) && !(k === "end_reason" && !cur && !next)) changed[k] = next;
+      const text = TEXT_FIELDS.has(k); // "" is their empty value, never null
+      const next = v === "" && !text ? null : v;
+      if ((cur ?? null) !== (next ?? null) && !(text && !cur && !next)) changed[k] = text ? next ?? "" : next;
     }
     if (Object.keys(changed).length)
       this.ops.push({ action: "update_relationship", payload: { relationship: rel.id, ...changed } });

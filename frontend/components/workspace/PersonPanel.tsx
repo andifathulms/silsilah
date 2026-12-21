@@ -14,6 +14,8 @@ import SearchField from "@/components/ui/SearchField";
 import { useExit } from "@/components/ui/useExit";
 import PersonView from "./PersonView";
 import EditView from "./views/EditView";
+import LinkView from "./views/LinkView";
+import MarriageView from "./views/MarriageView";
 import ViewHeader from "./views/ViewHeader";
 import type { WorkspaceState } from "./Workspace";
 
@@ -98,6 +100,10 @@ export function OpenView({ ws, phone }: { ws: WorkspaceState; phone: boolean }) 
       return <ComposerView ws={ws} phone={phone} />;
     case "edit":
       return <EditView ws={ws} phone={phone} />;
+    case "marriage":
+      return <MarriageView key={ws.viewState.relationshipId} ws={ws} phone={phone} />;
+    case "link":
+      return <LinkView key={ws.viewState.relationshipId} ws={ws} phone={phone} />;
     default:
       return null;
   }
@@ -137,10 +143,7 @@ export function ComposerView({ ws, phone }: { ws: WorkspaceState; phone: boolean
         ws.select(id, { centre: true });
         ws.openDialog("changeParents");
       }}
-      onEditMarriage={async (relId) => {
-        if (!(await ws.closeView())) return;
-        ws.setMarriageRelId(relId);
-      }}
+      onEditMarriage={(relId: number) => void ws.openView({ view: "marriage", relationshipId: relId })}
     />
   );
   if (phone) return composer;

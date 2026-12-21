@@ -59,7 +59,6 @@ export type WorkspaceDialog =
   | "rename"
   | "changeParents"
   | "merge"
-  | "connections"
   | null;
 
 type Status = "loading" | "ready" | "denied" | "error";
@@ -139,8 +138,6 @@ export interface WorkspaceState {
   mergeWith: number | undefined;
   orderParentIds: number[] | null;
   setOrderParentIds: (ids: number[] | null) => void;
-  marriageRelId: number | null;
-  setMarriageRelId: (id: number | null) => void;
   guided: boolean;
   setGuided: (on: boolean) => void;
   review: (cr: ChangeRequest) => void;
@@ -157,7 +154,6 @@ export interface WorkspaceState {
   archivePerson: () => void;
   pinMainLine: () => void;
   linkParent: (parentId: number) => void;
-  disconnectRel: (relId: number, otherName: string) => void;
   coParentSuggestions: Person[];
   duplicateSuggestions: Person[];
   /** A selected in-law's own family that the open view leaves out ("Keluarga Nadia: 6 orang tidak ditampilkan"). */
@@ -401,7 +397,6 @@ export default function Workspace({ treeId }: { treeId: number }) {
   // ---- dialogs and forms ----
   const [dialog, setDialog] = useState<WorkspaceDialog>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
-  const [marriageRelId, setMarriageRelId] = useState<number | null>(null);
   const [guided, setGuided] = useState(false);
   const [mergeWith, setMergeWith] = useState<number | undefined>(undefined);
   const [orderParentIds, setOrderParentIds] = useState<number[] | null>(null);
@@ -723,30 +718,6 @@ export default function Workspace({ treeId }: { treeId: number }) {
     });
   }
 
-  async function disconnectRel(relId: number, otherName: string) {
-    if (!selected) return;
-    const rel = relationships.find((r) => r.id === relId);
-    const name = selected.name;
-    await attempt(async () => {
-      const result = await commit(treeId, new ChangeSet().unlink(relId));
-      await refresh();
-      if (announceProposal(result)) return;
-      toast({
-        message: t("feedback.disconnected", { a: name, b: otherName }),
-        action: rel
-          ? {
-              label: t("common.undo"),
-              onAction: () =>
-                attempt(async () => {
-                  await commit(treeId, new ChangeSet().relink(rel));
-                  await refresh();
-                }),
-            }
-          : undefined,
-      });
-    });
-  }
-
   async function restorePerson(id: number, reselect = false) {
     await attempt(async () => {
       const result = await commit(treeId, new ChangeSet().restore(id));
@@ -897,8 +868,6 @@ export default function Workspace({ treeId }: { treeId: number }) {
     mergeWith,
     orderParentIds,
     setOrderParentIds,
-    marriageRelId,
-    setMarriageRelId,
     guided,
     setGuided,
     review,
@@ -914,7 +883,6 @@ export default function Workspace({ treeId }: { treeId: number }) {
     archivePerson: removePerson,
     pinMainLine: () => pinMainLine(selected),
     linkParent,
-    disconnectRel,
     coParentSuggestions,
     duplicateSuggestions,
     hiddenFamily,

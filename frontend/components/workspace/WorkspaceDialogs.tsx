@@ -17,7 +17,6 @@ import ShareLinksPanel from "@/components/share/ShareLinksPanel";
 import ChangeParentsForm from "@/components/relationship-form/ChangeParentsForm";
 import MergeForm from "@/components/relationship-form/MergeForm";
 import BirthOrderForm from "@/components/relationship-form/BirthOrderForm";
-import MarriageForm from "@/components/relationship-form/MarriageForm";
 import GuidedStart from "@/components/onboarding/GuidedStart";
 import PlacesPanel from "@/components/places/PlacesPanel";
 import DataPanel from "@/components/data/DataPanel";
@@ -140,30 +139,6 @@ export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
         </Modal>
       )}
 
-      {ws.marriageRelId != null && (() => {
-        const rel = relationships.find((r) => r.id === ws.marriageRelId);
-        if (!rel) return null;
-        const names = [rel.person_a, rel.person_b].map((id) => people.find((p) => p.id === id)?.name ?? "?").join(" & ");
-        return (
-          <Modal title={t("marriage.title")} onClose={() => ws.setMarriageRelId(null)}>
-            <MarriageForm
-              treeId={treeId}
-              rel={rel}
-              names={names}
-              proposing={proposing}
-              onCancel={() => ws.setMarriageRelId(null)}
-              onDone={async (result) => {
-                ws.setMarriageRelId(null);
-                await refresh();
-                if (!announceProposal(result) && result) ws.toast({ tone: "success", message: t("feedback.saved") });
-              }}
-            />
-          </Modal>
-        );
-      })()}
-
-      {dialog === "connections" && selected && <ConnectionsDialog ws={ws} />}
-
       {dialog === "connect" && (
         <Modal title={t("tree.connect")} subtitle={t("tree.connectSub")} onClose={closeDialog}>
           <RelationshipForm
@@ -247,64 +222,6 @@ export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
         </Modal>
       )}
     </>
-  );
-}
-
-/** "Ubah hubungan": every parent, spouse and child link of the selected person, to change a marriage or to disconnect;
- *  it keeps these reachable until phase 04's marriage and link views. */
-function ConnectionsDialog({ ws }: { ws: WorkspaceState }) {
-  const { t } = useI18n();
-  const me = ws.selected!;
-  const byId = new Map(ws.people.map((p) => [p.id, p]));
-  const groups = (["parent", "spouse", "child"] as const).map((kind) => ({
-    kind,
-    links: ws.relationships
-      .filter((r) =>
-        kind === "parent"
-          ? r.type === "parent_child" && r.person_b === me.id
-          : kind === "child"
-            ? r.type === "parent_child" && r.person_a === me.id
-            : r.type === "spouse" && (r.person_a === me.id || r.person_b === me.id)
-      )
-      .map((r) => ({ r, other: byId.get(r.person_a === me.id ? r.person_b : r.person_a) }))
-      .filter((x): x is { r: (typeof x)["r"]; other: NonNullable<(typeof x)["other"]> } => x.other != null),
-  }));
-  return (
-    <Dialog open onClose={ws.closeDialog} title={t("person.editConnections")} width={560}>
-      {groups.every((g) => g.links.length === 0) && <p>{t("panel.noFamily")}</p>}
-      {groups.filter((g) => g.links.length).map((g) => (
-        <section key={g.kind} className="pv-group">
-          <h3>{t(`panel.group.${g.kind}`)}</h3>
-          {g.links.map(({ r, other }) => (
-            <div key={r.id} className="pv-link">
-              <PersonRow
-                person={other}
-                onSelect={(id) => {
-                  ws.closeDialog();
-                  ws.select(id, { centre: true });
-                }}
-              />
-              <div className="pv-link-actions">
-                {g.kind === "spouse" && (
-                  <Button size={40} onClick={() => {
-                    ws.closeDialog();
-                    ws.setMarriageRelId(r.id);
-                  }} aria-label={`${t("marriage.edit")}: ${fullName(other)}`}>
-                    {t("marriage.edit")}
-                  </Button>
-                )}
-                <Button size={40} variant="danger" onClick={() => {
-                  ws.closeDialog();
-                  ws.disconnectRel(r.id, other.name);
-                }} aria-label={`${t("panel.disconnect")}: ${fullName(other)}`}>
-                  {t("panel.disconnect")}
-                </Button>
-              </div>
-            </div>
-          ))}
-        </section>
-      ))}
-    </Dialog>
   );
 }
 

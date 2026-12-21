@@ -56,3 +56,14 @@ test("relink() keeps a raised parent's kind", () => {
   assert.equal(payload.is_biological, false);
   assert.equal(payload.start_date_precision, "exact");
 });
+
+test("updateRelationship() sends a link back to kandung with an empty kind, never null", () => {
+  const rel = { id: 7, type: "parent_child", person_a: 1, person_b: 2, is_biological: false, nonbio_kind: "adopted", end_reason: "" };
+  const ops = new ChangeSet().updateRelationship(rel, { is_biological: true, nonbio_kind: "" }).ops;
+  assert.deepEqual(ops[0].payload, { relationship: 7, is_biological: true, nonbio_kind: "" });
+});
+
+test("updateRelationship() leaves out text fields that stay empty", () => {
+  const rel = { id: 8, type: "spouse", person_a: 1, person_b: 2, end_reason: "", nonbio_kind: "" };
+  assert.equal(new ChangeSet().updateRelationship(rel, { end_reason: "", nonbio_kind: "" }).ops.length, 0);
+});
