@@ -35,4 +35,23 @@ export const ROUTES = [
       await page.locator('[data-testid="inbox"]').waitFor();
     },
   },
+  {
+    id: "composer-child",
+    path: "/trees/{tree}?p={person:Ahmad Rahman}",
+    as: "demo",
+    themes: ["L"],
+    from: 4,
+    // Desktop: the context bar's "Anak". Phone: the sheet to half (its handle), then "Anak" in the add footer.
+    steps: async (page, { viewport }) => {
+      if (viewport === "phone") {
+        await page.locator('[data-testid="person-sheet"] .detent-handle').click();
+        await page.locator('[data-testid="sheet-add-footer"]').getByRole("button", { name: "Anak", exact: true }).click();
+      } else {
+        await page.locator('[data-testid="context-bar"]').getByRole("button", { name: "Anak", exact: true }).click();
+      }
+      const composer = page.locator('[data-testid="composer"]');
+      await composer.waitFor();
+      await composer.locator("textarea").first().fill("Gilang");
+    },
+  },
 ];
