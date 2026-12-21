@@ -354,3 +354,57 @@ html:has(.dialog[open]) { overflow: hidden; }
 .upgrade-sheet .upgrade-reason { display: flex; gap: var(--s-2); align-items: flex-start; margin: 0; font: 400 16px/24px var(--font-sans); color: var(--ink); }
 .upgrade-reason .upgrade-lock { flex: none; margin-top: 2px; color: var(--pending); }
 .upgrade-sheet .upgrade-safe { margin: 0; font: 400 14px/20px var(--font-sans); color: var(--ink-soft); }
+
+/* Editor controls (phase 04) */
+/* GenderChoice: two shapes and the text option "Belum tahu" (DECISIONS §3.6). */
+.gender-choice { display: grid; gap: var(--s-2); }
+.gender-choice-label, .date-label { font: 600 var(--t-label)/var(--lh-label) var(--font-sans); color: var(--ink-soft); }
+.gender-choice-row { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.gender-opt {
+  appearance: none; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 48px; padding: 0 var(--s-4) 0 var(--s-3);
+  border: 1.5px solid var(--border-control); border-radius: var(--r-md); background: var(--surface); color: var(--ink);
+  font: 600 16px/20px var(--font-sans); cursor: pointer;
+  transition: background-color var(--dur-state) var(--ease-standard), border-color var(--dur-state) var(--ease-standard), color var(--dur-state) var(--ease-standard);
+}
+.gender-opt .icon { width: 16px; height: 16px; color: var(--link); }
+.gender-opt:not(.is-text):hover { border-color: var(--ink-soft); background: var(--surface-2); }
+.gender-opt[aria-checked="true"]:not(.is-text), .gender-opt[aria-checked="true"]:not(.is-text):hover { background: var(--accent-tint); border-color: var(--selected-edge); box-shadow: 0 0 0 1.5px var(--selected-edge); }
+.gender-opt.is-text { padding: 0 var(--s-2); border-color: transparent; background: transparent; color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+.gender-opt.is-text:hover { color: var(--ink); }
+.gender-opt.is-text[aria-checked="true"] { color: var(--ink); text-decoration: none; }
+.gender-opt.is-text[aria-checked="true"] .icon { color: var(--link); }
+
+/* DateInput: day, month, year and the precision chips (spec-editor §6.2). Phones: one row of 1fr 2fr 1.4fr. */
+.date-input { display: grid; gap: var(--s-2); }
+.date-segments { display: grid; grid-template-columns: 1fr 2fr 1.4fr; gap: var(--s-2); }
+.date-segments .input { min-width: 0; padding: 0 var(--s-3); }
+.date-day, .date-year { text-align: center; font-variant-numeric: lining-nums tabular-nums; }
+.date-month { appearance: none; display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); text-align: left; cursor: pointer; }
+.date-month span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.date-month.is-empty { color: var(--placeholder); }
+.date-month .icon { flex: none; width: 20px; height: 20px; color: var(--ink-soft); }
+.date-segments .input:disabled { color: var(--muted); }
+.date-segments .input:disabled .icon { color: var(--muted); }
+@media (min-width: 760px) {
+  .date-segments { display: flex; }
+  .date-day { width: 64px; }
+  .date-month { width: 152px; }
+  .date-year { width: 96px; }
+}
+.date-chips { gap: 0 var(--s-2); }
+.chip-hit[aria-checked="true"] .chip, .chip-hit[aria-checked="true"]:not(:disabled):hover .chip { background: var(--accent-tint); border-color: var(--accent); }
+.date-note { display: grid; gap: 4px; margin: 0; font: 400 14px/20px var(--font-sans); color: var(--muted); }
+.date-line { display: flex; align-items: center; gap: var(--s-2); }
+.date-line .icon { flex: none; width: 16px; height: 16px; }
+.date-line.is-error { color: var(--danger); }
+.date-line.is-future { color: var(--pending); }
+@media (prefers-reduced-motion: no-preference) { .date-line.is-error { animation: fade-in var(--dur-state) var(--ease-enter) both; } }
+.month-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-2); }
+.month-cell {
+  appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 48px; padding: 0 var(--s-2);
+  border: 1.5px solid var(--border-control); border-radius: var(--r-md); background: var(--surface); color: var(--ink);
+  font: 400 16px/20px var(--font-sans); cursor: pointer; transition: background-color var(--dur-state) var(--ease-standard), border-color var(--dur-state) var(--ease-standard);
+}
+.month-cell:hover { border-color: var(--ink-soft); background: var(--surface-2); }
+.month-cell[aria-pressed="true"], .month-cell[aria-pressed="true"]:hover { background: var(--accent-tint); border-color: var(--selected-edge); font-weight: 600; }
+.month-cell .icon { width: 16px; height: 16px; color: var(--link); }

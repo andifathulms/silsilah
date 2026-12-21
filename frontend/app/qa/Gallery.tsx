@@ -13,10 +13,12 @@ import Checkbox from "@/components/ui/Checkbox";
 import Chip, { ChipGroup } from "@/components/ui/Chip";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import CountBadge from "@/components/ui/CountBadge";
+import DateInput, { type DateValue } from "@/components/ui/DateInput";
 import DateText from "@/components/ui/DateText";
 import Dialog from "@/components/ui/Dialog";
 import { useFeedback } from "@/components/ui/Feedback";
 import Field, { Input, Select, Textarea } from "@/components/ui/Field";
+import GenderChoice, { type GenderValue } from "@/components/ui/GenderChoice";
 import GenderGlyph from "@/components/ui/GenderGlyph";
 import IconButton from "@/components/ui/IconButton";
 import Menu, { MenuItem, MenuLabel, MenuSeparator } from "@/components/ui/Menu";
@@ -68,6 +70,60 @@ function Row({ id, title, children }: { id: string; title: string; children: Rea
 const Line = ({ children }: { children: React.ReactNode }) => (
   <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--s-3)" }}>{children}</div>
 );
+
+/** A DateInput holding its own value. `script` types into it after mount, as a reader would, for the states that
+ *  only typing reaches (a lone year, a month without a day, a day that does not exist). */
+type Step = { day?: string; month?: string; year?: string; chip?: string; leave?: boolean };
+function DemoDate({ label, start = { date: null, precision: "exact" }, script }: { label: string; start?: DateValue; script?: Step[] }) {
+  const [value, setValue] = useState<DateValue>(start);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = ref.current;
+    if (!root || !script) return;
+    let stop = false;
+    const tick = () => new Promise((r) => setTimeout(r, 30));
+    const type = (el: HTMLInputElement, v: string) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    (async () => {
+      for (const step of script) {
+        if (stop) return;
+        const [day, year] = root.querySelectorAll<HTMLInputElement>("input");
+        const month = root.querySelector<HTMLButtonElement>(".date-month")!;
+        if (step.day) type(day, step.day);
+        if (step.month)
+          for (const key of step.month) {
+            month.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+            await tick();
+          }
+        if (step.year) type(year, step.year);
+        if (step.chip) [...root.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((b) => b.textContent === step.chip)?.click();
+        if (step.leave) {
+          if (root.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+          else root.querySelector(".date-input")!.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
+        }
+        await tick();
+      }
+    })();
+    return () => {
+      stop = true;
+    };
+  }, [script]);
+  return (
+    <div ref={ref} style={{ maxWidth: 400 }}>
+      <DateInput label={label} value={value} onChange={setValue} />
+    </div>
+  );
+}
+const YEAR_ONLY: Step[] = [{ year: "2011" }, { leave: true }];
+const UNKNOWN: Step[] = [{ chip: "Tidak diketahui" }];
+const NEED_DAY: Step[] = [{ month: "jun" }, { year: "1995" }, { leave: true }];
+const NOT_REAL: Step[] = [{ day: "31" }, { month: "feb" }, { year: "2001" }, { leave: true }];
+function DemoGender({ start }: { start: GenderValue }) {
+  const [value, setValue] = useState<GenderValue>(start);
+  return <GenderChoice value={value} onChange={setValue} />;
+}
 
 export default function Gallery({ theme }: { theme?: "light" | "dark" }) {
   useEffect(() => {
@@ -340,6 +396,21 @@ export default function Gallery({ theme }: { theme?: "light" | "dark" }) {
           <li>DateText: <DateText date="1965-11-02" />, <DateText date="1965-11-02" long />, <DateText date="1943-01-01" precision="about" /></li>
           <li>Kode: <span className="code">RAHMA-7K4PQ9</span></li>
         </ul>
+      </Row>
+      <Row id="editor" title="Editor controls">
+        <div style={{ display: "grid", gap: "var(--s-6)", maxWidth: 560 }}>
+          <DemoGender start="male" />
+          <DemoGender start="female" />
+          <DemoGender start="" />
+          <DemoDate label="Tanggal lahir" />
+          <DemoDate label="Tanggal lahir" start={{ date: "2011-08-03", precision: "exact" }} />
+          <DemoDate label="Tanggal lahir" script={YEAR_ONLY} />
+          <DemoDate label="Tanggal lahir" start={{ date: "1943-01-01", precision: "about" }} />
+          <DemoDate label="Tanggal lahir" start={{ date: "1945-01-01", precision: "before" }} />
+          <DemoDate label="Tanggal wafat" script={UNKNOWN} />
+          <DemoDate label="Tanggal menikah" script={NEED_DAY} />
+          <DemoDate label="Tanggal lahir" script={NOT_REAL} />
+        </div>
       </Row>
     </main>
   );
