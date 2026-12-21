@@ -1,16 +1,14 @@
 "use client";
 
-import GenderChoice from "@/components/ui/GenderChoice";
 import { useId, useState } from "react";
-import { AlertTriangle, Check, Layers, MessageCircle, Pencil, RotateCcw, Send, Undo2, X } from "lucide-react";
+import { Check, Layers, MessageCircle, Pencil, RotateCcw, Send, Undo2, X } from "lucide-react";
 import { api, isPlanLimit } from "@/lib/api";
-import { day } from "@/lib/format";
 import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
-import { editableOp, proposalTitle, refName, relativeTime } from "@/lib/proposals";
-import { RELATIONSHIP_DATA_FIELDS } from "@/lib/types";
-import type { ChangeOp, ChangeRequest, DatePrecision, Person } from "@/lib/types";
+import { editableOp, proposalTitle, relativeTime } from "@/lib/proposals";
+import type { ChangeRequest, Person } from "@/lib/types";
 import { useFeedback } from "@/components/ui/Feedback";
+import { OpRow } from "./op-rows";
 
 interface Props {
   treeId: number;
@@ -25,33 +23,6 @@ interface Props {
 
 // Fields that can be kept as another version instead of replacing the value.
 const FACT_FIELDS = new Set(["name", "birth_date", "death_date", "birth_place", "death_place", "burial_place"]);
-
-const FIELD_ORDER = [
-  "title_prefix",
-  "name",
-  "title_suffix",
-  "nickname",
-  "marga",
-  "other_names",
-  "gender",
-  "birth_date",
-  "birth_date_precision",
-  "death_date",
-  "death_date_precision",
-  "birth_order",
-  "is_living",
-  "birth_place",
-  "origin_place",
-  "domicile",
-  "death_place",
-  "burial_place",
-  "burial_plot",
-  "burial_lat",
-  "burial_lng",
-  "religion",
-  "ethnicity",
-  "notes",
-];
 
 export default function ProposalCard({ treeId, cr, people, canReview, treeName, onChanged }: Props) {
   const { t, locale } = useI18n();
@@ -69,21 +40,6 @@ export default function ProposalCard({ treeId, cr, people, canReview, treeName, 
   const title = proposalTitle(cr, t, people);
   const canDiscuss = pending && (canReview || cr.is_mine);
   const statusKey = cr.status === "approved" && cr.auto_applied ? "auto" : cr.status;
-
-  /** `precision` dates a link's start or end ("± 1985"); people's dates
-   * and other values ignore it. */
-  function fmt(field: string, value: unknown, precision: unknown = "exact"): string {
-    if (value === null || value === undefined || value === "") return t("cr.empty");
-    if (field === "is_living") return value ? t("cr.yes") : t("cr.no");
-    if (field === "gender") return t(`gender.${value}`);
-    if (field.endsWith("_precision")) return t(`pf.precision.${value}`);
-    if (field === "end_reason") return t(`marriage.reason.${value}`);
-    if (field === "is_biological") return value ? t("cr.biological") : t("cr.adopted");
-    if (field === "nonbio_kind") return t(value === "raised" ? "cr.raised" : "cr.adopted");
-    if (Array.isArray(value)) return value.length ? value.join(", ") : t("cr.empty");
-    if (field.endsWith("_date")) return day(String(value), (precision || "exact") as DatePrecision, locale);
-    return String(value);
-  }
 
   async function run(fn: () => Promise<ChangeRequest>, done?: (next: ChangeRequest) => void) {
     setBusy(true);
@@ -183,7 +139,6 @@ export default function ProposalCard({ treeId, cr, people, canReview, treeName, 
             op={op}
             cr={cr}
             people={people}
-            fmt={fmt}
             editing={editing && editableOp(op)}
             values={edits[op.id]}
             onEdit={(field, v) => setEdits((e) => ({ ...e, [op.id]: { ...e[op.id], [field]: v } }))}
@@ -313,199 +268,6 @@ export default function ProposalCard({ treeId, cr, people, canReview, treeName, 
       )}
     </article>
   );
-}
-
-function OpRow({
-  op,
-  cr,
-  people,
-  fmt,
-  editing,
-  values,
-  onEdit,
-  idPrefix,
-}: {
-  op: ChangeOp;
-  cr: ChangeRequest;
-  people?: Person[];
-  fmt: (field: string, v: unknown, precision?: unknown) => string;
-  editing: boolean;
-  values?: Record<string, unknown>;
-  onEdit: (field: string, v: unknown) => void;
-  idPrefix: string;
-}) {
-  const { t } = useI18n();
-  const kind = t(`cr.op.${op.action}`);
-  const fields = FIELD_ORDER.filter((f) => f in op.payload);
-
-  let body: React.ReactNode = null;
-  if (op.action === "create_person" || op.action === "update_person") {
-    body = (
-      <dl className="cr-fields">
-        {fields.map((f) => (
-          <div key={f} className="cr-field">
-            <dt>{t(`cr.field.${f}`)}</dt>
-            <dd>
-              {editing ? (
-                <FieldInput id={`${idPrefix}-${f}`} field={f} value={values?.[f]} onChange={(v) => onEdit(f, v)} />
-              ) : (
-                <>
-                  {op.action === "update_person" && f in op.base && (
-                    <>
-                      <span className="cr-old">{fmt(f, op.base[f])}</span> →{" "}
-                    </>
-                  )}
-                  <span className="cr-new">{fmt(f, op.payload[f])}</span>
-                  {op.original_payload && op.original_payload[f] !== op.payload[f] && (
-                    <span className="cr-edited">{t("cr.editedByAdmin", { value: fmt(f, op.original_payload[f]) })}</span>
-                  )}
-                </>
-              )}
-              {op.conflicts.includes(f) && (
-                <span className="cr-conflict">
-                  <AlertTriangle size={13} /> {t("cr.conflict")}
-                </span>
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    );
-  } else if (op.action === "update_relationship") {
-    const fields = RELATIONSHIP_DATA_FIELDS.filter((f) => f in op.payload);
-    // A link's date reads with its own precision: the one sent with it, else
-    // the stored one ("sekitar 1985" reads "± 1985").
-    const newPrecision = (f: string) => op.payload[`${f}_precision`] ?? op.base[`${f}_precision`] ?? "exact";
-    const oldPrecision = (f: string) => op.base[`${f}_precision`] ?? "exact";
-    body = (
-      <>
-        <p className="cr-rel">
-          <span className="strong">{refName(cr, op.base.person_a, people)}</span>{" "}
-          <span className="muted">{op.base.type === "spouse" ? t("cr.spouseOf") : t("cr.parentOf")}</span>{" "}
-          <span className="strong">{refName(cr, op.base.person_b, people)}</span>
-        </p>
-        <dl className="cr-fields">
-          {fields.map((f) => (
-            <div key={f} className="cr-field">
-              <dt>{t(`cr.field.${f}`)}</dt>
-              <dd>
-                {f in op.base && (
-                  <>
-                    <span className="cr-old">{fmt(f, op.base[f], oldPrecision(f))}</span> →{" "}
-                  </>
-                )}
-                <span className="cr-new">{fmt(f, op.payload[f], newPrecision(f))}</span>
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </>
-    );
-  } else if (op.action === "create_relationship" || op.action === "delete_relationship") {
-    const src = op.action === "create_relationship" ? op.payload : op.base;
-    const a = refName(cr, src.person_a, people);
-    const b = refName(cr, src.person_b, people);
-    body = (
-      <p className="cr-rel">
-        <span className="strong">{a}</span>{" "}
-        <span className="muted">{src.type === "spouse" ? t("cr.spouseOf") : t("cr.parentOf")}</span>{" "}
-        <span className="strong">{b}</span>
-        {src.type === "parent_child" && (src.nonbio_kind === "raised" || src.nonbio_kind === "adopted" || src.is_biological === false) && (
-          <span className="muted"> · {t(src.nonbio_kind === "raised" ? "cr.raised" : "cr.adopted")}</span>
-        )}
-      </p>
-    );
-  } else if (op.action === "merge_person") {
-    body = (
-      <p className="cr-rel">
-        <span className="strong">{op.target_name ?? refName(cr, op.target_person, people)}</span>{" "}
-        <span className="muted">{t("cr.mergeInto")}</span>{" "}
-        <span className="strong">{refName(cr, op.payload.into, people)}</span>
-        {op.payload.photo === true && <span className="muted"> · {t("merge.takePhoto")}</span>}
-      </p>
-    );
-  } else {
-    body = <p className="cr-rel strong">{op.target_name ?? refName(cr, op.target_person, people)}</p>;
-  }
-
-  return (
-    <div className={`cr-op cr-op-${op.action}`}>
-      <span className="cr-op-kind">{kind}</span>
-      <div className="cr-op-body">{body}</div>
-    </div>
-  );
-}
-
-function FieldInput({
-  id,
-  field,
-  value,
-  onChange,
-}: {
-  id: string;
-  field: string;
-  value: unknown;
-  onChange: (v: unknown) => void;
-}) {
-  const { t } = useI18n();
-  if (field === "is_living")
-    return (
-      <label className="check" htmlFor={id}>
-        <input id={id} type="checkbox" checked={!!value} onChange={(e) => onChange(e.target.checked)} />
-        {t("cr.field.is_living")}
-      </label>
-    );
-  if (field === "gender")
-    return (
-      <GenderChoice
-        hideLabel
-        label={t("cr.field.gender")}
-        value={value === "male" || value === "female" ? value : ""}
-        onChange={onChange}
-      />
-    );
-  if (field.endsWith("_precision"))
-    return (
-      <select id={id} value={String(value ?? "exact")} onChange={(e) => onChange(e.target.value)}>
-        {["exact", "year", "about", "before", "after"].map((p) => (
-          <option key={p} value={p}>{t(`pf.precision.${p}`)}</option>
-        ))}
-      </select>
-    );
-  if (field === "other_names")
-    return (
-      <input
-        id={id}
-        value={Array.isArray(value) ? value.join(", ") : String(value ?? "")}
-        onChange={(e) => onChange(e.target.value.split(",").map((x) => x.trim()).filter(Boolean))}
-      />
-    );
-  if (field === "burial_lat" || field === "burial_lng")
-    return (
-      <input
-        id={id}
-        inputMode="decimal"
-        value={value == null ? "" : String(value)}
-        onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
-      />
-    );
-  if (field === "birth_order")
-    return (
-      <input
-        id={id}
-        type="number"
-        min={1}
-        value={value == null ? "" : String(value)}
-        onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
-      />
-    );
-  if (field.endsWith("_date"))
-    return (
-      <input id={id} type="date" value={String(value ?? "")} onChange={(e) => onChange(e.target.value || null)} />
-    );
-  if (field === "notes")
-    return <textarea id={id} rows={2} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} />;
-  return <input id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} />;
 }
 
 function treeLink(treeId: number) {

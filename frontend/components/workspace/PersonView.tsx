@@ -20,6 +20,7 @@ import {
   Trash2,
   UnfoldVertical,
   UserCheck,
+  UserX,
   Users,
 } from "lucide-react";
 import { api, mediaUrl } from "@/lib/api";
@@ -35,30 +36,15 @@ import Card from "@/components/ui/Card";
 import Menu, { MenuItem, MenuSeparator } from "@/components/ui/Menu";
 import PersonRow from "@/components/ui/PersonRow";
 import type { Detent } from "@/components/ui/BottomSheet";
-import ProposalCard from "@/components/proposals/ProposalCard";
-import ClaimStrip from "@/components/proposals/ClaimStrip";
+import ClaimStrip, { useClaim } from "@/components/proposals/ClaimStrip";
 import type { WorkspaceState } from "./Workspace";
 
 /** The person view of panel and sheet (DECISIONS §9.2, BOARDS §5.1): who this is, what you can do, the family in four groups. */
 export default function PersonView({ ws, detent }: { ws: WorkspaceState; detent?: Detent }) {
   const person = ws.selected;
   if (!person) return null;
-  if (person.id < 0) return <GhostView ws={ws} person={person} />;
+  if (person.id < 0) return null; // a ghost: the review view (phase 04 Task 20)
   return <RealView ws={ws} person={person} detent={detent} />;
-}
-
-/** A person who exists only in a proposal: today's review card until phase 04's ReviewView. */
-function GhostView({ ws, person }: { ws: WorkspaceState; person: Person }) {
-  const { t } = useI18n();
-  const cr = ws.pending.find((x) => x.id === ws.ghosts.ghostRequest.get(person.id)) ?? null;
-  return (
-    <div className="pv wk-swap" key={person.id}>
-      <h2 className="pv-rel">{t("proposals.ghostTitle")}</h2>
-      {cr && (
-        <ProposalCard treeId={ws.treeId} cr={cr} people={ws.people} canReview={ws.canReview} treeName={ws.tree?.name} onChanged={() => ws.refresh()} />
-      )}
-    </div>
-  );
 }
 
 function RealView({ ws, person, detent }: { ws: WorkspaceState; person: Person; detent?: Detent }) {
@@ -147,12 +133,16 @@ function RealView({ ws, person, detent }: { ws: WorkspaceState; person: Person; 
       )}
 
       <PersonActions ws={ws} person={person} writes={writes} mine={mine} foldItem={foldItem} />
+      {tree && <ClaimStrip treeId={treeId} tree={tree} person={person} onChanged={ws.refresh} />}
 
       {pendingN > 0 && (
         <div className="pv-strip">
           <Clock size={20} aria-hidden />
           <span>{pendingN === 1 ? t("panel.pendingOne", { name: firstName }) : t("panel.pendingN", { n: pendingN, name: firstName })}</span>
-          <Button size={40} href={`/trees/${treeId}/usulan?p=${id}`}>{t(canReview ? "proposals.review" : "proposals.view")}</Button>
+          <Button size={40} onClick={() => {
+            const cr = ws.pending.find((x) => touchesPerson(x, id));
+            if (cr) ws.review(cr);
+          }}>{t(canReview ? "proposals.review" : "proposals.view")}</Button>
         </div>
       )}
 
@@ -193,9 +183,6 @@ function RealView({ ws, person, detent }: { ws: WorkspaceState; person: Person; 
         </section>
       )}
 
-      {tree && person.is_living && !person.claimed_by && tree.my_person == null && (
-        <ClaimStrip treeId={treeId} tree={tree} person={person} onChanged={ws.refresh} />
-      )}
     </div>
   );
 }
@@ -212,6 +199,10 @@ function PersonActions({
   const parentIds = ws.relationships.filter((r) => r.type === "parent_child" && r.person_b === id).map((r) => r.person_a);
   const childCount = ws.relationships.filter((r) => r.type === "parent_child" && r.person_a === id).length;
   const trusted = tree?.my_write_mode === "trusted";
+  const { release } = useClaim(treeId, ws.refresh);
+  const releaseItem = mine ? (
+    <MenuItem icon={<UserX size={20} aria-hidden />} onSelect={() => void release(person)}>{t("claim.release")}</MenuItem>
+  ) : null;
 
   const menu = (items: React.ReactNode) => (
     <Menu label={t("panel.options", { name })} triggerClassName="icon-btn" trigger={<Ellipsis className="icon" aria-hidden />}>
@@ -229,7 +220,7 @@ function PersonActions({
         )}
         <Button size={40} variant="text" href={profile}>{t("panel.openProfile")}</Button>
         <span className="wk-grow" />
-        {foldItem && menu(foldItem)}
+        {(foldItem || releaseItem) && menu(<>{foldItem}{releaseItem}</>)}
       </div>
     );
   }
@@ -262,6 +253,7 @@ function PersonActions({
             </MenuItem>
           )}
           {foldItem}
+          {releaseItem}
           <MenuSeparator />
           <MenuItem icon={<Archive size={20} aria-hidden />} onSelect={ws.archivePerson} danger hint={trusted ? t("panel.needsAdmin") : undefined}>
             {t("panel.archivePerson")}

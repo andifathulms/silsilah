@@ -30,6 +30,7 @@ import type { Detent } from "@/components/ui/BottomSheet";
 import { useFeedback, type ToastInput } from "@/components/ui/Feedback";
 import ShareButton from "@/components/share/ShareButton";
 import { focusComposer, type RelativeComposerProps } from "@/components/relative-composer/RelativeComposer";
+import { ClaimPicker } from "@/components/proposals/ClaimStrip";
 import WorkspaceDialogs from "./WorkspaceDialogs";
 import PersonPanel, { type PanelView } from "./PersonPanel";
 import PersonSheet, { ViewSheet } from "./PersonSheet";
@@ -122,6 +123,8 @@ export interface WorkspaceState {
   setViewDirty: (dirty: boolean) => void;
   /** The one save of the editor: one request, one refetch, one toast with "Urungkan" (spec-editor §4.0, §6.5). */
   saveChanges: (changes: ChangeSet, opts: SaveOptions) => Promise<CommitResult | null>;
+  /** A change made outside saveChanges (an approval): its toast with "Urungkan", and Ctrl/⌘ + Z. */
+  toastUndo: (request: ChangeRequest, summary: string, message?: string) => void;
   isPhone: boolean;
   recent: number[];
   openDialog: (d: Exclude<WorkspaceDialog, null>) => void;
@@ -370,6 +373,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
         toLine();
       }
       setSelectedId(id);
+      if (viewRef.current.view === "review") setViewState({ view: "person" }); // a review belongs to its selection
       if (id > 0) recent.current = [id, ...recent.current.filter((x) => x !== id)].slice(0, 5);
       replace(id > 0 ? `?p=${id}` : "");
       if (opts?.centre) centreNext.current = id;
@@ -421,12 +425,8 @@ export default function Workspace({ treeId }: { treeId: number }) {
     const usulan = Number(q.get("usulan"));
     const p = Number(q.get("p"));
     const cr = usulan ? pending.find((x) => x.id === usulan) : undefined;
-    if (cr) {
-      const ghost = [...ghosts.ghostRequest.entries()].find(([, rid]) => rid === cr.id)?.[0];
-      const touched = people.find((x) => touchesPerson(cr, x.id))?.id;
-      const id = ghost ?? touched;
-      if (id != null) select(id, { centre: true });
-    } else if (p && g.byId.has(p)) {
+    if (cr) review(cr);
+    else if (p && g.byId.has(p)) {
       select(p, { centre: true });
       // ?usul=1 (CONTRACTS §8.2): that person's edit view, or "Sarankan koreksi"; `usul` leaves the URL, the depth stays.
       if (q.get("usul") === "1") {
@@ -594,6 +594,12 @@ export default function Workspace({ treeId }: { treeId: number }) {
     return result;
   }
 
+  function toastUndo(request: ChangeRequest, summary: string, message?: string) {
+    const entry: UndoEntry = { request, summary, at: Date.now() };
+    undoStack.current = pushUndo(undoStack.current, entry);
+    toast({ tone: "success", message: message ?? summary, action: { label: t("common.undo"), onAction: () => undo(entry) } });
+  }
+
   /** Owner: the tree opens on this person's family line for everyone. */
   async function pinMainLine(p: Person | null) {
     if (!p) return;
@@ -605,11 +611,16 @@ export default function Workspace({ treeId }: { treeId: number }) {
     });
   }
 
-  /** Show a proposal: its ghost, else the first real person it touches; the panel shows it. */
+  /** Show a proposal beside its ghost, else beside the first real person it touches: the review view (phone: the
+   *  person sheet at half). */
   function review(cr: ChangeRequest) {
     const ghost = [...ghosts.ghostRequest.entries()].find(([, rid]) => rid === cr.id)?.[0];
     const id = ghost ?? people.find((p) => touchesPerson(cr, p.id))?.id;
     if (id != null) select(id, { centre: true });
+    dirtyRef.current = false;
+    viewRef.current = { view: "review", requestId: cr.id };
+    setViewState(viewRef.current);
+    if (isPhone) setDetent("half");
   }
 
   function openProposals(personId: number | null = null) {
@@ -853,6 +864,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
     closeView: () => leaveView(),
     setViewDirty,
     saveChanges,
+    toastUndo,
     isPhone,
     recent: recent.current,
     openDialog: setDialog,
@@ -904,6 +916,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
     []
   );
   const [whyOpen, setWhyOpen] = useState(false);
+  const [claimOpen, setClaimOpen] = useState(false);
   const [dismissed, setDismissed] = useState(0);
   const [keysOpen, setKeysOpen] = useState(false);
 
@@ -992,7 +1005,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
       case "suggestOnly":
         return { onClick: () => setWhyOpen(true) };
       case "claim":
-        return { onClick: () => setPalette({ title: t("notice.claim"), onPick: (id) => select(id, { centre: true }) }) };
+        return { onClick: () => setClaimOpen(true) };
       default:
         return {};
     }
@@ -1177,6 +1190,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
 
       <WorkspaceDialogs ws={ws} />
       <InboxPopover open={inboxOpen} onClose={closeInbox} anchorRef={inboxAt} ws={ws} />
+      <ClaimPicker open={claimOpen} onClose={() => setClaimOpen(false)} treeId={treeId} people={people} relationships={relationships} onChanged={refresh} />
       <Dialog open={whyOpen} onClose={() => setWhyOpen(false)} title={t("notice.suggestOnly")} width={440}>
         <p>{t("workspace.overLimit")}</p>
       </Dialog>

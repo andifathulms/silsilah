@@ -16,6 +16,7 @@ import PersonView from "./PersonView";
 import EditView from "./views/EditView";
 import LinkView from "./views/LinkView";
 import MarriageView from "./views/MarriageView";
+import ReviewView from "./views/ReviewView";
 import ViewHeader from "./views/ViewHeader";
 import type { WorkspaceState } from "./Workspace";
 
@@ -31,7 +32,7 @@ export default function PersonPanel({ ws, drawer }: { ws: WorkspaceState; drawer
   const { t } = useI18n();
   const el = useRef<HTMLElement>(null);
   const selected = ws.selected;
-  const viewOpen = ws.viewState.view !== "person";
+  const viewOpen = ws.panelView !== "person";
   const open = !drawer || selected != null || viewOpen;
   const exit = useExit(open, DUR.exit);
 
@@ -95,7 +96,9 @@ export default function PersonPanel({ ws, drawer }: { ws: WorkspaceState; drawer
 
 /** The open view of the panel (desktop) or its full sheet (phone). */
 export function OpenView({ ws, phone }: { ws: WorkspaceState; phone: boolean }) {
-  switch (ws.viewState.view) {
+  switch (ws.panelView) {
+    case "review":
+      return <ReviewView ws={ws} phone={phone} />;
     case "composer":
       return <ComposerView ws={ws} phone={phone} />;
     case "edit":

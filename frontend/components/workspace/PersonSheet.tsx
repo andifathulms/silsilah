@@ -11,6 +11,7 @@ import type { RelativeKind } from "@/lib/composer";
 import { OpenView } from "./PersonPanel";
 import PersonView from "./PersonView";
 import SheetAddFooter from "./SheetAddFooter";
+import ReviewView from "./views/ReviewView";
 import type { WorkspaceState } from "./Workspace";
 
 export interface PersonSheetProps {
@@ -37,6 +38,8 @@ export default function PersonSheet({ ws, detent, onDetentChange, onAdd, disable
     if (detent === "peek") return;
     return pushLayer(() => onDetentChange(detent === "full" ? "half" : "peek"));
   }, [detent, onDetentChange]);
+
+  if (ws.panelView === "review") return <ReviewView ws={ws} phone detent={detent} onDetentChange={onDetentChange} />;
 
   const expand = () => {
     onDetentChange("half");

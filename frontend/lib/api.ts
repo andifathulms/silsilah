@@ -475,6 +475,13 @@ export const api = {
   revertChangeRequest: (treeId: number, id: number) =>
     request<ChangeRequest>(`/trees/${treeId}/change-requests/${id}/revert/`, { method: "POST" }),
 
+  /** The author edits their own pending proposal (`services.replace_ops`). */
+  updateChangeRequest: (treeId: number, id: number, ops: ChangeOpInput[], note?: string) =>
+    request<ChangeRequest>(`/trees/${treeId}/change-requests/${id}/`, {
+      method: "PATCH",
+      body: JSON.stringify(note === undefined ? { ops } : { ops, note }),
+    }),
+
   keepAsAlternative: (treeId: number, id: number) =>
     request<ChangeRequest>(`/trees/${treeId}/change-requests/${id}/keep-alternative/`, { method: "POST" }),
 
