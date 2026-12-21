@@ -67,4 +67,15 @@ export const ROUTES = [
       await page.getByLabel("Nama", { exact: true }).waitFor();
     },
   },
+  {
+    id: "onboarding",
+    // The kit creates the empty tree as demo, once per run (qa/fixture.mjs); the guided start asks for the first name.
+    path: "/trees/{tree:Pohon QA kosong}?mulai=saya",
+    as: "demo",
+    themes: ["L"],
+    from: 4,
+    steps: async (page) => {
+      await page.getByLabel("Nama", { exact: true }).waitFor();
+    },
+  },
 ];
