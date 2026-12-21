@@ -62,3 +62,25 @@
 .zoom-bar .sep { width: 1px; height: 24px; background: var(--border); }
 .zoom-float { display: inline-flex; border-radius: var(--r-md); box-shadow: var(--shadow-float); }
 .zoom-float .btn.to-me { width: 48px; padding: 0; }
+
+/* Ikhtisar (§8.6, Task 15): bars in the world, a 48 screen-px hit box at every k; labels, the selected person's chips and
+   the fold pills in the screen-space overlay, placed by the camera host (looks: .node-bar, .ov-label, .line-chip,
+   .fold-pill in tokens.css) */
+.tree-world .bar-hit { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center;
+  width: max(var(--node-w), calc(48px * var(--inv-k))); height: max(var(--bar-h), calc(48px * var(--inv-k)));
+  padding: 0; border: 0; background: transparent; font: inherit; cursor: pointer; }
+.tree-world .bar-hit:focus-visible { outline: none; }
+.tree-world .bar-hit:focus-visible .node-bar { outline: 3px solid var(--focus); outline-offset: 3px; }
+.tree-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.tree-overlay .ov-label, .tree-overlay .line-chip { position: absolute; left: 0; top: 0; }
+.tree-overlay .ov-stem { position: absolute; left: -1px; top: 0; width: 2px; height: 1px; transform-origin: 0 0;
+  background: var(--line); }
+.tree-overlay .fold-hit { position: absolute; left: 0; top: 0; display: grid; place-items: center; min-width: 48px;
+  height: 48px; padding: 0; border: 0; background: transparent; font: inherit; cursor: pointer; pointer-events: auto; }
+.tree-overlay .fold-hit:focus-visible { outline: none; }
+.tree-overlay .fold-hit:focus-visible .fold-pill { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .tree-world .lv-in, .tree-overlay.lv-in { animation: fade-in var(--dur-state) var(--ease-standard) both; }
+  .tree-world .lv-out { animation: lv-out var(--dur-state) var(--ease-standard) forwards; }
+}
+@keyframes lv-out { to { opacity: 0; } }

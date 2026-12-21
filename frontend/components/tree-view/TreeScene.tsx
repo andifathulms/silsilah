@@ -28,6 +28,8 @@ export interface TreeSceneProps {
   privateMarks: boolean;
   /** Default "baca". */
   level?: "baca" | "ikhtisar";
+  /** The level being left, for DUR.state after a switch (TreeView): drawn under the new one, fading out. */
+  leaving?: "baca" | "ikhtisar" | null;
   selectedId?: number | null;
   centredId?: number | null;
   youId?: number | null;
@@ -56,6 +58,33 @@ export interface TreeSceneProps {
 
 const pairKey = (a: number, b: number) => (a < b ? `s:${a}:${b}` : `s:${b}:${a}`);
 
+export interface SceneMarksInput {
+  layout: TreeLayout;
+  people: Map<number, Person>;
+  relationships: Relationship[];
+  folds?: { families: FoldFamily[]; stems: Map<string, FoldStem> };
+  privateMarks: boolean;
+  ghosts?: Ghosts;
+  locale: Locale;
+  measure?: Measure;
+}
+
+/** The lines, chips and fold pills of a layout (lib/tree-lines.ts): what TreeScene draws, and what TreeView's Ikhtisar
+ * overlay places in screen space (the same calls, so both agree). */
+export function sceneMarks({ layout, people, relationships, folds, privateMarks, ghosts, locale, measure = tableMeasure }: SceneMarksInput) {
+  const words = treeWords(locale);
+  const ghostIds = new Set((ghosts?.people ?? []).map((p) => p.id));
+  const pendingPairs = new Set<string>();
+  for (const r of relationships) {
+    if (!r._pending) continue;
+    pendingPairs.add(r.type === "spouse" ? pairKey(r.person_a, r.person_b) : `p:${r.person_a}>${r.person_b}`);
+  }
+  const { segments, groups } = layoutSegments(layout, { privateMarks, ghostIds, pendingPairs });
+  const chips = lineChips(layout, segments, { relationships, people, words, privateMarks, ghostIds, measure });
+  const pills = folds ? foldPills(layout, folds.families, folds.stems, chips, words, measure) : [];
+  return { ghostIds, segments, groups, chips, pills };
+}
+
 /**
  * The drawing of one computed layout (CONTRACTS §5.3; DECISIONS §8.2-§8.5, §12.1-§12.4, §12.12-§12.14): lines with
  * casings and path patches, cards, reference cards, Leluhur placeholder slots (members only), chips and fold pills.
@@ -63,25 +92,18 @@ const pairKey = (a: number, b: number) => (a < b ? `s:${a}:${b}` : `s:${b}:${a}`
  * element; the landing hero (06) and print (07) render it on the server.
  */
 export default function TreeScene(props: TreeSceneProps) {
-  const { layout, people, relationships, folds, preset, locale, privateMarks, level, selectedId, centredId, youId,
-    pathIds, ghosts, relationWords, paper, tabStopId, worldRef } = props;
+  const { layout, people, relationships, folds, preset, locale, privateMarks, selectedId, centredId, youId,
+    pathIds, ghosts, relationWords, paper, tabStopId, worldRef, leaving } = props;
+  const level = props.level ?? "baca";
   const words = treeWords(locale);
   const measure = props.measure ?? tableMeasure;
 
-  // 1. Pending people and links.
-  const ghostIds = new Set((ghosts?.people ?? []).map((p) => p.id));
-  const pendingPairs = new Set<string>();
-  for (const r of relationships) {
-    if (!r._pending) continue;
-    pendingPairs.add(r.type === "spouse" ? pairKey(r.person_a, r.person_b) : `p:${r.person_a}>${r.person_b}`);
-  }
-
-  // 2-5. Lines, chips, fold pills, the Jalur and the draw order.
-  const { segments, groups } = layoutSegments(layout, { privateMarks, ghostIds, pendingPairs });
-  const chips = lineChips(layout, segments, { relationships, people, words, privateMarks, ghostIds, measure });
-  const pills = folds ? foldPills(layout, folds.families, folds.stems, chips, words, measure) : [];
-  const lines = [...segments, ...pillStems(pills)];
-  const order = [...groups, ...pills.map((p) => p.key)];
+  // 1-5. Pending people and links, lines, chips, fold pills, the Jalur and the draw order. In Ikhtisar the chips and
+  // pills are drawn by TreeView's screen-space overlay with their own stems, so the world draws neither.
+  const { ghostIds, segments, groups, chips, pills } = sceneMarks({ layout, people, relationships, folds, privateMarks, ghosts, locale, measure });
+  const baca = level === "baca";
+  const lines = baca ? [...segments, ...pillStems(pills)] : segments;
+  const order = baca ? [...groups, ...pills.map((p) => p.key)] : groups;
   const marked = pathIds?.length ? markPath(lines, layout, pathIds) : lines;
   const items = drawRuns(marked, order, findCrossings(marked, order));
 
@@ -116,35 +138,69 @@ export default function TreeScene(props: TreeSceneProps) {
     return { q, card };
   });
 
+  /** One level's layer. `bare`: the layer that fades out after a level switch: no data attributes, no Tab stop. */
+  const layer = (lv: "baca" | "ikhtisar", bare: boolean) => {
+    const tab = (on: boolean) => !bare && on;
+    if (lv === "ikhtisar") {
+      // §8.6: overview bars, no text inside the scaled world; a 48 screen-px hit box at every k (`--inv-k`).
+      return (
+        <>
+          {cards.map(({ n, card }) => (
+            <button key={n.id} type="button" className="bar-hit" {...(bare ? {} : { "data-node": n.id })}
+              tabIndex={tab(tabStopId != null && n.id === tabStopId) ? 0 : -1} aria-label={card.aria}
+              style={{ left: n.x + nodeW / 2, top: n.y + nodeH / 2 }}>
+              <span className={"node-bar" + (card.frame === "deceased" ? " is-deceased" : "") +
+                (card.frame === "pending" ? " is-pending" : "") + (card.selected ? " is-selected" : "")} />
+            </button>
+          ))}
+          {refs.map(({ q, card }) => (
+            <button key={`ref:${q.key}`} type="button" className="bar-hit" {...(bare ? {} : { "data-ref": q.id })}
+              tabIndex={-1} aria-label={card.aria} style={{ left: q.x + q.w / 2, top: q.y + q.h / 2 }}>
+              <span className="node-bar" />
+            </button>
+          ))}
+        </>
+      );
+    }
+    return (
+      <>
+        {cards.map(({ n, p, card }) => (
+          <TreeCard key={n.id} card={card} kind="node" personId={n.id} gender={p.gender} x={n.x} y={n.y} w={nodeW}
+            h={nodeH} tabbable={tab(tabStopId != null && n.id === tabStopId)} ghostRequest={ghosts?.ghostRequest.get(n.id)} bare={bare} />
+        ))}
+        {refs.map(({ q, card }) => (
+          <TreeCard key={`ref:${q.key}`} card={card} kind="ref" personId={q.id} gender="" x={q.x} y={q.y} w={q.w} h={q.h}
+            tabbable={false} bare={bare} />
+        ))}
+        {privateMarks && (layout.placeholders ?? []).map((ph) => (
+          <div key={ph.key} className="node is-placeholder" aria-hidden="true"
+            style={{ left: ph.x, top: ph.y, width: nodeW, height: nodeH }}>
+            <Plus size={16} aria-hidden="true" />
+            {ph.role === "father" ? words.placeholder.father : words.placeholder.mother}
+          </div>
+        ))}
+        {chips.map((c) => <LineChip key={c.key} chip={c} />)}
+        {pills.map((pill) => {
+          const text = pill.count === 1 ? words.fold.child : wordFill(words.fold.children, { n: pill.count });
+          return (
+            <FoldPill key={pill.key} pill={pill} text={text} label={wordFill(words.fold.open, { text })}
+              tabbable={tab(tabStopId != null && pill.parents.includes(tabStopId))} bare={bare} />
+          );
+        })}
+      </>
+    );
+  };
+  const out = leaving && leaving !== level ? leaving : null;
+
   return (
     <div ref={worldRef} className={"tree-world" + (paper ? " poster-sheet" : "")} data-tree-world=""
-      data-zoom-level={level ?? "baca"} data-preset={preset} style={{ width: layout.width, height: layout.height }}>
+      data-zoom-level={level} data-preset={preset} style={{ width: layout.width, height: layout.height }}>
       <svg className="tree-svg" width={layout.width} height={layout.height} aria-hidden="true">
         <TreeLines items={items} />
       </svg>
-      {cards.map(({ n, p, card }) => (
-        <TreeCard key={n.id} card={card} kind="node" personId={n.id} gender={p.gender} x={n.x} y={n.y} w={nodeW}
-          h={nodeH} tabbable={tabStopId != null && n.id === tabStopId} ghostRequest={ghosts?.ghostRequest.get(n.id)} />
-      ))}
-      {refs.map(({ q, card }) => (
-        <TreeCard key={`ref:${q.key}`} card={card} kind="ref" personId={q.id} gender="" x={q.x} y={q.y} w={q.w} h={q.h}
-          tabbable={false} />
-      ))}
-      {privateMarks && (layout.placeholders ?? []).map((ph) => (
-        <div key={ph.key} className="node is-placeholder" aria-hidden="true"
-          style={{ left: ph.x, top: ph.y, width: nodeW, height: nodeH }}>
-          <Plus size={16} aria-hidden="true" />
-          {ph.role === "father" ? words.placeholder.father : words.placeholder.mother}
-        </div>
-      ))}
-      {chips.map((c) => <LineChip key={c.key} chip={c} />)}
-      {pills.map((pill) => {
-        const text = pill.count === 1 ? words.fold.child : wordFill(words.fold.children, { n: pill.count });
-        return (
-          <FoldPill key={pill.key} pill={pill} text={text} label={wordFill(words.fold.open, { text })}
-            tabbable={tabStopId != null && pill.parents.includes(tabStopId)} />
-        );
-      })}
+      {/* §7.4 level switch: the new layer fades in while the old one fades out; TreeView drops it after DUR.state. */}
+      <div className={out ? "lv-in" : undefined}>{layer(level, false)}</div>
+      {out && <div className="lv-out" aria-hidden="true">{layer(out, true)}</div>}
     </div>
   );
 }

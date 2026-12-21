@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
-import TreeScene from "@/components/tree-view/TreeScene";
+import OverviewLayer, { type OverviewLabel } from "@/components/tree-view/OverviewLayer";
+import TreeScene, { sceneMarks } from "@/components/tree-view/TreeScene";
 import {
   centreCam,
   DRAG_PX,
@@ -23,9 +24,9 @@ import {
 } from "@/components/tree-view/camera";
 import { useFeedback } from "@/components/ui/Feedback";
 import { useBreakpoint } from "@/lib/breakpoints";
-import { canvasMeasure, type Measure } from "@/lib/card-fit";
+import { canvasMeasure, tableMeasure, YEARS_LETTER_SPACING, type Measure } from "@/lib/card-fit";
 import { useI18n } from "@/lib/i18n";
-import { DUR } from "@/lib/motion";
+import { DUR, prefersReducedMotion } from "@/lib/motion";
 import {
   autoFold,
   defaultRoot,
@@ -178,6 +179,50 @@ function readCams(): SavedCams {
   }
 }
 
+/** Ikhtisar's overlay in world px (TreeView builds it per render; the camera host places it per frame). */
+interface OverviewData {
+  /** In the order of `pills`: the stem's x, where it starts (the parents' bracket or the bottom of their bars), the pill's width. */
+  pills: { x: number; base: number; w: number }[];
+  chips: { x: number; y: number; w: number; centre: boolean }[];
+  /** Every bar, [left, top, right, bottom]. */
+  bars: number[][];
+  /** The chosen labels' bar centres and widths, in the order rendered. */
+  labels: { bx: number; by: number; w: number }[];
+}
+const PILL_H = 32;
+/** `--bar-h`: an overview bar's height, world px. */
+const BAR_H = 28;
+const CHIP_H = 24;
+const LABEL_H = 24;
+/** At most this many overview labels (DECISIONS §8.6). */
+const MAX_LABELS = 40;
+const near = (a: number[], b: number[], m: number) => a[0] < b[2] + m && b[0] < a[2] + m && a[1] < b[3] + m && b[1] < a[3] + m;
+
+/** The overlay's places on screen at camera `c` (Task 15): each pill 12 px under its base, moved down its own stem 1 px
+ * at a time until it is 4 px clear of the pills placed before it (§12.14), and left out, with its stem, where it would
+ * then overlap a bar; the chips at their world places, never scaled. */
+function placeOverview(d: OverviewData, c: Cam) {
+  const { k } = c;
+  const bars = d.bars.map(([l, t, r, b]) => [l * k + c.x, t * k + c.y, r * k + c.x, b * k + c.y]);
+  const placed: number[][] = [];
+  const pills = d.pills.map((p) => {
+    const cx = p.x * k + c.x;
+    const base = p.base * k + c.y;
+    const box = (top: number) => [cx - p.w / 2, top, cx + p.w / 2, top + PILL_H];
+    let top = base + 12;
+    for (let guard = 0; guard < 4000 && placed.some((q) => near(box(top), q, 4)); guard++) top += 1;
+    const shown = !bars.some((q) => near(box(top), q, 0));
+    if (shown) placed.push(box(top));
+    return { cx, base, top, w: p.w, shown };
+  });
+  const chips = d.chips.map((ch) => {
+    const left = ch.x * k + c.x - (ch.centre ? ch.w / 2 : 0);
+    const top = ch.y * k + c.y;
+    return [left, top, left + ch.w, top + CHIP_H];
+  });
+  return { pills, pillBoxes: placed, chips };
+}
+
 /**
  * The tree on a page (CONTRACTS §5.3; DECISIONS §8, §11.5, §11.6, §12.12-§12.17): the data flow from the props to one
  * `TreeScene`, the four views, folding (lib/lineage.ts's fold model with spec-editor §3.4's fold safety), presets and
@@ -193,9 +238,25 @@ export default function TreeView(props: TreeViewProps) {
   const descId = useId();
   const canvasRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const ovData = useRef<OverviewData | null>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
-  const [level, setLevel] = useState<Level>("baca");
-  const levelRef = useRef<Level>("baca");
+  // The first level comes from the opening k (Task 15).
+  const firstLevel: Level = (openK ?? 1) < K_BACA ? "ikhtisar" : "baca";
+  const [level, setLevel] = useState<Level>(firstLevel);
+  const levelRef = useRef<Level>(firstLevel);
+  // The level being left: drawn under the new one for DUR.state, fading out (§7.4); none under reduced motion.
+  const [leaving, setLeaving] = useState<Level | null>(null);
+  const shownLevel = useRef(firstLevel);
+  useLayoutEffect(() => {
+    if (shownLevel.current === level) return;
+    const old = shownLevel.current;
+    shownLevel.current = level;
+    if (prefersReducedMotion()) return setLeaving(null);
+    setLeaving(old);
+    const id = setTimeout(() => setLeaving(null), DUR.state);
+    return () => clearTimeout(id);
+  }, [level]);
   const [, setK] = useState(1);
   const [announce, setAnnounce] = useState("");
   const { toast } = useFeedback();
@@ -436,6 +497,7 @@ export default function TreeView(props: TreeViewProps) {
   }, [layout, onLayout]);
   const folds = useMemo(() => ({ families, stems }), [families, stems]);
 
+
   // 8. The Jalur (§11.5).
   const pathIds = useMemo(
     () => jalurIds(shownRels, centredId ?? null, selectedId ?? null, shownPeople),
@@ -483,12 +545,40 @@ export default function TreeView(props: TreeViewProps) {
   const live = useRef({ selectedId, onCamera, storageKey, treeKey, safeH: safe.h });
   live.current = { selectedId, onCamera, storageKey, treeKey, safeH: safe.h };
   const gestureTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const chooseLabels = useRef<() => void>(() => {});
   const cameraBox = useRef<TreeCamera | null>(null);
   const apply = useCallback((c: Cam) => {
     const w = worldRef.current;
     if (!w) return;
     w.style.transform = camTransform(c);
     w.style.setProperty("--inv-k", String(1 / c.k));
+    // Ikhtisar's overlay: transforms only, no React (Task 15).
+    const ov = overlayRef.current;
+    const d = ovData.current;
+    if (ov && d) {
+      const at = placeOverview(d, c);
+      const stems = ov.querySelectorAll<HTMLElement>(".ov-stem");
+      const hits = ov.querySelectorAll<HTMLElement>(".fold-hit");
+      at.pills.forEach((p, i) => {
+        const stem = stems[i];
+        const hit = hits[i];
+        if (!stem || !hit) return;
+        const show = p.shown ? "" : "none";
+        stem.style.display = show;
+        hit.style.display = show;
+        stem.style.transform = `translate(${p.cx}px, ${p.base}px) scaleY(${Math.max(0, p.top - p.base)})`;
+        const hw = Math.max(48, p.w);
+        hit.style.transform = `translate(${p.cx - hw / 2}px, ${p.top - (48 - PILL_H) / 2}px)`;
+      });
+      const chips = ov.querySelectorAll<HTMLElement>(".line-chip");
+      at.chips.forEach((b, i) => {
+        if (chips[i]) chips[i].style.transform = `translate(${b[0]}px, ${b[1]}px)`;
+      });
+      const labels = ov.querySelectorAll<HTMLElement>(".ov-label");
+      d.labels.forEach((l, i) => {
+        if (labels[i]) labels[i].style.transform = `translate(${l.bx * c.k + c.x - l.w / 2}px, ${l.by * c.k + c.y - LABEL_H / 2}px)`;
+      });
+    }
     const lv = levelFor(c.k, levelRef.current);
     if (lv !== levelRef.current) {
       levelRef.current = lv;
@@ -501,6 +591,7 @@ export default function TreeView(props: TreeViewProps) {
       gestureTimer.current = null;
       const { selectedId: p, onCamera: report, storageKey: key, treeKey: tk } = live.current;
       setK(c.k);
+      chooseLabels.current();
       report?.(c.k, levelRef.current);
       if (!key) return;
       try {
@@ -857,14 +948,16 @@ export default function TreeView(props: TreeViewProps) {
     if (g.pan?.id === e.pointerId) g.pan = null;
     scheduleGestureEnd(camera.cam);
   };
-  /** A tap or an activation on the world: a card selects, a reference card goes to the real one, a pill opens its family. */
+  /** A tap or an activation on the world or the overlay: a card selects, a bar selects and centres at k 1 (§8.6), a
+   * reference card goes to the real one, a pill opens its family. */
   const activate = (target: Element) => {
     const el = target.closest("[data-node],[data-ref],[data-fold]");
-    if (!el || !worldRef.current?.contains(el)) return;
+    if (!el || !(worldRef.current?.contains(el) || overlayRef.current?.contains(el))) return;
     const node = el.getAttribute("data-node");
     const ref = el.getAttribute("data-ref");
     const fold = el.getAttribute("data-fold");
-    if (node != null) select(Number(node));
+    if (node != null && el.classList.contains("bar-hit")) refTap(Number(node));
+    else if (node != null) select(Number(node));
     else if (ref != null) refTap(Number(ref));
     else if (fold != null) foldTap(fold);
   };
@@ -916,14 +1009,18 @@ export default function TreeView(props: TreeViewProps) {
         onOpen?.(id);
         return;
       }
+      const bar = card.classList.contains("bar-hit");
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        if (isRef) refTap(id);
+        if (isRef || bar) refTap(id);
         else select(id);
         return;
       }
-      const x = parseFloat((card as HTMLElement).style.left) + nodeW / 2;
-      const y = parseFloat((card as HTMLElement).style.top);
+      // A bar is placed by its centre (Ikhtisar); a card by its top-left corner.
+      const cs = (card as HTMLElement).style;
+      const n0 = isRef ? null : nodeAt.get(id);
+      const x = n0 ? n0.x + nodeW / 2 : parseFloat(cs.left) + (bar ? 0 : nodeW / 2);
+      const y = n0 ? n0.y : parseFloat(cs.top) - (bar ? nodeH / 2 : 0);
       const nearest = (ids: number[]) => {
         let best: { id: number; d: number } | null = null;
         for (const n of layout.nodes) if (ids.includes(n.id)) {
@@ -977,6 +1074,106 @@ export default function TreeView(props: TreeViewProps) {
     }
   };
 
+  // ---- Task 15: Ikhtisar's screen-space overlay (§8.6): the fold pills, the selected person's chips and up to 40 labels.
+  const overview = useMemo(() => {
+    if (level !== "ikhtisar") return null;
+    const { chips, pills } = sceneMarks({ layout, people: byIdMap, relationships: shownRels, folds, privateMarks, ghosts,
+      locale, measure: measureRef.current ?? undefined });
+    return { chips, pills };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [level, layout, byIdMap, shownRels, folds, privateMarks, ghosts, locale, size != null]);
+  const ovPills = overview?.pills ?? [];
+  const ovChips = useMemo(
+    () => (overview && selectedId != null ? overview.chips.filter((c) => c.people.includes(selectedId)) : []),
+    [overview, selectedId]
+  );
+  // Label candidates: everyone with children by their number of shown descendants (most first, ties by lower id).
+  const ranked = useMemo(() => {
+    if (level !== "ikhtisar") return [];
+    const ids = new Set(layout.nodes.map((n) => n.id));
+    const kids = (id: number) => (graph.children.get(id) ?? []).filter((c) => ids.has(c));
+    const out: { id: number; n: number }[] = [];
+    for (const id of ids) {
+      if (!kids(id).length) continue;
+      const seen = new Set<number>();
+      const stack = kids(id);
+      while (stack.length) {
+        const x = stack.pop()!;
+        if (seen.has(x) || x === id) continue;
+        seen.add(x);
+        stack.push(...kids(x));
+      }
+      out.push({ id, n: seen.size });
+    }
+    return out.sort((a, b) => b.n - a.n || a.id - b.id).map((q) => q.id);
+  }, [level, layout, graph]);
+  const [labels, setLabels] = useState<(OverviewLabel & { w: number })[]>([]);
+  const nodeAt = useMemo(() => new Map(layout.nodes.map((n) => [n.id, n])), [layout]);
+  const baseOf = (pill: { parents: number[] }) => {
+    const [a, b] = pill.parents;
+    const cp = b != null ? layout.couples.find((q) => (q.a === a && q.b === b) || (q.a === b && q.b === a)) : undefined;
+    if (cp?.route) return cp.route.y;
+    const ys = pill.parents.map((id) => nodeAt.get(id)?.y).filter((y): y is number => y != null);
+    return (ys.length ? Math.max(...ys) : 0) + (nodeH + BAR_H) / 2;
+  };
+  const barData = (): Omit<OverviewData, "labels"> => ({
+    pills: ovPills.map((p) => ({ x: p.x, base: baseOf(p), w: p.w })),
+    chips: ovChips.map((c) => ({ x: c.x, y: c.y, w: c.w, centre: c.anchor === "centre" })),
+    bars: [
+      ...layout.nodes.map((n) => [n.x, n.y + (nodeH - BAR_H) / 2, n.x + nodeW, n.y + (nodeH + BAR_H) / 2]),
+      ...(layout.refs ?? []).map((q) => {
+        const cx = q.x + q.w / 2;
+        const cy = q.y + q.h / 2;
+        return [cx - nodeW / 2, cy - BAR_H / 2, cx + nodeW / 2, cy + BAR_H / 2];
+      }),
+    ],
+  });
+  const centreOf = (id: number) => {
+    const n = nodeAt.get(id);
+    return n ? { bx: n.x + nodeW / 2, by: n.y + nodeH / 2 } : null;
+  };
+  ovData.current = level === "ikhtisar"
+    ? { ...barData(), labels: labels.map((l) => ({ ...(centreOf(l.id) ?? { bx: -1e6, by: -1e6 }), w: l.w })) }
+    : null;
+  // The set is chosen at the level switch, at every gesture end and on selection: a candidate is placed when its bar's
+  // centre is inside the safe viewport and its label box overlaps no pill, chip or label placed before it.
+  chooseLabels.current = () => {
+    if (levelRef.current !== "ikhtisar" || level !== "ikhtisar") {
+      setLabels((prev) => (prev.length ? [] : prev));
+      return;
+    }
+    const c = camera.cam;
+    const at = placeOverview({ ...barData(), labels: [] }, c);
+    const taken = [...at.pillBoxes, ...at.chips];
+    const next: (OverviewLabel & { w: number })[] = [];
+    const seen = new Set<number>();
+    for (const id of [selectedId, centredId, youId, ...ranked]) {
+      if (next.length >= MAX_LABELS) break;
+      if (id == null || seen.has(id)) continue;
+      seen.add(id);
+      const ctr = centreOf(id);
+      const p = graph.byId.get(id);
+      if (!ctr || !p) continue;
+      const bx = ctr.bx * c.k + c.x;
+      const by = ctr.by * c.k + c.y;
+      if (bx < safe.x || bx > safe.x + safe.w || by < safe.y || by > safe.y + safe.h) continue;
+      const text = fullName(p);
+      const w = tableMeasure(text, 600) - YEARS_LETTER_SPACING * [...text].length + 14;
+      const box = [bx - w / 2, by - LABEL_H / 2, bx + w / 2, by + LABEL_H / 2];
+      if (taken.some((q) => near(box, q, 0))) continue;
+      taken.push(box);
+      next.push({ id, text, w });
+    }
+    setLabels((prev) => (prev.length === next.length && prev.every((l, i) => l.id === next[i].id && l.text === next[i].text) ? prev : next));
+  };
+  useEffect(() => {
+    chooseLabels.current();
+  }, [level, selectedId, centredId, youId, layout, overview, safe.x, safe.y, safe.w, safe.h]);
+  // Every commit: the overlay's new elements get their places before paint.
+  useLayoutEffect(() => {
+    if (opened.current) apply(camera.cam);
+  });
+
   // 12. QA builds: count every commit of this component.
   useEffect(() => {
     if (process.env.NEXT_PUBLIC_QA !== "1") return;
@@ -992,9 +1189,13 @@ export default function TreeView(props: TreeViewProps) {
       <p className="sr-only" aria-live="polite">{announce}</p>
       {size && (
         <TreeScene layout={layout} people={byIdMap} relationships={shownRels} preset={preset} locale={locale}
-          privateMarks={privateMarks} level={level} selectedId={selectedId} centredId={centredId} youId={youId}
+          privateMarks={privateMarks} level={level} leaving={leaving} selectedId={selectedId} centredId={centredId} youId={youId}
           pathIds={pathIds} ghosts={ghosts} relationWords={relationWords} measure={measureRef.current ?? undefined}
           folds={folds} tabStopId={tabStopId} worldRef={worldRef} />
+      )}
+      {size && (
+        <OverviewLayer pills={ovPills} chips={ovChips} labels={level === "ikhtisar" ? labels : []} tabStopId={tabStopId}
+          locale={locale} entering={level === "ikhtisar" && leaving != null} overlayRef={overlayRef} />
       )}
     </div>
   );

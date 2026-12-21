@@ -27,19 +27,21 @@ export interface TreeCardProps {
   tabbable: boolean;
   /** A pending ghost: its proposal's id (`data-ghost`). */
   ghostRequest?: number;
+  /** The layer fading out after a level switch: no data attributes, never a Tab stop. */
+  bare?: boolean;
 }
 
 /**
  * One tree card (DECISIONS §8.2, §12.1-§12.3), positioned in world px. Server-safe: no hooks, no handlers; TreeView
  * handles every event by delegation on the world element. No photo, no initials, no chevron, no badge.
  */
-function TreeCard({ card, kind, personId, gender, x, y, w, h, tabbable, ghostRequest }: TreeCardProps) {
+function TreeCard({ card, kind, personId, gender, x, y, w, h, tabbable, ghostRequest, bare }: TreeCardProps) {
   const cls = "node" + FRAME[card.frame] + (card.selected ? " is-selected" : "");
   const Lead = card.lead ? LEAD[card.lead] : null;
   const Slot = card.slot ? SLOT[card.slot.icon] : null;
   return (
-    <button type="button" className={cls} {...(kind === "ref" ? { "data-ref": personId } : { "data-node": personId })}
-      {...(ghostRequest != null ? { "data-ghost": ghostRequest } : {})} tabIndex={tabbable ? 0 : -1}
+    <button type="button" className={cls} {...(bare ? {} : kind === "ref" ? { "data-ref": personId } : { "data-node": personId })}
+      {...(ghostRequest != null && !bare ? { "data-ghost": ghostRequest } : {})} tabIndex={tabbable && !bare ? 0 : -1}
       aria-label={card.aria} aria-pressed={kind === "node" ? card.selected : undefined} title={card.title}
       style={{ left: x, top: y, width: w, height: h }}>
       {card.tab && <span className="you" aria-hidden="true">{card.tab.icon && <User size={16} aria-hidden="true" />}{card.tab.word}</span>}
