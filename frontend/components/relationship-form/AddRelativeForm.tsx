@@ -104,7 +104,8 @@ export default function AddRelativeForm({ treeId, anchor, kind, side, people, pr
   const rows = useMemo(
     () =>
       lines.map((line, i) => {
-        const parsed = kind === "parent" ? { name: line, gender: "" as Gender, deceased: false } : parseQuickName(line);
+        const quick = kind === "parent" ? null : parseQuickName(line);
+        const parsed = quick ? { name: quick.bare, gender: quick.gender, deceased: quick.deceased } : { name: line, gender: "" as Gender, deceased: false };
         const key = `${i}|${parsed.name}`;
         return { key, ...parsed, ...rowEdits[key] };
       }),
