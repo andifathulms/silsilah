@@ -1,13 +1,12 @@
-import { Fragment } from "react";
 import { Lock } from "lucide-react";
 import GarisKeluarga from "@/components/brand/GarisKeluarga";
 import Wordmark from "@/components/brand/Wordmark";
-import { lifespan, monthYear } from "@/lib/format";
+import { monthYear } from "@/lib/format";
 import { shareT } from "@/lib/i18n-share";
 import type { Locale } from "@/lib/locale";
-import { fullName } from "@/lib/people";
 import type { PublicShareSummary } from "@/lib/types";
 import { CoverActions, CoverLeave, CoverMore } from "./CoverActions";
+import FoundersLine from "./FoundersLine";
 
 /**
  * The cover (DECISIONS §9.1; board Share-phone frame 2, Share-desktop frame 1): the family's name on deep green,
@@ -41,24 +40,7 @@ export default function ShareCover({ summary, locale }: { summary: PublicShareSu
         {founders.length > 0 && (
           <div>
             <p className="cover-label-ink">{t("cover.from")}</p>
-            <p className="cover-founders">
-              {founders.map((f, i) => (
-                <Fragment key={f.id}>
-                  {i === 1 && (
-                    <span className="eq">
-                      <svg width="20" height="7" viewBox="0 0 20 7" aria-hidden><path d="M0 1.25H20M0 5.75H20" /></svg>
-                      <span className="sr-only">{t("cover.married")}</span>
-                    </span>
-                  )}
-                  {i > 1 && <span className="sep"> · </span>}
-                  <span className="founder">
-                    <b>{fullName(f)}</b>
-                    {years && <small className="num">{lifespan(f, locale)}</small>}
-                  </span>
-                </Fragment>
-              ))}
-              {summary.more_founders > 0 && <span className="sep">{" "}{t("cover.more", { n: summary.more_founders })}</span>}
-            </p>
+            <FoundersLine founders={founders} more={summary.more_founders} years={years} locale={locale} />
           </div>
         )}
         <CoverActions />

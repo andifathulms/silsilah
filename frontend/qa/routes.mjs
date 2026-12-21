@@ -101,4 +101,7 @@ export const ROUTES = [
   { id: "share-list", path: "/share/{share}?v=daftar", as: null, themes: ["L"], from: 5 },
   { id: "share-person", path: "/share/{share}?p={person:Dewi Rahman, S.Pd.}", as: null, themes: ["L"], from: 5 },
   { id: "join", path: "/join", as: null, themes: ["L"], from: 5 },
+  { id: "join-code", path: "/join/RAHMA7K4PQ9", as: null, themes: ["L"], from: 5 },
+  { id: "join-expired", path: "/join/RAHMA5MX2TC", as: null, themes: ["L"], from: 5 },
+  { id: "join-gita", path: "/join/RAHMAH3NW2D", as: "gita", themes: ["L"], from: 5 },
 ];

@@ -127,10 +127,7 @@ export default function LoginForm({ initialMode, next, ended, demo }: {
 
   function enter(token: string) {
     setToken(token);
-    const pending = next ? null : pendingPath();
-    // Until phase 05 Part E, /join/[token] does not clear the stored invitation itself.
-    if (pending?.startsWith("/join/")) window.localStorage.removeItem("silsilah_pending_invite");
-    router.replace(next ?? pending ?? "/trees");
+    router.replace(next ?? pendingPath() ?? "/trees");
   }
 
   async function submit(e: React.FormEvent) {
