@@ -453,6 +453,15 @@ class ClaimTests(ProposalTestBase):
         self.rina.refresh_from_db()
         self.assertIsNone(self.rina.claimed_by)
 
+    def test_reviewer_releases_someone_elses_claim(self):
+        self.rina.claimed_by = self.viewer
+        self.rina.save()
+        self.as_(self.owner)
+        self.assertEqual(self.client.delete(f"/api/trees/{self.tree.id}/people/{self.rina.id}/claim/").status_code, 204)
+        self.rina.refresh_from_db()
+        self.assertIsNone(self.rina.claimed_by)
+        self.assertTrue(self.tree.memberships.filter(user=self.viewer).exists())
+
     def test_revert_claim(self):
         cr_id = self.claim(self.viewer, self.rina).data["id"]
         self.as_(self.owner)

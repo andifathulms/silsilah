@@ -360,6 +360,11 @@ export const editorId: Dict = {
   "claim.releaseBody": "Data {name} tetap ada di pohon.",
   "claim.releaseYes": "Lepaskan",
   "claim.released": "Profil dilepas dari akun",
+  "claim.releaseOther": "Lepaskan klaim {name}",
+  "claim.releaseOtherTitle": "Lepaskan klaim {name}?",
+  "claim.releaseOtherBody": "{name} tetap menjadi anggota pohon dan bisa mengklaim lagi.",
+  "claim.releaseOtherYes": "Lepaskan",
+  "claim.releasedOther": "Klaim {name} dilepas",
   // Change parents and birth order
   "changeParents.titleFor": "Ganti orang tua {name}",
   "changeParents.nowBio": "Orang tua kandung saat ini: {names}.",
@@ -813,6 +818,11 @@ export const editorEn: Dict = {
   "claim.releaseBody": "{name}'s details stay in the tree.",
   "claim.releaseYes": "Unlink",
   "claim.released": "Profile unlinked from the account",
+  "claim.releaseOther": "Release {name}'s claim",
+  "claim.releaseOtherTitle": "Release {name}'s claim?",
+  "claim.releaseOtherBody": "{name} stays a member of the tree and can claim again.",
+  "claim.releaseOtherYes": "Release",
+  "claim.releasedOther": "{name}'s claim released",
   // Change parents and birth order
   "changeParents.titleFor": "Change {name}'s parents",
   "changeParents.nowBio": "Biological parents now: {names}.",

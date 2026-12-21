@@ -13,7 +13,7 @@ import { useFeedback } from "@/components/ui/Feedback";
 import PersonPicker from "@/components/ui/PersonPicker";
 import Tag from "@/components/ui/Tag";
 
-/** "Ini saya" and "Lepaskan profil saya" (spec-editor §4.12; BOARDS Usulan 11, 12): one question each, one toast. */
+/** "Ini saya", "Lepaskan profil saya" and a reviewer's "Lepaskan klaim {name}" (spec-editor §4.12; BOARDS Usulan 11, 12): one question each, one toast. */
 export function useClaim(treeId: number, onChanged: () => void | Promise<void>) {
   const { t } = useI18n();
   const { toast, confirm } = useFeedback();
@@ -68,7 +68,28 @@ export function useClaim(treeId: number, onChanged: () => void | Promise<void>) 
     [confirm, t, treeId, onChanged, toast, claimNow, fail]
   );
 
-  return { claim, release };
+  /** A reviewer releases another member's claim (owner ruling 21 Dec): the member stays and may claim again, so there
+   *  is no undo here (claiming again would link the profile to the reviewer). */
+  const releaseOther = useCallback(
+    async (person: Person, member: string) => {
+      const ok = await confirm({
+        title: t("claim.releaseOtherTitle", { name: member }),
+        body: t("claim.releaseOtherBody", { name: member }),
+        confirmLabel: t("claim.releaseOtherYes"),
+      });
+      if (!ok) return;
+      try {
+        await api.unclaimPerson(treeId, person.id);
+        await onChanged();
+        toast({ tone: "success", message: t("claim.releasedOther", { name: member }) });
+      } catch (err) {
+        fail(err);
+      }
+    },
+    [confirm, t, treeId, onChanged, toast, fail]
+  );
+
+  return { claim, release, releaseOther };
 }
 
 /**

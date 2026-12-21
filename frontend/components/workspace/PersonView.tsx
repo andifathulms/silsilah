@@ -192,7 +192,7 @@ function PersonActions({
   ws, person, writes, mine, foldItem,
 }: { ws: WorkspaceState; person: Person; writes: boolean; mine: boolean; foldItem: React.ReactNode }) {
   const { t } = useI18n();
-  const { tree, treeId, isOwner } = ws;
+  const { tree, treeId, isOwner, canReview } = ws;
   const id = person.id;
   const name = fullName(person);
   const profile = `/trees/${treeId}/person/${id}`;
@@ -203,9 +203,15 @@ function PersonActions({
   // 14/20 hints (spec-editor §7.1): what proposes says so; what a trusted Kontributor sends for review says that.
   const proposeHint = proposing ? t("archive.proposes") : undefined;
   const reviewHint = trusted ? t("archive.needsReview") : proposeHint;
-  const { release } = useClaim(treeId, ws.refresh);
+  const { release, releaseOther } = useClaim(treeId, ws.refresh);
+  // Someone else's claim: only a reviewer may release it (Tree.can_review), next to one's own release.
+  const claimant = person.claimed_by_name || person.claimed_by_username || "";
   const releaseItem = mine ? (
     <MenuItem icon={<UserX size={20} aria-hidden />} onSelect={() => void release(person)}>{t("claim.release")}</MenuItem>
+  ) : canReview && person.claimed_by != null && claimant ? (
+    <MenuItem icon={<UserX size={20} aria-hidden />} onSelect={() => void releaseOther(person, claimant)}>
+      {t("claim.releaseOther", { name: claimant })}
+    </MenuItem>
   ) : null;
 
   const menu = (items: React.ReactNode) => (
