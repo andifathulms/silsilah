@@ -487,3 +487,24 @@ a.wk-chip { min-height: 48px; text-decoration: none; }
 .order-year, .order-from { font: 400 14px/20px var(--font-sans); }
 .order-year { color: var(--ink-soft); }
 .order-from { color: var(--muted); }
+.dialog-body .dlg-word { margin: calc(-1 * var(--s-2)) 0; color: var(--ink-soft); font: 400 16px/24px var(--font-sans); }
+.dialog-body .dlg-preview { margin: 0; color: var(--ink-soft); font: 400 14px/20px var(--font-sans); }
+.dialog-body .dlg-strong { margin: 0; font: 600 16px/24px var(--font-sans); }
+.dialog-body .dlg-summary { margin: 0; color: var(--ink); font: 400 16px/24px var(--font-sans); }
+.merge-sides { display: grid; grid-template-columns: 1fr; gap: var(--s-4); }
+.merge-side { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; padding: var(--s-4); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
+.merge-side > p { margin: 0; color: var(--ink-soft); font: 400 14px/20px var(--font-sans); }
+.merge-side > .radio-card { margin-top: var(--s-2); }
+.merge-head { margin: 0; color: var(--muted); font: 600 14px/20px var(--font-sans); }
+.merge-who { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.merge-name { min-width: 0; overflow-wrap: anywhere; font: 600 16px/22px var(--font-sans); }
+.merge-diffs { display: flex; flex-direction: column; gap: var(--s-4); }
+.merge-diff .radio-cards { display: grid; grid-template-columns: 1fr; gap: var(--s-2); }
+.merge-diff .radio-cards > legend { margin-bottom: var(--s-2); font: 600 14px/20px var(--font-sans); }
+.merge-diff .radio-card .title { font: 600 16px/24px var(--font-sans); overflow-wrap: anywhere; }
+@media (min-width: 760px) {
+  .merge-sides { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .merge-diff .radio-cards { grid-template-columns: repeat(2, minmax(160px, 1fr)); }
+}
+/* Inside a dialog the picker's list flows under its field, so the dialog's own scroll shows all of it. */
+.dialog-body .picker-list.is-floating { position: static; max-height: none; }

@@ -41,6 +41,15 @@ export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
   const wasParentsOpen = useRef(false);
   if (parentsOpen && !wasParentsOpen.current) parentsFor.current = { key: ++opened.current, child: selected! };
   wasParentsOpen.current = parentsOpen;
+  const mergeFor = useRef<{ key: number; person: Person; other?: number } | null>(null);
+  const mergeOpen = dialog === "merge" && selected != null;
+  const wasMergeOpen = useRef(false);
+  if (mergeOpen && !wasMergeOpen.current) mergeFor.current = { key: ++opened.current, person: selected!, other: ws.mergeWith };
+  wasMergeOpen.current = mergeOpen;
+  const connectFor = useRef<{ key: number; anchor: number | null } | null>(null);
+  const wasConnectOpen = useRef(false);
+  if (dialog === "connect" && !wasConnectOpen.current) connectFor.current = { key: ++opened.current, anchor: ws.selectedId };
+  wasConnectOpen.current = dialog === "connect";
 
   return (
     <>
@@ -82,59 +91,16 @@ export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
         <BirthOrderForm key={orderFor.current.key} ws={ws} parents={orderFor.current.parents} open={ws.orderParentIds != null} onClose={() => ws.setOrderParentIds(null)} />
       )}
 
-      {dialog === "merge" && selected && (
-        <Modal title={t("merge.title")} subtitle={selected.name} onClose={closeDialog}>
-          <MergeForm
-            treeId={treeId}
-            person={selected}
-            initialOther={ws.mergeWith}
-            people={people}
-            relationships={relationships}
-            proposing={proposing}
-            onCancel={closeDialog}
-            onDone={async (result, keepId) => {
-              closeDialog();
-              await refresh();
-              if (announceProposal(result) || !result) return;
-              const kept = people.find((p) => p.id === keepId);
-              ws.select(keepId);
-              ws.toast({
-                tone: "success",
-                message: t("merge.done", { name: kept?.name ?? "" }),
-                action: ws.canReview
-                  ? {
-                      label: t("common.undo"),
-                      onAction: () =>
-                        ws.attempt(async () => {
-                          await api.revertChangeRequest(treeId, result.request.id);
-                          await refresh();
-                        }),
-                    }
-                  : undefined,
-              });
-            }}
-          />
-        </Modal>
+      {mergeFor.current && (
+        <MergeForm key={mergeFor.current.key} ws={ws} person={mergeFor.current.person} initialOther={mergeFor.current.other} open={dialog === "merge"} onClose={closeDialog} />
       )}
 
       {parentsFor.current && (
         <ChangeParentsForm key={parentsFor.current.key} ws={ws} child={parentsFor.current.child} open={dialog === "changeParents"} onClose={closeDialog} />
       )}
 
-      {dialog === "connect" && (
-        <Modal title={t("tree.connect")} subtitle={t("tree.connectSub")} onClose={closeDialog}>
-          <RelationshipForm
-            people={people}
-            anchorId={ws.selectedId ?? undefined}
-            onCancel={closeDialog}
-            onSubmit={async ({ type, person_a, person_b, ...extra }) => {
-              const result = await commit(treeId, new ChangeSet().link(type, person_a, person_b, extra));
-              closeDialog();
-              await refresh();
-              announceProposal(result);
-            }}
-          />
-        </Modal>
+      {connectFor.current && (
+        <RelationshipForm key={connectFor.current.key} ws={ws} anchorId={connectFor.current.anchor} open={dialog === "connect"} onClose={closeDialog} />
       )}
 
       <ArchivedDialog ws={ws} open={dialog === "archived"} onClose={closeDialog} />

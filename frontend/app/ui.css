@@ -197,6 +197,7 @@ html:has(.dialog[open]) { overflow: hidden; }
     border-bottom: 1px solid var(--border); border-radius: var(--r-lg);
   }
   .dialog.is-440 { max-width: 440px; }
+  .dialog.is-640 { max-width: 640px; }
   .dialog-foot { justify-content: flex-end; padding-bottom: var(--s-4); }
   .dialog-foot > .btn { flex: none; min-height: var(--h-control); }
 }

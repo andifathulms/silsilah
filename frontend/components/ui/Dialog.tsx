@@ -15,8 +15,8 @@ export interface DialogProps {
   open: boolean;
   onClose: () => void;
   title: string;
-  /** 560 for forms, 440 for a question. */
-  width?: 560 | 440;
+  /** 560 for forms, 440 for a question, 640 only for merging duplicates. */
+  width?: 640 | 560 | 440;
   /** Sticky; the filled action on the right. */
   footer?: React.ReactNode;
   /** Closing while this returns true first asks "Buang perubahan?" (spec-editor §6.3). */
@@ -97,7 +97,7 @@ export default function Dialog({
     <>
       <dialog
         ref={ref}
-        className={`dialog${width === 440 ? " is-440" : ""}${auto ? " is-auto" : ""}`}
+        className={`dialog${width === 440 ? " is-440" : width === 640 ? " is-640" : ""}${auto ? " is-auto" : ""}`}
         role={role}
         aria-labelledby={titleId}
         aria-describedby={describedBy}

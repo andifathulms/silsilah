@@ -138,8 +138,8 @@ export default function PersonPicker({
     // The people who can't be chosen: all of them before typing, the matches after; behind one closed row.
     if (gather) {
       const barred = q
-        ? searchPeople(index, query, { anchorId, limit: 50 }).map((h) => h.person).filter((p) => exclude!.has(p.id))
-        : [...exclude!.keys()].map((id) => index.byId.get(id)).filter((p): p is Person => !!p);
+        ? searchPeople(index, query, { anchorId, limit: 50 }).map((h) => h.person).filter((p) => exclude!.has(p.id) && p.id !== anchorId)
+        : [...exclude!.keys()].map((id) => index.byId.get(id)).filter((p): p is Person => !!p && p.id !== anchorId);
       if (barred.length) {
         out.push({ kind: "more", id: `${uid}-more`, group: "barred", n: barred.length });
         if (barredOpen) for (const p of barred) add("barred", p);
