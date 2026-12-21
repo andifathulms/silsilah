@@ -147,12 +147,13 @@ textarea.input { display: block; min-height: 96px; padding: var(--s-3) var(--s-4
 
 /* ---------------------------------------------------------- 12. Toast -- */
 .toast-host {
-  position: fixed; z-index: var(--z-toast); inset-inline: var(--s-4); margin: 0; pointer-events: none;
-  bottom: max(calc(var(--s-4) + env(safe-area-inset-bottom, 0px)), calc(var(--sheet-top) + var(--s-3)));
+  position: fixed; z-index: var(--z-toast); margin: 0; pointer-events: none;
+  left: var(--s-4); right: calc(var(--s-4) + var(--toast-right));
+  bottom: max(calc(var(--s-4) + env(safe-area-inset-bottom, 0px)), calc(max(var(--sheet-top), var(--toast-bottom)) + var(--s-3)));
   display: flex; justify-content: center;
 }
 /* Inside an open dialog the toast stands at the top, clear of the footer buttons. */
-.dialog .toast-host { top: calc(var(--s-4) + env(safe-area-inset-top, 0px)); bottom: auto; }
+.dialog .toast-host { top: calc(var(--s-4) + env(safe-area-inset-top, 0px)); bottom: auto; right: var(--s-4); }
 .toast { padding: 4px var(--s-4); width: 100%; pointer-events: auto; }
 .toast.has-action { padding: 4px var(--s-2) 4px var(--s-4); }
 .toast p { margin: 0; padding: var(--s-2) 0; flex: 1 1 auto; min-width: 0; max-width: none; overflow-wrap: anywhere; }

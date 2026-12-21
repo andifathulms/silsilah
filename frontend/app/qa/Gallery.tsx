@@ -38,6 +38,7 @@ import SearchField from "@/components/ui/SearchField";
 import PlanMeter from "@/components/billing/PlanMeter";
 import ThemeChoice from "@/components/chrome/ThemeChoice";
 import LanguageChoice from "@/components/chrome/LanguageChoice";
+import ContextBar from "@/components/workspace/ContextBar";
 import SheetAddFooter from "@/components/workspace/SheetAddFooter";
 import { lifeLine, lifespan, type LifeFields } from "@/lib/format";
 import { ApiError } from "@/lib/api";
@@ -279,6 +280,14 @@ export default function Gallery({ theme }: { theme?: "light" | "dark" }) {
       <Row id="30" title="30 Mark, Wordmark, GarisKeluarga">
         <Line><Wordmark href="/" /><Mark size={32} title="Jejak Silsilah" /><Mark size={16} /><GarisKeluarga on="light" size="empty" /></Line>
         <div style={{ background: "var(--deep)", padding: "var(--s-5)", borderRadius: "var(--r-md)" }}><Line><Wordmark tone="deep" /><GarisKeluarga on="deep" size="cover-phone" /></Line></div>
+      </Row>
+
+      <Row id="22" title="22 ContextBar">
+        <div style={{ display: "grid", gap: "var(--s-4)", justifyItems: "start", overflowX: "auto" }}>
+          <ContextBar personName="Ahmad Rahman" showLabel onAdd={(kind) => toast({ message: `Tambah: ${kind}` })} disabled={{ parent: "Ayah dan ibu sudah ada" }} />
+          <ContextBar personName="Ahmad Rahman" showLabel={false} onAdd={(kind) => toast({ message: `Tambah: ${kind}` })} />
+          <ContextBar personName="Dewi Rahman" showLabel={false} onAdd={(kind) => toast({ message: `Tambah: ${kind}` })} locked={{ parent: "Batas paket Gratis", child: "Batas paket Gratis" }} />
+        </div>
       </Row>
 
       <Row id="23" title="23 SheetAddFooter">

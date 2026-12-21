@@ -21,8 +21,6 @@ import type { ChangeRequest, Coparent, Person, Relationship, Tree, TreeGraph, Us
 import type { TreeLayout } from "@/lib/tree-layout";
 import { openUpgradeSheet } from "@/components/billing/UpgradeSheet";
 import TreeView, { type TreeCameraHandle, type TreeViewMode } from "@/components/tree-view/TreeView";
-import Legend from "@/components/tree-view/Legend";
-import ZoomBar from "@/components/tree-view/ZoomBar";
 import CommandPalette from "@/components/tree-view/CommandPalette";
 import { OccasionsDialog, useOccasions } from "@/components/occasions/OnThisDay";
 import type { Detent } from "@/components/ui/BottomSheet";
@@ -32,7 +30,9 @@ import type { RelativeKind } from "@/components/relationship-form/AddRelativeFor
 import WorkspaceDialogs from "./WorkspaceDialogs";
 import PersonPanel, { type PanelView } from "./PersonPanel";
 import PersonSheet from "./PersonSheet";
-import ViewSwitch, { type ViewPill } from "./ViewSwitch";
+import { type ViewPill } from "./ViewSwitch";
+import CanvasControls from "./CanvasControls";
+import ContextBar from "./ContextBar";
 import WorkspaceTopBar from "./WorkspaceTopBar";
 import InboxPopover from "./InboxPopover";
 import KeyboardHelp from "./KeyboardHelp";
@@ -167,8 +167,6 @@ export default function Workspace({ treeId }: { treeId: number }) {
   const cameraRef = useRef<TreeCameraHandle>(null);
   const [zoomK, setZoomK] = useState(1);
   const bp = useBreakpoint();
-  /** The generation rail's width (DECISIONS §8.8): the interim controls keep clear of it. */
-  const railW = bp === "desktop" ? 64 : 36;
   const wide = useMediaQuery(MQ.wide);
   const isPhone = useMediaQuery(PHONE_QUERY);
 
@@ -660,6 +658,26 @@ export default function Workspace({ treeId }: { treeId: number }) {
 
   const drawer = bp === "tablet";
   const panelView: PanelView = selectedGhostRequest ? "review" : "person";
+  const writes = tree?.my_write_mode != null;
+  // The context bar: from 1024, with write rights, a selected real person and the panel on "person".
+  const showCtx = bp === "desktop" && writes && selected != null && selected.id > 0 && panelView === "person";
+
+  // Toasts keep clear of the panel, the context bar and the zoom bar (§9 row 12): two runtime properties on the root.
+  const toastRight = bp === "desktop" ? "var(--w-panel)" : bp === "tablet" && drawer && selected != null ? "400px" : "0px";
+  const toastBottom = bp === "desktop" ? (showCtx ? "156px" : "76px") : bp === "tablet" ? "76px" : "0px";
+  useEffect(() => {
+    const root = document.documentElement.style;
+    root.setProperty("--toast-right", toastRight);
+    root.setProperty("--toast-bottom", toastBottom);
+  }, [toastRight, toastBottom]);
+  useEffect(
+    () => () => {
+      const root = document.documentElement.style;
+      root.removeProperty("--toast-right");
+      root.removeProperty("--toast-bottom");
+    },
+    []
+  );
 
   // A selected in-law whose own family the open view leaves out: "Keluarga Nadia: 6 orang tidak ditampilkan".
   const hiddenFamily = useMemo(() => {
@@ -886,9 +904,19 @@ export default function Workspace({ treeId }: { treeId: number }) {
     drawn.current = ids;
     setDrawnIds((cur) => (cur && cur.size === ids.size && [...ids].every((x) => cur.has(x)) ? cur : ids));
   }, []);
-  const insetRight = drawer && selected ? 416 : 16;
-  const insetBottom = isPhone ? 200 : 0;
-  const insets = useMemo(() => ({ top: 0, right: insetRight, bottom: insetBottom, left: 0 }), [insetRight, insetBottom]);
+  // The safe viewport (CSS px, the rail not included): by layout and role, never by whether somebody is selected,
+  // so a first selection does not move the tree. Tablets: the drawer; phones: the sheet's stop.
+  const drawerOpen = drawer && selected != null;
+  const sheetHigh = isPhone && selected != null && detent !== "peek";
+  const insets = useMemo(
+    () =>
+      bp === "desktop"
+        ? { top: 80, right: 16, bottom: writes ? 160 : 80, left: 16 }
+        : bp === "tablet"
+          ? { top: 80, right: drawerOpen ? 416 : 16, bottom: 80, left: 16 }
+          : { top: 72, right: 12, bottom: sheetHigh ? 434 : 212, left: 12 },
+    [bp, writes, drawerOpen, sheetHigh]
+  );
   const treeLabel = wordFill(words.canvas.label, { tree: tree?.name ?? "" });
   const mainRootId = tree?.main_root ?? null;
   const treeView = useMemo(
@@ -968,7 +996,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
       )}
 
       <main className="wk-body">
-        <div className="wk-canvas" id="pohon" tabIndex={-1}>
+        <div className="wk-canvas" id="pohon" tabIndex={-1} data-drawer={drawerOpen || undefined}>
           {status === "ready" && people.length === 0 ? (
             <div className="onboarding">
               <div className="empty-icon"><Sprout size={26} /></div>
@@ -991,25 +1019,24 @@ export default function Workspace({ treeId }: { treeId: number }) {
           ) : (
             treeView
           )}
-          {people.length > 0 && (
+          {status === "ready" && people.length > 0 && (
             <>
-              {/* Interim view switch and zoom bar (Part B places them for good, §12.10). */}
-              <div style={{ position: "absolute", zIndex: "var(--z-canvas-chrome)", top: 10, left: railW + 10, right: 10, padding: 6, overflowX: "auto", pointerEvents: "none" }}>
-                <div style={{ width: "max-content", pointerEvents: "auto", display: "flex", gap: 8, alignItems: "center" }}>
-                  <ViewSwitch view={view} onChange={changeView} pill={pill} />
+              <CanvasControls
+                view={view}
+                onView={changeView}
+                pill={pill}
+                member={canEdit}
+                camera={cameraRef}
+                k={zoomK}
+                wide={wide}
+                toMe={tree?.my_person != null ? () => select(tree.my_person as number, { centre: true }) : undefined}
+                covered={sheetHigh}
+              />
+              {showCtx && selected && (
+                <div className="wk-float wk-ctx">
+                  <ContextBar personName={fullName(selected)} showLabel={wide} onAdd={onAddFor} disabled={addDisabled} locked={addLocked} />
                 </div>
-              </div>
-              <div style={{ position: "absolute", zIndex: "var(--z-canvas-chrome)", left: railW + 16, bottom: isPhone ? 200 + 12 + 48 + 12 : 16 }}>
-                <Legend audience={canEdit ? "member" : "redacted"} leluhur={view === "ancestors"} presentation={isPhone ? "sheet" : "popover"} />
-              </div>
-              <div style={{ position: "absolute", zIndex: "var(--z-canvas-chrome)", right: 16 + (drawer && selected ? 400 : 0), bottom: isPhone ? 200 + 12 : 16 }}>
-                <ZoomBar
-                  camera={cameraRef}
-                  k={zoomK}
-                  showReadout={bp === "tablet" || (bp === "desktop" && wide)}
-                  toMe={tree?.my_person != null ? () => select(tree.my_person as number, { centre: true }) : undefined}
-                />
-              </div>
+              )}
             </>
           )}
         </div>
