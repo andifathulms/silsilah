@@ -17,6 +17,7 @@ SAMPLES = {
     "end_date_precision": (SP, "before"),
     "end_reason": (SP, "death"),
     "is_biological": (PC, False),
+    "nonbio_kind": (PC, "raised"),
 }
 
 # field -> what has to be sent with it for the value to stick (a precision
@@ -24,6 +25,7 @@ SAMPLES = {
 WITH = {
     "start_date_precision": {"start_date": "1998-06-06"},
     "end_date_precision": {"end_date": "2004-02-01"},
+    "nonbio_kind": {"is_biological": False},
 }
 
 

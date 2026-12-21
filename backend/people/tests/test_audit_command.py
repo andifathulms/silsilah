@@ -46,6 +46,10 @@ class AuditRelationshipsTests(TestCase):
             "end_reason_on_parent": [add(PC, "Yuni", "Ayu", end_reason="divorce")],
             "dates_on_parent": [add(PC, "Yuni", "Bayu", is_biological=False, end_date="2001-01-01")],
             "non_biological_spouse": [add(SP, "Siti Rohmah", "Hendro", is_biological=False)],
+            "nonbio_kind_mismatch": [
+                add(PC, "Wahyu", "Rizal", nonbio_kind="raised"),
+                add(SP, "Lestari", "Hendro", nonbio_kind="adopted"),
+            ],
             "link_dates": [add(SP, "Siti Rohmah", "Yanto", start_date="1985-01-01", end_date="1980-01-01")],
             "living_with_death_date": [n["Ade"]],
             "person_dates": [n["Suparman"]],

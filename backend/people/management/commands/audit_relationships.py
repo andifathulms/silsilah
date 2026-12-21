@@ -29,6 +29,7 @@ FINDINGS = {
     "end_reason_on_parent": "parent link ids with an end_reason",
     "dates_on_parent": "parent link ids with a date that kind can't have",
     "non_biological_spouse": "marriage ids marked not biological",
+    "nonbio_kind_mismatch": "relationship ids with an adopted/raised kind on a birth parent or a marriage",
     "link_dates": "relationship ids ending before they start",
     "living_with_death_date": "person ids living, with a death date",
     "person_dates": "person ids who died before they were born",
@@ -53,13 +54,19 @@ def audit(tree):
         if r.type == PC:
             parents.setdefault(r.person_b_id, set()).add(r.person_a_id)
             if r.person_a_id in active:
-                kinds.setdefault(r.person_b_id, Counter())[parent_bucket(r.is_biological)] += 1
+                kinds.setdefault(r.person_b_id, Counter())[parent_bucket(r.is_biological, r.nonbio_kind)] += 1
             if r.end_reason:
                 out["end_reason_on_parent"].append(r.id)
-            if r.end_date or (r.is_biological and r.start_date):
+            bucket = parent_bucket(r.is_biological, r.nonbio_kind)
+            if (r.end_date and bucket != "raised") or (bucket == "bio" and r.start_date):
                 out["dates_on_parent"].append(r.id)
-        elif not r.is_biological:
-            out["non_biological_spouse"].append(r.id)
+            if r.is_biological and r.nonbio_kind:
+                out["nonbio_kind_mismatch"].append(r.id)
+        else:
+            if not r.is_biological:
+                out["non_biological_spouse"].append(r.id)
+            if r.nonbio_kind:
+                out["nonbio_kind_mismatch"].append(r.id)
         if certainly_before(
             bounds(r.end_date, r.end_date_precision), bounds(r.start_date, r.start_date_precision)
         ):

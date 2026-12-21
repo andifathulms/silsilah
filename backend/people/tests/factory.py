@@ -32,9 +32,9 @@ def persist(plan, tree, *, bulk=False):
     ] + [
         Relationship(
             tree=tree, type=Relationship.TYPE_PARENT_CHILD, person_a=p[parent], person_b=p[child],
-            is_biological=bio,
+            is_biological=bio, nonbio_kind=kind,
         )
-        for _, parent, child, bio, _kind in plan.edges
+        for _, parent, child, bio, kind in plan.edges
     ]
     if bulk:
         Relationship.objects.bulk_create(links)

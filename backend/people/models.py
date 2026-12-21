@@ -227,6 +227,11 @@ class Relationship(models.Model):
     # spouse only: why the marriage ended (with end_date), for "cerai"/"wafat".
     END_REASONS = [("", "—"), ("divorce", "Divorce"), ("death", "Death")]
     end_reason = models.CharField(max_length=8, choices=END_REASONS, blank=True)
+    # parent_child only: what a non-biological parent is ("angkat" or "asuh").
+    # Empty exactly when the link is a marriage or biological; is_biological
+    # stays the source of truth for "kandung or not".
+    NONBIO_KINDS = [("", "—"), ("adopted", "Anak angkat"), ("raised", "Anak asuh / diasuh")]
+    nonbio_kind = models.CharField(max_length=10, choices=NONBIO_KINDS, blank=True, default="")
 
     # What a link records besides its type and its two people, with the value
     # of a row that doesn't say. Every path that creates, edits, copies,
@@ -239,6 +244,7 @@ class Relationship(models.Model):
         "end_date_precision": "exact",
         "end_reason": "",
         "is_biological": True,
+        "nonbio_kind": "",
     }
     DATA_FIELDS = list(DATA_DEFAULTS)
 

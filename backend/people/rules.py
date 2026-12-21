@@ -24,6 +24,7 @@ FIELD_WORDS = {
     "end_date": "Tanggal berakhir",
     "end_reason": "Alasan berakhir",
     "is_biological": "Jenis hubungan orang tua",
+    "nonbio_kind": "Angkat atau asuh",
 }
 TYPE_WORDS = {SP: "pernikahan", PC: "hubungan orang tua dan anak"}
 DUPLICATE_LINK = "Mereka sudah terhubung seperti ini."
@@ -130,17 +131,24 @@ def check_relationship(rel):
         if rel.type == PC:
             _check_no_cycle(rel, above)
         _check_direct_line(rel, above)
-    if rel.type == PC and changed("type", "person_b_id", "is_biological"):
+    if rel.type == PC and changed("type", "person_b_id", "is_biological", "nonbio_kind"):
         _check_parent_caps(rel)
 
 
 def _normalise(rel):
     """Silent fixes that lose nothing (spec-kinship §1.7): a missing date has
-    no precision to speak of."""
+    no precision to speak of; a birth parent has no kind; a non-biological
+    parent of no stated kind is adoptive (old clients send only
+    is_biological=false)."""
     if rel.start_date is None:
         rel.start_date_precision = "exact"
     if rel.end_date is None:
         rel.end_date_precision = "exact"
+    if rel.type == PC:
+        if rel.is_biological:
+            rel.nonbio_kind = ""
+        elif rel.nonbio_kind == "":
+            rel.nonbio_kind = "adopted"
 
 
 def _check_identity(rel):
@@ -151,23 +159,35 @@ def _check_identity(rel):
 
 
 def _check_fields_for_type(rel):
-    """A marriage has no parent kind; a parent link has no end and, for a
-    birth parent, no dates (the birth is on the person)."""
+    """A marriage has no parent kind; a parent link has no end reason; a
+    birth parent has no dates (the birth is on the person), an adoptive one
+    no end ("diangkat sejak"), a raising one both ("diasuh 1990-2000")."""
     if rel.type == SP:
-        wrong, belongs_to = [] if rel.is_biological else ["is_biological"], PC
+        wrong = ["is_biological"] if not rel.is_biological else []
+        if rel.nonbio_kind:
+            wrong.append("nonbio_kind")
+        belongs_to = PC
     elif rel.type == PC:
-        wrong, belongs_to = [f for f in ("end_reason", "end_date") if getattr(rel, f)], SP
-        if rel.is_biological and rel.start_date:
+        bucket = parent_bucket(rel.is_biological, rel.nonbio_kind)
+        wrong = ["end_reason"] if rel.end_reason else []
+        if rel.end_date and bucket != "raised":
+            wrong.append("end_date")
+        if rel.start_date and bucket == "bio":
             wrong.append("start_date")
+        belongs_to = SP
     else:
         return
     if wrong:
-        field = wrong[0]
-        raise RuleError(
-            "field_not_for_type",
-            f"{FIELD_WORDS[field]} hanya berlaku untuk {TYPE_WORDS[belongs_to]}.",
-            field=field, field_word=FIELD_WORDS[field], type=belongs_to, type_word=TYPE_WORDS[belongs_to],
-        )
+        raise field_not_for_type(wrong[0], belongs_to)
+
+
+def field_not_for_type(field, belongs_to):
+    """The refusal of a value the link's type can't have."""
+    return RuleError(
+        "field_not_for_type",
+        f"{FIELD_WORDS[field]} hanya berlaku untuk {TYPE_WORDS[belongs_to]}.",
+        field=field, field_word=FIELD_WORDS[field], type=belongs_to, type_word=TYPE_WORDS[belongs_to],
+    )
 
 
 def _check_dates(rel):
@@ -271,7 +291,7 @@ def _parent_kinds(child_id):
     from .models import Relationship
 
     rows = Relationship.objects.filter(type=PC, person_b_id=child_id, person_a__is_archived=False)
-    return {pk: parent_bucket(bio) for pk, bio in rows.values_list("pk", "is_biological")}
+    return {pk: parent_bucket(bio, kind) for pk, bio, kind in rows.values_list("pk", "is_biological", "nonbio_kind")}
 
 
 def _too_many_parents(child, bucket):
@@ -287,7 +307,7 @@ def _too_many_parents(child, bucket):
 def _check_parent_caps(rel):
     """At most two birth, two adoptive and four raising parents. Archived
     parents don't count, so a wrong one can be archived and replaced."""
-    bucket = parent_bucket(rel.is_biological)
+    bucket = parent_bucket(rel.is_biological, rel.nonbio_kind)
     others = [kind for pk, kind in _parent_kinds(rel.person_b_id).items() if pk != rel.pk]
     if others.count(bucket) >= LIMITS[bucket]:
         raise _too_many_parents(rel.person_b, bucket)
@@ -300,7 +320,7 @@ def check_restore(person):
 
     links = Relationship.objects.filter(type=PC, person_a=person).select_related("person_b").order_by("id")
     for link in links:
-        bucket = parent_bucket(link.is_biological)
+        bucket = parent_bucket(link.is_biological, link.nonbio_kind)
         others = [kind for pk, kind in _parent_kinds(link.person_b_id).items() if pk != link.pk]
         if others.count(bucket) >= LIMITS[bucket]:
             raise _too_many_parents(link.person_b, bucket)

@@ -10,9 +10,8 @@ Table notation used by `Plan.person`:
 - born / died: "1947-09-12" exact, "1947" year only, "~1920" about (both stored
   as 1 January of that year, like PersonForm does);
 - dead=True with no `died`: deceased, death date unknown.
-- `kind` on parent edges: "" (biological), "adopted" (angkat), "raised" (asuh).
-  Until commit K4 (phase 04) the persisters map every non-biological edge to
-  `is_biological=False` and ignore `kind`.
+- `kind` on parent edges: "" (biological), "adopted" (angkat), "raised" (asuh),
+  stored as `Relationship.nonbio_kind` (commit K4, phase 04).
 """
 import random
 

@@ -79,6 +79,7 @@ export default function ProposalCard({ treeId, cr, people, canReview, treeName, 
     if (field.endsWith("_precision")) return t(`pf.precision.${value}`);
     if (field === "end_reason") return t(`marriage.reason.${value}`);
     if (field === "is_biological") return value ? t("cr.biological") : t("cr.adopted");
+    if (field === "nonbio_kind") return t(value === "raised" ? "cr.raised" : "cr.adopted");
     if (Array.isArray(value)) return value.length ? value.join(", ") : t("cr.empty");
     if (field.endsWith("_date")) return day(String(value), (precision || "exact") as DatePrecision, locale);
     return String(value);
@@ -409,7 +410,9 @@ function OpRow({
         <span className="strong">{a}</span>{" "}
         <span className="muted">{src.type === "spouse" ? t("cr.spouseOf") : t("cr.parentOf")}</span>{" "}
         <span className="strong">{b}</span>
-        {src.type === "parent_child" && src.is_biological === false && <span className="muted"> · {t("cr.adopted")}</span>}
+        {src.type === "parent_child" && (src.nonbio_kind === "raised" || src.nonbio_kind === "adopted" || src.is_biological === false) && (
+          <span className="muted"> · {t(src.nonbio_kind === "raised" ? "cr.raised" : "cr.adopted")}</span>
+        )}
       </p>
     );
   } else if (op.action === "merge_person") {

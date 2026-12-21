@@ -120,7 +120,8 @@ export type RelationshipDataField =
   | "end_date"
   | "end_date_precision"
   | "end_reason"
-  | "is_biological";
+  | "is_biological"
+  | "nonbio_kind";
 
 export interface Relationship {
   id: number;
@@ -138,6 +139,9 @@ export interface Relationship {
   end_reason?: "" | "divorce" | "death" | null;
   /** parent_child only; null when hidden from this viewer. */
   is_biological: boolean | null;
+  /** parent_child only: what a non-biological parent is ("angkat" or "asuh");
+   * "" for a birth parent or a marriage; null when hidden from this viewer. */
+  nonbio_kind?: "" | "adopted" | "raised" | null;
   /** Some details were hidden from this viewer (people/privacy.py). */
   _redacted?: true;
   /** spouse only: person id → which of that person's marriages this is (1 = first). */
@@ -155,6 +159,7 @@ export const RELATIONSHIP_DATA_DEFAULTS: { [K in RelationshipDataField]: Relatio
   end_date_precision: "exact",
   end_reason: "",
   is_biological: true,
+  nonbio_kind: "",
 };
 export const RELATIONSHIP_DATA_FIELDS = Object.keys(RELATIONSHIP_DATA_DEFAULTS) as RelationshipDataField[];
 

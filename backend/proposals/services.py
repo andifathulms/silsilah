@@ -97,6 +97,17 @@ class RelationshipEditSerializer(serializers.ModelSerializer):
         model = Relationship
         fields = Relationship.DATA_FIELDS
 
+    def validate(self, attrs):
+        """What the payload means before the model runs (spec-kinship §1.7):
+        a kind alone says "not biological"; biological with a kind is a
+        contradiction, refused rather than guessed."""
+        kind = attrs.get("nonbio_kind")
+        if kind and "is_biological" not in attrs:
+            attrs["is_biological"] = False
+        elif kind and attrs.get("is_biological") is True:
+            raise rules.Refused(rules.error_payload(rules.field_not_for_type("nonbio_kind", rules.PC)))
+        return attrs
+
 
 class PersonWriteSerializer(serializers.ModelSerializer):
     class Meta:
