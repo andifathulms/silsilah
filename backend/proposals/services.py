@@ -4,6 +4,7 @@
 rolled-back transaction) to validate a proposal when it is submitted, so the
 rules — cycle prevention, same-tree checks, plan limits — live in one path.
 """
+from datetime import timedelta
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -19,6 +20,21 @@ from trees.models import Tree, TreeMembership
 
 from . import merge as merging
 from .models import ChangeOp, ChangeRequest
+
+# BE-5: how long an author may revert their own applied request.
+SELF_REVERT_WINDOW = timedelta(minutes=15)
+
+
+def can_self_revert(cr, user, now=None):
+    """BE-5: the author takes back their own applied change for 15 minutes."""
+    now = now or timezone.now()
+    return (
+        cr.author_id == user.id
+        and cr.status == ChangeRequest.STATUS_APPROVED
+        and cr.reviewed_at is not None
+        and now - cr.reviewed_at <= SELF_REVERT_WINDOW
+    )
+
 
 # Person fields a proposal may set. Kept in one list so the write serializer,
 # conflict detection and revert agree.

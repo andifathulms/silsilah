@@ -175,8 +175,12 @@ class PersonChangeLog(models.Model):
   identity check, so it links the chosen person directly; joining without
   approval turns the choice into a normal claim proposal.
 - **Review rights**: `Tree.can_review` (owner, or the backup admin while the
-  owner has been away 60+ days). Additive evidence (photos, events, sources,
-  heritage) is written directly by editors, not through proposals.
+  owner has been away 60+ days) decides who approves, rejects and reverts.
+  One exception: the author of an applied change request may revert it
+  themselves for 15 minutes after it was applied
+  (`proposals.services.can_self_revert`); after that they get 403. Additive
+  evidence (photos, events, sources, heritage) is written directly by
+  editors, not through proposals.
 
 ## API shape (DRF)
 

@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 
 from people.models import Person
 from trees.models import Tree
-from trees.permissions import CanReviewProposals, IsTreeMemberAnyRole
+from trees.permissions import CanReviewProposals, CanRevertProposal, IsTreeMemberAnyRole
 
 from . import services
 from .models import ChangeOp, ChangeRequest, ChangeRequestComment
@@ -29,7 +29,9 @@ class ChangeRequestViewSet(
     pagination_class = None
 
     def get_permissions(self):
-        if self.action in ("approve", "reject", "revert", "keep_alternative"):
+        if self.action == "revert":
+            return [IsAuthenticated(), IsTreeMemberAnyRole(), CanRevertProposal()]
+        if self.action in ("approve", "reject", "keep_alternative"):
             return [IsAuthenticated(), IsTreeMemberAnyRole(), CanReviewProposals()]
         return super().get_permissions()
 

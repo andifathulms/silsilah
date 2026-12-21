@@ -157,6 +157,21 @@ class CanReviewProposals(BasePermission):
         return tree.can_review(request.user)
 
 
+class CanRevertProposal(BasePermission):
+    """Revert an applied request: the reviewer at any time, its author for
+    15 minutes after it was applied (BE-5)."""
+
+    message = "Only the tree's admin can review proposals."
+
+    def has_permission(self, request, view):
+        return get_tree_from_view(view) is not None
+
+    def has_object_permission(self, request, view, obj):
+        from proposals.services import can_self_revert  # local: avoids a circular import
+
+        return obj.tree.can_review(request.user) or can_self_revert(obj, request.user)
+
+
 class IsBackupOwner(BasePermission):
     """The tree's named backup admin (takeover flow)."""
 
