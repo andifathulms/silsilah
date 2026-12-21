@@ -73,6 +73,7 @@ export interface Person {
   /** "Ini saya": the member who claimed this person as their profile. */
   claimed_by?: number | null;
   claimed_by_username?: string | null;
+  claimed_by_name?: string | null;
   nickname?: string;
   title_prefix?: string;
   title_suffix?: string;

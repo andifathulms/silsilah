@@ -38,6 +38,8 @@ class PersonSerializer(serializers.ModelSerializer):
     claimed_by_username = serializers.CharField(
         source="claimed_by.username", read_only=True, default=None
     )
+    # The name to show for the linked account ("Akun Dewi terhubung"): first name, else username.
+    claimed_by_name = serializers.SerializerMethodField()
 
     def validate_gender(self, value):
         return normalize_gender(value)
@@ -64,6 +66,7 @@ class PersonSerializer(serializers.ModelSerializer):
             "created_at",
             "claimed_by",
             "claimed_by_username",
+            "claimed_by_name",
             "nickname",
             "title_prefix",
             "title_suffix",
@@ -107,6 +110,7 @@ class PersonSerializer(serializers.ModelSerializer):
             # Public-link visitors don't learn which account is which relative.
             data.pop("claimed_by", None)
             data.pop("claimed_by_username", None)
+            data.pop("claimed_by_name", None)
         if not is_editor and not is_self:
             for field in PRIVATE_ALWAYS_FIELDS:
                 data[field] = None
@@ -115,6 +119,12 @@ class PersonSerializer(serializers.ModelSerializer):
                 data[field] = None
             data["_private_redacted"] = True
         return data
+
+    def get_claimed_by_name(self, instance):
+        user = instance.claimed_by
+        if user is None:
+            return None
+        return user.first_name or user.username
 
     def _contact_visible(self, instance, role):
         """Contact details follow the claimant's choice: members, admin only,

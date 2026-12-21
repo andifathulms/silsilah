@@ -76,14 +76,21 @@ export function relativesOf(g: ShareGraph, id: number): Relatives {
   };
 }
 
+/** Among how many children "anak ke-n" counts: all children of the parent who has the most (spec-kinship §3.2, B8). */
+export function birthScope(g: ShareGraph, id: number): number {
+  const counts = (g.parents.get(id) ?? []).map((p) => [...g.parents.values()].filter((list) => list.includes(p)).length);
+  return Math.max(1, ...counts);
+}
+
 /** "Anak ke-2 dari 4": position among the children of the same parents. */
 export function birthPosition(g: ShareGraph, id: number): { n: number; of: number } | null {
   const me = g.byId.get(id);
   const r = relativesOf(g, id);
-  const of = r.siblingsFull.length + 1;
+  const of = birthScope(g, id);
   if (of < 2) return null;
   if (me?.birth_order) return { n: me.birth_order, of: Math.max(of, me.birth_order) };
-  // Only infer the position when every full sibling has an order or a date.
+  // Only infer the position when every child counted is a full sibling with an order or a date.
+  if (of !== r.siblingsFull.length + 1) return null;
   const all = [me!, ...r.siblingsFull];
   if (all.some((p) => p.birth_order == null && !p.birth_date)) return null;
   all.sort((a, b) => birthKey(a).localeCompare(birthKey(b)));
