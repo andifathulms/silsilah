@@ -457,3 +457,33 @@ a.wk-chip { min-height: 48px; text-decoration: none; }
 .ar-list.is-phone .ar-row { flex-wrap: wrap; }
 .ar-list.is-phone .ar-buttons { flex: 1 0 100%; padding-left: var(--s-8); }
 .keys-head { margin: var(--s-6) 0 var(--s-2); font: 600 16px/22px var(--font-sans); }
+
+/* ---- dialogs of the editor (phase 04 Part F): Ganti orang tua, Urutan lahir, Hubungkan, Gabungkan ---- */
+.dlg-fields { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; margin: 0; padding: 0; border: 0; }
+.dlg-fields .seg { display: flex; width: 100%; }
+.dlg-fields .seg button { flex: 1 1 auto; padding-inline: var(--s-2); }
+.dlg-lines { display: flex; flex-direction: column; gap: var(--s-1); }
+.dlg-lines > p, .dialog-body > .dlg-sub { margin: 0; color: var(--ink-soft); font: 400 16px/24px var(--font-sans); }
+.dialog-body > .dlg-sub { margin-top: calc(-1 * var(--s-3)); color: var(--muted); font: 400 14px/20px var(--font-sans); }
+.dialog-body > .rc-alert { margin: 0; }
+.order-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.order-row {
+  position: relative; display: flex; align-items: center; gap: var(--s-2); min-height: 64px; padding: 0 var(--s-2) 0 0;
+  border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface);
+  transition: transform var(--dur-move) var(--ease-move);
+}
+.order-row.is-lifted { z-index: 1; box-shadow: var(--shadow-float); transition: none; }
+.order-list.is-dropping .order-row { transition: none; }
+.order-list.is-dragging { user-select: none; }
+.order-grip {
+  flex: none; display: inline-grid; place-items: center; width: 48px; height: 48px; margin-left: var(--s-1);
+  border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-soft); cursor: grab; touch-action: none;
+}
+.order-grip[aria-pressed="true"] { background: var(--accent-tint); color: var(--link); }
+.order-grip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.order-n { flex: none; min-width: 24px; text-align: center; font: 600 16px/22px var(--font-sans); font-variant-numeric: tabular-nums; }
+.order-words { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+.order-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 16px/22px var(--font-sans); }
+.order-year, .order-from { font: 400 14px/20px var(--font-sans); }
+.order-year { color: var(--ink-soft); }
+.order-from { color: var(--muted); }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArchiveRestore, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { ChangeSet, commit } from "@/lib/changes";
@@ -22,11 +22,25 @@ import PlacesPanel from "@/components/places/PlacesPanel";
 import DataPanel from "@/components/data/DataPanel";
 import ArchivedDialog from "./ArchivedDialog";
 import type { WorkspaceState } from "./Workspace";
+import type { Person } from "@/lib/types";
 
 /** Every form of the workspace, in today's Modal until phase 04 replaces them view by view. */
 export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
   const { t } = useI18n();
   const { treeId, tree, people, relationships, archived, selected, dialog, closeDialog, refresh, announceProposal, proposing } = ws;
+  // A dialog keeps what it opened with while it plays its exit; a new opening starts it fresh.
+  const opened = useRef(0);
+  const orderFor = useRef<{ key: number; ids: number[]; parents: Person[] } | null>(null);
+  if (ws.orderParentIds != null && orderFor.current?.ids !== ws.orderParentIds) {
+    const ids = ws.orderParentIds;
+    const parents = people.filter((p) => ids.includes(p.id));
+    orderFor.current = parents.length ? { key: ++opened.current, ids, parents } : null;
+  }
+  const parentsFor = useRef<{ key: number; child: Person } | null>(null);
+  const parentsOpen = dialog === "changeParents" && selected != null;
+  const wasParentsOpen = useRef(false);
+  if (parentsOpen && !wasParentsOpen.current) parentsFor.current = { key: ++opened.current, child: selected! };
+  wasParentsOpen.current = parentsOpen;
 
   return (
     <>
@@ -64,28 +78,9 @@ export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
         </div>
       )}
 
-      {ws.orderParentIds != null && (() => {
-        const ids = ws.orderParentIds;
-        const parents = people.filter((p) => ids.includes(p.id));
-        if (!parents.length) return null;
-        return (
-          <Modal title={t("order.title")} subtitle={parents.map((p) => p.name).join(" & ")} onClose={() => ws.setOrderParentIds(null)}>
-            <BirthOrderForm
-              treeId={treeId}
-              parents={parents}
-              people={people}
-              relationships={relationships}
-              proposing={proposing}
-              onCancel={() => ws.setOrderParentIds(null)}
-              onDone={async (result) => {
-                ws.setOrderParentIds(null);
-                await refresh();
-                if (!announceProposal(result) && result) ws.toast({ tone: "success", message: t("order.done") });
-              }}
-            />
-          </Modal>
-        );
-      })()}
+      {orderFor.current && (
+        <BirthOrderForm key={orderFor.current.key} ws={ws} parents={orderFor.current.parents} open={ws.orderParentIds != null} onClose={() => ws.setOrderParentIds(null)} />
+      )}
 
       {dialog === "merge" && selected && (
         <Modal title={t("merge.title")} subtitle={selected.name} onClose={closeDialog}>
@@ -122,22 +117,8 @@ export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
         </Modal>
       )}
 
-      {dialog === "changeParents" && selected && (
-        <Modal title={t("changeParents.title")} subtitle={selected.name} onClose={closeDialog}>
-          <ChangeParentsForm
-            treeId={treeId}
-            child={selected}
-            people={people}
-            relationships={relationships}
-            proposing={proposing}
-            onCancel={closeDialog}
-            onDone={async (result) => {
-              closeDialog();
-              await refresh();
-              if (!announceProposal(result) && result) ws.toast({ tone: "success", message: t("changeParents.done") });
-            }}
-          />
-        </Modal>
+      {parentsFor.current && (
+        <ChangeParentsForm key={parentsFor.current.key} ws={ws} child={parentsFor.current.child} open={dialog === "changeParents"} onClose={closeDialog} />
       )}
 
       {dialog === "connect" && (

@@ -445,3 +445,5 @@ html:has(.dialog[open]) { overflow: hidden; }
 .picker-empty { margin: 0; font: 400 14px/20px var(--font-sans); color: var(--ink-soft); }
 .picker-sheet { display: grid; gap: var(--s-4); padding: 0 var(--s-5) var(--s-5); }
 .picker-sheet-title { margin: 0; font: 700 var(--t-h3)/var(--lh-h3) var(--font-sans); }
+.picker-more { justify-content: space-between; color: var(--ink-soft); }
+.picker-more[data-open] > svg { transform: rotate(180deg); }

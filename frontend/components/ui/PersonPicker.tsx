@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { MQ } from "@/lib/breakpoints";
 import { lifespan } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
@@ -18,12 +18,14 @@ import IconButton from "./IconButton";
 /** Two people chosen together ("Ganti orang tua"): label "{a} & {b}", meta "3 anak". */
 export type Couple = { ids: [number, number]; label: string; meta: string };
 
-type Group = "you" | "recent" | "family" | "results" | "couples" | "singles";
+type Group = "you" | "recent" | "family" | "results" | "couples" | "singles" | "barred";
 
-/** One row of the list: a person (with the reason they can't be chosen) or a couple. */
+/** One row of the list: a person (with the reason they can't be chosen), a couple, or the row that opens the people
+ *  who can't be chosen (`impossible`). */
 export type PersonOption =
   | { kind: "person"; id: string; group: Group; person: Person; reason?: string }
-  | { kind: "couple"; id: string; group: Group; couple: Couple };
+  | { kind: "couple"; id: string; group: Group; couple: Couple }
+  | { kind: "more"; id: string; group: Group; n: number };
 
 export interface PersonPickerProps {
   people: Person[];
@@ -51,6 +53,9 @@ export interface PersonPickerProps {
   emptyText?: (q: string) => React.ReactNode;
   /** With it, one typed letter shows this line instead of rows. */
   minText?: string;
+  /** People in `exclude` leave the groups and wait at the end of the list behind one closed row with this label
+   *  ("Tidak bisa dipilih ({n})"); opening it lists them with their reasons. */
+  impossible?: (n: number) => string;
 }
 
 /** One index for a form with several pickers. */
@@ -65,7 +70,7 @@ const ROOM_BELOW = 200;
  *  be chosen. A WAI-ARIA combobox over `lib/person-search.ts`; below 760 px it opens as a full sheet. */
 export default function PersonPicker({
   people, relationships, anchorId = null, label, value, onChange, exclude, recent, youId = null, inline = false,
-  placeholder, hideLabel = false, autoFocus = false, index: given, couples, onCouple, emptyText, minText,
+  placeholder, hideLabel = false, autoFocus = false, index: given, couples, onCouple, emptyText, minText, impossible,
 }: PersonPickerProps) {
   const { t, locale } = useI18n();
   const uid = useId();
@@ -78,6 +83,7 @@ export default function PersonPicker({
   const [active, setActive] = useState(-1);
   const [up, setUp] = useState(false);
   const [said, setSaid] = useState("");
+  const [barredOpen, setBarredOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const sheetInputRef = useRef<HTMLInputElement>(null);
   const chipRef = useRef<HTMLDivElement>(null);
@@ -94,8 +100,10 @@ export default function PersonPicker({
   const options: PersonOption[] = useMemo(() => {
     const out: PersonOption[] = [];
     const seen = new Set<string>();
+    const gather = !!impossible && !!exclude?.size;
     const add = (group: Group, person: Person | undefined) => {
       if (!person) return;
+      if (gather && group !== "barred" && exclude!.has(person.id)) return;
       const id = `${uid}-${person.id}`;
       if (seen.has(id)) return;
       seen.add(id);
@@ -124,7 +132,18 @@ export default function PersonPicker({
         const best = (c: Couple) => Math.min(rank.get(c.ids[0]) ?? Infinity, rank.get(c.ids[1]) ?? Infinity);
         couples.filter((c) => best(c) < Infinity).sort((a, b) => best(a) - best(b)).slice(0, 8).forEach(addCouple);
       }
-      for (const h of hits.slice(0, 8)) add(couples?.length ? "singles" : "results", h.person);
+      for (const h of hits.filter((x) => !gather || !exclude!.has(x.person.id)).slice(0, 8))
+        add(couples?.length ? "singles" : "results", h.person);
+    }
+    // The people who can't be chosen: all of them before typing, the matches after; behind one closed row.
+    if (gather) {
+      const barred = q
+        ? searchPeople(index, query, { anchorId, limit: 50 }).map((h) => h.person).filter((p) => exclude!.has(p.id))
+        : [...exclude!.keys()].map((id) => index.byId.get(id)).filter((p): p is Person => !!p);
+      if (barred.length) {
+        out.push({ kind: "more", id: `${uid}-more`, group: "barred", n: barred.length });
+        if (barredOpen) for (const p of barred) add("barred", p);
+      }
     }
     // People who can't be chosen go after the others of their group; the list order is the keyboard order.
     const groups: Group[] = [];
@@ -134,7 +153,7 @@ export default function PersonPicker({
       .map((o, i) => [o, i] as const)
       .sort(([a, i], [b, j]) => groups.indexOf(a.group) - groups.indexOf(b.group) || barred(a) - barred(b) || i - j)
       .map(([o]) => o);
-  }, [uid, tooShort, q, query, couples, youId, recent, anchorId, index, exclude]);
+  }, [uid, tooShort, q, query, couples, youId, recent, anchorId, index, exclude, impossible, barredOpen]);
 
   const shown = inline || open;
   useEffect(() => {
@@ -170,6 +189,10 @@ export default function PersonPicker({
 
   function choose(o: PersonOption | undefined) {
     if (!o) return;
+    if (o.kind === "more") {
+      setBarredOpen((v) => !v);
+      return;
+    }
     if (o.kind === "couple") {
       onCouple?.(o.couple);
     } else {
@@ -235,6 +258,14 @@ export default function PersonPicker({
     const on = i === active;
     const hover = () => setActive(i);
     const down = (e: React.MouseEvent) => e.preventDefault(); // the input keeps focus
+    if (o.kind === "more")
+      return (
+        <div key={o.id} id={o.id} role="option" aria-selected={on} className={`picker-row picker-more${on ? " is-active" : ""}`}
+          data-open={barredOpen || undefined} onMouseDown={down} onMouseEnter={hover} onClick={() => choose(o)}>
+          <span className="picker-name">{impossible?.(o.n)}</span>
+          <ChevronDown size={20} aria-hidden />
+        </div>
+      );
     if (o.kind === "couple")
       return (
         <div key={o.id} id={o.id} role="option" aria-selected={on} className={`picker-row${on ? " is-active" : ""}`}
@@ -256,6 +287,8 @@ export default function PersonPicker({
   }
 
   function list(floating: boolean) {
+    const more = options.find((o) => o.kind === "more");
+    const moreN = more?.kind === "more" ? more.n : 0;
     const groups: Group[] = [];
     for (const o of options) if (!groups.includes(o.group)) groups.push(o.group);
     const cls = `picker-list${floating ? " float is-floating" : ""}${floating && up ? " is-up" : ""}`;
@@ -267,6 +300,12 @@ export default function PersonPicker({
       <div id={listId} role="listbox" aria-label={label} className={cls}>
         {groups.map((g) => {
           const head = `${uid}-g-${g}`;
+          if (g === "barred")
+            return (
+              <div key={g} role="group" aria-label={impossible?.(moreN)}>
+                {options.map((o, i) => (o.group === g ? row(o, i) : null))}
+              </div>
+            );
           return (
             <div key={g} role="group" aria-labelledby={head}>
               <div id={head} className="picker-group" role="presentation">{groupLabel(g)}</div>
