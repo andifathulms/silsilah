@@ -229,6 +229,12 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
+  requestPasswordReset: (email: string) => request<void>("/auth/password-reset/", { method: "POST", body: JSON.stringify({ email }) }),
+  checkPasswordReset: (uid: string, token: string) =>
+    request<{ ok: true }>(`/auth/password-reset/check/?${new URLSearchParams({ uid, token })}`),
+  confirmPasswordReset: (uid: string, token: string, password: string) =>
+    request<{ token: string; user: User }>("/auth/password-reset/confirm/", { method: "POST", body: JSON.stringify({ uid, token, password }) }),
+
   googleConfig: () => request<{ client_id: string | null }>("/auth/google/"),
 
   googleLogin: (credential: string) =>
