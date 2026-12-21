@@ -244,14 +244,16 @@ export function cardModel(input: CardInput, words: TreeWords, measure: Measure =
     name = fit.name;
     years = fit.years;
   }
-  const who = full + (input.gender === "male" ? ", " + words.aria.male : input.gender === "female" ? ", " + words.aria.female : "");
-  let aria = who;
+  // The name starts with the card's visible text, the gender word after it (owner ruling 2026-12-21: WCAG 2.5.3, axe
+  // label-content-name-mismatch).
+  const g = input.gender === "male" ? ", " + words.aria.male : input.gender === "female" ? ", " + words.aria.female : "";
+  let aria = full + g;
   if (isRef) aria = wordFill(words.aria.reference, { name: full });
-  else if (isDec) aria = who + ", " + words.aria.deceased + (input.yearsLine && !missing ? ", " + input.yearsLine : "");
-  else if (isPend) aria = who + ", " + words.aria.pending;
-  else if (has("redacted")) aria = who + ", " + (input.kinWord || words.aria.redactedLiving);
-  else if (has("placeholderPerson")) aria = who + ", " + words.aria.unknownPerson;
-  else if (input.yearsLine) aria = who + ", " + input.yearsLine;
+  else if (isDec) aria = input.yearsLine && !missing ? full + ", " + input.yearsLine + g + ", " + words.aria.deceased : full + ", " + words.aria.deceased + g;
+  else if (isPend) aria = full + ", " + words.aria.pending + g;
+  else if (has("redacted")) aria = full + ", " + (input.kinWord || words.aria.redactedLiving) + g;
+  else if (has("placeholderPerson")) aria = full + ", " + words.aria.unknownPerson + g;
+  else if (input.yearsLine) aria = full + ", " + input.yearsLine + g;
   if (slot) aria += ", " + slot.sr;
   if (has("anda")) aria = words.aria.you + aria;
   const title = fit && fit.ellipsis ? full + " · " + fit.full.years : full;

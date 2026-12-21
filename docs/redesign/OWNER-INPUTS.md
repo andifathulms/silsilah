@@ -62,6 +62,8 @@ The specs also asked these. They are not among the 24, so check them once. No an
 | S5 | "Untuk 1.000 keluarga pertama" on the Warisan card | Kept, with no counter; it matches the real limit | Drop the line | 06 | [x] default, 20 Dec 2026 |
 | S6 | Two extras: a "Mengenang" preview card per person, and commands inside the tree's search box | Not built. They are phase 09 Part D; skip that part | Write "yes" here, then run phase 09 Part D | 09 | [x] default, 20 Dec 2026 |
 
+Rulings during the build: 2026-12-21 (02 C2): a tree card's aria-label puts the gender word after the visible text ("Ahmad Rahman, lahir 1965, laki-laki"; a deceased card "…, 1940–2015, laki-laki, sudah wafat"), for axe `label-content-name-mismatch` / WCAG 2.5.3.
+
 ---
 
 ## Part B: Values only you can supply

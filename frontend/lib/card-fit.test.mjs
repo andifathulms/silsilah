@@ -149,7 +149,7 @@ test('the cascade on cards: colours stay those of the full form (§4.7: "wafat" 
   const p = card({ name: "Kirana, S.Pd.", states: ["pending"] }, "compact");
   assert.deepEqual([p.name + " / " + p.years, p.lead, p.yearsTone, p.yearsWeight], ["Kirana, S.Pd. / Usulan", "clock", "pending", 600]);
   const d = card({ name: "H. Bapak Rahman", yearsLine: "1940–2015", states: ["deceased"] }, "full");
-  assert.equal(d.aria, "H. Bapak Rahman, sudah wafat, 1940–2015");
+  assert.equal(d.aria, "H. Bapak Rahman, 1940–2015, sudah wafat");
 });
 
 test("§12.1: a reference card is a full-size card: two lines, no glyph, no slot, fill = the canvas, aria and title", () => {
@@ -181,11 +181,11 @@ test('§12.3: the "Anda" tab: FULL user 16 + "Anda", COMPACT the word only; neit
   }
 });
 
-test("spec-editor §11.2, §11.4: the gender word follows the name in the aria-label (the glyph's shape is the only visual cue)", () => {
+test("spec-editor §11.2, §11.4 (owner ruling 2026-12-21): the gender word follows the visible text in the aria-label (the glyph's shape is the only visual cue)", () => {
   const m = (n) => cardModel(n, W);
-  assert.equal(m({ name: "Ahmad Rahman", yearsLine: "lahir 1965", states: [], gender: "male", preset: "full" }).aria, "Ahmad Rahman, laki-laki, lahir 1965");
-  assert.equal(m({ name: "Citra", yearsLine: "", states: ["redacted", "anda"], gender: "female", preset: "compact" }).aria, "Anda: Citra, perempuan, masih hidup");
-  assert.equal(m({ name: "H. Bapak Rahman", yearsLine: "1940–2015", states: ["deceased", "claimed"], gender: "male", preset: "full" }).aria, "H. Bapak Rahman, laki-laki, sudah wafat, 1940–2015, Akun keluarga terhubung");
+  assert.equal(m({ name: "Ahmad Rahman", yearsLine: "lahir 1965", states: [], gender: "male", preset: "full" }).aria, "Ahmad Rahman, lahir 1965, laki-laki");
+  assert.equal(m({ name: "Citra", yearsLine: "", states: ["redacted", "anda"], gender: "female", preset: "compact" }).aria, "Anda: Citra, masih hidup, perempuan");
+  assert.equal(m({ name: "H. Bapak Rahman", yearsLine: "1940–2015", states: ["deceased", "claimed"], gender: "male", preset: "full" }).aria, "H. Bapak Rahman, 1940–2015, laki-laki, sudah wafat, Akun keluarga terhubung");
   assert.equal(m({ name: "Gita", yearsLine: "", states: ["reference"], gender: "female", preset: "full" }).aria, "Gita, sudah tampil di tempat lain. Ketuk untuk menuju.");
   assert.equal(m({ name: "Raka", yearsLine: "lahir 2001", states: [], gender: "", preset: "full" }).aria, "Raka, lahir 2001", "gender not filled: no word");
 });

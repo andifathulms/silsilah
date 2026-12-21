@@ -31,7 +31,10 @@ test("cardModel says what the kit's nodeModel says: name, years, aria-label, tit
     n++;
     const k = KIT.nodeModel({ id: "x", name, yearsLine, states, kinWord }, { preset });
     const c = cardModel({ name, yearsLine, states, kinWord, preset }, W);
-    const kit = { name: k.name, years: k.years, aria: k.aria, title: k.title, lead: k.lead?.icon ?? null, slot: k.slot?.icon ?? null, glyph: !k.noGlyph, tab: k.anda && !k.isRef ? k.tabIcon : null, selected: k.isSel };
+    // Owner ruling 2026-12-21: a deceased card names its years before "sudah wafat" (the visible text first).
+    const was = `${name}, sudah wafat, ${yearsLine}`;
+    const kitAria = yearsLine && k.aria.startsWith(was) ? `${name}, ${yearsLine}, sudah wafat` + k.aria.slice(was.length) : k.aria;
+    const kit = { name: k.name, years: k.years, aria: kitAria, title: k.title, lead: k.lead?.icon ?? null, slot: k.slot?.icon ?? null, glyph: !k.noGlyph, tab: k.anda && !k.isRef ? k.tabIcon : null, selected: k.isSel };
     const port = { name: c.name, years: c.years, aria: c.aria, title: c.title, lead: c.lead, slot: c.slot?.icon ?? null, glyph: c.glyph, tab: c.tab ? c.tab.icon : null, selected: c.selected };
     assert.deepEqual(port, kit, `${name} / ${yearsLine} / ${preset} / ${states} / ${kinWord}`);
   }
