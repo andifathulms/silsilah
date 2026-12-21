@@ -109,3 +109,38 @@
 .legend-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .legend-head h3 { margin: 0; font: 700 var(--t-h3)/var(--lh-h3) var(--font-sans); }
 .legend-anchor { display: inline-flex; }
+
+/* relayout motion and the share's first reveal (§7.4, Task 18): TypeScript only adds and removes these classes */
+@media (prefers-reduced-motion: no-preference) {
+  .tree-world .flip { transition: transform var(--dur-move) var(--ease-move); }
+  .tree-world .flip.after-exit { transition-delay: var(--dur-exit); }
+  .tree-world.is-view-switch .flip { transition-duration: var(--dur-view); }
+  .tree-world .arrive { animation: node-in var(--dur-enter) var(--ease-enter) calc(var(--dur-enter) / 2) both; }
+  .tree-world.is-view-switch .arrive { animation: fade-in calc(var(--dur-camera) / 2) var(--ease-enter) calc(var(--dur-enter) / 2) both; }
+  .tree-world .leave { animation: node-out var(--dur-exit) var(--ease-exit) forwards; }
+  .tree-world.is-view-switch .leave { animation: lv-out var(--dur-exit) var(--ease-exit) forwards; }
+  .tree-svg .grow-y { transform-box: fill-box; transform-origin: 50% 0; animation: grow-y calc(var(--dur-camera) / 2) var(--ease-enter) both; }
+  .tree-svg .grow-x { transform-box: fill-box; transform-origin: var(--grow-from) 50%; animation: grow-x calc(var(--dur-camera) / 2) var(--ease-enter) both; }
+  .tree-svg .lines-old { animation: lv-out var(--dur-exit) var(--ease-exit) forwards; }
+  .tree-svg .lines-new { animation: fade-in var(--dur-enter) var(--ease-enter) calc(var(--dur-enter) / 2) both; }
+  .tree-world .kid-in { animation: kid-in var(--dur-move) var(--ease-enter) calc(min(var(--item), 3) * var(--stagger-item)) both; }
+  .tree-world .kid-out { animation: kid-out calc(var(--dur-enter) * 0.75) var(--ease-exit) forwards; }
+  .tree-world .pill-out { animation: lv-out calc(var(--dur-enter) / 2) var(--ease-exit) forwards; }
+  .tree-world .pill-in { animation: fade-in calc(var(--dur-enter) / 2) var(--ease-enter) calc(var(--dur-enter) * 0.75) both; }
+  .tree-world .pill-in.after-fold { animation: fade-in calc(var(--dur-enter) / 2) var(--ease-enter) both; }
+  .tree-svg .reveal-y { transform-box: fill-box; transform-origin: 50% 0; animation: grow-y var(--dur-enter) var(--ease-enter) calc(min(var(--row), 3) * var(--stagger-row)) both; }
+  .tree-svg .reveal-x { transform-box: fill-box; transform-origin: var(--grow-from) 50%; animation: grow-x var(--dur-enter) var(--ease-enter) calc(min(var(--row), 3) * var(--stagger-row)) both; }
+  .tree-world .reveal-node { animation: reveal-in var(--dur-enter) var(--ease-enter) calc(min(var(--row), 3) * var(--stagger-row) + var(--dur-enter) / 2) both; }
+  .tree-world .node.approved { animation: approved var(--dur-enter) var(--ease-standard) both; }
+  .tree-world .node.approved::after { content: ""; position: absolute; inset: -1.5px; border: 2px dashed var(--pending-edge);
+    border-radius: inherit; pointer-events: none; animation: lv-out var(--dur-enter) var(--ease-standard) forwards; }
+  .tree-svg .approved-line { animation: fade-in var(--dur-enter) var(--ease-standard) both; }
+  .tree-svg .approved-old { animation: lv-out var(--dur-enter) var(--ease-standard) forwards; }
+}
+@keyframes kid-in { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes kid-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes reveal-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes approved { from { background-color: var(--pending-tint); border-color: var(--pending-edge); } }
+/* the clones of a relayout (leaving cards, a closing pill): above the cards, never interactive */
+.tree-world .tree-exit { position: absolute; left: 0; top: 0; pointer-events: none; }
+.tree-world .tree-exit > .leave { position: absolute; }

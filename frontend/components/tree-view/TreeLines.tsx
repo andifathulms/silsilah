@@ -4,41 +4,54 @@ import { segmentPath, type DrawItem, type LineSegment } from "@/lib/tree-lines";
 const isCouple = (s: LineSegment) => s.kind === "couple" || s.kind === "coupleDivorced";
 const pathCls = (s: LineSegment) => (s.onPath ? " is-path" : "");
 
+/** A first reveal's growth per segment id (Task 18): its generation row, its axis and, for a bar, its stem's place. */
+export type LineReveal = Map<string, { row: number; axis: "x" | "y"; from?: string }>;
+/** What every element of one segment carries: `data-seg` (TreeView finds a segment's elements for the relayout
+ * motion) and, during a first reveal, its class and `--row` (and `--grow-from`). */
+type SegAttrs = { "data-seg": string; cls: string; style?: CSSProperties };
+function segAttrs(s: LineSegment, reveal?: LineReveal): SegAttrs {
+  const r = reveal?.get(s.id);
+  if (!r) return { "data-seg": s.id, cls: "" };
+  const style = { "--row": r.row, ...(r.from ? { "--grow-from": r.from } : {}) } as CSSProperties;
+  return { "data-seg": s.id, cls: r.axis === "x" ? " reveal-x" : " reveal-y", style };
+}
+
 /** The elements of one line (DECISIONS §8.3): gated kinds (asuh, kembar) draw nothing until phase 08. */
-function line(key: string, s: LineSegment): ReactNode {
+function line(key: string, s: LineSegment, a: SegAttrs): ReactNode {
   const p = segmentPath(s);
+  const at = { "data-seg": a["data-seg"], style: a.style };
   switch (s.kind) {
     case "descent":
     case "coupleCoparent":
-      return <path key={key} className={"line-descent" + pathCls(s)} d={p.d} />;
+      return <path key={key} className={"line-descent" + pathCls(s) + a.cls} d={p.d} {...at} />;
     case "couple":
       return [
-        <path key={key} className={"line-couple" + pathCls(s)} d={p.d} />,
-        <path key={key + ":gap"} className="line-couple-gap" d={p.d} />,
+        <path key={key} className={"line-couple" + pathCls(s) + a.cls} d={p.d} {...at} />,
+        <path key={key + ":gap"} className={"line-couple-gap" + a.cls} d={p.d} {...at} />,
       ];
     case "coupleDivorced":
       return [
-        <path key={key} className={"line-couple" + pathCls(s)} d={p.d} />,
-        <path key={key + ":gap"} className="line-couple-gap" d={p.d} />,
-        p.ticks ? <path key={key + ":ticks"} className="line-tick" d={p.ticks} /> : null,
+        <path key={key} className={"line-couple" + pathCls(s) + a.cls} d={p.d} {...at} />,
+        <path key={key + ":gap"} className={"line-couple-gap" + a.cls} d={p.d} {...at} />,
+        p.ticks ? <path key={key + ":ticks"} className={"line-tick" + a.cls} d={p.ticks} {...at} /> : null,
       ];
     case "adoptedDrop":
       return [
-        <path key={key} className={"line-descent" + pathCls(s)} d={p.d} />,
-        p.ring ? <circle key={key + ":ring"} className="line-ring" cx={p.ring.cx} cy={p.ring.cy} r={5} /> : null,
+        <path key={key} className={"line-descent" + pathCls(s) + a.cls} d={p.d} {...at} />,
+        p.ring ? <circle key={key + ":ring"} className={"line-ring" + a.cls} cx={p.ring.cx} cy={p.ring.cy} r={5} {...at} /> : null,
       ];
     case "pending":
-      return <path key={key} className="line-pending" d={p.d} />;
+      return <path key={key} className={"line-pending" + a.cls} d={p.d} {...at} />;
     case "placeholderLink":
-      return <path key={key} className="line-placeholder" d={p.d} />;
+      return <path key={key} className={"line-placeholder" + a.cls} d={p.d} {...at} />;
     default:
       return null; // raisedDrop, twinFork: GATES.asuh, GATES.kembar (phase 08)
   }
 }
 
-function casing(key: string, s: LineSegment): ReactNode {
+function casing(key: string, s: LineSegment, a: SegAttrs): ReactNode {
   const cls = "line-casing" + (isCouple(s) ? " is-couple" : s.onPath ? " is-path" : s.kind === "placeholderLink" ? " is-thin" : "");
-  return <path key={key} className={cls} d={segmentPath(s).d} />;
+  return <path key={key} className={cls + a.cls} d={segmentPath(s).d} data-seg={a["data-seg"]} style={a.style} />;
 }
 
 /** The classes a patch half is drawn with, in order: the segment's own (an "=" patch: the rule, then its gap). */
@@ -66,16 +79,17 @@ function patch(item: Extract<DrawItem, { role: "patch-casing" | "patch" }>): Rea
   );
 }
 
-function item(it: DrawItem): ReactNode {
+function item(it: DrawItem, reveal?: LineReveal): ReactNode {
   if ("at" in it) return patch(it);
-  return it.role === "casing" ? casing(it.key, it.seg) : line(it.key, it.seg);
+  const a = segAttrs(it.seg, reveal);
+  return it.role === "casing" ? casing(it.key, it.seg, a) : line(it.key, it.seg, a);
 }
 
 /**
  * The tree's lines in draw order (lib/tree-lines.ts drawRuns, DECISIONS §12.4): one `<g data-family>` per run of a
- * drawing family, in order. Server-safe: no hooks, no handlers.
+ * drawing family, in order; every element of a segment carries `data-seg`. Server-safe: no hooks, no handlers.
  */
-export default function TreeLines({ items }: { items: DrawItem[] }) {
+export default function TreeLines({ items, reveal }: { items: DrawItem[]; reveal?: LineReveal }) {
   const runs: { group: string; items: DrawItem[] }[] = [];
   for (const it of items) {
     const last = runs[runs.length - 1];
@@ -86,7 +100,7 @@ export default function TreeLines({ items }: { items: DrawItem[] }) {
     <>
       {runs.map((r, i) => (
         <g key={`${i}:${r.group}`} data-family={r.group}>
-          {r.items.map(item)}
+          {r.items.map((it) => item(it, reveal))}
         </g>
       ))}
     </>

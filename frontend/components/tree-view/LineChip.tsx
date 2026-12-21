@@ -8,7 +8,7 @@ function LineChip({ chip, screen }: { chip: ChipSpec; /** Ikhtisar's overlay: po
   const cls = "line-chip" + (chip.tone === "pending" ? " is-pending" : chip.tone === "success" ? " is-success" : "") +
     (chip.anchor === "centre" ? " is-centre" : "");
   return (
-    <span className={cls} style={screen ? undefined : { left: chip.x, top: chip.y }} aria-hidden="true">
+    <span className={cls} style={screen ? undefined : { left: chip.x, top: chip.y }} data-chip={chip.key} aria-hidden="true">
       {chip.tone === "pending" && <Clock size={16} aria-hidden="true" />}
       {chip.tone === "success" && <Check size={16} aria-hidden="true" />}
       {chip.text}

@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, type CSSProperties } from "react";
 import { Archive, ArrowUpRight, CircleHelp, Clock, LocateFixed, User, UserCheck } from "lucide-react";
 import GenderGlyph from "@/components/ui/GenderGlyph";
 import type { CardModel } from "@/lib/card-fit";
@@ -29,21 +29,23 @@ export interface TreeCardProps {
   ghostRequest?: number;
   /** The layer fading out after a level switch: no data attributes, never a Tab stop. */
   bare?: boolean;
+  /** The share's first reveal (Task 18): its class and `--row`. */
+  motion?: { cls: string; style?: CSSProperties };
 }
 
 /**
  * One tree card (DECISIONS §8.2, §12.1-§12.3), positioned in world px. Server-safe: no hooks, no handlers; TreeView
  * handles every event by delegation on the world element. No photo, no initials, no chevron, no badge.
  */
-function TreeCard({ card, kind, personId, gender, x, y, w, h, tabbable, ghostRequest, bare }: TreeCardProps) {
-  const cls = "node" + FRAME[card.frame] + (card.selected ? " is-selected" : "");
+function TreeCard({ card, kind, personId, gender, x, y, w, h, tabbable, ghostRequest, bare, motion }: TreeCardProps) {
+  const cls = "node" + FRAME[card.frame] + (card.selected ? " is-selected" : "") + (motion ? ` ${motion.cls}` : "");
   const Lead = card.lead ? LEAD[card.lead] : null;
   const Slot = card.slot ? SLOT[card.slot.icon] : null;
   return (
     <button type="button" className={cls} {...(bare ? {} : kind === "ref" ? { "data-ref": personId } : { "data-node": personId })}
       {...(ghostRequest != null && !bare ? { "data-ghost": ghostRequest } : {})} tabIndex={tabbable && !bare ? 0 : -1}
       aria-label={card.aria} aria-pressed={kind === "node" ? card.selected : undefined} title={card.title}
-      style={{ left: x, top: y, width: w, height: h }}>
+      style={{ left: x, top: y, width: w, height: h, ...motion?.style }}>
       {card.tab && <span className="you" aria-hidden="true">{card.tab.icon && <User size={16} aria-hidden="true" />}{card.tab.word}</span>}
       {card.tab && " "}
       {card.glyph && <GenderGlyph gender={gender} size={24} />}

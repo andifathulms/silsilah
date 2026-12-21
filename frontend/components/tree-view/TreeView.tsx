@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import GenerationRail, { railRows } from "@/components/tree-view/GenerationRail";
 import OverviewLayer, { type OverviewLabel } from "@/components/tree-view/OverviewLayer";
-import TreeScene, { sceneMarks } from "@/components/tree-view/TreeScene";
+import FoldPill from "@/components/tree-view/FoldPill";
+import TreeCard from "@/components/tree-view/TreeCard";
+import TreeLines from "@/components/tree-view/TreeLines";
+import TreeScene, { growOf, sceneData, type SceneData, type TreeSceneProps } from "@/components/tree-view/TreeScene";
 import {
   centreCam,
   DRAG_PX,
@@ -27,7 +30,7 @@ import { useFeedback } from "@/components/ui/Feedback";
 import { useBreakpoint } from "@/lib/breakpoints";
 import { canvasMeasure, tableMeasure, YEARS_LETTER_SPACING, type Measure } from "@/lib/card-fit";
 import { useI18n } from "@/lib/i18n";
-import { DUR, prefersReducedMotion } from "@/lib/motion";
+import { DUR, firstRevealThisSession, prefersReducedMotion, STAGGER_ITEM, STAGGER_ITEM_MAX, STAGGER_ROW, STAGGER_ROW_MAX } from "@/lib/motion";
 import {
   autoFold,
   defaultRoot,
@@ -41,6 +44,7 @@ import {
   rootFor,
   splitStandIns,
   withStandIns,
+  type FamilyGraph,
   type FoldStem,
 } from "@/lib/lineage";
 import type { Ghosts } from "@/lib/proposals";
@@ -54,7 +58,7 @@ import {
   layoutShift,
   type TreeLayout,
 } from "@/lib/tree-layout";
-import { jalurIds } from "@/lib/tree-lines";
+import { jalurIds, type DrawItem, type LineSegment, type PillSpec } from "@/lib/tree-lines";
 import { treeWords, wordFill } from "@/lib/tree-words";
 import { fullName } from "@/lib/people";
 import { MQ } from "@/lib/breakpoints";
@@ -169,6 +173,26 @@ const FLING_WINDOW_MS = 80;
 const KEY_PAN = 80;
 const KEY_PAN_FAR = 320;
 const CAMERA_KEY = "silsilah_camera";
+/** A "Disetujui" chip shows this long (DECISIONS §7.4 "Ghost approved"). Not a motion value: the chip's life. */
+const APPROVED_MS = 4000;
+
+/** The clones of one relayout (Task 18), drawn for as long as they fade: old lines, leaving cards, closing pills, at their
+ * old world places moved by the camera's jump (`shift`), so they stay where they were on screen. */
+interface Exiting {
+  id: number;
+  shift: { x: number; y: number };
+  lines: DrawItem[];
+  approvedLines: DrawItem[];
+  cards: SceneData["cards"];
+  pills: PillSpec[];
+  nodeW: number;
+  nodeH: number;
+  locale: TreeSceneProps["locale"];
+}
+/** A segment's place, for comparing two layouts: its id (a folded family's stem keeps its id when it opens) and its
+ * points. */
+const segId = (s: LineSegment) => s.id.replace(/^stem:fold:/, "stem:");
+const segPts = (s: LineSegment): number[] => (s.points ? s.points.flat() : [s.x1 ?? 0, s.y1 ?? 0, s.x2 ?? 0, s.y2 ?? 0]);
 
 type SavedCams = Record<string, { x: number; y: number; k: number; p: number | null }>;
 function readCams(): SavedCams {
@@ -534,12 +558,16 @@ export default function TreeView(props: TreeViewProps) {
     const read = () => setSize((s) => (s && s.w === el.clientWidth && s.h === el.clientHeight ? s : { w: el.clientWidth, h: el.clientHeight }));
     const ro = new ResizeObserver(read);
     ro.observe(el);
+    // The share tree's first reveal (§7.4, §11.11), decided once, before the first drawn frame.
+    revealOnce.current ??= variant === "share" && !prefersReducedMotion() && firstRevealThisSession(window.location.pathname);
+    setReveal(revealOnce.current);
     read();
     return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const measureRef = useRef<Measure | null>(null);
   if (size && !measureRef.current) measureRef.current = canvasMeasure();
-  const [, setFontsReady] = useState(false);
+  const [fontsReady, setFontsReady] = useState(false);
   useEffect(() => {
     let live = true;
     document.fonts?.ready.then(() => live && setFontsReady(true));
@@ -547,6 +575,30 @@ export default function TreeView(props: TreeViewProps) {
       live = false;
     };
   }, []);
+
+  // ---- Task 18: the relayout motion (DECISIONS §7.4). The first reveal plays once, then the scene drops its classes.
+  const revealOnce = useRef<boolean | null>(null);
+  const [reveal, setReveal] = useState(false);
+  useEffect(() => {
+    if (!reveal) return;
+    const id = setTimeout(() => setReveal(false), STAGGER_ROW * (STAGGER_ROW_MAX - 1) + DUR.enter * 1.5);
+    return () => clearTimeout(id);
+  }, [reveal]);
+  const [approvedIds, setApprovedIds] = useState<number[]>([]);
+  const [exiting, setExiting] = useState<Exiting | null>(null);
+  const sceneProps = useMemo<TreeSceneProps>(
+    () => ({
+      layout, people: byIdMap, relationships: shownRels, preset, locale, privateMarks, level, leaving, selectedId, centredId,
+      youId, pathIds, ghosts, relationWords, measure: measureRef.current ?? undefined, folds, tabStopId,
+      approvedIds: approvedIds.length ? approvedIds : undefined,
+    }),
+    // fontsReady: the measured widths change once the fonts are in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [layout, byIdMap, shownRels, preset, locale, privateMarks, level, leaving, selectedId, centredId, youId, pathIds, ghosts,
+      relationWords, folds, tabStopId, approvedIds, size != null, fontsReady]
+  );
+  // The scene's derived data, once per layout, selection, folds, level and measure (Task 19).
+  const data = useMemo(() => sceneData(sceneProps), [sceneProps]);
 
   // ---- Task 12: the camera (spec-editor §3, DECISIONS §8.6, §11.6). Pan and zoom write the DOM; React state changes
   // only at gesture end, on a level change, on selection and on data.
@@ -681,8 +733,28 @@ export default function TreeView(props: TreeViewProps) {
   };
   // The person whose fold changed: the relayout keeps their couple still.
   const foldAnchor = useRef<number | null>(null);
+  /** The relayout a fold tap causes (Task 18 item 5): "open" or "close". */
+  const foldMotion = useRef<"open" | "close" | null>(null);
+  const foldTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toggleFoldAt = (id: number) => {
+    if (foldTimer.current) return; // a fold is closing
+    const closing = !isFolded(id);
+    if (closing && !prefersReducedMotion()) {
+      // Fold: the children leave first (kid-out, DUR.enter * 0.75), then the fold commits.
+      const next = new Set([...(manualFolds ?? collapsed), id]);
+      const goes = [...hiddenFor(next, fg, keep)].filter((x) => !hidden.has(x));
+      const world = worldRef.current;
+      for (const x of goes) world?.querySelector(`[data-node="${x}"]`)?.classList.add("kid-out");
+      foldTimer.current = setTimeout(() => {
+        foldTimer.current = null;
+        foldAnchor.current = id;
+        foldMotion.current = "close";
+        toggleFold(id);
+      }, DUR.enter * 0.75);
+      return;
+    }
     foldAnchor.current = id;
+    foldMotion.current = closing ? "close" : "open";
     toggleFold(id);
   };
   useImperativeHandle(props.cameraRef, () => ({
@@ -713,6 +785,224 @@ export default function TreeView(props: TreeViewProps) {
   const foldTap = (key: string) => {
     const f = families.find((q) => q.key === key);
     if (f) toggleFoldAt(f.id);
+  };
+
+
+  // ---- Task 18: the relayout motion (DECISIONS §7.4, BOARDS Gerak D2-D4, D9). Runs in the relayout's layout effect,
+  // before paint: FLIP by transform, classes from tree.css, and clones for what leaves. Never on the first frame.
+  const prevScene = useRef<{ data: SceneData; graph: FamilyGraph } | null>(null);
+  const motionTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const motionEls = useRef<{ el: Element; cls: string[]; transform: boolean }[]>([]);
+  /** Ends every running relayout motion at once (a new relayout, unmount). */
+  const finishMotion = () => {
+    motionTimers.current.forEach(clearTimeout);
+    motionTimers.current = [];
+    for (const m of motionEls.current) {
+      m.el.classList.remove(...m.cls);
+      if (m.transform) (m.el as HTMLElement).style.transform = "";
+    }
+    motionEls.current = [];
+    setExiting(null);
+  };
+  useEffect(() => () => {
+    finishMotion();
+    if (foldTimer.current) clearTimeout(foldTimer.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const later = (ms: number, fn: () => void) => motionTimers.current.push(setTimeout(fn, ms));
+  const exitSeq = useRef(0);
+
+  const runMotion = (prevLayout: TreeLayout, opts: { viewSwitch: boolean; camShift: { x: number; y: number } }) => {
+    const world = worldRef.current;
+    const before = prevScene.current;
+    if (!world || !before) return;
+    finishMotion();
+    const fold = foldMotion.current;
+    foldMotion.current = null;
+    const old = before.data;
+    // A fold that was about to close and did not: its children are visible again.
+    for (const el of world.querySelectorAll(".kid-out")) el.classList.remove("kid-out");
+
+    // D9: a ghost that disappears while a real person with the same name and drawn parents appears was approved.
+    const oldIds = new Set(prevLayout.nodes.map((n) => n.id));
+    const newIds = new Set(layout.nodes.map((n) => n.id));
+    const arrived = layout.nodes.filter((n) => !oldIds.has(n.id)).map((n) => n.id);
+    const goneGhosts = [...old.ghostIds].filter((g) => !data.ghostIds.has(g) && oldIds.has(g));
+    const approved = new Map<number, number>(); // real id -> ghost id
+    const sameSet = (a: number[], b: number[]) => a.length === b.length && a.every((x) => b.includes(x));
+    for (const g of goneGhosts) {
+      const gp = before.graph.byId.get(g);
+      if (!gp) continue;
+      const parents = drawnParents(before.graph, g);
+      const real = arrived.find((r) => !approved.has(r) && graph.byId.get(r) && fullName(graph.byId.get(r)!) === fullName(gp)
+        && sameSet(drawnParents(graph, r), parents));
+      if (real != null) approved.set(real, g);
+    }
+    const reduced = prefersReducedMotion();
+    if (approved.size) {
+      const ids = [...approved.keys()];
+      setApprovedIds((prev) => [...prev, ...ids]);
+      // The chip shows for 4 s, then fades (160) and goes; under reduced motion it goes without a fade (§7.4).
+      setTimeout(() => {
+        const w = worldRef.current;
+        if (!reduced) for (const id of ids) w?.querySelector(`[data-chip="chip:approved:${id}"]`)?.classList.add("lv-out");
+        setTimeout(() => setApprovedIds((prev) => prev.filter((x) => !ids.includes(x))), reduced ? 0 : DUR.exit);
+      }, APPROVED_MS);
+    }
+    if (reduced) return;
+
+    const c = opts.camShift;
+    const els: { el: Element; dx: number; dy: number }[] = [];
+    const flipOf = (el: Element | null | undefined, dx: number, dy: number) => {
+      if (el && (Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5)) els.push({ el, dx, dy });
+    };
+    const mark = (el: Element | null | undefined, ...cls: string[]) => {
+      if (!el) return;
+      el.classList.add(...cls);
+      motionEls.current.push({ el, cls, transform: false });
+    };
+    const q = (sel: string) => world.querySelector(sel);
+    const isClone = (el: Element) => !!el.closest(".tree-exit, .lines-old, .approved-old, .lv-out");
+    const segEls = (id: string) => [...world.querySelectorAll(`[data-seg="${CSS.escape(id)}"]`)].filter((el) => !isClone(el));
+
+    // Cards (and Ikhtisar's bars): FLIP those in both layouts; arrivals arrive (or come out of their family, after a
+    // fold opens); the approved person turns from pending to real.
+    const oldAt = new Map(prevLayout.nodes.map((n) => [n.id, n]));
+    for (const n of layout.nodes) {
+      const o = oldAt.get(n.id);
+      if (o) flipOf(q(`[data-node="${n.id}"]`), o.x - n.x + c.x, o.y - n.y + c.y);
+    }
+    const childIndex = new Map<number, number>();
+    for (const f of layout.families) f.children.forEach((id, i) => childIndex.set(id, i));
+    for (const id of arrived) {
+      const el = q(`[data-node="${id}"]`);
+      if (approved.has(id)) {
+        if (el) {
+          el.classList.add("approved");
+          setTimeout(() => el.classList.remove("approved"), APPROVED_MS);
+        }
+        continue;
+      }
+      if (fold === "open") {
+        // --item: the birth-order index in the family (a partner who comes with them takes theirs).
+        const i = childIndex.get(id) ?? (partners.get(id) ?? []).map((p) => childIndex.get(p)).find((x) => x != null) ?? 0;
+        (el as HTMLElement | null)?.style.setProperty("--item", String(i));
+        mark(el, "kid-in");
+      } else mark(el, "arrive");
+    }
+    // Leaving cards: clones fade out above the cards (not after a fold: its children left before it committed; not an
+    // approved ghost: its card turns real in place).
+    const approvedGhosts = new Set(approved.values());
+    const leavingCards = fold === "close" ? [] : old.cards.filter(({ n }) => !newIds.has(n.id) && !approvedGhosts.has(n.id));
+
+    // Chips and pills by key.
+    const oldChips = new Map(old.chips.map((ch) => [ch.key, ch]));
+    for (const ch of data.chips) {
+      const o = oldChips.get(ch.key);
+      if (o) flipOf(q(`[data-chip="${CSS.escape(ch.key)}"]`), o.x - ch.x + c.x, o.y - ch.y + c.y);
+    }
+    const oldPills = new Map(old.pills.map((p) => [p.key, p]));
+    const newPillKeys = new Set(data.pills.map((p) => p.key));
+    const pillEl = (key: string) => q(`[data-fold="${CSS.escape(key.slice("fold:".length))}"]`);
+    for (const p of data.pills) {
+      const o = oldPills.get(p.key);
+      if (o) flipOf(pillEl(p.key), o.x - p.x + c.x, o.y - p.y + c.y);
+      else if (fold === "close") mark(pillEl(p.key), "pill-in", "after-fold");
+      else mark(pillEl(p.key), "pill-in");
+    }
+    const closingPills = old.pills.filter((p) => !newPillKeys.has(p.key));
+
+    // Lines (§7.4 "Connectors during a relayout"): a family whose lines all moved by one (dx, dy) moves as one <g> with
+    // the cards; in the others, new lines grow and changed ones crossfade with a clone of the old ones.
+    const oldSegs = new Map(old.lines.map((sg) => [segId(sg), sg]));
+    const byGroup = new Map<string, LineSegment[]>();
+    for (const sg of data.lines) byGroup.set(sg.group, [...(byGroup.get(sg.group) ?? []), sg]);
+    const oldByGroup = new Map<string, number>();
+    for (const sg of old.lines) oldByGroup.set(sg.group, (oldByGroup.get(sg.group) ?? 0) + 1);
+    const fading = new Set<string>(); // old segment ids drawn once more, fading out
+    const approvedOld = new Set<string>();
+    const ghostSeg = (sg: LineSegment) => sg.people.some((x) => approvedGhosts.has(x));
+    const realSeg = (sg: LineSegment) => sg.id.startsWith("drop:") && approved.has(sg.people[sg.people.length - 1]);
+    const groupEls = (g: string) => [...world.querySelectorAll(`.tree-svg g[data-family="${CSS.escape(g)}"]`)].filter((el) => !isClone(el));
+    for (const [g, segs] of byGroup) {
+      const deltas = segs.map((sg) => {
+        const o = oldSegs.get(segId(sg));
+        if (!o || o.kind !== sg.kind) return null;
+        const a = segPts(o);
+        const b = segPts(sg);
+        if (a.length !== b.length) return null;
+        const dx = a[0] - b[0];
+        const dy = a[1] - b[1];
+        return a.every((v, i) => Math.abs(v - b[i] - (i % 2 ? dy : dx)) < 0.5) ? [dx, dy] : null;
+      });
+      const one = deltas.every((d) => d && Math.abs(d[0] - deltas[0]![0]) < 0.5 && Math.abs(d[1] - deltas[0]![1]) < 0.5);
+      if (one && oldByGroup.get(g) === segs.length) {
+        const [dx, dy] = deltas[0]!;
+        for (const el of groupEls(g)) flipOf(el, dx + c.x, dy + c.y);
+        continue;
+      }
+      segs.forEach((sg, i) => {
+        const o = oldSegs.get(segId(sg));
+        const d = deltas[i];
+        if (realSeg(sg)) {
+          for (const el of segEls(sg.id)) mark(el, "approved-line");
+        } else if (!o) {
+          const grow = growOf(sg, layout);
+          for (const el of segEls(sg.id)) {
+            if (grow.from) (el as SVGElement).style.setProperty("--grow-from", grow.from);
+            mark(el, grow.axis === "x" ? "grow-x" : "grow-y");
+          }
+        } else if (d && Math.abs(d[0]) < 0.5 && Math.abs(d[1]) < 0.5) {
+          for (const el of segEls(sg.id)) flipOf(el, c.x, c.y);
+        } else {
+          fading.add(o.id);
+          for (const el of segEls(sg.id)) mark(el, "lines-new");
+        }
+      });
+    }
+    const newSegIds = new Set(data.lines.map(segId));
+    for (const o of old.lines) {
+      if (newSegIds.has(segId(o))) continue;
+      if (ghostSeg(o)) approvedOld.add(o.id);
+      else fading.add(o.id);
+    }
+
+    // The view switch: a slower FLIP, opacity-only enters and exits (tree.css `.is-view-switch`).
+    if (opts.viewSwitch) {
+      mark(world, "is-view-switch");
+    }
+    // FLIP: last place first (no class), one style flush, then the class and the way home in the next frame.
+    const afterExit = !opts.viewSwitch && leavingCards.length > 0;
+    const bases = els.map(({ el }) => {
+      const t = el instanceof HTMLElement && !el.classList.contains("node") ? getComputedStyle(el).transform : "none";
+      return t && t !== "none" ? ` ${t}` : "";
+    });
+    els.forEach(({ el, dx, dy }, i) => {
+      (el as HTMLElement).style.transform = `translate(${dx}px, ${dy}px)${bases[i]}`;
+      motionEls.current.push({ el, cls: ["flip", "after-exit"], transform: true });
+    });
+    if (els.length) world.getBoundingClientRect();
+    if (els.length)
+      requestAnimationFrame(() => {
+        els.forEach(({ el }, i) => {
+          el.classList.add("flip");
+          if (afterExit) el.classList.add("after-exit");
+          (el as HTMLElement).style.transform = bases[i] ? `translate(0px, 0px)${bases[i]}` : "";
+        });
+      });
+    // Everything is home by the longest of: the FLIP, an arrival (120 + 240), the fourth child (90 + 280), the view switch.
+    const flipMs = (opts.viewSwitch ? DUR.view : DUR.move) + (afterExit ? DUR.exit : 0);
+    const enterMs = Math.max(DUR.enter * 1.5, DUR.move + (STAGGER_ITEM_MAX - 1) * STAGGER_ITEM);
+    later(Math.max(flipMs, enterMs, opts.viewSwitch ? DUR.view + DUR.enter : 0) + DUR.state, finishMotion);
+
+    // The clones: drawn in the next commit, gone after their fade.
+    const lineItems = (ids: Set<string>) => old.items.filter((it) => !("at" in it) && ids.has(it.seg.id));
+    if (fading.size || approvedOld.size || leavingCards.length || closingPills.length) {
+      const id = ++exitSeq.current;
+      setExiting({ id, shift: c, lines: lineItems(fading), approvedLines: lineItems(approvedOld), cards: leavingCards,
+        pills: closingPills, nodeW: old.nodeW, nodeH: old.nodeH, locale });
+      later(Math.max(DUR.exit, approvedOld.size ? DUR.enter : 0), () => setExiting((e) => (e?.id === id ? null : e)));
+    }
   };
 
   // 3. The opening frame (k 1, never fit-all), then 7. the relayout anchor and the minimum reveal after an add, and 8. the
@@ -768,6 +1058,8 @@ export default function TreeView(props: TreeViewProps) {
       const box = startBox();
       if (fitK >= K_BACA) camera.animateTo(fit, DUR.view, "move");
       else if (box) camera.animateTo(centreCam(box, safe, 1), DUR.view, "move");
+      // The FLIP starts in the same frame as the camera (§7.4 "View switch").
+      runMotion(prev, { viewSwitch: true, camShift: { x: 0, y: 0 } });
       setAnnounce(wordFill(words.canvas.view, { view: words.views[view], n: layout.nodes.length }));
       return;
     }
@@ -775,10 +1067,13 @@ export default function TreeView(props: TreeViewProps) {
     // 7. Anchor compensation (L41): the anchor stays exactly where it was on screen.
     const anchorId = foldId ?? selectedId ?? centredId ?? undefined;
     const sh = layoutShift(prev, layout, anchorId);
+    const camBefore = camera.cam;
     if (sh.still > 0 && (sh.dx || sh.dy)) {
       const cam = camera.cam;
       jump({ ...cam, x: cam.x - sh.dx * cam.k, y: cam.y - sh.dy * cam.k });
     }
+    // Task 18: everything starts where it was on screen; the camera's jump is part of the FLIP.
+    runMotion(prev, { viewSwitch: false, camShift: { x: (camBefore.x - camera.cam.x) / camera.cam.k, y: (camBefore.y - camera.cam.y) / camera.cam.k } });
 
     // Search, a relative's row, "Ke Anda": the centred person, once their card is laid out.
     if (pendingCentre.current != null && boxOf(pendingCentre.current)) {
@@ -812,6 +1107,11 @@ export default function TreeView(props: TreeViewProps) {
     if (to && to !== camera.cam) camera.animateTo(to, DUR.camera, "standard");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout, size != null]);
+
+  // The scene the next relayout starts from (Task 18).
+  useLayoutEffect(() => {
+    prevScene.current = { data, graph };
+  });
 
   // The centred person changes (search, a relative's row): centre their card once it is laid out.
   const prevCentred = useRef(centredId);
@@ -1094,13 +1394,7 @@ export default function TreeView(props: TreeViewProps) {
   };
 
   // ---- Task 15: Ikhtisar's screen-space overlay (§8.6): the fold pills, the selected person's chips and up to 40 labels.
-  const overview = useMemo(() => {
-    if (level !== "ikhtisar") return null;
-    const { chips, pills } = sceneMarks({ layout, people: byIdMap, relationships: shownRels, folds, privateMarks, ghosts,
-      locale, measure: measureRef.current ?? undefined });
-    return { chips, pills };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [level, layout, byIdMap, shownRels, folds, privateMarks, ghosts, locale, size != null]);
+  const overview = useMemo(() => (level === "ikhtisar" ? { chips: data.chips, pills: data.pills } : null), [level, data]);
   const ovPills = overview?.pills ?? [];
   const ovChips = useMemo(
     () => (overview && selectedId != null ? overview.chips.filter((c) => c.people.includes(selectedId)) : []),
@@ -1193,6 +1487,33 @@ export default function TreeView(props: TreeViewProps) {
     if (opened.current) apply(camera.cam);
   });
 
+  // Task 18: the clones of the last relayout, at their old places (moved by the camera's jump), fading out.
+  const exitLines = exiting && (exiting.lines.length || exiting.approvedLines.length) ? (
+    <g style={{ transform: `translate(${exiting.shift.x}px, ${exiting.shift.y}px)` }}>
+      {exiting.lines.length > 0 && <g className="lines-old"><TreeLines items={exiting.lines} /></g>}
+      {exiting.approvedLines.length > 0 && <g className="approved-old"><TreeLines items={exiting.approvedLines} /></g>}
+    </g>
+  ) : null;
+  const exitNodes = exiting && (exiting.cards.length || exiting.pills.length) ? (
+    <div className="tree-exit" aria-hidden="true" style={{ transform: `translate(${exiting.shift.x}px, ${exiting.shift.y}px)` }}>
+      {exiting.cards.map(({ n, p, card }) => (
+        <div key={n.id} className="leave" style={{ left: n.x, top: n.y, width: exiting.nodeW, height: exiting.nodeH }}>
+          <TreeCard card={card} kind="node" personId={n.id} gender={p.gender} x={0} y={0} w={exiting.nodeW} h={exiting.nodeH}
+            tabbable={false} bare />
+        </div>
+      ))}
+      {exiting.pills.map((pill) => {
+        const tw = treeWords(exiting.locale);
+        const text = pill.count === 1 ? tw.fold.child : wordFill(tw.fold.children, { n: pill.count });
+        return (
+          <div key={pill.key} className="pill-out">
+            <FoldPill pill={pill} text={text} label={text} tabbable={false} bare />
+          </div>
+        );
+      })}
+    </div>
+  ) : null;
+
   // 12. QA builds: count every commit of this component.
   useEffect(() => {
     if (process.env.NEXT_PUBLIC_QA !== "1") return;
@@ -1207,10 +1528,8 @@ export default function TreeView(props: TreeViewProps) {
       <p id={descId} className="sr-only">{words.canvas.describe}</p>
       <p className="sr-only" aria-live="polite">{announce}</p>
       {size && (
-        <TreeScene layout={layout} people={byIdMap} relationships={shownRels} preset={preset} locale={locale}
-          privateMarks={privateMarks} level={level} leaving={leaving} selectedId={selectedId} centredId={centredId} youId={youId}
-          pathIds={pathIds} ghosts={ghosts} relationWords={relationWords} measure={measureRef.current ?? undefined}
-          folds={folds} tabStopId={tabStopId} worldRef={worldRef} />
+        <TreeScene {...sceneProps} data={data} worldRef={worldRef} reveal={reveal}
+          exitLines={exitLines} exitNodes={exitNodes} />
       )}
       {size && (
         <div ref={railRef}>
