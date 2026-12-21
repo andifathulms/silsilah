@@ -2,7 +2,7 @@
 process.env.TZ = "Asia/Jakarta";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MONTHS, age, day, dayLong, event, lifeLine, lifespan, num, relative, stamp, todayIso } from "./format.ts";
+import { MONTHS, age, day, dayLong, event, isoDate, lifeLine, lifespan, num, parseDateInput, parseMonth, relative, stamp, todayIso } from "./format.ts";
 
 const TODAY = "2026-12-13";
 const life = (o) => ({ is_living: true, birth_date: null, death_date: null, birth_date_precision: "exact", death_date_precision: "exact", ...o });
@@ -87,4 +87,22 @@ test("format: stamp, age, todayIso, num", () => {
   assert.equal(todayIso(new Date("2026-12-12T17:30:00Z")), "2026-12-13");
   assert.equal(num(1490000), "1.490.000");
   assert.equal(num(2.34, "id", 1), "2,3");
+});
+
+
+test("parseDateInput: every pasted spelling", () => {
+  const exact = { date: "1965-03-12", precision: "exact" };
+  for (const s of ["12-3-1965", "12/03/1965", "12.3.1965", "12 Maret 1965", "12 mar 1965", "1965-03-12", " 12  Maret 1965 "])
+    assert.deepEqual(parseDateInput(s), exact, s);
+  assert.deepEqual(parseDateInput("sekitar 1943"), { date: "1943-01-01", precision: "about" });
+  assert.deepEqual(parseDateInput("± 1943"), { date: "1943-01-01", precision: "about" });
+  assert.deepEqual(parseDateInput("sebelum 1945"), { date: "1945-01-01", precision: "before" });
+  assert.deepEqual(parseDateInput("sesudah 1950"), { date: "1950-01-01", precision: "after" });
+  assert.deepEqual(parseDateInput("setelah 1950"), { date: "1950-01-01", precision: "after" });
+  assert.deepEqual(parseDateInput("1943"), { date: "1943-01-01", precision: "year" });
+  for (const s of ["", "31 Februari 2001", "12-13-1965", "Maret 1965", "12 Maret", "65", "abc"]) assert.equal(parseDateInput(s), null, s);
+});
+test("parseMonth and isoDate", () => {
+  assert.equal(parseMonth("agustus"), 8); assert.equal(parseMonth("Agt"), 8); assert.equal(parseMonth("13"), null); assert.equal(parseMonth("ma"), null);
+  assert.equal(isoDate(2000, 2, 29), "2000-02-29"); assert.equal(isoDate(1900, 2, 29), null);
 });
