@@ -5,7 +5,7 @@ import Dialog from "@/components/ui/Dialog";
 import { useI18n } from "@/lib/i18n";
 
 /** "?" (spec-editor §8.1, navigation keys): the workspace's keys and the canvas keys phase 02 handles. */
-export default function KeyboardHelp({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function KeyboardHelp({ open, onClose, writes = false }: { open: boolean; onClose: () => void; writes?: boolean }) {
   const { t } = useI18n();
   const [mod, setMod] = useState("Ctrl");
   useEffect(() => {
@@ -31,20 +31,39 @@ export default function KeyboardHelp({ open, onClose }: { open: boolean; onClose
     [["0"], t("keys.fitAll")],
     [["↑", "↓", "←", "→"], t("keys.pan")],
   ];
+  // Mengubah pohon (spec-editor §8.1): members with a write mode.
+  const editing: [string[], string][] = [
+    [["T"], t("keys.addFamily")],
+    [["O", "P", "A", "S"], t("keys.addKinds")],
+    [["U"], t("keys.edit")],
+    [["W"], t("keys.wafat")],
+    [["Delete"], t("keys.archive")],
+    [[mod, "Z"], t("keys.undo")],
+    [[mod, "Enter"], t("keys.save")],
+  ];
+  const list = (items: [string[], string][]) => (
+    <dl className="keys">
+      {items.map(([keys, what], i) => (
+        <div key={i} style={{ display: "contents" }}>
+          <dt>
+            {keys.map((k) => (
+              <kbd key={k}>{k}</kbd>
+            ))}
+          </dt>
+          <dd>{what}</dd>
+        </div>
+      ))}
+    </dl>
+  );
   return (
     <Dialog open={open} onClose={onClose} title={t("keys.title")}>
-      <dl className="keys">
-        {rows.map(([keys, what], i) => (
-          <div key={i} style={{ display: "contents" }}>
-            <dt>
-              {keys.map((k) => (
-                <kbd key={k}>{k}</kbd>
-              ))}
-            </dt>
-            <dd>{what}</dd>
-          </div>
-        ))}
-      </dl>
+      {list(rows)}
+      {writes && (
+        <>
+          <h3 className="keys-head">{t("keys.editing")}</h3>
+          {list(editing)}
+        </>
+      )}
       <p className="pv-sub">{t("keys.foot", { mod })}</p>
     </Dialog>
   );

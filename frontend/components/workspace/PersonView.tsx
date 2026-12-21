@@ -199,6 +199,10 @@ function PersonActions({
   const parentIds = ws.relationships.filter((r) => r.type === "parent_child" && r.person_b === id).map((r) => r.person_a);
   const childCount = ws.relationships.filter((r) => r.type === "parent_child" && r.person_a === id).length;
   const trusted = tree?.my_write_mode === "trusted";
+  const proposing = tree?.my_write_mode === "propose";
+  // 14/20 hints (spec-editor §7.1): what proposes says so; what a trusted Kontributor sends for review says that.
+  const proposeHint = proposing ? t("archive.proposes") : undefined;
+  const reviewHint = trusted ? t("archive.needsReview") : proposeHint;
   const { release } = useClaim(treeId, ws.refresh);
   const releaseItem = mine ? (
     <MenuItem icon={<UserX size={20} aria-hidden />} onSelect={() => void release(person)}>{t("claim.release")}</MenuItem>
@@ -233,34 +237,31 @@ function PersonActions({
       {menu(
         <>
           {person.is_living ? (
-            <MenuItem icon={<Flower2 size={20} aria-hidden />} onSelect={() => void ws.openView({ view: "edit", mode: "wafat" })}>
+            <MenuItem icon={<Flower2 size={20} aria-hidden />} hint={proposeHint} onSelect={() => void ws.openView({ view: "edit", mode: "wafat" })}>
               {t("edit.markDeceased")}
             </MenuItem>
           ) : (
-            <MenuItem icon={<HeartPulse size={20} aria-hidden />} onSelect={ws.markLiving}>{t("edit.markLiving")}</MenuItem>
+            <MenuItem icon={<HeartPulse size={20} aria-hidden />} hint={proposeHint} onSelect={ws.markLiving}>{t("edit.markLiving")}</MenuItem>
           )}
-          <MenuItem icon={<Users size={20} aria-hidden />} onSelect={() => ws.openDialog("changeParents")}>{t("changeParents.title")}</MenuItem>
+          <MenuItem icon={<Users size={20} aria-hidden />} hint={proposeHint} onSelect={() => ws.openDialog("changeParents")}>{t("link.changeParents")}</MenuItem>
           {childCount >= 2 && (
-            <MenuItem icon={<ArrowUpDown size={20} aria-hidden />} onSelect={() => ws.setOrderParentIds([id])}>{t("order.title")}</MenuItem>
+            <MenuItem icon={<ArrowUpDown size={20} aria-hidden />} hint={proposeHint} onSelect={() => ws.setOrderParentIds([id])}>{t("link.order")}</MenuItem>
           )}
-          {childCount < 2 && parentIds.length > 0 && ws.relationships.some((r) => r.type === "parent_child" && parentIds.includes(r.person_a) && r.person_b !== id) && (
-            <MenuItem icon={<ArrowUpDown size={20} aria-hidden />} onSelect={() => ws.setOrderParentIds(parentIds)}>{t("order.title")}</MenuItem>
-          )}
-          <MenuItem icon={<Combine size={20} aria-hidden />} onSelect={() => ws.openMerge()}>{t("merge.menu")}</MenuItem>
+          <MenuItem icon={<Combine size={20} aria-hidden />} hint={reviewHint} onSelect={() => ws.openMerge()}>{t("merge.menu")}</MenuItem>
+          {foldItem}
           {isOwner && (
             <MenuItem icon={<Crown size={20} aria-hidden />} onSelect={ws.pinMainLine}>
               {t(tree?.main_root === id ? "lineage.unpin" : "lineage.pin")}
             </MenuItem>
           )}
-          {foldItem}
           {releaseItem}
           <MenuSeparator />
-          <MenuItem icon={<Archive size={20} aria-hidden />} onSelect={ws.archivePerson} danger hint={trusted ? t("panel.needsAdmin") : undefined}>
-            {t("panel.archivePerson")}
+          <MenuItem icon={<Archive size={20} aria-hidden />} onSelect={ws.archivePerson} danger hint={reviewHint}>
+            {t("archive.menu", { name: person.name })}
           </MenuItem>
           {isOwner && (
             <MenuItem icon={<Trash2 size={20} aria-hidden />} onSelect={() => ws.deleteForever(id, person.name, true)} danger>
-              {t("tree.deleteForever")}
+              {t("archive.delete")}
             </MenuItem>
           )}
         </>

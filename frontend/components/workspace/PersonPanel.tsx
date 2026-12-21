@@ -122,6 +122,7 @@ export function ComposerView({ ws, phone }: { ws: WorkspaceState; phone: boolean
   const composer = (
     <RelativeComposer
       key={`${v.anchorId}-${v.kind ?? "choose"}`}
+      preselect={v.preselect}
       treeId={ws.treeId}
       anchorId={v.anchorId}
       kind={v.kind}

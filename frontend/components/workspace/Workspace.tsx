@@ -8,7 +8,7 @@ import { ApiError, api, isPlanLimit } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
 import { ChangeSet, commit, newIdempotencyKey, undoCommit, type CommitResult } from "@/lib/changes";
 import { familyOf, kindReasons, type RelativeKind } from "@/lib/composer";
-import { dropUndo, pushUndo, type UndoEntry } from "@/lib/undo";
+import { dropUndo, newestUndoable, pushUndo, type UndoEntry } from "@/lib/undo";
 import { buildGhosts, proposalTitle, touchesPerson, type Ghosts } from "@/lib/proposals";
 import { inboxCount as countInbox, notices, pickNotice, type NoticeKind } from "@/lib/notices";
 import { depthAfterAdding, generationIndex } from "@/lib/generations";
@@ -75,6 +75,8 @@ export interface PanelViewState {
   view: PanelView;
   kind?: RelativeKind; // composer; undefined = chooser
   context?: RelativeComposerProps["context"];
+  /** Composer chooser opened by the key T: the last kind is already chosen. */
+  preselect?: boolean;
   anchorId?: number | null; // composer; null = "untuk siapa?"
   relationshipId?: number; // marriage, link
   requestId?: number; // review
@@ -88,6 +90,10 @@ export interface SaveOptions {
   /** The toast of a change that waits for the admin; default "Diajukan untuk ditinjau: {summary}. …". */
   pending?: string;
   after?: (result: CommitResult) => void;
+  /** The toast's one action instead of "Urungkan" ("Lihat" after a restore); Ctrl/⌘ + Z still takes it back. */
+  action?: { label: string; onAction: () => void };
+  /** Runs after "Urungkan" took the change back (archive: select the person again). */
+  onUndo?: () => void;
 }
 
 /** What the workspace's parts need (CONTRACTS §5.2). */
@@ -137,7 +143,7 @@ export interface WorkspaceState {
   attempt: (fn: () => Promise<void>) => Promise<void>;
   announceProposal: (result: CommitResult | null) => boolean;
   deleteForever: (id: number, name: string, wasSelected?: boolean) => Promise<void>;
-  restorePerson: (id: number, reselect?: boolean) => Promise<void>;
+  restorePerson: (id: number) => Promise<void>;
   mergeWith: number | undefined;
   orderParentIds: number[] | null;
   setOrderParentIds: (ids: number[] | null) => void;
@@ -412,6 +418,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
   const savingRef = useRef(false);
   const saveKey = useRef<{ content: string; key: string } | null>(null);
   const undoStack = useRef<UndoEntry[]>([]);
+  const afterUndo = useRef(new Map<number, () => void>());
   const setViewDirty = useCallback((dirty: boolean) => {
     dirtyRef.current = dirty;
   }, []);
@@ -485,7 +492,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
    * itself instead. The form mounts inside the tap's own handler and takes the focus there, so a phone opens its
    * keyboard (iOS only does that for a focus inside the tap).
    */
-  function openComposer(anchorId: number | null, kind?: RelativeKind, context?: RelativeComposerProps["context"]) {
+  function openComposer(anchorId: number | null, kind?: RelativeKind, context?: RelativeComposerProps["context"], preselect = false) {
     if (anchorId != null && anchorId < 0) return; // ghosts never open it
     if (anchorId != null && kind) {
       const blocked = addBlockedBy(anchorId, kind);
@@ -496,7 +503,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
       }
     }
     if (anchorId != null && anchorId !== selectedId) select(anchorId);
-    const next: PanelViewState = { view: "composer", anchorId, kind, context };
+    const next: PanelViewState = { view: "composer", anchorId, kind, context, preselect: preselect || undefined };
     if (viewRef.current.view !== "person") {
       void openView(next);
       return;
@@ -553,6 +560,8 @@ export default function Workspace({ treeId }: { treeId: number }) {
       const answer = await undoCommit(treeId, entry.request);
       undoStack.current = dropUndo(undoStack.current, entry.request.id);
       await refresh();
+      afterUndo.current.get(entry.request.id)?.();
+      afterUndo.current.delete(entry.request.id);
       toast({ message: answer.skipped_ops?.length ? t("undo.partial") : t("undo.done", { summary: entry.summary }) });
     } catch (err) {
       toast({ tone: "error", message: humanizeError(err, t) });
@@ -584,7 +593,8 @@ export default function Workspace({ treeId }: { treeId: number }) {
     if (!result) return null;
     const entry: UndoEntry = { request: result.request, summary: opts.summary, at: Date.now() };
     undoStack.current = pushUndo(undoStack.current, entry);
-    const action = { label: t("common.undo"), onAction: () => undo(entry) };
+    if (opts.onUndo) afterUndo.current.set(result.request.id, opts.onUndo);
+    const action = opts.action ?? { label: t("common.undo"), onAction: () => undo(entry) };
     toast(
       result.applied
         ? { tone: "success", message: opts.summary, action }
@@ -714,35 +724,51 @@ export default function Workspace({ treeId }: { treeId: number }) {
     });
   }
 
-  async function removePerson() {
-    if (!selected) return;
+  /**
+   * "Arsipkan" (spec-editor §4.7): no question, one toast with "Urungkan". The selection moves to the first parent,
+   * else the first spouse, else nobody, in the same render as the refreshed tree; "Urungkan" selects the person again.
+   */
+  async function archivePerson() {
+    if (!selected || selected.id < 0) return;
     const p = selected;
+    const parent = relationships.find((r) => r.type === "parent_child" && r.person_b === p.id)?.person_a;
+    const spouseRel = relationships.find((r) => r.type === "spouse" && (r.person_a === p.id || r.person_b === p.id));
+    const next = parent ?? (spouseRel ? (spouseRel.person_a === p.id ? spouseRel.person_b : spouseRel.person_a) : null);
     await attempt(async () => {
-      const result = await commit(treeId, new ChangeSet().archive(p.id));
-      await refresh();
-      if (announceProposal(result)) return;
-      select(null);
-      toast({
-        message: t("feedback.archived", { name: p.name }),
-        action: { label: t("common.undo"), onAction: () => restorePerson(p.id, true) },
+      await saveChanges(new ChangeSet().archive(p.id), {
+        summary: t("archive.done", { name: p.name }),
+        pending: t("archive.pending", { name: p.name }),
+        after: (result) => {
+          if (result.applied) select(next ?? null);
+        },
+        onUndo: () => select(p.id),
       });
     });
   }
 
-  async function restorePerson(id: number, reselect = false) {
+  /** "Pulihkan" in the archive list: the toast offers "Lihat" (select, centre, close the list). */
+  async function restorePerson(id: number) {
+    const p = archived.find((x) => x.id === id);
     await attempt(async () => {
-      const result = await commit(treeId, new ChangeSet().restore(id));
-      await refresh();
-      if (announceProposal(result)) return;
-      if (reselect) select(id);
+      await saveChanges(new ChangeSet().restore(id), {
+        summary: t("archive.restored", { name: p?.name ?? "" }),
+        action: {
+          label: t("archive.show"),
+          onAction: () => {
+            setDialog(null);
+            select(id, { centre: true });
+          },
+        },
+      });
     });
   }
 
+  /** "Hapus permanen" (owner): the one change that cannot be undone, and says so. */
   async function deleteForever(id: number, name: string, wasSelected = false) {
     const ok = await confirm({
-      title: t("tree.deleteForeverTitle", { name }),
-      body: t("tree.deleteForeverConfirm", { name }),
-      confirmLabel: t("tree.deleteForever"),
+      title: t("archive.deleteTitle", { name }),
+      body: t("archive.deleteBody", { name }),
+      confirmLabel: t("archive.delete"),
       danger: true,
     });
     if (!ok) return;
@@ -750,6 +776,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
       await api.deletePerson(treeId, id);
       if (wasSelected) select(null);
       await refresh();
+      toast({ message: t("archive.deleted", { name }) });
     });
   }
 
@@ -892,7 +919,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
       setDialog("merge");
     },
     markLiving,
-    archivePerson: removePerson,
+    archivePerson,
     pinMainLine: () => pinMainLine(selected),
     linkParent,
     coParentSuggestions,
@@ -933,6 +960,14 @@ export default function Workspace({ treeId }: { treeId: number }) {
       setPalette("search");
       return;
     }
+    // Ctrl/⌘ + Z: the newest change that can still be taken back (spec-editor §6.5), never inside a text field.
+    if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      const entry = newestUndoable(undoStack.current, Date.now());
+      if (entry) void undo(entry);
+      else toast({ message: t("undo.nothing") });
+      return;
+    }
     if (e.key === "Escape") {
       const top = topLayer();
       if (top) top();
@@ -944,6 +979,22 @@ export default function Workspace({ treeId }: { treeId: number }) {
       !target || target === document.body || !!target.closest("#pohon, .ws-panel, [data-testid='person-panel'], [data-testid='person-sheet'], .sheet");
     if (!inScope) return;
     const go = (id: number | null | undefined) => id != null && g.byId.has(id) && select(id, { centre: true });
+    // The editing keys (spec-editor §8.1): members with a write mode, a real person selected.
+    const editing = tree?.my_write_mode != null && selected != null && selected.id > 0;
+    const KIND_KEYS: Record<string, RelativeKind> = { o: "parent", p: "spouse", a: "child", s: "sibling" };
+    const editKey = (key: string, p: Person): boolean => {
+      const lower = key.toLowerCase();
+      if (lower === "t") openComposer(p.id, undefined, undefined, true);
+      else if (lower in KIND_KEYS) {
+        const kind = KIND_KEYS[lower];
+        if (!addDisabled?.[kind]) openComposer(p.id, kind);
+      } else if (lower === "u") void openView({ view: "edit" });
+      else if (lower === "w") {
+        if (p.is_living) void openView({ view: "edit", mode: "wafat" });
+      } else if (key === "Delete" || key === "Backspace") void archivePerson();
+      else return false;
+      return true;
+    };
     const k = e.key;
     let done = true;
     if (k === "/") setPalette("search");
@@ -956,7 +1007,9 @@ export default function Workspace({ treeId }: { treeId: number }) {
     else if (k === "f" || k === "F") {
       if (selectedReal != null) cameraRef.current?.toggleFold(selectedReal);
     } else if (k === "i" || k === "I") openInbox();
-    else if ((k === "u" || k === "U") && tree?.my_write_mode != null && selectedReal != null && selectedReal > 0) openView({ view: "edit" });
+    else if (editing && selected && editKey(k, selected)) {
+      /* handled */
+    }
     else if (k === "?") setKeysOpen(true);
     else done = false;
     if (done) e.preventDefault();
@@ -1186,7 +1239,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
           setDetent("peek"); // a pick from the search opens the sheet at its peek
         }}
       />
-      <KeyboardHelp open={keysOpen} onClose={() => setKeysOpen(false)} />
+      <KeyboardHelp open={keysOpen} onClose={() => setKeysOpen(false)} writes={writes} />
 
       <WorkspaceDialogs ws={ws} />
       <InboxPopover open={inboxOpen} onClose={closeInbox} anchorRef={inboxAt} ws={ws} />

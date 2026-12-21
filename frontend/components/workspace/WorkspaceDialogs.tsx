@@ -20,6 +20,7 @@ import BirthOrderForm from "@/components/relationship-form/BirthOrderForm";
 import GuidedStart from "@/components/onboarding/GuidedStart";
 import PlacesPanel from "@/components/places/PlacesPanel";
 import DataPanel from "@/components/data/DataPanel";
+import ArchivedDialog from "./ArchivedDialog";
 import type { WorkspaceState } from "./Workspace";
 
 /** Every form of the workspace, in today's Modal until phase 04 replaces them view by view. */
@@ -155,35 +156,7 @@ export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
         </Modal>
       )}
 
-      {dialog === "archived" && (
-        <Modal title={t("tree.archivedTitle")} subtitle={t("tree.archivedSub")} onClose={closeDialog}>
-          {archived.length === 0 ? (
-            <p className="muted mb-0">{t("tree.noArchived")}</p>
-          ) : (
-            <div className="member-list">
-              {archived.map((p) => (
-                <div key={p.id} className="member-row">
-                  <span className={`avatar ${genderClass(p.gender)}`}>{initials(p.name)}</span>
-                  <span className="grow truncate">{p.name}</span>
-                  {ws.isOwner && (
-                    <button
-                      className="icon-btn sm danger"
-                      onClick={() => ws.deleteForever(p.id, p.name)}
-                      title={t("tree.deleteForever")}
-                      aria-label={`${t("tree.deleteForever")}: ${p.name}`}
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  )}
-                  <button className="sm" onClick={() => ws.restorePerson(p.id)}>
-                    <ArchiveRestore size={15} /> {t("tree.restore")}
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </Modal>
-      )}
+      <ArchivedDialog ws={ws} open={dialog === "archived"} onClose={closeDialog} />
 
       {dialog === "rename" && tree && (
         <Modal title={t("tree.rename")} onClose={closeDialog}>

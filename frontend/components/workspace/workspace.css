@@ -441,3 +441,19 @@ a.wk-chip { min-height: 48px; text-decoration: none; }
 .claim-line { display: flex; align-items: center; gap: var(--s-2); margin: 0; }
 .claim-line.is-pending { color: var(--pending); font: 400 14px/20px var(--font-sans); }
 .claim-line > svg { flex: none; }
+
+/* Archive list and keyboard help (phase 04 Task 21) */
+.ar-intro, .ar-empty { margin: 0 0 var(--s-4); }
+.ar-list { margin: 0; padding: 0; list-style: none; }
+.ar-row { display: flex; align-items: center; gap: var(--s-3); min-height: 64px; padding: var(--s-2) 0; border-bottom: 1px solid var(--border); }
+.ar-row:last-child { border-bottom: 0; }
+.ar-row > svg { flex: none; }
+.ar-text { flex: 1 1 auto; min-width: 0; }
+.ar-text > p { margin: 0; }
+.ar-name { font: 600 16px/22px var(--font-sans); }
+.ar-name > span { font-weight: 400; }
+.ar-when { color: var(--muted); font: 400 14px/20px var(--font-sans); }
+.ar-buttons { flex: none; display: flex; align-items: center; gap: var(--s-2); }
+.ar-list.is-phone .ar-row { flex-wrap: wrap; }
+.ar-list.is-phone .ar-buttons { flex: 1 0 100%; padding-left: var(--s-8); }
+.keys-head { margin: var(--s-6) 0 var(--s-2); font: 600 16px/22px var(--font-sans); }

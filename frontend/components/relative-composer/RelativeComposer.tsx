@@ -74,6 +74,8 @@ export interface RelativeComposerProps {
   onCancel(): void;
   onChangeParents(personId: number): void;
   onEditMarriage(relationshipId: number): void;
+  /** The chooser starts on the last kind used this session (the key T, spec-editor §8.1). */
+  preselect?: boolean;
 }
 
 const KIND_KEY = "silsilah_composer_kind";
@@ -120,7 +122,7 @@ function writeKind(kind: RelativeKind) {
 export default function RelativeComposer(props: RelativeComposerProps) {
   const {
     treeId, anchorId, kind: startKind, context, people, relationships, index, writeMode, entitlements, planName,
-    peopleCount, ready, phone, isOwner, onSubmit, onDirty, onCancel, onChangeParents, onEditMarriage,
+    peopleCount, ready, phone, isOwner, onSubmit, onDirty, onCancel, onChangeParents, onEditMarriage, preselect = false,
   } = props;
   const { t } = useI18n();
   const router = useRouter();
@@ -130,7 +132,17 @@ export default function RelativeComposer(props: RelativeComposerProps) {
   const family = useMemo(() => familyOf(anchorId, people, relationships), [anchorId, people, relationships]);
 
   const [state, setState] = useState<ComposerState | null>(() => (startKind && family ? initialState(startKind, family, context) : null));
-  const [choice, setChoice] = useState<RelativeKind | null>(null);
+  const [choice, setChoice] = useState<RelativeKind | null>(() => {
+    if (!preselect || !family) return null;
+    let last: string | null = null;
+    try {
+      last = sessionStorage.getItem(KIND_KEY);
+    } catch {
+      /* private mode */
+    }
+    const kind = KINDS.find((k) => k === last);
+    return kind && !kindReasons(family, t)[kind] ? kind : null;
+  });
   useEffect(() => {
     if (!state && startKind && family) setState(initialState(startKind, family, context));
   }, [state, startKind, family, context]);
