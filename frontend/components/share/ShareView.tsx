@@ -304,7 +304,7 @@ export default function ShareView({
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
         people={share.people}
-        actions={[]}
+        relationships={share.relationships}
         onPickPerson={(id) => {
           if (cover !== "done") openTree();
           focus(id);

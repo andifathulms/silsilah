@@ -36,6 +36,9 @@ import WorkspaceDialogs from "./WorkspaceDialogs";
 import ViewSwitch, { type ViewPill } from "./ViewSwitch";
 import WorkspaceTopBar from "./WorkspaceTopBar";
 import InboxPopover from "./InboxPopover";
+import KeyboardHelp from "./KeyboardHelp";
+import { VIEW_ORDER } from "./ViewSwitch";
+import { topLayer } from "@/lib/layers";
 import NoticeRow from "@/components/ui/NoticeRow";
 import Dialog from "@/components/ui/Dialog";
 
@@ -747,22 +750,6 @@ export default function Workspace({ treeId }: { treeId: number }) {
     </div>
   );
 
-  // ⌘K / Ctrl+K (and "/") open the search from anywhere on the page.
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setPalette((o) => (o ? null : "search"));
-      } else if (e.key === "/" && !typing && !dialog) {
-        e.preventDefault();
-        setPalette("search");
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [dialog]);
-
   const pick = palette && palette !== "search" ? palette : null;
   const [shareOpen, setShareOpen] = useState(false);
   const [occasionsOpen, setOccasionsOpen] = useState(false);
@@ -780,6 +767,53 @@ export default function Workspace({ treeId }: { treeId: number }) {
   );
   const [whyOpen, setWhyOpen] = useState(false);
   const [dismissed, setDismissed] = useState(0);
+  const [keysOpen, setKeysOpen] = useState(false);
+
+  // The keys of spec-editor §8.1 that move around the tree; the canvas handles its own first (defaultPrevented).
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyRef.current = (e: KeyboardEvent) => {
+    if (e.defaultPrevented) return;
+    const target = e.target as HTMLElement | null;
+    if (target && (target.closest("input, textarea, select, [contenteditable='true']"))) return;
+    if (anyDialogOpen()) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && !e.altKey && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      setPalette("search");
+      return;
+    }
+    if (e.key === "Escape") {
+      const top = topLayer();
+      if (top) top();
+      else if (selectedId != null) select(null);
+      return;
+    }
+    if (mod || e.altKey) return;
+    const inScope =
+      !target || target === document.body || !!target.closest("#pohon, .ws-panel, [data-testid='person-panel'], [data-testid='person-sheet'], .sheet");
+    if (!inScope) return;
+    const go = (id: number | null | undefined) => id != null && g.byId.has(id) && select(id, { centre: true });
+    const k = e.key;
+    let done = true;
+    if (k === "/") setPalette("search");
+    else if (k === "Home") {
+      if (tree?.my_person != null) go(tree.my_person);
+    } else if (k === "End") go(viewRoot);
+    else if (k === "c" || k === "C") {
+      if (selectedId != null) cameraRef.current?.centerOn(selectedId);
+    } else if (k >= "1" && k <= "4") changeView(VIEW_ORDER[Number(k) - 1]);
+    else if (k === "f" || k === "F") {
+      if (selectedReal != null) cameraRef.current?.toggleFold(selectedReal);
+    } else if (k === "i" || k === "I") openInbox();
+    else if (k === "?") setKeysOpen(true);
+    else done = false;
+    if (done) e.preventDefault();
+  };
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => keyRef.current(e);
+    document.addEventListener("keydown", on);
+    return () => document.removeEventListener("keydown", on);
+  }, []);
   const openInbox = () => {
     writeKey("local", seenKey, new Date().toISOString()); // the decisions on screen stay until it closes
     setInboxOpen(true);
@@ -841,6 +875,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
         onSearch={() => setPalette("search")}
         onShare={() => setShareOpen(true)}
         onOccasions={() => setOccasionsOpen(true)}
+        onKeys={() => setKeysOpen(true)}
         onAdd={() =>
           atPeopleLimit
             ? openUpgradeSheet({ limit: "people", allowed: tree!.entitlements!.max_people })
@@ -981,14 +1016,18 @@ export default function Workspace({ treeId }: { treeId: number }) {
         open={palette != null}
         onClose={() => setPalette(null)}
         people={people}
-        actions={[]}
-        placeholder={pick?.title}
+        relationships={relationships}
+        title={pick?.title}
+        meId={tree?.my_person ?? null}
+        recent={recent.current}
         onPickPerson={(id) => {
           setPalette(null);
           if (pick) pick.onPick(id);
           else select(id, { centre: true });
+          setSheetExpanded(false); // the phone sheet goes back to its peek
         }}
       />
+      <KeyboardHelp open={keysOpen} onClose={() => setKeysOpen(false)} />
 
       <WorkspaceDialogs ws={ws} />
       <InboxPopover open={inboxOpen} onClose={closeInbox} anchorRef={inboxAt} ws={ws} />
