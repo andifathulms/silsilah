@@ -6,6 +6,7 @@ import { ApiError, fetchPublicShare } from "@/lib/api";
 import type { PublicPerson, PublicShare } from "@/lib/types";
 import TreeView, { type TreeCameraHandle, type TreeViewMode } from "@/components/tree-view/TreeView";
 import { treeWords, wordFill } from "@/lib/tree-words";
+import Legend from "@/components/tree-view/Legend";
 import ZoomBar from "@/components/tree-view/ZoomBar";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import { useBreakpoint } from "@/lib/breakpoints";
@@ -269,6 +270,9 @@ export default function ShareView({
                   <SegmentedControl label={words.viewsLabel} value={view} onChange={setView}
                     options={VIEW_ORDER.map((v) => ({ value: v, label: words.views[v] }))} />
                 </div>
+              </div>
+              <div style={{ position: "absolute", zIndex: "var(--z-canvas-chrome)", left: railW + 16, bottom: isPhone ? SHEET_PEEK + 12 + 48 + 12 : 16 }}>
+                <Legend audience="redacted" leluhur={view === "ancestors"} presentation={isPhone ? "sheet" : "popover"} />
               </div>
               <div style={{ position: "absolute", zIndex: "var(--z-canvas-chrome)", right: 16 + (isPhone ? 0 : PANEL_W + PANEL_GAP * 2), bottom: isPhone ? SHEET_PEEK + 12 : 16 }}>
                 <ZoomBar camera={cameraRef} k={zoomK} showReadout={bp !== "phone"} />

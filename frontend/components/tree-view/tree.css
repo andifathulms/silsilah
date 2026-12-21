@@ -88,3 +88,24 @@
 /* generation rail (§8.8, Task 16): a column at the canvas's left edge; its rows move with the tree's y only */
 .tree-rail { position: absolute; left: 0; top: 0; bottom: 0; background: var(--bg); z-index: 1; }
 .tree-rail .rail-row { position: absolute; left: 0; top: 0; width: 100%; display: grid; justify-items: center; }
+
+/* legend "Keterangan" (§8.9, §12.16-§12.18, Task 17; the kit recipe legend): each label after its 48 x 24 drawing, drawn
+   with the tree's line classes; what sits on the popover takes the popover's surface */
+.legend-list { margin: 0; padding: 12px 20px 16px; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.popover-body > .legend-list { padding: 0; }
+.detent-body > .legend-list { padding-inline: 0; }
+.legend-row { display: flex; align-items: center; gap: 12px; min-height: 36px; }
+.legend-row > .legend-svg { flex: none; overflow: visible; }
+.legend-label { flex: 1 1 auto; min-width: 0; font: 400 14px/20px var(--font-sans); color: var(--ink); }
+.legend-row .line-chip { flex: none; }
+.legend-row .line-couple-gap { stroke: var(--float-surface); }
+.legend-row .line-ring { fill: var(--float-surface); }
+.legend-glyphs { flex: none; display: flex; gap: 4px; width: 48px; align-items: center; justify-content: center; }
+.legend-unknown { color: var(--muted); }
+.legend-deceased { fill: var(--deceased-fill); stroke: var(--frame-deceased); stroke-width: 1.5; }
+.legend-deceased-inner { fill: none; stroke: var(--frame-deceased); stroke-width: 1; }
+.legend-reference { fill: var(--float-surface); stroke: var(--border-control); stroke-width: 1.5; }
+.legend-reference-mark { stroke-linejoin: round; }
+.legend-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.legend-head h3 { margin: 0; font: 700 var(--t-h3)/var(--lh-h3) var(--font-sans); }
+.legend-anchor { display: inline-flex; }
