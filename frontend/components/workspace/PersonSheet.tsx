@@ -7,7 +7,8 @@ import { pushLayer } from "@/lib/layers";
 import { fullName } from "@/lib/people";
 import BottomSheet, { type Detent } from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
-import type { RelativeKind } from "@/components/relationship-form/AddRelativeForm";
+import type { RelativeKind } from "@/lib/composer";
+import { ComposerView } from "./PersonPanel";
 import PersonView from "./PersonView";
 import SheetAddFooter from "./SheetAddFooter";
 import type { WorkspaceState } from "./Workspace";
@@ -82,4 +83,11 @@ export default function PersonSheet({ ws, detent, onDetentChange, onAdd, disable
       </div>
     </BottomSheet>
   );
+}
+
+/** Phone: the composer is a full modal sheet over the person sheet (phase 04 Task 16 step 3). After a save it closes
+ *  and the person sheet stands at half. */
+export function ViewSheet({ ws }: { ws: WorkspaceState }) {
+  if (ws.viewState.view !== "composer") return null;
+  return <ComposerView ws={ws} phone />;
 }

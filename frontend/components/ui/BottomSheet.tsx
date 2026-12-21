@@ -66,10 +66,12 @@ function DetentSheet({ detent, onDetentChange, label, modal = false, onClose, fo
     return () => clearTimeout(id);
   }, [height, inner]);
 
+  // A modal sheet covers the page with its scrim; the sheet under it keeps telling where its top is.
   useEffect(() => {
+    if (modal) return;
     document.documentElement.style.setProperty("--sheet-top", `${Math.round(height)}px`);
     return () => document.documentElement.style.setProperty("--sheet-top", "0px");
-  }, [height]);
+  }, [height, modal]);
 
   const closeRef = useRef<() => void>(() => {});
   useEffect(() => {

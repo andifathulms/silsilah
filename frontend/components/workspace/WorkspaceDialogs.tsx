@@ -13,7 +13,6 @@ import PersonRow from "@/components/ui/PersonRow";
 import { fullName } from "@/lib/people";
 import PersonForm from "@/components/person-form/PersonForm";
 import RelationshipForm from "@/components/relationship-form/RelationshipForm";
-import AddRelativeForm from "@/components/relationship-form/AddRelativeForm";
 import ShareLinksPanel from "@/components/share/ShareLinksPanel";
 import ChangeParentsForm from "@/components/relationship-form/ChangeParentsForm";
 import MergeForm from "@/components/relationship-form/MergeForm";
@@ -28,7 +27,6 @@ import type { WorkspaceState } from "./Workspace";
 export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
   const { t } = useI18n();
   const { treeId, tree, people, relationships, archived, selected, dialog, closeDialog, refresh, announceProposal, proposing } = ws;
-  const addAnchor = ws.addForId != null ? people.find((p) => p.id === ws.addForId) ?? null : selected;
 
   return (
     <>
@@ -261,30 +259,6 @@ export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
             treeName={tree.name}
             onImported={() => refresh()}
             canImport={ws.isOwner || tree.approval_mode === "off"}
-          />
-        </Modal>
-      )}
-
-      {ws.addRelative && addAnchor && (
-        <Modal
-          title={t("addrel.addKind", { kind: t(`kind.${ws.addRelative}`) })}
-          subtitle={t("tree.addPersonSub")}
-          onClose={() => ws.setAddRelative(null)}
-        >
-          <AddRelativeForm
-            treeId={treeId}
-            anchor={addAnchor}
-            kind={ws.addRelative}
-            side={ws.addSide}
-            people={people}
-            proposing={proposing}
-            onCancel={() => ws.setAddRelative(null)}
-            onDone={async (result, personId) => {
-              ws.setAddRelative(null);
-              await refresh();
-              if (announceProposal(result)) return;
-              if (personId && ws.addForId == null) ws.select(personId);
-            }}
           />
         </Modal>
       )}

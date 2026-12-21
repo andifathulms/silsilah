@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import type { Detent } from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
-import type { RelativeKind } from "@/components/relationship-form/AddRelativeForm";
+import type { RelativeKind } from "@/lib/composer";
 import AddButton, { ADD_KINDS } from "./AddButton";
 
 export interface SheetAddFooterProps {

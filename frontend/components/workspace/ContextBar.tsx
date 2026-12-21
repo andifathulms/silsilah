@@ -1,7 +1,7 @@
 "use client";
 
 import { useI18n } from "@/lib/i18n";
-import type { RelativeKind } from "@/components/relationship-form/AddRelativeForm";
+import type { RelativeKind } from "@/lib/composer";
 import AddButton, { ADD_KINDS } from "./AddButton";
 
 export interface ContextBarProps {

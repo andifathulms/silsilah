@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, CircleAlert, Info, X } from "lucide-react";
+import { Check, CircleAlert, Info, X, type LucideIcon } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { DUR, prefersReducedMotion } from "@/lib/motion";
 import ConfirmDialog from "./ConfirmDialog";
@@ -12,6 +12,8 @@ import Field, { Input } from "./Field";
 export interface ToastInput {
   message: React.ReactNode;
   tone?: "default" | "success" | "error";
+  /** Instead of the tone's icon: `clock` for a change that waits for the admin (spec-editor §6.5). */
+  icon?: LucideIcon;
   /** Reversible actions run at once and offer "Urungkan" here instead of asking first. */
   action?: { label: string; onAction: () => void | Promise<void> };
   /** ms before it closes: 6000, or 8000 with an action; 0 = stays. Errors always stay. */
@@ -22,6 +24,8 @@ export interface ConfirmInput {
   title: string;
   body?: React.ReactNode;
   confirmLabel: string;
+  /** The button that keeps things as they are; default "Batal". */
+  cancelLabel?: string;
   danger?: boolean;
   /** The confirm button waits until this is typed (e.g. the tree name). */
   requireText?: string;
@@ -103,7 +107,7 @@ function Toast({ item, onDismiss }: { item: ToastInput & { id: number }; onDismi
     return () => clearTimeout(id);
   }, [ms, held, busy, leave]);
 
-  const Icon = ICON[tone];
+  const Icon = item.icon ?? ICON[tone];
   return (
     <div
       className={`toast${item.action ? " has-action" : ""}${leaving ? " is-leaving" : ""}`}
@@ -149,6 +153,7 @@ function Confirm({ input, onSettle }: { input: ConfirmInput; onSettle: (v: boole
       open
       title={input.title}
       confirmLabel={input.confirmLabel}
+      cancelLabel={input.cancelLabel}
       danger={input.danger}
       disabled={!ok}
       onCancel={() => onSettle(false)}

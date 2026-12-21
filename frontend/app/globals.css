@@ -847,15 +847,6 @@ button.tree-card-new .empty-icon { margin: 0; width: 44px; height: 44px; }
 .pd-skeleton span:nth-child(3) { width: 60%; }
 
 .segmented.segmented-tight { margin: 0 0 1rem; }
-.coparent-title { margin-bottom: 0.4rem; }
-.coparent-check { margin-bottom: 0.3rem; }
-.coparent-box {
-  padding: 0.75rem 0.85rem;
-  margin-bottom: 1rem;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--r);
-}
 
 /* ---------- Print / poster ---------- */
 .print-page { min-height: 100vh; background: var(--bg); }
@@ -1681,8 +1672,6 @@ table.history tr:last-child td { border-bottom: none; }
 .chips-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.9rem; }
 .chip-btn { min-height: 30px; padding: 0.2rem 0.75rem; border-radius: var(--r-full); font-size: var(--t-sm); font-weight: 500; background: var(--surface); }
 .chip-btn.on { background: var(--accent-fill); color: var(--on-accent); border-color: var(--accent-fill); }
-.lookalikes { display: grid; gap: 0.35rem; margin: -0.25rem 0 0.8rem; }
-.lookalike { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.6rem; border-radius: var(--r-xs); background: var(--pending-tint); border: 1px solid var(--pending-border); font-size: var(--t-sm); }
 
 /* Guided first tree */
 .guided { display: grid; gap: 0.6rem; }
@@ -2009,7 +1998,6 @@ select {
   .merge-diff { grid-template-columns: 1fr 1fr; }
   .merge-diff-field { grid-column: 1 / -1; }
 }
-.chip-btn.parent-deceased { margin-top: 0.4rem; }
 .chips-row:empty { display: none; }
 .pf-date-selects { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr) minmax(0, 1fr); gap: 0.4rem; }
 .pf-date-selects.one { grid-template-columns: minmax(0, 10rem); }
@@ -2040,8 +2028,4 @@ select {
 .birth-order-n { width: 1.6rem; text-align: center; font-weight: 650; color: var(--forest-600); flex-shrink: 0; }
 .pd-reorder { border-style: solid; }
 
-/* Tambah anak, several names: L / P / Wafat per row. */
-.quick-rows { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.3rem; }
-.quick-rows li { display: flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.4rem 0.3rem 0.6rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); min-width: 0; }
-.quick-rows-n { width: 1.4rem; color: var(--muted); font-size: var(--t-sm); flex: none; }
 .chip-btn.sm { min-height: 28px; padding: 0.1rem 0.6rem; flex: none; }

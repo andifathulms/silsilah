@@ -11,6 +11,8 @@ export interface ConfirmDialogProps {
   /** One sentence on what happens (a node only for the typed confirmation of useFeedback().confirm). */
   body: React.ReactNode;
   confirmLabel: string;
+  /** Default "Batal"; "Lanjut mengisi" for the dirty guard. */
+  cancelLabel?: string;
   /** Outline danger, never a red fill (DECISIONS §3.8, §11.10). */
   danger?: boolean;
   /** Blocks the action until something else is true, e.g. a typed name. */
@@ -20,7 +22,7 @@ export interface ConfirmDialogProps {
 }
 
 /** Row 34: "Batal" has the focus (the field, when something must be typed first), the action stands on the right. */
-export default function ConfirmDialog({ open, title, body, confirmLabel, danger, disabled, onConfirm, onCancel }: ConfirmDialogProps) {
+export default function ConfirmDialog({ open, title, body, confirmLabel, cancelLabel, danger, disabled, onConfirm, onCancel }: ConfirmDialogProps) {
   const { t } = useI18n();
   const id = useId();
   return (
@@ -34,7 +36,7 @@ export default function ConfirmDialog({ open, title, body, confirmLabel, danger,
       onClose={onCancel}
       footer={
         <>
-          <Button onClick={onCancel} data-autofocus={!disabled || undefined}>{t("common.cancel")}</Button>
+          <Button onClick={onCancel} data-autofocus={!disabled || undefined}>{cancelLabel ?? t("common.cancel")}</Button>
           <Button variant={danger ? "danger" : "filled"} disabled={disabled} onClick={onConfirm}>{confirmLabel}</Button>
         </>
       }

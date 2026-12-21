@@ -1,10 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { Clock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { ApiError, api, isPlanLimit } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
-import { ChangeSet, commit, type CommitResult } from "@/lib/changes";
+import { ChangeSet, commit, newIdempotencyKey, undoCommit, type CommitResult } from "@/lib/changes";
+import { familyOf, kindReasons, type RelativeKind } from "@/lib/composer";
+import { dropUndo, pushUndo, type UndoEntry } from "@/lib/undo";
 import { buildGhosts, proposalTitle, touchesPerson, type Ghosts } from "@/lib/proposals";
 import { inboxCount as countInbox, notices, pickNotice, type NoticeKind } from "@/lib/notices";
 import { depthAfterAdding, generationIndex } from "@/lib/generations";
@@ -25,10 +29,10 @@ import { OccasionsDialog, useOccasions } from "@/components/occasions/OnThisDay"
 import type { Detent } from "@/components/ui/BottomSheet";
 import { useFeedback, type ToastInput } from "@/components/ui/Feedback";
 import ShareButton from "@/components/share/ShareButton";
-import type { RelativeKind } from "@/components/relationship-form/AddRelativeForm";
+import { focusComposer, type RelativeComposerProps } from "@/components/relative-composer/RelativeComposer";
 import WorkspaceDialogs from "./WorkspaceDialogs";
 import PersonPanel, { type PanelView } from "./PersonPanel";
-import PersonSheet from "./PersonSheet";
+import PersonSheet, { ViewSheet } from "./PersonSheet";
 import { type ViewPill } from "./ViewSwitch";
 import CanvasControls from "./CanvasControls";
 import ContextBar from "./ContextBar";
@@ -37,7 +41,7 @@ import WorkspaceTopBar from "./WorkspaceTopBar";
 import InboxPopover from "./InboxPopover";
 import KeyboardHelp from "./KeyboardHelp";
 import { VIEW_ORDER } from "./ViewSwitch";
-import { topLayer } from "@/lib/layers";
+import { pushLayer, topLayer } from "@/lib/layers";
 import NoticeRow from "@/components/ui/NoticeRow";
 import Dialog from "@/components/ui/Dialog";
 
@@ -67,6 +71,26 @@ interface Pick {
   onPick: (id: number) => void;
 }
 
+/** The panel's view (spec-editor §2.5): the person, or a form beside the tree (phase 04). */
+export interface PanelViewState {
+  view: PanelView;
+  kind?: RelativeKind; // composer; undefined = chooser
+  context?: RelativeComposerProps["context"];
+  anchorId?: number | null; // composer; null = "untuk siapa?"
+  relationshipId?: number; // marriage, link
+  requestId?: number; // review
+  mode?: "edit" | "suggest" | "wafat"; // edit
+}
+
+export interface SaveOptions {
+  /** The toast of an applied change, and what "Urungkan" names. */
+  summary: string;
+  note?: string;
+  /** The toast of a change that waits for the admin; default "Diajukan untuk ditinjau: {summary}. …". */
+  pending?: string;
+  after?: (result: CommitResult) => void;
+}
+
 /** What the workspace's parts need (CONTRACTS §5.2). */
 export interface WorkspaceState {
   treeId: number;
@@ -90,7 +114,18 @@ export interface WorkspaceState {
   isOwner: boolean;
   proposing: boolean;
   select: (id: number | null, opts?: { centre?: boolean }) => void;
-  openComposer: (anchorId: number | null, kind?: RelativeKind) => void;
+  openComposer: (anchorId: number | null, kind?: RelativeKind, context?: RelativeComposerProps["context"]) => void;
+  /** The open panel view and how to change it (phase 04). */
+  viewState: PanelViewState;
+  openView: (next: PanelViewState) => Promise<void>;
+  /** Back to the person view; false when a dirty form was kept. */
+  closeView: () => Promise<boolean>;
+  /** A view reports whether it holds unsaved input (the dirty guard asks before leaving). */
+  setViewDirty: (dirty: boolean) => void;
+  /** The one save of the editor: one request, one refetch, one toast with "Urungkan" (spec-editor §4.0, §6.5). */
+  saveChanges: (changes: ChangeSet, opts: SaveOptions) => Promise<CommitResult | null>;
+  isPhone: boolean;
+  recent: number[];
   openDialog: (d: Exclude<WorkspaceDialog, null>) => void;
   refresh: () => Promise<void>;
   camera: React.RefObject<TreeCameraHandle | null>;
@@ -102,10 +137,6 @@ export interface WorkspaceState {
   announceProposal: (result: CommitResult | null) => boolean;
   deleteForever: (id: number, name: string, wasSelected?: boolean) => Promise<void>;
   restorePerson: (id: number, reselect?: boolean) => Promise<void>;
-  addRelative: RelativeKind | null;
-  setAddRelative: (k: RelativeKind | null) => void;
-  addSide: "father" | "mother" | undefined;
-  addForId: number | null;
   mergeWith: number | undefined;
   orderParentIds: number[] | null;
   setOrderParentIds: (ids: number[] | null) => void;
@@ -359,7 +390,8 @@ export default function Workspace({ treeId }: { treeId: number }) {
   });
 
   const changeView = useCallback(
-    (v: TreeViewMode) => {
+    async (v: TreeViewMode) => {
+      if (!(await leaveRef.current())) return; // a dirty form asks first
       if (v === "ancestors" || v === "descendants") setStart(selectedReal ?? tree?.my_person ?? mainRoot);
       setView(v);
     },
@@ -371,12 +403,19 @@ export default function Workspace({ treeId }: { treeId: number }) {
   const closeDialog = useCallback(() => setDialog(null), []);
   const [marriageRelId, setMarriageRelId] = useState<number | null>(null);
   const [guided, setGuided] = useState(false);
-  const [addRelative, setAddRelative] = useState<RelativeKind | null>(null);
-  const [addSide, setAddSide] = useState<"father" | "mother" | undefined>(undefined);
-  const [addForId, setAddForId] = useState<number | null>(null);
   const [mergeWith, setMergeWith] = useState<number | undefined>(undefined);
   const [orderParentIds, setOrderParentIds] = useState<number[] | null>(null);
   const [palette, setPalette] = useState<Pick | "search" | null>(null);
+  const [viewState, setViewState] = useState<PanelViewState>({ view: "person" });
+  const viewRef = useRef(viewState);
+  viewRef.current = viewState;
+  const dirtyRef = useRef(false);
+  const savingRef = useRef(false);
+  const saveKey = useRef<{ content: string; key: string } | null>(null);
+  const undoStack = useRef<UndoEntry[]>([]);
+  const setViewDirty = useCallback((dirty: boolean) => {
+    dirtyRef.current = dirty;
+  }, []);
 
   // First selection, once: ?usulan=, else ?p=, else the viewer's own person; then ?panel=.
   const firstDone = useRef(false);
@@ -438,27 +477,112 @@ export default function Workspace({ treeId }: { treeId: number }) {
     return null;
   }
 
-  /** Start adding a relative: the locked case explains itself instead of opening a form that would fail on save. */
-  function requestAdd(personId: number, kind: RelativeKind, side?: "father" | "mother") {
-    const blocked = addBlockedBy(personId, kind);
-    if (blocked) {
-      const ent = tree!.entitlements!;
-      openUpgradeSheet({ limit: blocked, allowed: blocked === "people" ? ent.max_people : ent.max_generations });
+  /**
+   * CONTRACTS §5.2: every add entry calls this. With a person it opens the RelativeComposer (the chooser when no kind
+   * is given); with none it first asks "Tambah keluarga untuk siapa?". A locked entry (the plan's limit) explains
+   * itself instead. The form mounts inside the tap's own handler and takes the focus there, so a phone opens its
+   * keyboard (iOS only does that for a focus inside the tap).
+   */
+  function openComposer(anchorId: number | null, kind?: RelativeKind, context?: RelativeComposerProps["context"]) {
+    if (anchorId != null && anchorId < 0) return; // ghosts never open it
+    if (anchorId != null && kind) {
+      const blocked = addBlockedBy(anchorId, kind);
+      if (blocked) {
+        const ent = tree!.entitlements!;
+        openUpgradeSheet({ limit: blocked, allowed: blocked === "people" ? ent.max_people : ent.max_generations });
+        return;
+      }
+    }
+    if (anchorId != null && anchorId !== selectedId) select(anchorId);
+    const next: PanelViewState = { view: "composer", anchorId, kind, context };
+    if (viewRef.current.view !== "person") {
+      void openView(next);
       return;
     }
-    if (side) setAddForId(personId);
-    else {
-      setAddForId(null);
-      select(personId);
-    }
-    setAddSide(side);
-    setAddRelative(kind);
+    flushSync(() => setViewState(next));
+    focusComposer();
   }
 
-  /** CONTRACTS §5.2: every add entry calls this; phase 04 swaps the body, never the signature. */
-  function openComposer(anchorId: number | null, kind?: RelativeKind) {
-    if (anchorId != null) return requestAdd(anchorId, kind ?? "child");
-    setPalette({ title: t("workspace.pickAnchor"), onPick: (id) => requestAdd(id, kind ?? "child") });
+  // ---- panel views and the one save path (phase 04 Part D) ----
+
+  /** Leave the open view; a dirty one asks first ("Buang perubahan?"). False when the reader keeps it. */
+  async function leaveView(): Promise<boolean> {
+    if (viewRef.current.view === "person") return true;
+    if (savingRef.current) return false;
+    if (dirtyRef.current) {
+      const ok = await confirm({
+        title: t("dirty.title"),
+        body: t("dirty.body"),
+        cancelLabel: t("dirty.keep"),
+        confirmLabel: t("dirty.discard"),
+        danger: true,
+      });
+      if (!ok) return false;
+    }
+    dirtyRef.current = false;
+    saveKey.current = null;
+    setViewState({ view: "person" });
+    return true;
+  }
+  async function openView(next: PanelViewState) {
+    if (!(await leaveView())) return;
+    dirtyRef.current = false;
+    setViewState(next);
+  }
+  const leaveRef = useRef(leaveView);
+  leaveRef.current = leaveView;
+  // An open view is one layer: Escape and Back leave it (the phone's sheet is its own layer).
+  const viewOpen = viewState.view !== "person";
+  useEffect(() => {
+    if (!viewOpen || isPhone) return;
+    return pushLayer(() => void leaveRef.current());
+  }, [viewOpen, isPhone]);
+
+  /** "Urungkan": take back an applied change (BE-5) or withdraw a pending one. */
+  async function undo(entry: UndoEntry) {
+    try {
+      const answer = await undoCommit(treeId, entry.request);
+      undoStack.current = dropUndo(undoStack.current, entry.request.id);
+      await refresh();
+      toast({ message: answer.skipped_ops?.length ? t("undo.partial") : t("undo.done", { summary: entry.summary }) });
+    } catch (err) {
+      toast({ tone: "error", message: humanizeError(err, t) });
+    }
+  }
+
+  /**
+   * The only caller of `commit` in the workspace (spec-editor §4.0): one idempotency key per action (kept while the
+   * same content is retried), one request, one refetch that sets the tree in one render, the view closed, one toast
+   * with "Urungkan". The camera is left to TreeView, which reveals a hidden new card by itself (DECISIONS §12.17).
+   * A refusal is thrown back to the form, which keeps every value.
+   */
+  async function saveChanges(changes: ChangeSet, opts: SaveOptions): Promise<CommitResult | null> {
+    const note = opts.note ?? "";
+    const content = JSON.stringify([changes.ops, note]);
+    if (saveKey.current?.content !== content) saveKey.current = { content, key: newIdempotencyKey() };
+    savingRef.current = true;
+    let result: CommitResult | null;
+    try {
+      result = await commit(treeId, changes, note, saveKey.current.key);
+      await refresh();
+    } finally {
+      savingRef.current = false;
+    }
+    dirtyRef.current = false;
+    saveKey.current = null;
+    setViewState({ view: "person" });
+    if (isPhone) setDetent("half");
+    if (!result) return null;
+    const entry: UndoEntry = { request: result.request, summary: opts.summary, at: Date.now() };
+    undoStack.current = pushUndo(undoStack.current, entry);
+    const action = { label: t("common.undo"), onAction: () => undo(entry) };
+    toast(
+      result.applied
+        ? { tone: "success", message: opts.summary, action }
+        : { message: opts.pending ?? t("undo.pending", { summary: opts.summary }), icon: Clock, action }
+    );
+    opts.after?.(result);
+    return result;
   }
 
   /** Owner: the tree opens on this person's family line for everyone. */
@@ -656,7 +780,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
   }
 
   const drawer = bp === "tablet";
-  const panelView: PanelView = selectedGhostRequest ? "review" : "person";
+  const panelView: PanelView = viewState.view !== "person" ? viewState.view : selectedGhostRequest ? "review" : "person";
   const writes = tree?.my_write_mode != null;
   // The context bar: from 1024, with write rights, a selected real person and the panel on "person".
   const showCtx = bp === "desktop" && writes && selected != null && selected.id > 0 && panelView === "person";
@@ -697,14 +821,12 @@ export default function Workspace({ treeId }: { treeId: number }) {
     };
   }, [selected, view, line, start, g]);
 
-  // The add entries' reasons for the selected person: "Ayah dan ibu sudah ada" (pending parents count), and the plan's limit.
-  const parentLinks = selected
-    ? [...relationships, ...ghosts.relationships].filter((r) => r.type === "parent_child" && r.person_b === selected.id).length
-    : 0;
-  const addDisabled = useMemo(
-    () => (parentLinks >= 2 ? { parent: t("add.parentsFull") } : undefined),
-    [parentLinks, t]
-  );
+  // The add entries' reasons for the selected person ("Ayah dan ibu sudah ada"), the composer's own, and the plan's limit.
+  const addDisabled = useMemo(() => {
+    const f = selectedReal != null && selectedReal > 0 ? familyOf(selectedReal, people, relationships) : null;
+    const reasons = f ? kindReasons(f, t) : {};
+    return Object.keys(reasons).length ? reasons : undefined;
+  }, [selectedReal, people, relationships, t]);
   const planName = tree?.plan?.name ?? "";
   const addLocked = useMemo(() => {
     if (!selected || selected.id < 0) return undefined;
@@ -742,6 +864,13 @@ export default function Workspace({ treeId }: { treeId: number }) {
     proposing,
     select,
     openComposer,
+    viewState,
+    openView,
+    closeView: () => leaveView(),
+    setViewDirty,
+    saveChanges,
+    isPhone,
+    recent: recent.current,
     openDialog: setDialog,
     refresh,
     camera: cameraRef,
@@ -752,10 +881,6 @@ export default function Workspace({ treeId }: { treeId: number }) {
     announceProposal,
     deleteForever,
     restorePerson,
-    addRelative,
-    setAddRelative,
-    addSide,
-    addForId,
     mergeWith,
     orderParentIds,
     setOrderParentIds,
@@ -896,7 +1021,12 @@ export default function Workspace({ treeId }: { treeId: number }) {
   // readout never commit the canvas (spec-editor §3.2, gate check tree-commits).
   const selectRef = useRef(select);
   selectRef.current = select;
-  const onTreeSelect = useCallback((id: number | null) => selectRef.current(id), []);
+  // Choosing another card while a form is open: a clean form closes at once, a dirty one asks first.
+  const onTreeSelect = useCallback((id: number | null) => {
+    const v = viewRef.current;
+    if (v.view === "person" || id === (v.anchorId ?? null)) return selectRef.current(id);
+    void leaveRef.current().then((ok) => ok && selectRef.current(id));
+  }, []);
   const onTreeOpen = useCallback((id: number) => id > 0 && router.push(`/trees/${treeId}/person/${id}`), [router, treeId]);
   const onTreeLayout = useCallback((layout: TreeLayout) => {
     const ids = new Set(layout.nodes.map((n) => n.id));
@@ -1040,6 +1170,8 @@ export default function Workspace({ treeId }: { treeId: number }) {
 
         {status === "ready" && people.length > 0 && !isPhone && <PersonPanel ws={ws} drawer={drawer} />}
 
+        {status === "ready" && people.length > 0 && isPhone && viewState.view === "composer" && <ViewSheet ws={ws} />}
+
       </main>
 
       <CommandPalette
@@ -1051,8 +1183,9 @@ export default function Workspace({ treeId }: { treeId: number }) {
         title={pick?.title}
         meId={tree?.my_person ?? null}
         recent={recent.current}
-        onPickPerson={(id) => {
+        onPickPerson={async (id) => {
           setPalette(null);
+          if (!(await leaveView())) return;
           if (pick) pick.onPick(id);
           else select(id, { centre: true });
           setDetent("peek"); // a pick from the search opens the sheet at its peek

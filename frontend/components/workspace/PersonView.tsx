@@ -280,11 +280,11 @@ function Groups({
   const id = person.id;
   const name = fullName(person);
   const hasParent = (groups.find((g) => g.kind === "parent")?.count ?? 0) > 0;
-  const add = (kind: FamilyGroup["kind"]) => (
+  const add = (kind: FamilyGroup["kind"], side?: "father" | "mother") => (
     <Button
       size={40}
       variant="text"
-      onClick={() => ws.openComposer(id, kind)}
+      onClick={() => ws.openComposer(id, kind, side ? { side } : undefined)}
       aria-label={t("panel.addFor", { kind: t(`add.${kind}`).toLowerCase(), name })}
     >
       {t("panel.add")}
@@ -324,7 +324,7 @@ function Groups({
               {g.missing.map((line, i) => (
                 <p key={line} className="pv-empty">
                   <span>{line}</span>
-                  {i === 0 && writes && add("parent")}
+                  {i === 0 && writes && add("parent", line === t("panel.noFather") ? "father" : line === t("panel.noMother") ? "mother" : undefined)}
                 </p>
               ))}
               {g.count === 0 && g.missing.length === 0 && (

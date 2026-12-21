@@ -3,7 +3,7 @@
 import { useId } from "react";
 import { ArrowDown, ArrowLeftRight, ArrowUp, Heart, Lock, type LucideIcon } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import type { RelativeKind } from "@/components/relationship-form/AddRelativeForm";
+import type { RelativeKind } from "@/lib/composer";
 
 /** The four add entries, in this order everywhere (DECISIONS §9 rows 22, 23). */
 export const ADD_KINDS: { kind: RelativeKind; icon: LucideIcon }[] = [

@@ -345,3 +345,17 @@ a.wk-chip { min-height: 48px; text-decoration: none; }
 .fp-tag rect { fill: var(--accent-tint); }
 .fp-tag text { fill: var(--link); font: 600 14px/16px var(--font-sans); }
 @media (prefers-reduced-motion: no-preference) { .fp-new { animation: fade-in var(--dur-state) var(--ease-standard) both; } }
+
+/* Panel views (phase 04) */
+.wk-panel.has-view { display: flex; flex-direction: column; overflow: hidden; }
+.wk-view { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.view-head { flex: none; box-sizing: border-box; display: flex; align-items: center; gap: var(--s-1); min-height: 56px; padding: 0 var(--s-1) 0 var(--s-2); border-bottom: 1px solid var(--border); background: var(--surface); }
+.view-back { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 56px); gap: var(--s-1); padding-inline: var(--s-2); }
+.view-back > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.view-back > svg { flex: none; }
+.view-back-gap, .view-title { flex: 1 1 auto; min-width: 0; }
+.view-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 16px/22px var(--font-sans); }
+.view-head > .icon-btn { margin-left: auto; }
+.wk-whofor { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.wk-whofor .rc-scroll { display: flex; flex-direction: column; gap: var(--s-4); }
+.wk-whofor.is-phone .rc-scroll { padding: 0; overflow: visible; }
