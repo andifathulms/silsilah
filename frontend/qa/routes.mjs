@@ -12,4 +12,8 @@
 // steps    async (page, { viewport }) => {}: after it has loaded; ends in the state to check
 export const ROUTES = [
   { id: "qa-gallery", path: "/qa", as: null, themes: ["L", "D"], from: 0, skip: ["one-filled", "one-h1"] },
+  { id: "qa-tree-full", path: "/qa/tree?tree=rahman&audience=member&preset=full", as: "demo", themes: ["L", "D"], from: 2 },
+  { id: "qa-tree-compact", path: "/qa/tree?tree=rahman&audience=member&preset=compact", as: "demo", themes: ["L"], from: 2 },
+  { id: "qa-tree-public", path: "/qa/tree?tree=rahman&audience=public&preset=auto", as: null, themes: ["L", "D"], from: 2 },
+  { id: "qa-tree-leluhur", path: "/qa/tree?tree=rahman&audience=member&view=ancestors&start=Hana", as: "demo", themes: ["L"], from: 2 },
 ];
