@@ -233,3 +233,7 @@ a.wk-chip { min-height: 48px; text-decoration: none; }
 /* The avatar primitive is `.portrait`: the peek shows no avatar (Task B3). */
 .ps[data-detent="peek"] .pv-who > .portrait { display: none; }
 .ps-peek .btn { min-width: 0; }
+.wk-tree { position: absolute; inset: 0; }
+.wk-tree > .tree-canvas { position: absolute; inset: 0; }
+.wk-skel-line { background: var(--border); }
+.wk-state-icon { color: var(--danger); }

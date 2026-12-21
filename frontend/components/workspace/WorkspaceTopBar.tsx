@@ -41,6 +41,7 @@ import OnThisDay from "@/components/occasions/OnThisDay";
 import ThemeChoice from "@/components/chrome/ThemeChoice";
 import LanguageChoice from "@/components/chrome/LanguageChoice";
 import AccountMenu, { useSignOut } from "./AccountMenu";
+import Skeleton from "@/components/ui/states/Skeleton";
 import SaveStatus from "./SaveStatus";
 import type { WorkspaceState } from "./Workspace";
 
@@ -229,6 +230,25 @@ export default function WorkspaceTopBar(props: WorkspaceTopBarProps) {
     </Menu>
   );
 
+  // Loading and no access: the wordmark, a place for the tree's name while it loads, and the account (Task B5).
+  if (ws.status === "loading" || ws.status === "denied") {
+    return (
+      <header className="wk-top" data-testid="top-bar" ref={bar}>
+        <Link href="/trees" className="wk-home" aria-label={t("workspace.home")}>
+          {desktop ? <Wordmark /> : <Mark size={28} />}
+        </Link>
+        {ws.status === "loading" && (
+          <>
+            {desktop && <span className="wk-rule" aria-hidden />}
+            <span className="wk-switch-slot"><Skeleton width={160} height={20} /></span>
+          </>
+        )}
+        <span className="wk-grow" />
+        <AccountMenu user={user} gender="" />
+      </header>
+    );
+  }
+
   if (!desktop) {
     return (
       <header className="wk-top" data-testid="top-bar" ref={bar}>
@@ -292,7 +312,7 @@ export default function WorkspaceTopBar(props: WorkspaceTopBarProps) {
       {member && !moved.share && (
         <Button size={40} icon={Share2} onClick={props.onShare}>{t("tree.share")}</Button>
       )}
-      {writes && (
+      {writes && ws.status === "ready" && people.length > 0 && (
         <Button size={40} variant={props.addOutline ? "outline" : "filled"} icon={props.addLocked ? Lock : Plus} onClick={props.onAdd}>
           {addLabel}
         </Button>

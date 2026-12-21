@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Sprout, UserPlus } from "lucide-react";
 import { ApiError, api, isPlanLimit } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
 import { ChangeSet, commit, type CommitResult } from "@/lib/changes";
@@ -33,6 +32,7 @@ import PersonSheet from "./PersonSheet";
 import { type ViewPill } from "./ViewSwitch";
 import CanvasControls from "./CanvasControls";
 import ContextBar from "./ContextBar";
+import { EmptyTree, PanelSkeleton, WorkspaceError, WorkspaceSkeleton } from "./WorkspaceStates";
 import WorkspaceTopBar from "./WorkspaceTopBar";
 import InboxPopover from "./InboxPopover";
 import KeyboardHelp from "./KeyboardHelp";
@@ -172,7 +172,6 @@ export default function Workspace({ treeId }: { treeId: number }) {
 
   // ---- data ----
   const [status, setStatus] = useState<Status>("loading");
-  const [loadError, setLoadError] = useState<unknown>(null);
   const [tree, setTree] = useState<Tree | null>(null);
   const [graph, setGraph] = useState<TreeGraph | null>(null);
   const [pending, setPending] = useState<ChangeRequest[]>([]);
@@ -203,7 +202,6 @@ export default function Workspace({ treeId }: { treeId: number }) {
     } catch (err) {
       // A failed later refresh keeps the last data and stays silent.
       if (ready.current) return;
-      setLoadError(err);
       setStatus(err instanceof ApiError && (err.status === 403 || err.status === 404) ? "denied" : "error");
     }
   }, [treeId]);
@@ -220,6 +218,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
   useEffect(() => {
     const again = () => {
       if (!ready.current || document.visibilityState !== "visible" || anyDialogOpen()) return;
+      if (navigator.onLine === false) return; // offline: the tree works from memory; "online" reads again
       if (Date.now() - lastRefresh.current < POLL_GAP_MS) return;
       refresh();
     };
@@ -976,10 +975,8 @@ export default function Workspace({ treeId }: { treeId: number }) {
         }}
       />
 
-      {status === "error" && <div className="error ws-error">{humanizeError(loadError, t)}</div>}
-      {status === "denied" && <div className="error ws-error">{humanizeError(loadError, t)}</div>}
 
-      {notice && (
+      {notice && status === "ready" && (
         <div data-testid="notice-row" className="anim-fade-in">
           <NoticeRow
             tone={notice.tone}
@@ -996,28 +993,18 @@ export default function Workspace({ treeId }: { treeId: number }) {
       )}
 
       <main className="wk-body">
-        <div className="wk-canvas" id="pohon" tabIndex={-1} data-drawer={drawerOpen || undefined}>
-          {status === "ready" && people.length === 0 ? (
-            <div className="onboarding">
-              <div className="empty-icon"><Sprout size={26} /></div>
-              <h2 className="onboarding-title">{canEdit ? t("tree.onboardTitle") : t("tree.emptyPeople")}</h2>
-              {canEdit && (
-                <>
-                  <p className="muted onboarding-text">{t("tree.onboardText")}</p>
-                  <button className="primary" onClick={() => setGuided(true)}>
-                    <UserPlus size={16} /> {t("guided.start")}
-                  </button>
-                  <button className="ghost" onClick={() => setDialog("addPerson")}>{t("tree.startSelf")}</button>
-                  <ol className="onboarding-steps">
-                    <li>{t("tree.step1")}</li>
-                    <li>{t("tree.step2")}</li>
-                    <li>{t("tree.step3")}</li>
-                  </ol>
-                </>
-              )}
-            </div>
+        <div className="wk-canvas" id="pohon" tabIndex={-1} data-drawer={drawerOpen || undefined} aria-busy={status === "loading" || undefined}>
+          {status === "loading" ? (
+            <>
+              <span className="sr-only" role="status">{t("workspace.loading")}</span>
+              <WorkspaceSkeleton />
+            </>
+          ) : status === "error" || status === "denied" ? (
+            <WorkspaceError denied={status === "denied"} onRetry={refresh} />
+          ) : people.length === 0 ? (
+            <EmptyTree writes={writes} onGuided={() => setGuided(true)} onAddSelf={() => setDialog("addPerson")} />
           ) : (
-            treeView
+            <div className="wk-tree anim-fade-in">{treeView}</div>
           )}
           {status === "ready" && people.length > 0 && (
             <>
@@ -1041,11 +1028,17 @@ export default function Workspace({ treeId }: { treeId: number }) {
           )}
         </div>
 
-        {people.length > 0 && isPhone && selected && (
+        {status === "loading" && bp === "desktop" && (
+          <aside className="wk-panel" aria-hidden>
+            <PanelSkeleton />
+          </aside>
+        )}
+
+        {status === "ready" && people.length > 0 && isPhone && selected && (
           <PersonSheet ws={ws} detent={detent} onDetentChange={setDetent} onAdd={onAddFor} disabled={addDisabled} locked={addLocked} />
         )}
 
-        {people.length > 0 && !isPhone && <PersonPanel ws={ws} drawer={drawer} />}
+        {status === "ready" && people.length > 0 && !isPhone && <PersonPanel ws={ws} drawer={drawer} />}
 
       </main>
 
