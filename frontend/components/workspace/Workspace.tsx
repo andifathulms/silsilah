@@ -854,6 +854,47 @@ export default function Workspace({ treeId }: { treeId: number }) {
   }
   const atPeopleLimit = tree?.entitlements?.max_people != null && people.length >= tree.entitlements.max_people;
 
+  // The tree repaints only when its own props change: a popover closing, a poll that changed nothing or the zoom
+  // readout never commit the canvas (spec-editor §3.2, gate check tree-commits).
+  const selectRef = useRef(select);
+  selectRef.current = select;
+  const onTreeSelect = useCallback((id: number | null) => selectRef.current(id), []);
+  const onTreeOpen = useCallback((id: number) => id > 0 && router.push(`/trees/${treeId}/person/${id}`), [router, treeId]);
+  const onTreeLayout = useCallback((layout: TreeLayout) => {
+    drawn.current = new Set(layout.nodes.map((n) => n.id));
+  }, []);
+  const insetRight = docked ? PANEL_W + PANEL_GAP * 2 : 0;
+  const insetBottom = isPhone ? SHEET_PEEK : 0;
+  const insets = useMemo(() => ({ top: 0, right: insetRight, bottom: insetBottom, left: 0 }), [insetRight, insetBottom]);
+  const treeLabel = wordFill(words.canvas.label, { tree: tree?.name ?? "" });
+  const mainRootId = tree?.main_root ?? null;
+  const treeView = useMemo(
+    () => (
+      <TreeView
+        people={people}
+        relationships={relationships}
+        coparents={coparents}
+        ghosts={ghosts}
+        variant="app"
+        privateMarks={canEdit}
+        view={view}
+        lineRootId={view === "all" ? null : viewRoot}
+        mainRootId={mainRootId}
+        centredId={viewRoot}
+        selectedId={selectedId}
+        onSelect={onTreeSelect}
+        onOpen={onTreeOpen}
+        insets={insets}
+        storageKey={lineKey}
+        cameraRef={cameraRef}
+        onCamera={setZoomK}
+        onLayout={onTreeLayout}
+        label={treeLabel}
+      />
+    ),
+    [people, relationships, coparents, ghosts, canEdit, view, viewRoot, mainRootId, selectedId, onTreeSelect, onTreeOpen, insets, lineKey, onTreeLayout, treeLabel]
+  );
+
   return (
     <div className="wk">
       <a className="wk-skip btn" href="#pohon">{t("workspace.skip")}</a>
@@ -925,29 +966,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
               )}
             </div>
           ) : (
-            <TreeView
-              people={people}
-              relationships={relationships}
-              coparents={coparents}
-              ghosts={ghosts}
-              variant="app"
-              privateMarks={canEdit}
-              view={view}
-              lineRootId={view === "all" ? null : viewRoot}
-              mainRootId={tree?.main_root ?? null}
-              centredId={viewRoot}
-              selectedId={selectedId}
-              onSelect={(id) => select(id)}
-              onOpen={(id) => id > 0 && router.push(`/trees/${treeId}/person/${id}`)}
-              insets={{ top: 0, right: docked ? PANEL_W + PANEL_GAP * 2 : 0, bottom: isPhone ? SHEET_PEEK : 0, left: 0 }}
-              storageKey={lineKey}
-              cameraRef={cameraRef}
-              onCamera={(k) => setZoomK(k)}
-              onLayout={(layout: TreeLayout) => {
-                drawn.current = new Set(layout.nodes.map((n) => n.id));
-              }}
-              label={wordFill(words.canvas.label, { tree: tree?.name ?? "" })}
-            />
+            treeView
           )}
           {people.length > 0 && (
             <>
