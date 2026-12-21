@@ -62,3 +62,36 @@
 .story-body li { display: flex; align-items: flex-start; gap: 16px; color: var(--ink-soft); }
 .story-body li strong { display: block; margin-bottom: 4px; font-weight: 600; color: var(--ink); }
 .story-body li svg { flex: none; margin-top: 2px; }
+
+/* The share page (05 Part C): wrapper, frame, skeleton and dead links. The wrapper follows the device's colour scheme. */
+.share { min-height: 100dvh; background: var(--bg); color: var(--ink); color-scheme: light; }
+.share[data-theme="dark"] { color-scheme: dark; }
+.share-frame { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.share-frame > :only-child { grid-row: 1 / -1; }
+.share-frame > .workspace { height: 100%; }
+.share-bar { box-sizing: border-box; height: 56px; display: flex; align-items: center; gap: 8px; padding: 0 4px 0 12px;
+  background: var(--surface); border-bottom: 1px solid var(--border); position: relative; z-index: var(--z-sticky); }
+.share-names { flex: 1 1 auto; min-width: 0; }
+.share-names h1, .share-names p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-name { font: 600 18px/24px var(--font-serif); }
+.share-support-bar { height: auto; min-height: 56px; padding-block: 8px; }
+.share-support-bar .share-names { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.share-body { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.share-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.share-main { position: relative; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.share-canvas { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.share-panel { box-sizing: border-box; width: var(--w-panel); overflow-y: auto; background: var(--surface); border-left: 1px solid var(--border); padding: 24px; }
+.share-skel-canvas { display: flex; flex-direction: column; align-items: center; gap: 80px; padding-top: 96px; }
+.share-skel-canvas .skel-row { display: flex; gap: 40px; }
+.share-skel-canvas .skel-row.is-three { gap: 34px; }
+.share-skel-panel { display: none; }
+.share-failed { place-content: center; }
+.share-dead { display: flex; flex-direction: column; min-height: 100dvh; gap: 0; padding: 0; background: var(--bg); color: var(--ink); }
+@media (min-width: 760px) { .share-bar { padding: 0 8px 0 16px; } .share-chips { padding: 8px 16px; } }
+@media (min-width: 1024px) {
+  .share-bar { height: 64px; gap: 16px; padding: 0 16px 0 24px; }
+  .share-name { font-size: 20px; line-height: 26px; }
+  .share-main { grid-template-columns: minmax(0, 1fr) var(--w-panel); }
+  .share-body { grid-template-rows: 64px minmax(0, 1fr); }
+  .share-skel-panel { display: block; }
+}

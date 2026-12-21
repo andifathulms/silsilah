@@ -266,7 +266,14 @@ export default function TreeView(props: TreeViewProps) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
   const ovData = useRef<OverviewData | null>(null);
-  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  // Kept as "w x h" text: a queued update that React replays from an older state then yields an equal value, never a
+  // new object, so a replay cannot start a relayout (and with it a loop of relayout motions).
+  const [sizeText, setSizeText] = useState("");
+  const size = useMemo(() => {
+    if (!sizeText) return null;
+    const [w, h] = sizeText.split("x").map(Number);
+    return { w, h };
+  }, [sizeText]);
   // The first level comes from the opening k (Task 15).
   const firstLevel: Level = (openK ?? 1) < K_BACA ? "ikhtisar" : "baca";
   const [level, setLevel] = useState<Level>(firstLevel);
@@ -555,7 +562,7 @@ export default function TreeView(props: TreeViewProps) {
   useEffect(() => {
     const el = canvasRef.current;
     if (!el) return;
-    const read = () => setSize((s) => (s && s.w === el.clientWidth && s.h === el.clientHeight ? s : { w: el.clientWidth, h: el.clientHeight }));
+    const read = () => setSizeText(`${el.clientWidth}x${el.clientHeight}`);
     const ro = new ResizeObserver(read);
     ro.observe(el);
     // The share tree's first reveal (§7.4, §11.11), decided once, before the first drawn frame.

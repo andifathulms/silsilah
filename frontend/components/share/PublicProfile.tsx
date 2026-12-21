@@ -6,6 +6,7 @@ import { mediaUrl } from "@/lib/api";
 import type { Person, PublicPerson } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
 import { formatPersonDate, fullName, genderClass, initials, lifespan } from "@/lib/people";
+import { familyTitle } from "@/lib/family-title";
 import { birthPosition, lifeMoments, relativesOf, type ShareGraph } from "@/lib/share-family";
 import { WhatsAppGlyph } from "./ShareButton";
 
@@ -54,7 +55,7 @@ export default function PublicProfile({ person, graph, treeName, personUrl, onSe
     }
   }
   const wa = `https://wa.me/?text=${encodeURIComponent(
-    t("spub.waText", { name: fullName(person), tree: treeName, url: personUrl })
+    t("spub.waText", { name: fullName(person), familyTitle: familyTitle(treeName, locale), url: personUrl })
   )}`;
 
   return (

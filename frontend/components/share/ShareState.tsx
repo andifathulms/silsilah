@@ -1,0 +1,301 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { RefObject } from "react";
+import type { TreeCameraHandle, TreeViewMode } from "@/components/tree-view/TreeView";
+import type { TreeLayout } from "@/lib/tree-layout";
+import type { PublicShare, PublicShareSummary } from "@/lib/types";
+import { defaultRoot, familyGraph, lineageSet, rootFor, type FamilyGraph } from "@/lib/lineage";
+import { useI18n } from "@/lib/i18n";
+import { DUR, prefersReducedMotion } from "@/lib/motion";
+import { markSeen } from "@/lib/share-seen";
+import { readThemeChoice, setThemeChoice } from "@/lib/theme";
+
+export interface ShareSupport {
+  backHref: string;
+  full?: boolean;
+  expiresAt?: string | null;
+}
+export type ShareSheet = null | "picker" | "search" | "privacy" | "join" | "fix" | "menu";
+export type ShareListView = "pohon" | "daftar";
+
+export interface ShareValue {
+  token: string;
+  summary: PublicShareSummary;
+  support?: ShareSupport;
+  cover: "open" | "leaving" | "gone";
+  leaveCover: () => void;
+  /** The payload is here (set by ShareView in its first effect). */
+  ready: boolean;
+  payload: PublicShare | null;
+  setPayload: (p: PublicShare) => void;
+  graph: FamilyGraph;
+  selectedId: number | null;
+  select: (id: number | null, opts?: { centre?: boolean }) => void;
+  view: ShareListView;
+  setView: (v: ShareListView) => void;
+  mode: TreeViewMode;
+  setMode: (m: TreeViewMode) => void;
+  mainRoot: number | null;
+  /** The person the open view starts from: the line's root, the main root ("Semua") or the start person. */
+  viewRoot: number | null;
+  line: Set<number>;
+  /** Bring a person into the open view (opening their line when it is another one) and centre them once. */
+  show: (id: number) => void;
+  onTreeLayout: (layout: TreeLayout) => void;
+  me: number | null;
+  setMe: (id: number | null) => void;
+  sheet: ShareSheet;
+  open: (name: Exclude<ShareSheet, null>) => void;
+  close: () => void;
+  camera: RefObject<TreeCameraHandle | null>;
+  /** A sentence for the page's one polite live region. */
+  say: (text: string) => void;
+}
+
+const Ctx = createContext<ShareValue | null>(null);
+
+export function useShare(): ShareValue {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useShare outside ShareState");
+  return v;
+}
+
+const VIEW_KEY = "silsilah_share_view";
+const meKey = (token: string) => `silsilah_share_me_${token}`;
+const DEVICE_DARK = "(prefers-color-scheme: dark)";
+
+function read(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null; // private mode
+  }
+}
+function write(key: string, value: string | null): void {
+  try {
+    if (value == null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, value);
+  } catch {
+    /* private mode: the choice lasts for this page */
+  }
+}
+/** Change the address without a new history entry, keeping the layer count of lib/layers.ts. */
+function replaceUrl(edit: (u: URL) => void): void {
+  const u = new URL(window.location.href);
+  edit(u);
+  window.history.replaceState({ silsilahDepth: window.history.state?.silsilahDepth ?? 0 }, "", u.pathname + u.search + u.hash);
+}
+
+export interface ShareStateProps {
+  token: string;
+  summary: PublicShareSummary;
+  support?: ShareSupport;
+  /** `?p=`: selected before the first frame. */
+  person?: number | null;
+  /** `?v=daftar`. */
+  list?: boolean;
+  /** `?gabung=1`: the join sheet reopens (Part D). */
+  join?: boolean;
+  /** The server rendered the cover. */
+  cover?: boolean;
+  children: React.ReactNode;
+}
+
+/** The share page's one state (05 Task 12): cover, payload, selection, view, "Anda", the open sheet and the camera. */
+export default function ShareState({ token, summary, support, person = null, list = false, join = false, cover: coverShown = false, children }: ShareStateProps) {
+  const { t } = useI18n();
+  const [cover, setCover] = useState<"open" | "leaving" | "gone">(coverShown && !support ? "open" : "gone");
+  const [payload, setPayloadState] = useState<PublicShare | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(person);
+  const [view, setViewState] = useState<ShareListView>(list ? "daftar" : "pohon");
+  const [mode, setModeState] = useState<TreeViewMode>("lineage");
+  const [me, setMeState] = useState<number | null>(null);
+  const [sheet, setSheet] = useState<ShareSheet>(join && !support ? "join" : null);
+  const [said, setSaid] = useState("");
+  const [lineRoot, setLineRoot] = useState<number | null>(null); // null = the line of summary.root_id
+  const [start, setStart] = useState<number | null>(null); // Leluhur and Keturunan
+  const camera = useRef<TreeCameraHandle | null>(null);
+  const drawn = useRef<Set<number> | null>(null);
+  const centreNext = useRef<number | null>(null);
+  const leaveAsked = useRef(false);
+
+  const ready = payload != null;
+  const setPayload = useCallback((p: PublicShare) => setPayloadState((cur) => (cur === p ? cur : p)), []);
+
+  // ---- which part of the tree is open (03 Task A2.3 items 6-7) ----
+  const g = useMemo(() => familyGraph(payload?.people ?? [], payload?.relationships ?? []), [payload]);
+  const mainRoot = summary.root_id != null && g.byId.has(summary.root_id) ? summary.root_id : defaultRoot(g);
+  const root = lineRoot != null && g.byId.has(lineRoot) ? lineRoot : mainRoot;
+  const line = useMemo(() => (root == null ? new Set<number>() : lineageSet(g, root)), [g, root]);
+  const viewRoot = mode === "lineage" ? root : mode === "all" ? mainRoot : start;
+
+  /** Open the view that holds `id`; true when the current one already does. */
+  const reach = useCallback(
+    (id: number) => {
+      if (!g.byId.has(id)) return;
+      if (mode === "lineage") {
+        if (!line.has(id)) setLineRoot(rootFor(g, id));
+      } else if ((mode === "ancestors" || mode === "descendants") && drawn.current && !drawn.current.has(id)) {
+        setModeState("lineage");
+        if (!line.has(id)) setLineRoot(rootFor(g, id));
+      }
+    },
+    [g, line, mode]
+  );
+
+  const show = useCallback(
+    (id: number) => {
+      reach(id);
+      centreNext.current = id;
+    },
+    [reach]
+  );
+
+  const select = useCallback(
+    (id: number | null, opts?: { centre?: boolean }) => {
+      setSelectedId(id);
+      if (id != null) {
+        reach(id);
+        if (opts?.centre) centreNext.current = id;
+      }
+      if (support) return; // a support session writes no ?p=
+      try {
+        replaceUrl((u) => (id == null ? u.searchParams.delete("p") : u.searchParams.set("p", String(id))));
+      } catch {
+        /* the address is a convenience only */
+      }
+    },
+    [reach, support]
+  );
+
+  const setMode = useCallback(
+    (m: TreeViewMode) => {
+      if (m === "ancestors" || m === "descendants") setStart(selectedId ?? me ?? mainRoot);
+      setModeState(m);
+    },
+    [selectedId, me, mainRoot]
+  );
+
+  /** Centre once, as soon as the camera exists and the drawn layout holds the person. */
+  const centre = useCallback(() => {
+    const id = centreNext.current;
+    if (id == null || !camera.current || !drawn.current?.has(id)) return;
+    centreNext.current = null;
+    camera.current.centerOn(id);
+  }, []);
+  useEffect(() => centre());
+  const onTreeLayout = useCallback(
+    (layout: TreeLayout) => {
+      drawn.current = new Set(layout.nodes.map((n) => n.id));
+      centre();
+    },
+    [centre]
+  );
+
+  // ---- the first selection, "Anda" and the last view, once the payload is here ----
+  const meRead = useRef(false);
+  useEffect(() => {
+    if (!payload) return;
+    if (selectedId != null && !g.byId.has(selectedId)) setSelectedId(null);
+    if (meRead.current) return;
+    meRead.current = true;
+    const saved = Number(read(meKey(token)));
+    if (saved && g.byId.has(saved)) setMeState(saved);
+    if (selectedId != null && g.byId.has(selectedId)) reach(selectedId);
+  }, [payload]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (list || support) return;
+    if (new URL(window.location.href).searchParams.get("v") == null && read(VIEW_KEY) === "daftar") setViewState("daftar");
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const setMe = useCallback(
+    (id: number | null) => {
+      setMeState(id);
+      write(meKey(token), id == null ? null : String(id));
+    },
+    [token]
+  );
+
+  const setView = useCallback((v: ShareListView) => {
+    setViewState(v);
+    write(VIEW_KEY, v);
+    try {
+      replaceUrl((u) => (v === "daftar" ? u.searchParams.set("v", "daftar") : u.searchParams.delete("v")));
+    } catch {
+      /* the address is a convenience only */
+    }
+  }, []);
+
+  // ---- the cover leaves (Task 13) ----
+  const say = useCallback((text: string) => {
+    setSaid("");
+    window.setTimeout(() => setSaid(text), 50); // a new node for the same sentence: screen readers read it again
+  }, []);
+  const finishLeave = useCallback(() => {
+    if (prefersReducedMotion()) return setCover("gone");
+    setCover("leaving");
+    window.setTimeout(() => setCover("gone"), DUR.exit);
+  }, []);
+  // After the commit that removed the cover, the canvas exists: focus goes there and the live region says so.
+  useEffect(() => {
+    if (cover !== "gone" || !leaveAsked.current) return;
+    say(t("tree.opened"));
+    // The tree's code may still be arriving: try for about a second.
+    let frame = 0;
+    let tries = 60;
+    const focus = () => {
+      const canvas = document.querySelector<HTMLElement>('[data-testid="tree-canvas"]');
+      if (canvas) canvas.focus({ preventScroll: true });
+      else if (--tries > 0) frame = requestAnimationFrame(focus);
+    };
+    focus();
+    return () => cancelAnimationFrame(frame);
+  }, [cover]); // eslint-disable-line react-hooks/exhaustive-deps
+  const leaveCover = useCallback(() => {
+    if (cover !== "open" || leaveAsked.current) return;
+    leaveAsked.current = true;
+    void markSeen(token);
+    if (ready) finishLeave();
+  }, [cover, token, ready, finishLeave]);
+  useEffect(() => {
+    if (ready && leaveAsked.current && cover === "open") finishLeave();
+  }, [ready, cover, finishLeave]);
+
+  // ---- the theme follows the device, never silsilah_theme (DECISIONS §3.1) ----
+  useEffect(() => {
+    const wrapper = document.querySelector<HTMLElement>(".share");
+    const mql = window.matchMedia(DEVICE_DARK);
+    const apply = () => {
+      const theme = mql.matches ? "dark" : "light";
+      if (wrapper) wrapper.dataset.theme = theme;
+      document.documentElement.setAttribute("data-theme", theme);
+    };
+    apply();
+    mql.addEventListener("change", apply);
+    return () => {
+      mql.removeEventListener("change", apply);
+      setThemeChoice(readThemeChoice());
+    };
+  }, []);
+
+  const open = useCallback((name: Exclude<ShareSheet, null>) => setSheet(name), []);
+  const close = useCallback(() => setSheet(null), []);
+
+  const value: ShareValue = {
+    token, summary, support, cover, leaveCover, ready, payload, setPayload, graph: g, selectedId, select, view, setView,
+    mode, setMode, mainRoot, viewRoot, line, show, onTreeLayout, me, setMe, sheet, open, close, camera, say,
+  };
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      <div className="sr-only" role="status" aria-live="polite">{said}</div>
+    </Ctx.Provider>
+  );
+}
+
+/** The frame of the page: the header and the tree or the list (the cover lies over it from Task 13). */
+export function ShareFrame({ children }: { children: React.ReactNode }) {
+  return <div className="share-frame">{children}</div>;
+}

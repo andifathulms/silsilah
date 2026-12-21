@@ -468,15 +468,12 @@ const en: Dict = {
   "print.generated": "{count} people · generated {date}",
   "print.madeWith": "Made with Jejak Silsilah",
 
-  "pub.readonly": "Read-only",
   "pub.branch": " · branch",
   "pub.buildYours": "Build your own",
   "pub.eyebrow": "A shared family tree",
   "pub.explore": "Explore the family below. Details of living relatives are kept private.",
   "pub.selectPerson": "Select a person to see details.",
   "pub.hidden": "Details hidden for this living relative.",
-  "pub.madeWith": "Made with",
-  "pub.startFree": "— start your family's tree free.",
   "pub.invalidLink": "This share link is invalid or has been revoked.",
 
   // Shared words (phase 00, CONTRACTS §7.2)
@@ -1046,15 +1043,12 @@ const id: Dict = {
   "print.generated": "{count} orang · dibuat {date}",
   "print.madeWith": "Dibuat dengan Jejak Silsilah",
 
-  "pub.readonly": "Hanya-baca",
   "pub.branch": " · cabang",
   "pub.buildYours": "Buat pohon keluarga Anda",
   "pub.eyebrow": "Pohon keluarga yang dibagikan",
   "pub.explore": "Jelajahi keluarga di bawah. Detail kerabat yang masih hidup tetap privat.",
   "pub.selectPerson": "Pilih seseorang untuk melihat detail.",
   "pub.hidden": "Detail disembunyikan untuk kerabat yang masih hidup ini.",
-  "pub.madeWith": "Dibuat dengan",
-  "pub.startFree": "— mulai pohon keluarga Anda, gratis.",
   "pub.invalidLink": "Tautan berbagi ini tidak valid atau telah dicabut.",
 
   // Shared words (phase 00, CONTRACTS §7.2)

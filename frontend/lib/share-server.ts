@@ -1,5 +1,7 @@
 import { cache } from "react";
+import { headers } from "next/headers";
 import type { PublicShare, PublicShareSummary } from "./types";
+import { DEFAULT_LOCALE, LOCALE_HEADER, isLocale, type Locale } from "./locale";
 import { SITE_URL } from "./site";
 
 /**
@@ -53,3 +55,9 @@ export const getSharePayload = cache(async (token: string): Promise<PublicShare 
     return null;
   }
 });
+
+/** The page's language as proxy.ts decided it (the `silsilah_locale` cookie or `?lang=`), for server components. */
+export async function requestLocale(): Promise<Locale> {
+  const value = (await headers()).get(LOCALE_HEADER);
+  return isLocale(value) ? value : DEFAULT_LOCALE;
+}

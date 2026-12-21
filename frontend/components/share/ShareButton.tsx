@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { Check, Copy, QrCode, Settings2, Share2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { familyTitle } from "@/lib/family-title";
 import Modal from "@/components/Modal";
 
 interface Props {
@@ -30,7 +31,7 @@ export function shareUrl(token: string): string {
  * stay in the full manager.
  */
 export default function ShareButton({ treeId, treeName, onManage, compact, open: openProp, onClose }: Props) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [openOwn, setOpenOwn] = useState(false);
   const controlled = openProp !== undefined;
   const open = controlled ? openProp : openOwn;
@@ -75,7 +76,7 @@ export default function ShareButton({ treeId, treeName, onManage, compact, open:
   }
 
   const wa = url
-    ? `https://wa.me/?text=${encodeURIComponent(t("sharebtn.waText", { tree: treeName, url }))}`
+    ? `https://wa.me/?text=${encodeURIComponent(t("sharebtn.waText", { familyTitle: familyTitle(treeName, locale), url }))}`
     : undefined;
 
   return (
