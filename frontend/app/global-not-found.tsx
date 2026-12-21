@@ -5,7 +5,8 @@ import "./ui.css";
 import "@/components/landing/landing.css";
 import Button from "@/components/ui/Button";
 import StateScreen from "@/components/ui/states/StateScreen";
-import Wordmark from "@/components/brand/Wordmark";
+import PublicHeader from "@/components/chrome/PublicHeader";
+import Footer from "@/components/landing/Footer";
 
 const T = {
   title: "Halaman tidak ditemukan",
@@ -23,22 +24,25 @@ export const metadata: Metadata = {
 /** Every unmatched URL (multiple root layouts need it, not-found.md). Indonesian, always light. */
 export default function GlobalNotFound() {
   return (
-    <html lang="id" data-theme="light" className={fontVariables}>
+    <html lang="id" data-theme="light" className={fontVariables} suppressHydrationWarning>
       <body>
-        <header className="ld-404-bar"><Wordmark href="/" /></header>
-        <main id="isi" className="page-narrow">
-          <StateScreen
-            title={T.title}
-            body={T.body}
-            actions={
-              <>
-                <Button variant="filled" href="/">{T.home}</Button>
-                <Button variant="text" href="/trees">{T.trees}</Button>
-                <Button variant="text" href="/blog">{T.blog}</Button>
-              </>
-            }
-          />
-        </main>
+        <div className="ld">
+          <PublicHeader locale="id" />
+          <main id="isi" className="page-narrow">
+            <StateScreen
+              title={T.title}
+              body={T.body}
+              actions={
+                <>
+                  <Button variant="filled" href="/">{T.home}</Button>
+                  <Button variant="text" href="/trees">{T.trees}</Button>
+                  <Button variant="text" href="/blog">{T.blog}</Button>
+                </>
+              }
+            />
+          </main>
+          <Footer locale="id" />
+        </div>
       </body>
     </html>
   );
