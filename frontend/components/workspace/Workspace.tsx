@@ -2,28 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Archive,
-  CalendarDays,
-  ChevronDown,
-  CreditCard,
-  FolderInput,
-  Inbox,
-  Link2,
-  MapPin,
-  MoreHorizontal,
-  MousePointerClick,
-  PanelRightClose,
-  PanelRightOpen,
-  Pencil,
-  Plus,
-  Printer,
-  Search,
-  Sprout,
-  Trash2,
-  UserPlus,
-  Users,
-} from "lucide-react";
+import { MousePointerClick, PanelRightClose, PanelRightOpen, Plus, Sprout, UserPlus } from "lucide-react";
 import { ApiError, api, isPlanLimit } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
 import { ChangeSet, commit, type CommitResult } from "@/lib/changes";
@@ -37,19 +16,15 @@ import { MQ, useBreakpoint } from "@/lib/breakpoints";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { treeWords, wordFill } from "@/lib/tree-words";
 import { likelyDuplicates } from "@/lib/duplicates";
-import type { ChangeRequest, Coparent, Person, Relationship, Tree, TreeGraph } from "@/lib/types";
+import type { ChangeRequest, Coparent, Person, Relationship, Tree, TreeGraph, User } from "@/lib/types";
 import type { TreeLayout } from "@/lib/tree-layout";
 import { openUpgradeSheet } from "@/components/billing/UpgradeSheet";
-import PlanMeter from "@/components/billing/PlanMeter";
-import TreeSwitcher from "@/components/tree-view/TreeSwitcher";
-import TopBar from "@/components/TopBar";
 import TreeView, { type TreeCameraHandle, type TreeViewMode } from "@/components/tree-view/TreeView";
 import Legend from "@/components/tree-view/Legend";
 import ZoomBar from "@/components/tree-view/ZoomBar";
 import CommandPalette from "@/components/tree-view/CommandPalette";
-import OnThisDay from "@/components/occasions/OnThisDay";
+import { OccasionsDialog, useOccasions } from "@/components/occasions/OnThisDay";
 import PersonDetailPanel from "@/components/person-detail/PersonDetailPanel";
-import Menu, { MenuItem, MenuSeparator } from "@/components/ui/Menu";
 import BottomSheet from "@/components/ui/BottomSheet";
 import { useFeedback, type ToastInput } from "@/components/ui/Feedback";
 import ShareButton from "@/components/share/ShareButton";
@@ -58,6 +33,7 @@ import ClaimStrip from "@/components/proposals/ClaimStrip";
 import type { RelativeKind } from "@/components/relationship-form/AddRelativeForm";
 import WorkspaceDialogs from "./WorkspaceDialogs";
 import ViewSwitch, { type ViewPill } from "./ViewSwitch";
+import WorkspaceTopBar from "./WorkspaceTopBar";
 
 const PANEL_W = 340;
 const PANEL_GAP = 12;
@@ -177,7 +153,6 @@ export default function Workspace({ treeId }: { treeId: number }) {
   const railW = bp === "desktop" ? 64 : 36;
   const wide = useMediaQuery(MQ.wide);
   const isPhone = useMediaQuery(PHONE_QUERY);
-  const compact = useMediaQuery("(max-width: 820px)");
 
   // ---- data ----
   const [status, setStatus] = useState<Status>("loading");
@@ -188,6 +163,11 @@ export default function Workspace({ treeId }: { treeId: number }) {
   const [decided, setDecided] = useState<ChangeRequest[]>([]);
   const ready = useRef(false);
   const lastRefresh = useRef(0);
+  const [user, setUser] = useState<User | null>(null);
+  useEffect(() => {
+    api.me().then(setUser).catch(() => setUser(null));
+  }, []);
+  const occasions = useOccasions(treeId);
 
   const refresh = useCallback(async () => {
     lastRefresh.current = Date.now();
@@ -754,80 +734,6 @@ export default function Workspace({ treeId }: { treeId: number }) {
     </div>
   );
 
-  const context = (
-    <nav className="ws-crumbs" aria-label="Breadcrumb">
-      <TreeSwitcher currentId={treeId} name={tree?.name ?? "…"} />
-      {tree && <PlanMeter tree={tree} people={people.length} generations={gens.total} />}
-    </nav>
-  );
-
-  const actions = (
-    <div className="ws-actions">
-      <button className="ws-search" onClick={() => setPalette("search")} aria-label={t("palette.label")}>
-        <Search size={16} />
-        <span className="hide-md">{t("palette.trigger")}</span>
-        <kbd className="hide-md">⌘K</kbd>
-      </button>
-      <OnThisDay treeId={treeId} />
-      {(canReview || pending.length > 0) && (
-        <button
-          className={`ws-proposals${pending.length ? " has-pending" : ""}`}
-          onClick={() => openProposals(null)}
-          aria-label={`${t("proposals.title")}${pending.length ? ` (${pending.length})` : ""}`}
-          title={t("proposals.title")}
-        >
-          <Inbox size={16} />
-          <span className="hide-md">{t("proposals.title")}</span>
-          {pending.length > 0 && <span className="ws-proposals-count num">{pending.length}</span>}
-        </button>
-      )}
-      {canEdit && tree && <ShareButton treeId={treeId} treeName={tree.name} onManage={() => setDialog("share")} compact={compact} />}
-      {canEdit && (
-        <span className="split-btn hide-phone">
-          <button className="primary" onClick={() => setDialog("addPerson")} aria-label={t("tree.addPerson")}>
-            <Plus size={16} /> <span className="hide-sm">{t("tree.addPerson")}</span>
-          </button>
-          <Menu label={t("tree.addMore")} triggerClassName="primary split-btn-arrow" trigger={<ChevronDown size={16} />} align="end">
-            <MenuItem icon={<UserPlus size={16} />} onSelect={() => setDialog("addPerson")}>{t("tree.addPerson")}</MenuItem>
-            <MenuItem icon={<Link2 size={16} />} onSelect={() => setDialog("connect")} disabled={people.length < 2}>
-              {t("tree.connectTwo")}
-            </MenuItem>
-          </Menu>
-        </span>
-      )}
-      <Menu label={t("common.more")} triggerClassName="icon-btn ghost" trigger={<MoreHorizontal size={18} />}>
-        {canEdit && compact && (
-          <MenuItem icon={<Link2 size={16} />} onSelect={() => setDialog("connect")} disabled={people.length < 2}>
-            {t("tree.connectTwo")}
-          </MenuItem>
-        )}
-        {people.length > 0 && (
-          <>
-            <MenuItem icon={<MapPin size={16} />} onSelect={() => setDialog("places")}>{t("tree.places")}</MenuItem>
-            <MenuItem icon={<Printer size={16} />} href={`/trees/${treeId}/print`}>{t("tree.print")}</MenuItem>
-          </>
-        )}
-        {canEdit && <MenuItem icon={<FolderInput size={16} />} onSelect={() => setDialog("data")}>{t("tree.dataTitle")}</MenuItem>}
-        {canEdit && archived.length > 0 && (
-          <MenuItem icon={<Archive size={16} />} onSelect={() => setDialog("archived")} hint={archived.length}>
-            {t("tree.archivedTitle")}
-          </MenuItem>
-        )}
-        <MenuItem icon={<CalendarDays size={16} />} href={`/trees/${treeId}/reunions`}>{t("reunion.title")}</MenuItem>
-        <MenuItem icon={<CreditCard size={16} />} href={`/trees/${treeId}/billing`} hint={tree?.plan?.name}>{t("billing.title")}</MenuItem>
-        {isOwner && (
-          <>
-            <MenuSeparator />
-            <MenuItem icon={<Users size={16} />} onSelect={() => setDialog("members")}>{t("tree.members")}</MenuItem>
-            <MenuItem icon={<Pencil size={16} />} onSelect={() => setDialog("rename")}>{t("tree.rename")}</MenuItem>
-            <MenuSeparator />
-            <MenuItem icon={<Trash2 size={16} />} onSelect={handleDeleteTree} danger>{t("tree.deleteTree")}</MenuItem>
-          </>
-        )}
-      </Menu>
-    </div>
-  );
-
   // ⌘K / Ctrl+K (and "/") open the search from anywhere on the page.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -845,10 +751,40 @@ export default function Workspace({ treeId }: { treeId: number }) {
   }, [dialog]);
 
   const pick = palette && palette !== "search" ? palette : null;
+  const [shareOpen, setShareOpen] = useState(false);
+  const [occasionsOpen, setOccasionsOpen] = useState(false);
+  const inboxAnchor = useRef<HTMLSpanElement>(null);
+  const inboxCount = (canReview ? pending : pending.filter((cr) => cr.is_mine)).length + decisions.length;
+  const atPeopleLimit = tree?.entitlements?.max_people != null && people.length >= tree.entitlements.max_people;
 
   return (
     <div className="wk">
-      <TopBar wide context={context} actions={actions} />
+      <a className="wk-skip btn" href="#pohon">{t("workspace.skip")}</a>
+      <h1 className="sr-only">{t("workspace.title", { tree: tree?.name ?? "" })}</h1>
+      <WorkspaceTopBar
+        ws={ws}
+        user={user}
+        occasions={occasions}
+        generations={gens.total}
+        inboxCount={inboxCount}
+        inboxAnchor={inboxAnchor}
+        onInbox={() => openProposals(null)}
+        onSearch={() => setPalette("search")}
+        onShare={() => setShareOpen(true)}
+        onOccasions={() => setOccasionsOpen(true)}
+        onAdd={() =>
+          atPeopleLimit
+            ? openUpgradeSheet({ limit: "people", allowed: tree!.entitlements!.max_people })
+            : openComposer(selectedReal)
+        }
+        addLocked={atPeopleLimit}
+        addOutline={selectedGhostRequest != null}
+        onDeleteTree={handleDeleteTree}
+        onOnline={() => {
+          toast({ message: t("save.online") });
+          refresh();
+        }}
+      />
 
       {status === "error" && <div className="error ws-error">{humanizeError(loadError, t)}</div>}
       {status === "denied" && <div className="error ws-error">{humanizeError(loadError, t)}</div>}
@@ -1017,6 +953,12 @@ export default function Workspace({ treeId }: { treeId: number }) {
       />
 
       <WorkspaceDialogs ws={ws} />
+      {tree && ws.canEdit && (
+        <ShareButton treeId={treeId} treeName={tree.name} onManage={() => setDialog("share")} open={shareOpen} onClose={() => setShareOpen(false)} />
+      )}
+      {occasions && occasions.length > 0 && (
+        <OccasionsDialog open={occasionsOpen} onClose={() => setOccasionsOpen(false)} treeId={treeId} occasions={occasions} />
+      )}
     </div>
   );
 }

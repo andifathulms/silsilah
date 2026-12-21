@@ -199,3 +199,16 @@
 .wk-state p { margin: 0; color: var(--ink-soft); }
 .wk-skel { position: absolute; inset: 0; overflow: hidden; }
 .wk-skel > span { position: absolute; border-radius: var(--r-md); }
+
+/* ---- built in phase 03 Part A beside the reference rules ---- */
+.wk-switch-slot { display: flex; min-width: 0; }
+.wk-switch-slot > .menu-root { min-width: 0; max-width: 100%; }
+a.wk-chip { min-height: 48px; text-decoration: none; }
+@media (pointer: fine) { a.wk-chip { min-height: 40px; } }
+/* The key hint is drawn, not written: the field's name stays "Cari nama" (WCAG 2.5.3). */
+.search-field kbd::after { content: attr(data-key); }
+.wk-chip[data-state="near"], .wk-chip[data-state="full"] { color: var(--pending); }
+.wk-acct { display: grid; gap: var(--s-4); }
+.wk-who { display: grid; }
+.wk-who > b { font: 600 16px/22px var(--font-sans); }
+.wk-who > small { color: var(--muted); font: 400 14px/20px var(--font-sans); }

@@ -1,38 +1,70 @@
 "use client";
 
 import Link from "next/link";
-import type { Tree } from "@/lib/types";
+import { Clock, Lock } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 
-/**
- * "29 orang · 4/4 generasi · Gratis": the tree's size in one calm chip. It
- * turns gold when a limit is reached (a nudge, not an error) and links to
- * the plans; on paid plans it shows only the count.
- */
-export default function PlanMeter({ tree, people, generations }: { tree: Tree; people: number; generations: number }) {
+export interface PlanMeterProps {
+  used: number;
+  /** null: the plan has no limit here, and nothing renders. */
+  max: number | null;
+  kind: "people" | "generations";
+  /** The top bar's chip: rendered only from 90 %. */
+  compact?: boolean;
+  /** Where the chip leads (the tree's billing page). */
+  href?: string;
+}
+
+/** Row 32: "38 dari 50 orang" over an 8 px bar. From 90 % `--pending` with `clock` "Hampir penuh", at 100 % `lock`
+ *  "Penuh"; never red, and only the colour changes (DECISIONS §9 row 32, §11.10). */
+export default function PlanMeter({ used, max, kind, compact, href }: PlanMeterProps) {
   const { t } = useI18n();
-  const ent = tree.entitlements;
-  const parts = [t("tree.people", { count: people })];
-  let full = false;
-  if (ent?.max_generations != null && generations >= ent.max_generations - 1) {
-    parts.push(t("meter.gensShort", { used: generations, max: ent.max_generations }));
-    full ||= generations >= ent.max_generations;
+  if (max == null || max <= 0) return null;
+  const pct = used / max;
+  const state = pct >= 1 ? "full" : pct >= 0.9 ? "near" : "ok";
+  const text = t(kind === "people" ? "meter.people" : "meter.generations", { used, max });
+  const word = state === "full" ? t("meter.full") : state === "near" ? t("meter.nearlyFull") : "";
+  const Icon = state === "full" ? Lock : Clock;
+
+  if (compact) {
+    if (state === "ok") return null;
+    const body = (
+      <>
+        <Icon size={16} aria-hidden />
+        <span className="num">{text}</span>
+      </>
+    );
+    return href ? (
+      <Link href={href} className="wk-chip" data-state={state}>
+        {body}
+      </Link>
+    ) : (
+      <span className="wk-chip" data-state={state}>{body}</span>
+    );
   }
-  if (ent?.max_people != null && people >= ent.max_people * 0.8) {
-    parts[0] = t("meter.peopleShort", { used: people, max: ent.max_people });
-    full ||= people >= ent.max_people;
-  }
-  const limited = parts.length > 1 || (ent?.max_people != null && people >= ent.max_people * 0.8);
-  if (limited && tree.plan?.name) parts.push(tree.plan.name);
-  const body = <span className="num">{parts.join(" · ")}</span>;
-  if (!limited) return <span className="plan-chip hide-sm">{body}</span>;
+
   return (
-    <Link
-      href={`/trees/${tree.id}/billing`}
-      className={`plan-chip hide-sm${full ? " full" : " near"}`}
-      title={full ? t("meter.fullHint") : t("billing.seePlans")}
+    <div
+      className="wk-meter"
+      data-state={state}
+      role="meter"
+      aria-valuemin={0}
+      aria-valuemax={max}
+      aria-valuenow={Math.min(used, max)}
+      aria-label={word ? `${text}, ${word}` : text}
     >
-      {body}
-    </Link>
+      <div>
+        <span className="num">{text}</span>
+        {word && (
+          <span className="state">
+            <Icon size={16} aria-hidden />
+            {word}
+          </span>
+        )}
+      </div>
+      <div className="track">
+        <div className="fill" style={{ width: `${Math.min(100, pct * 100)}%` }} />
+      </div>
+    </div>
   );
 }

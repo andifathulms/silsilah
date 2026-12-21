@@ -166,10 +166,24 @@ export interface CommitResult {
   refs: Record<string, number>;
 }
 
+/** Every write of the tree announces itself; the top bar listens (spec-editor §6.6). */
+export const SAVE_EVENT = "silsilah:save";
+export type SaveEventDetail = { phase: "start" | "done" | "error" };
+const announce = (phase: SaveEventDetail["phase"]) => {
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent<SaveEventDetail>(SAVE_EVENT, { detail: { phase } }));
+};
+
 export async function commit(treeId: number, changes: ChangeSet, note = ""): Promise<CommitResult | null> {
   if (changes.empty) return null;
-  const request = await api.submitChanges(treeId, changes.ops, note);
-  return { applied: request.status === "approved", request, refs: request.refs ?? {} };
+  announce("start");
+  try {
+    const request = await api.submitChanges(treeId, changes.ops, note);
+    announce("done");
+    return { applied: request.status === "approved", request, refs: request.refs ?? {} };
+  } catch (err) {
+    announce("error");
+    throw err;
+  }
 }
 
 /** Whether this user's ordinary edits will wait for approval. */

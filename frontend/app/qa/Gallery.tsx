@@ -34,6 +34,10 @@ import Skeleton from "@/components/ui/states/Skeleton";
 import Switch from "@/components/ui/Switch";
 import Tabs, { TabPanel } from "@/components/ui/Tabs";
 import Tag from "@/components/ui/Tag";
+import SearchField from "@/components/ui/SearchField";
+import PlanMeter from "@/components/billing/PlanMeter";
+import ThemeChoice from "@/components/chrome/ThemeChoice";
+import LanguageChoice from "@/components/chrome/LanguageChoice";
 import { lifeLine, lifespan, type LifeFields } from "@/lib/format";
 import { ApiError } from "@/lib/api";
 
@@ -274,6 +278,27 @@ export default function Gallery({ theme }: { theme?: "light" | "dark" }) {
       <Row id="30" title="30 Mark, Wordmark, GarisKeluarga">
         <Line><Wordmark href="/" /><Mark size={32} title="Jejak Silsilah" /><Mark size={16} /><GarisKeluarga on="light" size="empty" /></Line>
         <div style={{ background: "var(--deep)", padding: "var(--s-5)", borderRadius: "var(--r-md)" }}><Line><Wordmark tone="deep" /><GarisKeluarga on="deep" size="cover-phone" /></Line></div>
+      </Row>
+
+      <Row id="27" title="27 SearchField">
+        <Line><SearchField placeholder="Cari nama…" kbd onOpen={() => toast({ message: "Pencarian dibuka" })} /></Line>
+      </Row>
+
+      <Row id="32" title="32 PlanMeter">
+        <div style={{ display: "grid", gap: "var(--s-5)", maxWidth: 400 }}>
+          <PlanMeter used={38} max={50} kind="people" />
+          <PlanMeter used={46} max={50} kind="people" />
+          <PlanMeter used={50} max={50} kind="people" />
+          <Line><PlanMeter compact used={46} max={50} kind="people" href="/qa" /><PlanMeter compact used={50} max={50} kind="people" href="/qa" /></Line>
+        </div>
+      </Row>
+
+      <Row id="theme-lang" title="Tema dan bahasa">
+        <div style={{ display: "grid", gap: "var(--s-4)", maxWidth: 400 }}>
+          <ThemeChoice />
+          <LanguageChoice variant="segmented" />
+          <Line><LanguageChoice variant="button" /></Line>
+        </div>
       </Row>
 
       <Row id="33" title="33 RadioCardGroup">

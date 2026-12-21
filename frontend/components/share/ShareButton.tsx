@@ -14,6 +14,9 @@ interface Props {
   onManage: () => void;
   /** Icon-only trigger, for narrow top bars. */
   compact?: boolean;
+  /** Opened from elsewhere (the workspace top bar and its ⋯ menu): no trigger of its own. */
+  open?: boolean;
+  onClose?: () => void;
 }
 
 export function shareUrl(token: string): string {
@@ -26,9 +29,12 @@ export function shareUrl(token: string): string {
  * time) and offers copy, WhatsApp and a QR code. Branch links and revoking
  * stay in the full manager.
  */
-export default function ShareButton({ treeId, treeName, onManage, compact }: Props) {
+export default function ShareButton({ treeId, treeName, onManage, compact, open: openProp, onClose }: Props) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [openOwn, setOpenOwn] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : openOwn;
+  const setOpen = (o: boolean) => (controlled ? !o && onClose?.() : setOpenOwn(o));
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -74,7 +80,7 @@ export default function ShareButton({ treeId, treeName, onManage, compact }: Pro
 
   return (
     <>
-      <button
+      {!controlled && <button
         type="button"
         className={compact ? "icon-btn ghost" : ""}
         onClick={() => setOpen(true)}
@@ -83,7 +89,7 @@ export default function ShareButton({ treeId, treeName, onManage, compact }: Pro
       >
         <Share2 size={16} />
         {!compact && <span className="hide-md">{t("tree.share")}</span>}
-      </button>
+      </button>}
       {open && (
         <Modal title={t("sharebtn.title")} subtitle={t("sharebtn.sub")} onClose={() => setOpen(false)}>
           <div className="share-sheet">

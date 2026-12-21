@@ -28,6 +28,10 @@ export interface MenuProps {
   title?: string;
   /** Told when the menu opens or closes (e.g. to load its items lazily). */
   onOpenChange?: (open: boolean) => void;
+  /** Controls that are not menu items (a segmented "Tema", "Keluar"), drawn after the items, outside `role="menu"`. */
+  footer?: React.ReactNode;
+  /** `data-testid` of the trigger. */
+  testId?: string;
 }
 
 export default function Menu({
@@ -40,6 +44,8 @@ export default function Menu({
   triggerClassName = "ghost",
   title,
   onOpenChange,
+  footer,
+  testId,
 }: MenuProps) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -80,6 +86,7 @@ export default function Menu({
 
   function onKeyDown(e: React.KeyboardEvent) {
     if (!open) return;
+    if ((e.target as HTMLElement).closest(".menu-foot")) return;
     const list = items();
     const idx = list.indexOf(document.activeElement as HTMLElement);
     if (e.key === "ArrowDown") {
@@ -94,17 +101,26 @@ export default function Menu({
     } else if (e.key === "End") {
       e.preventDefault();
       list[list.length - 1]?.focus();
-    } else if (e.key === "Tab") {
+    } else if (e.key === "Tab" && !footer) {
       setOpen(false);
     }
   }
 
   return (
-    <div className="menu-root" ref={rootRef} onKeyDown={onKeyDown}>
+    <div
+      className="menu-root"
+      ref={rootRef}
+      onKeyDown={onKeyDown}
+      onBlur={(e) => {
+        // With a footer, Tab moves on into it; leaving the menu altogether closes it.
+        if (footer && wide && open && e.relatedTarget && !rootRef.current?.contains(e.relatedTarget as Node)) setOpen(false);
+      }}
+    >
       <button
         ref={btnRef}
         type="button"
         className={triggerClassName}
+        data-testid={testId}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -117,17 +133,30 @@ export default function Menu({
       <MenuCtx.Provider value={{ close: () => setOpen(false) }}>
         {wide ? (
           exit.mounted && (
-            <div
-              ref={popRef}
-              inert={exit.leaving}
-              id={id}
-              role="menu"
-              aria-label={label}
-              className={`menu float${align === "start" ? " is-start" : ""}${placement === "up" ? " is-up" : ""}${exit.leaving ? " is-leaving" : ""}`}
-            >
-              {header}
-              {children}
-            </div>
+            footer ? (
+              <div
+                inert={exit.leaving}
+                className={`menu float has-foot${align === "start" ? " is-start" : ""}${placement === "up" ? " is-up" : ""}${exit.leaving ? " is-leaving" : ""}`}
+              >
+                <div ref={popRef} id={id} role="menu" aria-label={label}>
+                  {header}
+                  {children}
+                </div>
+                <div className="menu-foot">{footer}</div>
+              </div>
+            ) : (
+              <div
+                ref={popRef}
+                inert={exit.leaving}
+                id={id}
+                role="menu"
+                aria-label={label}
+                className={`menu float${align === "start" ? " is-start" : ""}${placement === "up" ? " is-up" : ""}${exit.leaving ? " is-leaving" : ""}`}
+              >
+                {header}
+                {children}
+              </div>
+            )
           )
         ) : (
           <Dialog open={open} onClose={() => setOpen(false)} title={label} auto>
@@ -135,6 +164,7 @@ export default function Menu({
               {header}
               {children}
             </div>
+            {footer && <div className="menu-foot">{footer}</div>}
           </Dialog>
         )}
       </MenuCtx.Provider>
@@ -150,9 +180,10 @@ export interface MenuItemProps {
   danger?: boolean;
   disabled?: boolean;
   hint?: React.ReactNode;
+  testId?: string;
 }
 
-export function MenuItem({ children, icon, onSelect, href, danger, disabled, hint }: MenuItemProps) {
+export function MenuItem({ children, icon, onSelect, href, danger, disabled, hint, testId }: MenuItemProps) {
   const { close } = useContext(MenuCtx);
   const cls = `menu-row${danger ? " is-danger" : ""}`;
   const body = (
@@ -164,7 +195,7 @@ export function MenuItem({ children, icon, onSelect, href, danger, disabled, hin
   );
   if (href && !disabled) {
     return (
-      <Link href={href} role="menuitem" className={cls} tabIndex={-1} onClick={close}>
+      <Link href={href} role="menuitem" className={cls} tabIndex={-1} onClick={close} data-testid={testId}>
         {body}
       </Link>
     );
@@ -175,6 +206,7 @@ export function MenuItem({ children, icon, onSelect, href, danger, disabled, hin
       role="menuitem"
       className={cls}
       tabIndex={-1}
+      data-testid={testId}
       disabled={disabled}
       aria-disabled={disabled || undefined}
       onClick={() => {
