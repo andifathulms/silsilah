@@ -202,6 +202,9 @@
   --item: 0;           /* child index of an expanding family */
   --vv-bottom: 0px;    /* keyboard inset under a sticky composer footer */
   --sheet-top: 0px;    /* height of the open phone sheet above the viewport bottom */
+  --inv-k: 1;          /* 1/k of the tree camera, written on `.tree-world` per frame (02): screen-constant sizes inside the world */
+  --patch-half: 1;     /* a path patch half's screen length and its piece's end in world px, inline on each patch path (02) */
+  --patch-to: 1;
 }
 
 @media (min-width: 760px) {

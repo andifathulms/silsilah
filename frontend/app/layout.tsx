@@ -4,6 +4,7 @@ import "./globals.css";
 import "./tokens.css";
 import "./tokens-legacy.css";
 import "./ui.css";
+import "@/components/tree-view/tree.css";
 import { fontVariables } from "./fonts";
 import { THEME_COLOR } from "@/components/brand/colors";
 import Providers from "@/components/Providers";

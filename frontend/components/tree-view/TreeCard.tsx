@@ -1,0 +1,57 @@
+import { memo } from "react";
+import { Archive, ArrowUpRight, CircleHelp, Clock, LocateFixed, User, UserCheck } from "lucide-react";
+import GenderGlyph from "@/components/ui/GenderGlyph";
+import type { CardModel } from "@/lib/card-fit";
+
+const LEAD = { clock: Clock, "circle-help": CircleHelp, "arrow-up-right": ArrowUpRight } as const;
+const SLOT = { clock: Clock, "locate-fixed": LocateFixed, "user-check": UserCheck, archive: Archive } as const;
+const FRAME: Record<CardModel["frame"], string> = {
+  living: "",
+  deceased: " is-deceased",
+  pending: " is-pending",
+  archived: " is-archived",
+  reference: " is-ref",
+};
+
+export interface TreeCardProps {
+  card: CardModel;
+  /** "node": a real card (`data-node`); "ref": a reference card "sudah tampil" (`data-ref`, §12.1). */
+  kind: "node" | "ref";
+  personId: number;
+  gender: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** The canvas's one Tab stop (roving tabindex, spec-editor §11.1). */
+  tabbable: boolean;
+  /** A pending ghost: its proposal's id (`data-ghost`). */
+  ghostRequest?: number;
+}
+
+/**
+ * One tree card (DECISIONS §8.2, §12.1-§12.3), positioned in world px. Server-safe: no hooks, no handlers; TreeView
+ * handles every event by delegation on the world element. No photo, no initials, no chevron, no badge.
+ */
+function TreeCard({ card, kind, personId, gender, x, y, w, h, tabbable, ghostRequest }: TreeCardProps) {
+  const cls = "node" + FRAME[card.frame] + (card.selected ? " is-selected" : "");
+  const Lead = card.lead ? LEAD[card.lead] : null;
+  const Slot = card.slot ? SLOT[card.slot.icon] : null;
+  return (
+    <button type="button" className={cls} {...(kind === "ref" ? { "data-ref": personId } : { "data-node": personId })}
+      {...(ghostRequest != null ? { "data-ghost": ghostRequest } : {})} tabIndex={tabbable ? 0 : -1}
+      aria-label={card.aria} aria-pressed={kind === "node" ? card.selected : undefined} title={card.title}
+      style={{ left: x, top: y, width: w, height: h }}>
+      {card.tab && <span className="you" aria-hidden="true">{card.tab.icon && <User size={16} aria-hidden="true" />}{card.tab.word}</span>}
+      {card.glyph && <GenderGlyph gender={gender} size={24} />}
+      <span className={`nm${card.nameTone === "soft" ? " tone-soft" : ""}`}>{card.name}</span>
+      <span className={`yr tone-${card.yearsTone}${card.yearsWeight === 600 ? " w600" : ""}`}>
+        {Lead && <Lead size={16} aria-hidden="true" className={`lead tone-${card.leadTone}`} />}
+        <span className="yt">{card.years}</span>
+        {Slot && <Slot size={16} aria-hidden="true" className={`slot tone-${card.slot!.tone}`} />}
+      </span>
+    </button>
+  );
+}
+
+export default memo(TreeCard);

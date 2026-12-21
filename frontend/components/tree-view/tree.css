@@ -1,0 +1,50 @@
+/* Tree renderer (phase 02): DECISIONS §8, §12.1-§12.4. Tokens and tokens.css base classes only. The canvas and
+   world rules carry the new renderer's attributes, so today's TreeView (same class names) is untouched. */
+.tree-canvas[data-testid="tree-canvas"] { position: relative; overflow: hidden; width: 100%; height: 100%; touch-action: none; background: var(--bg); }
+.tree-canvas[data-testid="tree-canvas"]:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.tree-world[data-tree-world] { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.tree-world[data-preset="full"] { --node-w: 184px; --node-pad-x: 12px; }
+.tree-world[data-preset="compact"] { --node-w: 148px; --node-pad-x: 10px; }
+.tree-world .tree-svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+
+/* cards: the text column is exactly 128 (FULL) / 96 (COMPACT) px: padding minus the border (kit nodeModel) */
+.tree-world .node { position: absolute; box-sizing: border-box; margin: 0; text-align: left; font: inherit;
+  padding: calc(var(--node-pad-y) - 1.5px) calc(var(--node-pad-x) - 1.5px); }
+.tree-world .node.is-pending { padding: calc(var(--node-pad-y) - 2px) calc(var(--node-pad-x) - 2px); }
+.tree-world .node .nm { min-width: 0; }
+.tree-world .node .yr { min-width: 0; }
+.tree-world .node .yr .yt { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tree-world .node .yr .lead { width: 16px; height: 16px; flex: none; }
+.tree-world .node .tone-muted { color: var(--muted); }
+.tree-world .node .tone-pending { color: var(--pending); }
+.tree-world .node .tone-soft { color: var(--ink-soft); }
+.tree-world .node .tone-link { color: var(--link); }
+.tree-world .node .yr.w600 { font-weight: 600; }
+.tree-world .node .you { left: calc(12px - 1.5px); top: calc(-24px - 1.5px); }
+.tree-world .node.is-pending .you { left: 10px; top: -26px; }
+/* reference card "sudah tampil" (§12.1, §12.12): outline on the canvas, no glyph, content centred */
+.tree-world .node.is-ref { background: var(--bg); grid-template-columns: 1fr; align-content: center; }
+.tree-world .node.is-ref .nm { color: var(--ink-soft); }
+.tree-world .node.is-ref .yr { grid-column: 1; }
+/* Leluhur placeholder slot (§8.2, members only): not interactive; its own font again, after `font: inherit` above */
+.tree-world .node.is-placeholder { cursor: default; font: 400 14px/18px var(--font-sans); display: flex; align-items: center; justify-content: center; gap: 4px; }
+
+/* lines: casings and the "=" gap are canvas-coloured erasures (§12.4) */
+.tree-svg .line-casing { stroke: var(--bg); stroke-width: 6; stroke-linecap: butt; }
+.tree-svg .line-casing.is-couple { stroke-width: 9; }
+.tree-svg .line-casing.is-path { stroke-width: 7; }
+.tree-svg .line-casing.is-thin { stroke-width: 5.5; }
+.tree-svg .line-descent.is-path, .tree-svg .line-path { stroke: var(--path); stroke-width: 3; }
+/* a path patch half: `--patch-half` screen px, never past its piece's end (`--patch-to` world px), from the crossing */
+.tree-svg .tree-patch { transform: scale(min(var(--inv-k), calc(var(--patch-to) / var(--patch-half)))); }
+
+/* chips and fold pills: positioned in world px; never interactive except the pill */
+.tree-world .line-chip { position: absolute; pointer-events: none; }
+.tree-world .line-chip.is-centre { transform: translateX(-50%); }
+.tree-world .line-chip.is-success { background: var(--success-tint); border-color: var(--success-edge); color: var(--success); }
+.tree-world .fold-hit { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center;
+  min-width: max(48px, calc(48px * var(--inv-k))); height: max(48px, calc(48px * var(--inv-k)));
+  padding: 0; border: 0; background: transparent; font: inherit; white-space: nowrap; cursor: pointer; }
+.tree-world .fold-hit:focus-visible { outline: none; }
+.tree-world .fold-hit:focus-visible .fold-pill { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .tree-world .fold-hit:hover .fold-pill { border-color: var(--ink-soft); } }
