@@ -1047,6 +1047,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
         onClose={() => setPalette(null)}
         people={people}
         relationships={relationships}
+        selectedId={selectedId}
         title={pick?.title}
         meId={tree?.my_person ?? null}
         recent={recent.current}

@@ -6,6 +6,7 @@ import type { Person, Relationship } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
 import { lifespan } from "@/lib/format";
 import { fullName } from "@/lib/people";
+import { buildPersonIndex, searchPeople } from "@/lib/person-search";
 import { pushLayer } from "@/lib/layers";
 import { LAYERS_EVENT } from "@/components/ui/Dialog";
 import GenderGlyph from "@/components/ui/GenderGlyph";
@@ -24,6 +25,8 @@ export interface CommandPaletteProps {
   /** Newest first. */
   recent?: number[];
   emptyText?: (q: string) => string;
+  /** The selected person: ties in the results go to people closer to them. */
+  selectedId?: number | null;
 }
 
 const MAX = 8;
@@ -38,7 +41,7 @@ interface Row {
 /** People search (DECISIONS §9 row 27): finds people by name, nickname and other names, never commands. A native
  *  <dialog> on the layer stack, a WAI-ARIA combobox inside. */
 export default function CommandPalette({
-  open, onClose, people, relationships, onPickPerson, title, placeholder, meId, recent, emptyText,
+  open, onClose, people, relationships, onPickPerson, title, placeholder, meId, recent, emptyText, selectedId,
 }: CommandPaletteProps) {
   const { t, locale } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
@@ -90,6 +93,7 @@ export default function CommandPalette({
     return { parents: m, spouses: sp };
   }, [relationships]);
 
+  const index = useMemo(() => buildPersonIndex(people, relationships), [people, relationships]);
   const q = fold(query.trim());
   const rows: Row[] = useMemo(() => {
     if (!q) {
@@ -102,20 +106,8 @@ export default function CommandPalette({
       }
       return out;
     }
-    const scored = people
-      .map((p) => {
-        const names = [fullName(p), p.nickname ?? "", ...(p.other_names ?? [])].filter(Boolean).map(fold);
-        let score = -1;
-        for (const n of names) {
-          const s = n.startsWith(q) ? 0 : n.split(/[\s,.]+/).some((w) => w.startsWith(q)) ? 1 : n.includes(q) ? 2 : -1;
-          if (s >= 0 && (score < 0 || s < score)) score = s;
-        }
-        return { p, score };
-      })
-      .filter((x) => x.score >= 0)
-      .sort((a, b) => a.score - b.score || fullName(a.p).localeCompare(fullName(b.p)));
-    return scored.slice(0, MAX).map((x) => ({ person: x.p, group: "results" as const }));
-  }, [q, people, byId, meId, recent]);
+    return searchPeople(index, query, { anchorId: selectedId, limit: MAX }).map((m) => ({ person: m.person, group: "results" as const }));
+  }, [q, query, index, selectedId, byId, meId, recent]);
 
   useEffect(() => {
     setActive((a) => Math.min(a, Math.max(rows.length - 1, 0)));
