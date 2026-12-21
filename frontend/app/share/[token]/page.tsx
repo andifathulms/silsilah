@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import ShareView from "@/components/share/ShareView";
-import { fetchShareSummary } from "@/lib/share-server";
+import { getShareSummary } from "@/lib/share-server";
 import { SITE_NAME } from "@/lib/site";
 
 type Params = { params: Promise<{ token: string }> };
@@ -12,7 +12,7 @@ type Params = { params: Promise<{ token: string }> };
  */
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { token } = await params;
-  const s = await fetchShareSummary(token);
+  const s = await getShareSummary(token);
   if (!s) return { title: { absolute: SITE_NAME }, robots: { index: false, follow: false } };
   const title = `Pohon Keluarga ${s.tree_name}`;
   const facts = [`${s.people} orang`, s.generations ? `${s.generations} generasi` : "", s.since ? `sejak ${s.since}` : ""]

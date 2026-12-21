@@ -236,6 +236,12 @@ export interface JoinRequest {
   created_at: string;
   decided_at: string | null;
   note: string;
+  /** The asker's display name. */
+  user_name: string;
+  /** What they wrote when asking from a share link ("" otherwise). */
+  message: string;
+  /** Who made the share link this came through; null for requests made with a code. */
+  via_share_link_by: string | null;
 }
 
 export interface JoinResult {
@@ -340,6 +346,8 @@ export interface ShareLink {
   root_person: number | null;
   root_person_name: string | null;
   include_ancestors: boolean;
+  /** Visitors with an account may ask to join through this link. */
+  allow_join_requests: boolean;
   scope: "branch" | "whole_tree";
   can_revoke: boolean;
   created_at: string;
@@ -375,6 +383,8 @@ export interface PublicShare {
   /** First name of whoever made the link ("" when unknown). */
   shared_by: string;
   shared_at: string;
+  /** The link takes join requests. */
+  allow_join: boolean;
   people: PublicPerson[];
   relationships: Relationship[];
   coparents: Coparent[];
@@ -639,17 +649,21 @@ export interface HeritageItem {
   created_at: string;
 }
 
-/** What a link preview needs, from /share/<token>/summary/. */
-export interface PublicShareSummary {
-  tree_name: string;
-  scope: "branch" | "whole_tree";
-  people: number;
-  generations: number;
-  since: number | null;
-  shared_by: string;
+/** A founder on a share cover: dates only when they have died (lifespan() and fullName() format it). */
+export type Founder = Pick<Person, "id" | "name" | "title_prefix" | "title_suffix" | "gender" | "is_living" | "birth_date" | "birth_date_precision" | "death_date" | "death_date_precision" | "_private_redacted">;
+export interface FamilySummary {
+  people: number; generations: number; since: number | null;
   /** Anonymous outline of the main line: x in 0..1, generation row. */
   shape: { nodes: [number, number][]; edges: [number, number][] };
+  founders: Founder[]; more_founders: number;
 }
+/** What a link preview and the cover need, from /share/<token>/summary/. */
+export interface PublicShareSummary extends FamilySummary {
+  tree_id: number; tree_name: string; kinship_style: KinshipStyleCode; scope: "branch" | "whole_tree";
+  shared_by: string; shared_at: string; allow_join: boolean; root_id: number | null;
+}
+export interface NewPersonInput { name: string; gender: string; parents: number[] }
+export type ShareJoinResult = { status: "pending"; request: number; created_at: string } | { status: "member"; tree: number; role: Role };
 
 export type KinshipStyleCode = "umum" | "jawa" | "sunda" | "batak" | "minang" | "bugis";
 

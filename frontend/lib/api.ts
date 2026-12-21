@@ -33,6 +33,8 @@ import type {
   Relationship,
   Relatives,
   ShareLink,
+  ShareJoinResult,
+  NewPersonInput,
   Tree,
   TreeGraph,
   User,
@@ -656,6 +658,12 @@ export const api = {
     request<void>(`/trees/${treeId}/share-links/${id}/`, {
       method: "DELETE",
     }),
+
+  updateShareLink: (treeId: number, id: number, body: { allow_join_requests: boolean }) =>
+    request<ShareLink>(`/trees/${treeId}/share-links/${id}/`, { method: "PATCH", body: JSON.stringify(body) }),
+
+  shareJoinRequest: (token: string, body: { person?: number; new_person?: NewPersonInput; message?: string }) =>
+    request<ShareJoinResult>(`/share/${token}/join-request/`, { method: "POST", body: JSON.stringify(body) }),
 
   // --- Billing ------------------------------------------------------------
   catalog: () => request<Catalog>("/billing/catalog/"),
