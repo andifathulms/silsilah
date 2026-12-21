@@ -1019,34 +1019,6 @@ button.tree-card-new .empty-icon { margin: 0; width: 44px; height: 44px; }
 .ws-panel.sheet .pd-actions { padding-top: 0.25rem; }
 
 
-/* ---------- Onboarding empty state ---------- */
-.onboarding {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 2rem;
-}
-.onboarding-title { margin: 0 0 0.4rem; }
-.onboarding-text { max-width: 40ch; margin: 0 auto 1.25rem; }
-.onboarding-steps {
-  margin: 1.75rem 0 0;
-  padding: 1rem 1.25rem 1rem 2.4rem;
-  text-align: left;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r);
-  display: grid;
-  gap: 0.45rem;
-  font-size: var(--t-md);
-  color: var(--ink-soft);
-}
-.onboarding-steps li::marker { color: var(--forest-600); font-weight: 600; }
-
 /* ---------- Person panel (shared by workspace + public share) ---------- */
 .pd { display: flex; flex-direction: column; }
 .pd-head {
@@ -1672,15 +1644,6 @@ table.history tr:last-child td { border-bottom: none; }
 .chips-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.9rem; }
 .chip-btn { min-height: 30px; padding: 0.2rem 0.75rem; border-radius: var(--r-full); font-size: var(--t-sm); font-weight: 500; background: var(--surface); }
 .chip-btn.on { background: var(--accent-fill); color: var(--on-accent); border-color: var(--accent-fill); }
-
-/* Guided first tree */
-.guided { display: grid; gap: 0.6rem; }
-.guided .onboarding-title { margin: 0; }
-.guided-float {
-  position: fixed; z-index: 40; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  width: min(420px, calc(100vw - 32px)); padding: 1.1rem 1.2rem; border-radius: var(--r-lg);
-  background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
-}
 
 /* Invite codes and join requests */
 .codes, .joinreqs { display: grid; gap: 0.7rem; }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CircleAlert, Sprout, UserPlus } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/states/EmptyState";
@@ -105,29 +105,11 @@ export function WorkspaceError({ denied, onRetry }: { denied: boolean; onRetry: 
 
 /** A tree without people: members who can write get today's onboarding (phase 04 rewrites it); everyone else learns
  *  that the owner is setting it up. */
-export function EmptyTree({ writes, onGuided, onAddSelf }: { writes: boolean; onGuided: () => void; onAddSelf: () => void }) {
+export function EmptyTree() {
   const { t } = useI18n();
-  if (!writes) {
-    return (
-      <div className="wk-state">
-        <EmptyState title={t("workspace.emptyTitle")} body={t("workspace.emptyBody")} />
-      </div>
-    );
-  }
   return (
-    <div className="onboarding">
-      <div className="empty-icon"><Sprout size={26} /></div>
-      <h2 className="onboarding-title">{t("tree.onboardTitle")}</h2>
-      <p className="muted onboarding-text">{t("tree.onboardText")}</p>
-      <button className="primary" onClick={onGuided}>
-        <UserPlus size={16} /> {t("guided.start")}
-      </button>
-      <button className="ghost" onClick={onAddSelf}>{t("tree.startSelf")}</button>
-      <ol className="onboarding-steps">
-        <li>{t("tree.step1")}</li>
-        <li>{t("tree.step2")}</li>
-        <li>{t("tree.step3")}</li>
-      </ol>
+    <div className="wk-state">
+      <EmptyState title={t("workspace.emptyTitle")} body={t("workspace.emptyBody")} />
     </div>
   );
 }

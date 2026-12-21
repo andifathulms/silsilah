@@ -317,7 +317,7 @@ export default function WorkspaceTopBar(props: WorkspaceTopBarProps) {
       {member && !moved.share && (
         <Button size={40} icon={Share2} onClick={props.onShare}>{t("tree.share")}</Button>
       )}
-      {writes && ws.status === "ready" && people.length > 0 && (
+      {writes && ws.status === "ready" && (
         <Button size={40} variant={props.addOutline ? "outline" : "filled"} icon={props.addLocked ? Lock : Plus} onClick={props.onAdd}>
           {addLabel}
         </Button>

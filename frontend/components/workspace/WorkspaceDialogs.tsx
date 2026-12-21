@@ -17,7 +17,6 @@ import ShareLinksPanel from "@/components/share/ShareLinksPanel";
 import ChangeParentsForm from "@/components/relationship-form/ChangeParentsForm";
 import MergeForm from "@/components/relationship-form/MergeForm";
 import BirthOrderForm from "@/components/relationship-form/BirthOrderForm";
-import GuidedStart from "@/components/onboarding/GuidedStart";
 import PlacesPanel from "@/components/places/PlacesPanel";
 import DataPanel from "@/components/data/DataPanel";
 import ArchivedDialog from "./ArchivedDialog";
@@ -72,19 +71,6 @@ export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
             }}
           />
         </Modal>
-      )}
-
-      {ws.guided && (
-        <div className="guided-float" role="dialog" aria-label={t("guided.start")}>
-          <GuidedStart
-            treeId={treeId}
-            onSaved={async (id) => {
-              await refresh();
-              if (id) ws.select(id);
-            }}
-            onFinish={() => ws.setGuided(false)}
-          />
-        </div>
       )}
 
       {orderFor.current && (

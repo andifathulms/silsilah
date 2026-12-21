@@ -9,6 +9,8 @@ import { isAuthenticated } from "@/lib/auth";
 import { announceSave, ChangeSet, commit, newIdempotencyKey, undoCommit, type CommitResult } from "@/lib/changes";
 import { isRetryable, retryDelay, RETRY_EVENT } from "@/lib/save-retry";
 import { takeDraft } from "@/lib/form-draft";
+import type { GuidedMode } from "@/lib/guided";
+import GuidedStart from "@/components/onboarding/GuidedStart";
 import { familyOf, kindReasons, type RelativeKind } from "@/lib/composer";
 import { dropUndo, newestUndoable, pushUndo, type UndoEntry } from "@/lib/undo";
 import { buildGhosts, proposalTitle, touchesPerson, type Ghosts } from "@/lib/proposals";
@@ -156,8 +158,9 @@ export interface WorkspaceState {
   mergeWith: number | undefined;
   orderParentIds: number[] | null;
   setOrderParentIds: (ids: number[] | null) => void;
-  guided: boolean;
-  setGuided: (on: boolean) => void;
+  /** The guided start of an empty tree (phase 04 Task 26), and how it began; null when it is not shown. */
+  guided: GuidedMode | null;
+  setGuided: (mode: GuidedMode | null) => void;
   review: (cr: ChangeRequest) => void;
   takeover: () => void;
   // The person panel (Part B).
@@ -177,6 +180,9 @@ export interface WorkspaceState {
   /** A selected in-law's own family that the open view leaves out ("Keluarga Nadia: 6 orang tidak ditampilkan"). */
   hiddenFamily: { n: number; show: () => void } | null;
 }
+
+/** The guided start's card: 440 wide, 24 px in from the canvas's right edge (phase 04 Task 26). */
+const GUIDED_RIGHT = 440 + 24;
 
 /** What a retrying save gives back after "Buang". */
 const STOPPED = Symbol("stopped");
@@ -429,7 +435,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
   // ---- dialogs and forms ----
   const [dialog, setDialog] = useState<WorkspaceDialog>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
-  const [guided, setGuided] = useState(false);
+  const [guided, setGuided] = useState<GuidedMode | null>(null);
   const [mergeWith, setMergeWith] = useState<number | undefined>(undefined);
   const [orderParentIds, setOrderParentIds] = useState<number[] | null>(null);
   const [palette, setPalette] = useState<Pick | "search" | null>(null);
@@ -485,6 +491,24 @@ export default function Workspace({ treeId }: { treeId: number }) {
     setViewState({ ...view, draft: kept.values });
     toast({ message: t("save.draftBack") });
   }, [status, tree, g, select, toast, t]);
+
+  // ?mulai=saya|leluhur (CONTRACTS §8.2): an empty tree, for members who write, opens the guided start; the parameter
+  // leaves the URL either way. Never while loading, never on a tree that has people.
+  const mulaiDone = useRef(false);
+  const guidedMode = useRef<GuidedMode>("me");
+  useEffect(() => {
+    if (status !== "ready" || !tree || mulaiDone.current) return;
+    mulaiDone.current = true;
+    const q = new URLSearchParams(window.location.search);
+    const mulai = q.get("mulai");
+    guidedMode.current = mulai === "leluhur" ? "elder" : "me";
+    if (people.length === 0 && tree.my_write_mode != null) setGuided(guidedMode.current);
+    if (mulai != null) {
+      q.delete("mulai");
+      const rest = q.toString();
+      window.history.replaceState({ silsilahDepth: window.history.state?.silsilahDepth ?? 0 }, "", rest ? `?${rest}` : window.location.pathname);
+    }
+  }, [status, tree, people.length]);
 
   // Generation depth for the free plan's limit (the server still enforces it).
   const gens = useMemo(() => generationIndex(people.map((p) => p.id), relationships), [people, relationships]);
@@ -905,7 +929,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
   const panelView: PanelView = viewState.view !== "person" ? viewState.view : selectedGhostRequest ? "review" : "person";
   const writes = tree?.my_write_mode != null;
   // The context bar: from 1024, with write rights, a selected real person and the panel on "person".
-  const showCtx = bp === "desktop" && writes && selected != null && selected.id > 0 && panelView === "person";
+  const showCtx = bp === "desktop" && writes && selected != null && selected.id > 0 && panelView === "person" && guided == null;
 
   // Toasts keep clear of the panel, the context bar and the zoom bar (§9 row 12): two runtime properties on the root.
   const toastRight = bp === "desktop" ? "var(--w-panel)" : bp === "tablet" && drawer && selected != null ? "400px" : "0px";
@@ -1186,14 +1210,16 @@ export default function Workspace({ treeId }: { treeId: number }) {
   // so a first selection does not move the tree. Tablets: the drawer; phones: the sheet's stop.
   const drawerOpen = drawer && selected != null;
   const sheetHigh = isPhone && selected != null && detent !== "peek";
+  // The guided start's card stands at the canvas's right edge (phone: a sheet at half): new cards stay clear of it.
+  const guidedOn = guided != null;
   const insets = useMemo(
     () =>
       bp === "desktop"
-        ? { top: 80, right: 16, bottom: writes ? 160 : 80, left: 16 }
+        ? { top: 80, right: guidedOn ? GUIDED_RIGHT : 16, bottom: writes ? 160 : 80, left: 16 }
         : bp === "tablet"
-          ? { top: 80, right: drawerOpen ? 416 : 16, bottom: 80, left: 16 }
-          : { top: 72, right: 12, bottom: sheetHigh ? 434 : 212, left: 12 },
-    [bp, writes, drawerOpen, sheetHigh]
+          ? { top: 80, right: guidedOn ? GUIDED_RIGHT : drawerOpen ? 416 : 16, bottom: 80, left: 16 }
+          : { top: 72, right: 12, bottom: sheetHigh || guidedOn ? 434 : 212, left: 12 },
+    [bp, writes, drawerOpen, sheetHigh, guidedOn]
   );
   const treeLabel = wordFill(words.canvas.label, { tree: tree?.name ?? "" });
   const mainRootId = tree?.main_root ?? null;
@@ -1209,7 +1235,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
         view={view}
         lineRootId={view === "all" ? null : viewRoot}
         mainRootId={mainRootId}
-        centredId={viewRoot}
+        centredId={guided != null && selectedId != null ? selectedId : viewRoot}
         selectedId={selectedId}
         onSelect={onTreeSelect}
         onOpen={onTreeOpen}
@@ -1221,7 +1247,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
         label={treeLabel}
       />
     ),
-    [people, relationships, coparents, ghosts, canEdit, view, viewRoot, mainRootId, selectedId, onTreeSelect, onTreeOpen, insets, lineKey, onTreeLayout, treeLabel]
+    [people, relationships, coparents, ghosts, canEdit, view, viewRoot, mainRootId, selectedId, onTreeSelect, onTreeOpen, insets, lineKey, onTreeLayout, treeLabel, guided]
   );
 
   return (
@@ -1243,10 +1269,12 @@ export default function Workspace({ treeId }: { treeId: number }) {
         onAdd={() =>
           atPeopleLimit
             ? openUpgradeSheet({ limit: "people", allowed: tree!.entitlements!.max_people })
-            : openComposer(selectedReal)
+            : people.length === 0
+              ? setGuided(guidedMode.current) // an empty tree starts with the guided start, as it began
+              : openComposer(selectedReal)
         }
         addLocked={atPeopleLimit}
-        addOutline={panelView !== "person"}
+        addOutline={panelView !== "person" || guided != null}
         onDeleteTree={handleDeleteTree}
         onOnline={() => {
           toast({ message: t("save.online") });
@@ -1281,10 +1309,11 @@ export default function Workspace({ treeId }: { treeId: number }) {
           ) : status === "error" || status === "denied" ? (
             <WorkspaceError denied={status === "denied"} onRetry={refresh} />
           ) : people.length === 0 ? (
-            <EmptyTree writes={writes} onGuided={() => setGuided(true)} onAddSelf={() => setDialog("addPerson")} />
+            !guided && <EmptyTree />
           ) : (
             <div className="wk-tree anim-fade-in">{treeView}</div>
           )}
+          {status === "ready" && guided && <GuidedStart ws={ws} mode={guided} onClose={() => setGuided(null)} />}
           {status === "ready" && people.length > 0 && (
             <>
               <CanvasControls
@@ -1313,11 +1342,11 @@ export default function Workspace({ treeId }: { treeId: number }) {
           </aside>
         )}
 
-        {status === "ready" && people.length > 0 && isPhone && selected && (
+        {status === "ready" && people.length > 0 && isPhone && selected && !guided && (
           <PersonSheet ws={ws} detent={detent} onDetentChange={setDetent} onAdd={onAddFor} disabled={addDisabled} locked={addLocked} />
         )}
 
-        {status === "ready" && people.length > 0 && !isPhone && <PersonPanel ws={ws} drawer={drawer} />}
+        {status === "ready" && people.length > 0 && !isPhone && !guided && <PersonPanel ws={ws} drawer={drawer} />}
 
         {status === "ready" && people.length > 0 && isPhone && <ViewSheet ws={ws} />}
 

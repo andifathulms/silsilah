@@ -516,3 +516,24 @@ a.wk-chip { min-height: 48px; text-decoration: none; }
 .wk-top:has(> .wk-save.is-row) { flex-wrap: wrap; height: auto; min-height: 56px; padding-top: var(--s-1); }
 .wk-top > .wk-save.is-row { order: 10; flex: 1 0 100%; justify-content: space-between; min-height: 48px; padding-left: var(--s-1); }
 .wk-top:has(> .wk-save.is-row) > .wk-switch-slot { flex: 1 1 0; }
+
+/* ---- the guided start (phase 04 Task 26; BOARDS Mulai 2-7) ---- */
+.gs-card {
+  position: absolute; z-index: var(--z-canvas-chrome); box-sizing: border-box; display: flex; flex-direction: column; gap: var(--s-4);
+  width: 440px; max-width: calc(100% - 48px); max-height: calc(100% - 104px); overflow-y: auto; padding: var(--s-6);
+  border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface);
+}
+/* Centred between 24 px from the top and the canvas controls' row (80 px from the bottom). */
+.gs-card.is-centre { left: 50%; top: calc(50% - 28px); transform: translate(-50%, -50%); }
+.gs-card.is-side { right: 24px; top: calc(50% - 28px); transform: translateY(-50%); }
+.gs-card.is-sheet { position: static; width: auto; max-width: none; max-height: none; overflow: visible; padding: 0 var(--s-5) var(--s-5); border: 0; border-radius: 0; background: transparent; }
+.gs-intro, .gs-step { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+.gs-intro > h2, .gs-step > h3 { margin: 0; }
+.gs-intro > p, .gs-step > p { margin: 0; color: var(--ink-soft); font: 400 16px/24px var(--font-sans); }
+.gs-step > .gs-count { margin-bottom: calc(-1 * var(--s-2)); color: var(--muted); font: 400 14px/20px var(--font-sans); }
+.gs-step > .rc-alert { margin: 0; }
+.gs-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s-2); }
+.gs-actions > .btn-text:first-child { margin-right: auto; }
+.gs-nth { width: 96px; }
+.gs-fragment { position: absolute; top: 24px; right: 24px; pointer-events: none; }
+.gs-fragment[hidden] { display: none; }
