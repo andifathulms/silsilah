@@ -114,6 +114,7 @@ def check_relationship(rel):
 
     A rule runs only when a value it reads is new or changed, so an old row
     that breaks a rule can still be edited, and so be put right."""
+    _normalise(rel)
     _check_identity(rel)
     before = _original(rel)
 
@@ -131,6 +132,15 @@ def check_relationship(rel):
         _check_direct_line(rel, above)
     if rel.type == PC and changed("type", "person_b_id", "is_biological"):
         _check_parent_caps(rel)
+
+
+def _normalise(rel):
+    """Silent fixes that lose nothing (spec-kinship §1.7): a missing date has
+    no precision to speak of."""
+    if rel.start_date is None:
+        rel.start_date_precision = "exact"
+    if rel.end_date is None:
+        rel.end_date_precision = "exact"
 
 
 def _check_identity(rel):
@@ -161,7 +171,9 @@ def _check_fields_for_type(rel):
 
 
 def _check_dates(rel):
-    if certainly_before(bounds(rel.end_date, "exact"), bounds(rel.start_date, "exact")):
+    if certainly_before(
+        bounds(rel.end_date, rel.end_date_precision), bounds(rel.start_date, rel.start_date_precision)
+    ):
         raise RuleError("date_order", "Tanggal berakhir tidak boleh sebelum tanggal mulai.", field="end_date")
 
 

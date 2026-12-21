@@ -720,10 +720,11 @@ class OnThisDayView(APIView):
                         "years_ago": today.year - p.death_date.year,
                     })
 
-        # Ongoing marriages of two living people; their date is as private as
-        # a birthday.
+        # Ongoing, exactly dated marriages of two living people ("sekitar
+        # 1985" has no day to celebrate); their date is as private as a birthday.
         spouse_rels = tree.relationships.filter(
             type=Relationship.TYPE_SPOUSE, end_date__isnull=True, end_reason="", start_date__isnull=False,
+            start_date_precision=Person.PRECISION_EXACT,
             person_a__is_living=True, person_b__is_living=True,
             person_a__is_archived=False, person_b__is_archived=False,
         ).select_related("person_a", "person_b") if is_editor else []

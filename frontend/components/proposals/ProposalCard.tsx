@@ -9,7 +9,7 @@ import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { editableOp, proposalTitle, refName, relativeTime } from "@/lib/proposals";
 import { RELATIONSHIP_DATA_FIELDS } from "@/lib/types";
-import type { ChangeOp, ChangeRequest, Person } from "@/lib/types";
+import type { ChangeOp, ChangeRequest, DatePrecision, Person } from "@/lib/types";
 import { useFeedback } from "@/components/ui/Feedback";
 
 interface Props {
@@ -70,7 +70,9 @@ export default function ProposalCard({ treeId, cr, people, canReview, treeName, 
   const canDiscuss = pending && (canReview || cr.is_mine);
   const statusKey = cr.status === "approved" && cr.auto_applied ? "auto" : cr.status;
 
-  function fmt(field: string, value: unknown): string {
+  /** `precision` dates a link's start or end ("± 1985"); people's dates
+   * and other values ignore it. */
+  function fmt(field: string, value: unknown, precision: unknown = "exact"): string {
     if (value === null || value === undefined || value === "") return t("cr.empty");
     if (field === "is_living") return value ? t("cr.yes") : t("cr.no");
     if (field === "gender") return t(`gender.${value}`);
@@ -78,7 +80,7 @@ export default function ProposalCard({ treeId, cr, people, canReview, treeName, 
     if (field === "end_reason") return t(`marriage.reason.${value}`);
     if (field === "is_biological") return value ? t("cr.biological") : t("cr.adopted");
     if (Array.isArray(value)) return value.length ? value.join(", ") : t("cr.empty");
-    if (field.endsWith("_date")) return day(String(value), "exact", locale);
+    if (field.endsWith("_date")) return day(String(value), (precision || "exact") as DatePrecision, locale);
     return String(value);
   }
 
@@ -325,7 +327,7 @@ function OpRow({
   op: ChangeOp;
   cr: ChangeRequest;
   people?: Person[];
-  fmt: (field: string, v: unknown) => string;
+  fmt: (field: string, v: unknown, precision?: unknown) => string;
   editing: boolean;
   values?: Record<string, unknown>;
   onEdit: (field: string, v: unknown) => void;
@@ -370,6 +372,10 @@ function OpRow({
     );
   } else if (op.action === "update_relationship") {
     const fields = RELATIONSHIP_DATA_FIELDS.filter((f) => f in op.payload);
+    // A link's date reads with its own precision: the one sent with it, else
+    // the stored one ("sekitar 1985" reads "± 1985").
+    const newPrecision = (f: string) => op.payload[`${f}_precision`] ?? op.base[`${f}_precision`] ?? "exact";
+    const oldPrecision = (f: string) => op.base[`${f}_precision`] ?? "exact";
     body = (
       <>
         <p className="cr-rel">
@@ -384,10 +390,10 @@ function OpRow({
               <dd>
                 {f in op.base && (
                   <>
-                    <span className="cr-old">{fmt(f, op.base[f])}</span> →{" "}
+                    <span className="cr-old">{fmt(f, op.base[f], oldPrecision(f))}</span> →{" "}
                   </>
                 )}
-                <span className="cr-new">{fmt(f, op.payload[f])}</span>
+                <span className="cr-new">{fmt(f, op.payload[f], newPrecision(f))}</span>
               </dd>
             </div>
           ))}

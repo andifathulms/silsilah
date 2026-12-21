@@ -220,7 +220,9 @@ class Relationship(models.Model):
         Person, on_delete=models.CASCADE, related_name="relationships_as_b"
     )
     start_date = models.DateField(null=True, blank=True)  # marriage date, etc.
+    start_date_precision = models.CharField(max_length=8, choices=Person.PRECISION_CHOICES, default=Person.PRECISION_EXACT)
     end_date = models.DateField(null=True, blank=True)  # divorce/death
+    end_date_precision = models.CharField(max_length=8, choices=Person.PRECISION_CHOICES, default=Person.PRECISION_EXACT)
     is_biological = models.BooleanField(default=True)  # parent_child only
     # spouse only: why the marriage ended (with end_date), for "cerai"/"wafat".
     END_REASONS = [("", "—"), ("divorce", "Divorce"), ("death", "Death")]
@@ -230,7 +232,14 @@ class Relationship(models.Model):
     # of a row that doesn't say. Every path that creates, edits, copies,
     # reverts or redacts a link iterates this list; a new field is added here
     # and in frontend/lib/types.ts (RelationshipDataField), nowhere else.
-    DATA_DEFAULTS = {"start_date": None, "end_date": None, "end_reason": "", "is_biological": True}
+    DATA_DEFAULTS = {
+        "start_date": None,
+        "start_date_precision": "exact",
+        "end_date": None,
+        "end_date_precision": "exact",
+        "end_reason": "",
+        "is_biological": True,
+    }
     DATA_FIELDS = list(DATA_DEFAULTS)
 
     class Meta:

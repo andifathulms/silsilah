@@ -60,7 +60,9 @@ def audit(tree):
                 out["dates_on_parent"].append(r.id)
         elif not r.is_biological:
             out["non_biological_spouse"].append(r.id)
-        if certainly_before(bounds(r.end_date, "exact"), bounds(r.start_date, "exact")):
+        if certainly_before(
+            bounds(r.end_date, r.end_date_precision), bounds(r.start_date, r.start_date_precision)
+        ):
             out["link_dates"].append(r.id)
 
     for child, counts in sorted(kinds.items()):

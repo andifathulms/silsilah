@@ -12,9 +12,18 @@ PC, SP = "parent_child", "spouse"
 # field -> (link type it belongs to, a value that isn't the default)
 SAMPLES = {
     "start_date": (SP, "1998-06-06"),
+    "start_date_precision": (SP, "about"),
     "end_date": (SP, "2004-02-01"),
+    "end_date_precision": (SP, "before"),
     "end_reason": (SP, "death"),
     "is_biological": (PC, False),
+}
+
+# field -> what has to be sent with it for the value to stick (a precision
+# needs its date). The assertions compare the tested field only.
+WITH = {
+    "start_date_precision": {"start_date": "1998-06-06"},
+    "end_date_precision": {"end_date": "2004-02-01"},
 }
 
 
@@ -68,14 +77,14 @@ class LinkFieldParityTests(APITestCase):
 
     def test_create(self):
         for field, type_, value in self.each_field():
-            self.send(self.create_op(type_, self.a, self.b, **{field: value}))
+            self.send(self.create_op(type_, self.a, self.b, **WITH.get(field, {}), **{field: value}))
             self.assertEqual(stored(self.the_link(self.a, self.b), field), value)
 
     def test_update_and_revert(self):
         for field, type_, value in self.each_field():
             self.send(self.create_op(type_, self.a, self.b))
             rel = self.the_link(self.a, self.b)
-            sent = self.send({"action": "update_relationship", "payload": {"relationship": rel.id, field: value}})
+            sent = self.send({"action": "update_relationship", "payload": {"relationship": rel.id, **WITH.get(field, {}), field: value}})
             rel.refresh_from_db()
             self.assertEqual(stored(rel, field), value)
             self.revert(sent)
@@ -84,7 +93,7 @@ class LinkFieldParityTests(APITestCase):
 
     def test_delete_then_revert(self):
         for field, type_, value in self.each_field():
-            self.send(self.create_op(type_, self.a, self.b, **{field: value}))
+            self.send(self.create_op(type_, self.a, self.b, **WITH.get(field, {}), **{field: value}))
             rel = self.the_link(self.a, self.b)
             self.revert(self.send({"action": "delete_relationship", "payload": {"relationship": rel.id}}))
             self.assertEqual(stored(self.the_link(self.a, self.b), field), value)
@@ -96,7 +105,7 @@ class LinkFieldParityTests(APITestCase):
             for kept_has_it in (False, True):
                 keep = self.person("Sekar")
                 drop = self.person("Sekar")
-                self.send(self.create_op(type_, drop, self.b, **{field: value}))
+                self.send(self.create_op(type_, drop, self.b, **WITH.get(field, {}), **{field: value}))
                 if kept_has_it:
                     self.send(self.create_op(type_, keep, self.b))
                 merged = self.send({"action": "merge_person", "target_person": drop.id, "payload": {"into": keep.id}})
@@ -109,7 +118,7 @@ class LinkFieldParityTests(APITestCase):
         for field, type_, value in self.each_field():
             res = self.client.post(
                 f"/api/trees/{self.tree.id}/relationships/",
-                self.create_op(type_, self.a, self.b, **{field: value})["payload"], format="json",
+                self.create_op(type_, self.a, self.b, **WITH.get(field, {}), **{field: value})["payload"], format="json",
             )
             self.assertEqual(res.status_code, 201, res.data)
             self.assertEqual(res.data[field], value)
