@@ -1,159 +1,103 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, GitCompareArrows } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import Skeleton from "@/components/ui/states/Skeleton";
+import { useI18n } from "@/lib/i18n";
+import { fullName } from "@/lib/people";
 import type { Person } from "@/lib/types";
-import type { KinshipStyleCode } from "@/lib/types";
-import { I18nExtend, useI18n, type DictSet } from "@/lib/i18n";
-import { KIN_WORDS } from "@/lib/kin-words";
-import { kinLabel, regionalTerm } from "@/lib/kinship";
-import { genderClass, initials, lifespan } from "@/lib/people";
-import { kinStruct, type ShareGraph } from "@/lib/share-family";
-
-interface Props {
-  token: string;
-  graph: ShareGraph;
-  person: Person;
-  kinshipStyle?: KinshipStyleCode;
-  /** The page's "Anda" (ShareState), when the page keeps it; told when the visitor picks or changes it. */
-  me?: number | null;
-  onMe?: (id: number | null) => void;
-  /** A new value opens the name picker ("Saya yang mana?" in the chip row). */
-  pick?: number;
-}
-
-const meKey = (token: string) => `silsilah_share_me_${token}`;
-
-function readMe(token: string): number | null {
-  try {
-    const v = window.localStorage.getItem(meKey(token));
-    return v ? Number(v) : null;
-  } catch {
-    return null;
-  }
-}
+import { useKin, useShare } from "./ShareState";
 
 /**
- * "Bagaimana saya bersaudara dengan …?": the visitor picks their own name
- * once (remembered for this link), and every profile answers in a sentence,
- * with what their family's tradition calls that relative.
+ * "Bagaimana saya bersaudara?" (05 Task 18; boards Kekerabatan section 3, Share-desktop frame 2): the answer for the
+ * selected person, with the visitor picked as "Anda". Words from lib/kin-words.ts, names as stored (BOARDS §7.3).
  */
-/** The share page loads the kinship words with this card, not with the page. */
-export default function KinshipCard(props: Props) {
-  return (
-    <I18nExtend dicts={KIN_WORDS as DictSet}>
-      <KinshipAnswer {...props} />
-    </I18nExtend>
-  );
-}
-
-function KinshipAnswer({ token, graph, person, kinshipStyle, me: pageMe, onMe, pick }: Props) {
+export default function KinshipCard({ person }: { person: Person }) {
   const { t, locale } = useI18n();
-  const [ownMe, setMe] = useState<number | null>(null);
-  const me = pageMe !== undefined ? pageMe : ownMe;
-  const [picking, setPicking] = useState(false);
-  const [q, setQ] = useState("");
-
-  useEffect(() => {
-    const saved = readMe(token);
-    if (saved != null && graph.byId.has(saved)) setMe(saved);
-  }, [token, graph]);
-  useEffect(() => {
-    if (pick) setPicking(true);
-  }, [pick]);
-
-  function choose(id: number | null) {
-    setMe(id);
-    onMe?.(id);
-    setPicking(false);
-    setQ("");
-    try {
-      if (id == null) window.localStorage.removeItem(meKey(token));
-      else window.localStorage.setItem(meKey(token), String(id));
-    } catch {
-      /* remembered per visitor only */
-    }
-  }
-
-  const hits = useMemo(() => {
-    const query = q.trim().toLowerCase();
-    if (!query) return [];
-    return [...graph.byId.values()]
-      .filter((p) => p.name.toLowerCase().includes(query) || (p.nickname ?? "").toLowerCase().includes(query))
-      .sort((a, b) => Number(!a.name.toLowerCase().startsWith(query)) - Number(!b.name.toLowerCase().startsWith(query)) || a.name.localeCompare(b.name))
-      .slice(0, 6);
-  }, [q, graph]);
-
-  const meP = me != null ? graph.byId.get(me) : undefined;
-  const name = person.nickname || person.name;
-
-  if (picking || !meP) {
-    if (!picking)
-      return (
-        <button type="button" className="kin-card kin-ask" onClick={() => setPicking(true)}>
-          <GitCompareArrows size={18} />
-          <span>
-            <strong>{t("kin.ask", { name })}</strong>
-            <span className="kin-hint">{t("kin.askHint")}</span>
-          </span>
-        </button>
-      );
+  const s = useShare();
+  const kin = useKin();
+  const me = s.me != null ? s.graph.byId.get(s.me) : undefined;
+  if (!me) return null;
+  const k = kin.kinOf(person.id);
+  const L = kin.lib;
+  if (!k || !L)
     return (
-      <div className="kin-card">
-        <label className="kin-q" htmlFor="kin-search">{t("kin.whoAreYou")}</label>
-        <input
-          id="kin-search"
-          autoFocus
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t("kin.typeName")}
-          autoComplete="off"
-        />
-        {hits.length > 0 && (
-          <ul className="kin-hits" role="listbox" aria-label={t("kin.whoAreYou")}>
-            {hits.map((p) => (
-              <li key={p.id}>
-                <button type="button" role="option" aria-selected="false" onClick={() => choose(p.id)}>
-                  <span className={`sp-chip-av ${genderClass(p.gender)}`}>{initials(p.name)}</span>
-                  <span className="grow truncate">{p.name}</span>
-                  <span className="muted text-xs num">{lifespan(p)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {q.trim() && hits.length === 0 && <p className="muted text-sm mb-0">{t("kin.notFound")}</p>}
-        <button type="button" className="link-btn text-sm kin-cancel" onClick={() => setPicking(false)}>
-          {t("common.cancel")}
-        </button>
-      </div>
+      <section className="kin-block" aria-busy="true">
+        <Skeleton width={160} height={14} />
+        <Skeleton height={26} />
+      </section>
     );
-  }
 
-  const s = kinStruct(graph, meP.id, person.id);
-  const term = s.kind !== "self" && s.kind !== "unrelated" ? regionalTerm(kinshipStyle ?? "umum", s) : null;
-  const answer =
-    s.kind === "self"
-      ? t("kin.self")
-      : s.kind === "unrelated"
-        ? t("kin.unrelated", { other: name })
-        : t("kin.answer", { other: name, label: kinLabel(locale, t, s) });
+  const opts = { people: kin.people };
+  const name = fullName(person);
+  const answer = L.kinAnswer(k, name, locale, opts);
+  const shown = L.kinShown(k, opts);
+  const term = shown && k.type !== "self" ? L.kinTerm(k, { gender: k.gender }, locale, opts) : "";
+  const at = term ? answer.indexOf(term, answer.startsWith(name) ? name.length : 0) : -1;
+  const sentence =
+    at >= 0 ? (
+      <>
+        {answer.slice(0, at)}
+        <b>{term}</b>
+        {answer.slice(at + term.length)}
+      </>
+    ) : (
+      answer
+    );
+  const asYou = (
+    <p className="kin-you">
+      {t("kin.asYou", { name: fullName(me) })} ·{" "}
+      <button type="button" className="btn btn-text" onClick={() => s.setMe(null)}>{t("kin.notMe")}</button>
+    </p>
+  );
+
+  if (!shown)
+    return (
+      <section className="kin-block" aria-labelledby={`kin-${person.id}`}>
+        <h3 id={`kin-${person.id}`}>{t("kin.blockTitle")}</h3>
+        <p className="kin-answer">{sentence}</p>
+        <p><button type="button" className="btn btn-text" onClick={() => s.open("fix")}>{t("fix.menu")}</button></p>
+        {asYou}
+        <p className="kin-cta">
+          <a href={locale === "en" ? "/en" : "/"}>{t("kin.cta")} <ArrowRight size={14} aria-hidden /></a>
+        </p>
+      </section>
+    );
+
+  const detail = k.type === "self" ? null : L.kinDetailLine(k, kin.people, locale, opts);
+  const calls = k.type === "self" ? [] : L.kinCallTerms(k, person, s.summary.kinship_style, locale, opts);
+  const also = k.also ? L.kinTerm(k.also, person, locale, opts) : "";
+  const steps = k.type === "self" ? [] : L.kinPathSteps(k, kin.people, locale);
 
   return (
-    <div className="kin-card kin-answer">
-      <p className="kin-sentence">{answer}</p>
-      {term && <p className="kin-term">{t("kin.called", { term })}</p>}
-      <div className="kin-foot">
-        <span className="muted text-xs">
-          {t("kin.asYou", { name: meP.name })}{" "}
-          <button type="button" className="link-btn text-xs" onClick={() => setPicking(true)}>
-            {t("kin.change")}
-          </button>
-        </span>
-      </div>
-      <a href="/" className="kin-cta">
-        {t("kin.cta")} <ArrowRight size={13} />
-      </a>
-    </div>
+    <section className="kin-block" aria-labelledby={`kin-${person.id}`}>
+      <h3 id={`kin-${person.id}`}>{t("kin.blockTitle")}</h3>
+      <p className="kin-answer">{sentence}</p>
+      {detail && <p className="kin-detail">{detail}</p>}
+      {calls.length > 0 && <p className="kin-detail">{t("kin.called", { term: calls.join(", ") })}</p>}
+      {steps.length > 0 && (
+        <div className="kin-path">
+          <p>{t("kin.path")} {t("kin.youTag")}</p>
+          {steps.map((st, i) => {
+            const nm = st.id != null ? kin.people.get(st.id)?.name ?? "" : "";
+            const cut = nm ? st.text.lastIndexOf(`, ${nm}`) : -1;
+            return (
+              <p key={i}>
+                {"→ "}
+                {st.id == null || cut < 0 ? (
+                  st.text
+                ) : (
+                  <>
+                    {st.text.slice(0, cut + 2)}
+                    <button type="button" className="btn btn-text" onClick={() => s.select(st.id!, { centre: true })}>{nm}</button>
+                  </>
+                )}
+              </p>
+            );
+          })}
+        </div>
+      )}
+      {also && <p className="kin-detail">{t("kin.also", { label: also })}</p>}
+      {asYou}
+    </section>
   );
 }

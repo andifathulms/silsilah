@@ -16,7 +16,7 @@ import { fullName } from "@/lib/people";
 import { birthPosition, lifeMoments, shareGraph } from "@/lib/share-family";
 import type { Person, PublicPerson, PublicShare } from "@/lib/types";
 import KinshipCard from "./KinshipCard";
-import { useShare } from "./ShareState";
+import { useKin, useShare } from "./ShareState";
 
 const PEOPLE: DictSet = { en: peopleEn, id: peopleId };
 
@@ -31,13 +31,11 @@ export interface PublicProfileProps {
   onClose?: () => void;
   /** Relation words of living people once "Anda" is picked. */
   words?: Map<number, string>;
-  /** A new value opens the name picker inside the kinship block. */
-  pick?: number;
 }
 
 /**
  * What a visitor reads about one person (05 Task 17; boards Share-phone frame 4, Share-desktop frames 2-3): the
- * sheet, the docked panel and the drawer. Its own chunk with its own words: loaded with the first selection.
+ * sheet, the docked panel and the drawer. Part of the frame's chunk, with its own words (lib/i18n-people.ts).
  */
 export default function PublicProfile(props: PublicProfileProps) {
   return (
@@ -47,10 +45,11 @@ export default function PublicProfile(props: PublicProfileProps) {
   );
 }
 
-function Profile({ payload, personId, peek = false, onSeePath, onClose, words, pick }: PublicProfileProps) {
+function Profile({ payload, personId, peek = false, onSeePath, onClose, words }: PublicProfileProps) {
   const { t, locale } = useI18n();
   const { toast } = useFeedback();
   const s = useShare();
+  const kin = useKin();
   const top = useRef<HTMLElement>(null);
   const graph = useMemo(() => shareGraph(payload.people, payload.relationships), [payload]);
   const person: PublicPerson | undefined = graph.byId.get(personId) as PublicPerson | undefined;
@@ -72,7 +71,11 @@ function Profile({ payload, personId, peek = false, onSeePath, onClose, words, p
   const pos = birthPosition(graph, person.id);
   const life = [lifeLine(person, locale), pos ? t("panel.birthPos", { n: pos.n, of: pos.of }) : ""].filter(Boolean).join(" · ");
   const isMe = s.me === person.id;
-  const word = s.me != null && !isMe ? words?.get(person.id) : undefined;
+  const k = s.me != null && !isMe ? kin.kinOf(person.id) : null;
+  const shown = !!k && !!kin.lib && kin.lib.kinShown(k);
+  const word = k && kin.lib && shown ? kin.lib.kinCardWord(k, person, locale) : "";
+  // A sheet has one "Ada yang salah?" (§12.18): the kinship block shows it for an unconnected person.
+  const unconnected = !!k && !!kin.lib && !shown && !s.support;
 
   const relation =
     s.me == null || s.support ? null : isMe ? (
@@ -80,9 +83,16 @@ function Profile({ payload, personId, peek = false, onSeePath, onClose, words, p
         <span className="pp-chip"><UserRound size={16} aria-hidden />{t("kin.isYou")}</span>
         <button type="button" className="btn btn-text" onClick={() => s.setMe(null)}>{t("kin.notMe")}</button>
       </p>
-    ) : word ? (
+    ) : unconnected ? (
+      peek ? (
+        <p className="pp-relation">
+          <span className="pp-chip is-plain">{t("kin.unconnected")}</span>
+          <button type="button" className="btn btn-text" onClick={() => s.open("fix")}>{t("fix.menu")}</button>
+        </p>
+      ) : null
+    ) : word || (peek && shown) ? (
       <p className="pp-relation">
-        <span className="pp-chip"><UserRound size={16} aria-hidden />{word}</span>
+        {word && <span className="pp-chip"><UserRound size={16} aria-hidden />{word}</span>}
         {peek && onSeePath && <button type="button" className="btn btn-text" onClick={onSeePath}>{t("kin.seePath")}</button>}
       </p>
     ) : null;
@@ -147,11 +157,7 @@ function Profile({ payload, personId, peek = false, onSeePath, onClose, words, p
         {relation}
       </header>
 
-      {!s.support && (s.me != null || (pick ?? 0) > 0) && payload.people.length > 1 ? (
-        <KinshipCard token={s.token} graph={graph} person={person} kinshipStyle={payload.tree.kinship_style} me={s.me} onMe={s.setMe} pick={pick} />
-      ) : (
-        ask
-      )}
+      {!s.support && s.me != null ? <KinshipCard person={person} /> : ask}
 
       {person.is_living && !full && (
         <div className="pp-lock">
@@ -227,6 +233,9 @@ function Profile({ payload, personId, peek = false, onSeePath, onClose, words, p
             <MessageCircle className="icon" aria-hidden />
             {t("spub.whatsapp")}
           </a>
+          {!unconnected && (
+            <p><button type="button" className="btn btn-text" onClick={() => s.open("fix")}>{t("fix.menu")}</button></p>
+          )}
         </section>
       )}
 

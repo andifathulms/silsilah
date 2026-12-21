@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { Kin } from "@/lib/kin-path";
 import dynamic from "next/dynamic";
 import { LocateFixed, UserRound } from "lucide-react";
 import Legend from "@/components/tree-view/Legend";
@@ -16,11 +17,13 @@ import { treeWords } from "@/lib/tree-words";
 import type { PublicShare } from "@/lib/types";
 import PublicProfile from "./PublicProfile";
 import ShareList from "./ShareList";
-import { useShare, type ShareListView } from "./ShareState";
+import { useKin, useShare, type ShareListView } from "./ShareState";
 import { TreeCanvasSkeleton } from "./TreeFrameSkeleton";
 
 const TreeView = dynamic(() => import("@/components/tree-view/TreeView"), { ssr: false, loading: () => <TreeCanvasSkeleton /> });
 const CommandPalette = dynamic(() => import("@/components/tree-view/CommandPalette"), { ssr: false });
+
+const NONE = { type: "none" } as Kin;
 
 type Insets = { top: number; right: number; bottom: number; left: number };
 const INSETS: Record<Breakpoint, Insets> = {
@@ -43,20 +46,10 @@ export default function ShareBody({ payload }: { payload: PublicShare }) {
   const tw = treeWords(locale);
   const [zoom, setZoom] = useState(1);
   const [detent, setDetent] = useState<Detent>("peek");
-  const [pick, setPick] = useState(0);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const selected = s.selectedId != null && payload.people.some((p) => p.id === s.selectedId) ? s.selectedId : null;
   const drawer = bp === "tablet" && selected != null;
-
-  // "Saya yang mana?": until 05 Task 18 the picker lives in the person's kinship card.
-  useEffect(() => {
-    if (s.sheet !== "picker") return;
-    s.close();
-    if (s.selectedId == null && s.mainRoot != null) s.select(s.mainRoot);
-    setDetent("half");
-    setPick((n) => n + 1);
-  }, [s.sheet]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Phone sheet: Escape and Back step down once; at the peek Back leaves the page (as the workspace, 03 B).
   useEffect(() => {
@@ -90,30 +83,24 @@ export default function ShareBody({ payload }: { payload: PublicShare }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [s]);
 
-  // The relation words on living cards, once a person is picked as "Anda" (kin words load with them).
-  const [relationWords, setRelationWords] = useState<Map<number, string> | undefined>(undefined);
-  useEffect(() => {
-    if (s.me == null) return setRelationWords(undefined);
-    let live = true;
-    const me = s.me;
-    void Promise.all([import("@/lib/kin-path"), import("@/lib/kin-words")]).then(([{ kinGraph, kinPath }, { kinCardWord }]) => {
-      if (!live) return;
-      const g = kinGraph(payload.people, payload.relationships);
-      const map = new Map<number, string>();
-      for (const p of payload.people) {
-        if (!p.is_living) continue;
-        const w = kinCardWord(kinPath(g, me, p.id), p, locale);
-        if (w) map.set(p.id, w);
-      }
-      setRelationWords(map);
-    });
-    return () => {
-      live = false;
-    };
-  }, [s.me, payload, locale]);
+  // The relation words on living cards, once a person is picked as "Anda" (one engine: useKin).
+  const kin = useKin();
+  const relationWords = useMemo(() => {
+    if (s.me == null || !kin.lib) return undefined;
+    const map = new Map<number, string>();
+    for (const p of payload.people) {
+      if (!p.is_living) continue;
+      const k = kin.kinOf(p.id);
+      const w = k ? kin.lib.kinCardWord(k, p, locale) : "";
+      if (w) map.set(p.id, w);
+    }
+    return map;
+  }, [s.me, kin, payload, locale]);
 
   const me = s.me;
-  const anchor = me != null && (s.mode !== "lineage" || s.line.has(me)) ? me : s.selectedId != null ? s.viewRoot : null;
+  // No path from "Anda" to somebody the app cannot name yet (§10 #10): the tree then marks at most their own line.
+  const unnamed = me != null && selected != null && selected !== me && !!kin.lib && !kin.lib.kinShown(kin.kinOf(selected) ?? NONE);
+  const anchor = unnamed ? null : me != null && (s.mode !== "lineage" || s.line.has(me)) ? me : s.selectedId != null ? s.viewRoot : null;
   const insets = drawer ? INSETS_DRAWER : INSETS[bp];
   const pohon = s.view === "pohon";
   const showMe = () => {
@@ -128,7 +115,6 @@ export default function ShareBody({ payload }: { payload: PublicShare }) {
       <PublicProfile
         payload={payload}
         personId={selected}
-        pick={pick}
         words={relationWords}
         peek={peek}
         onClose={() => s.select(null)}

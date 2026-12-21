@@ -238,3 +238,29 @@
 .pp.is-peek .pp-name { flex: 1 1 auto; min-width: 0; font-size: 24px; line-height: 30px; padding-top: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pp.is-peek .pp-life { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 8px; }
 .pp.is-peek .pp-ask { max-height: 64px; }
+.pp-chip.is-plain { background: var(--surface-2); color: var(--ink-soft); }
+
+/* "Bagaimana saya bersaudara?" (05 Task 18; Kekerabatan section 3). */
+.kin-block { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: var(--r-md); background: var(--surface-2); color: var(--ink); }
+.kin-block h3, .kin-block p { margin: 0; }
+.kin-block h3 { font: 600 14px/20px var(--font-sans); color: var(--ink-soft); }
+.kin-answer { font: 600 20px/26px var(--font-serif); text-wrap: pretty; overflow-wrap: anywhere; }
+.kin-answer b { font-weight: 700; }
+.kin-detail { font-size: 16px; line-height: 24px; }
+.kin-path { display: flex; flex-direction: column; font-size: 14px; line-height: 20px; color: var(--ink-soft); }
+.kin-path p { min-height: 48px; display: flex; flex-wrap: wrap; align-items: center; white-space: pre-wrap; }
+.kin-path p:first-child { min-height: 0; }
+.kin-path .btn-text, .kin-you .btn-text { min-height: 48px; padding: 0 4px; }
+.kin-you { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; font-size: 14px; line-height: 20px; color: var(--ink-soft); white-space: pre-wrap; }
+.kin-cta { font-size: 14px; line-height: 20px; }
+.kin-cta a { font-weight: 600; }
+.kin-cta svg { vertical-align: -2px; }
+
+/* The share page's modal layers below 760 (ShareModal). */
+.smod { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.smod p { margin: 0; }
+.smod-head { display: flex; align-items: center; gap: 8px; min-height: 48px; }
+.smod-head h2 { flex: 1 1 auto; min-width: 0; margin: 0; font: 700 var(--t-h3)/var(--lh-h3) var(--font-sans); }
+.smod-hint { font-size: 16px; line-height: 24px; color: var(--ink-soft); }
+.smod-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.smod-foot { display: flex; flex-direction: column; gap: 8px; padding: 12px var(--page-pad) 16px; border-top: 1px solid var(--border); background: inherit; }

@@ -10,11 +10,25 @@ import type { PublicShare, PublicShareSummary } from "@/lib/types";
 import { defaultRoot, familyGraph, lineageSet, rootFor, type FamilyGraph } from "@/lib/lineage";
 import { useI18n } from "@/lib/i18n";
 import { DUR, prefersReducedMotion } from "@/lib/motion";
+import type { Kin } from "@/lib/kin-path";
+import type { KinPeople } from "@/lib/kin-words";
+import { fullName } from "@/lib/people";
 import { markSeen } from "@/lib/share-seen";
 import { readThemeChoice, setThemeChoice } from "@/lib/theme";
 import { loadFrame } from "./frame-code";
 
 const ShareHeader = dynamic(() => import("./ShareHeader"));
+// The layers load when they open: none of them is part of a cover visit (owner ruling, 21 Dec).
+const PickerSheet = dynamic(() => import("./PickerSheet"), { ssr: false });
+
+/** The kinship engine and its words, loaded once somebody is picked as "Anda". */
+export type KinLib = typeof import("@/lib/kin-path") & typeof import("@/lib/kin-words");
+export interface KinValue {
+  lib: KinLib | null;
+  /** Who this person is to "Anda"; null while nobody is picked or the engine is on its way. */
+  kinOf: (id: number) => Kin | null;
+  people: KinPeople;
+}
 
 export interface ShareSupport {
   backHref: string;
@@ -55,7 +69,9 @@ export interface ShareValue {
   me: number | null;
   setMe: (id: number | null) => void;
   sheet: ShareSheet;
-  open: (name: Exclude<ShareSheet, null>) => void;
+  /** What the open layer was opened with ("Nama saya belum ada" and the typed name, for the join sheet). */
+  sheetArg: SheetArg;
+  open: (name: Exclude<ShareSheet, null>, arg?: SheetArg) => void;
   close: () => void;
   camera: RefObject<TreeCameraHandle | null>;
   /** A sentence for the page's one polite live region. */
@@ -63,6 +79,11 @@ export interface ShareValue {
   /** "Anda" words on the cards (on while a person is picked; not stored). */
   captions: boolean;
   setCaptions: (on: boolean) => void;
+  kin: KinValue;
+}
+export interface SheetArg {
+  notInTree?: boolean;
+  name?: string;
 }
 
 const Ctx = createContext<ShareValue | null>(null);
@@ -71,6 +92,11 @@ export function useShare(): ShareValue {
   const v = useContext(Ctx);
   if (!v) throw new Error("useShare outside ShareState");
   return v;
+}
+
+/** One place computes relations (05 Task 18): the cards, the list and the profile ask here. */
+export function useKin(): KinValue {
+  return useShare().kin;
 }
 
 const VIEW_KEY = "silsilah_share_view";
@@ -132,6 +158,7 @@ export default function ShareState({ token, summary, support, person = null, lis
   const [mode, setModeState] = useState<TreeViewMode>("lineage");
   const [me, setMeState] = useState<number | null>(null);
   const [sheet, setSheet] = useState<ShareSheet>(join && !support ? "join" : null);
+  const [sheetArg, setSheetArg] = useState<SheetArg>({});
   const [said, setSaid] = useState("");
   const [captions, setCaptions] = useState(true);
   const [lineRoot, setLineRoot] = useState<number | null>(null); // null = the line of summary.root_id
@@ -227,6 +254,7 @@ export default function ShareState({ token, summary, support, person = null, lis
     meRead.current = true;
     const saved = Number(read(meKey(token)));
     if (saved && g.byId.has(saved)) setMeState(saved);
+    else if (saved) write(meKey(token), null); // no longer in this link: forgotten silently
     if (selectedId != null && g.byId.has(selectedId)) reach(selectedId); // ?p=: its line opens
     setReady(true);
   }, [payload]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -300,7 +328,7 @@ export default function ShareState({ token, summary, support, person = null, lis
       setOpening(false);
       finishLeave();
     }
-  }, [ready, codeHere, cover, finishLeave]);
+  }, [ready, codeHere, cover, opening, finishLeave]);
 
   // The cookie replaced this key (CONTRACTS §8): forget it once.
   useEffect(() => {
@@ -328,16 +356,48 @@ export default function ShareState({ token, summary, support, person = null, lis
     };
   }, []);
 
-  const open = useCallback((name: Exclude<ShareSheet, null>) => setSheet(name), []);
+  const open = useCallback((name: Exclude<ShareSheet, null>, arg: SheetArg = {}) => {
+    setSheetArg(arg);
+    setSheet(name);
+  }, []);
   const close = useCallback(() => setSheet(null), []);
+
+  // ---- "Anda": the kinship engine comes with the first pick, never with the cover ----
+  const [kinLib, setKinLib] = useState<KinLib | null>(null);
+  const kinAsked = useRef(false);
+  useEffect(() => {
+    if (me == null || kinAsked.current) return;
+    kinAsked.current = true;
+    Promise.all([import("@/lib/kin-path"), import("@/lib/kin-words")]).then(
+      ([a, b]) => setKinLib({ ...a, ...b }),
+      () => (kinAsked.current = false) // tried again with the next pick
+    );
+  }, [me]);
+  const kinG = useMemo(() => (kinLib && payload ? kinLib.kinGraph(payload.people, payload.relationships) : null), [kinLib, payload]);
+  const kinPeople: KinPeople = useMemo(
+    () => new Map((payload?.people ?? []).map((p) => [p.id, { name: fullName(p), gender: p.gender }])),
+    [payload]
+  );
+  const kinOf = useMemo(() => {
+    const cache = new Map<number, Kin>();
+    return (id: number): Kin | null => {
+      if (me == null || !kinG || !kinLib || !kinG.nodes.has(id)) return null;
+      let k = cache.get(id);
+      if (!k) cache.set(id, (k = kinLib.kinPath(kinG, me, id)));
+      return k;
+    };
+  }, [me, kinG, kinLib]);
+  const kin = useMemo<KinValue>(() => ({ lib: kinLib, kinOf, people: kinPeople }), [kinLib, kinOf, kinPeople]);
 
   const value: ShareValue = {
     token, summary, support, cover, leaveCover, opening, preload, ready, payload, setPayload, graph: g, selectedId, select, view, setView,
-    mode, setMode, mainRoot, viewRoot, line, show, onTreeLayout, me, setMe, sheet, open, close, camera, say, captions, setCaptions,
+    mode, setMode, mainRoot, viewRoot, line, show, onTreeLayout, me, setMe, sheet, sheetArg, open, close, camera, say, captions, setCaptions,
+    kin,
   };
   return (
     <Ctx.Provider value={value}>
       {children}
+      {sheet === "picker" && <PickerSheet />}
       <div className="sr-only" role="status" aria-live="polite">{said}</div>
     </Ctx.Provider>
   );

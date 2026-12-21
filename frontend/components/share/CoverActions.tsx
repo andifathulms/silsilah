@@ -40,7 +40,7 @@ export function CoverLeave({ children }: { children: React.ReactNode }) {
  */
 export function CoverActions() {
   const { t } = useI18n();
-  const { leaveCover, opening, preload } = useShare();
+  const { leaveCover, opening, preload, open } = useShare();
   const go = (e: React.MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // a new tab still gets the list
     e.preventDefault();
@@ -68,8 +68,18 @@ export function CoverActions() {
           </>
         )}
       </a>
-      {/* Until 05 Task 18 brings the picker, it opens the tree like the button above. */}
-      <a className="btn btn-text" href="?v=daftar#cari" onPointerDown={preload} onFocus={preload} onClick={go}>
+      {/* The picker opens over the cover; choosing a name opens the tree on that person (05 Task 18). */}
+      <a
+        className="btn btn-text"
+        href="?v=daftar#cari"
+        onPointerDown={preload}
+        onFocus={preload}
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+          e.preventDefault();
+          open("picker");
+        }}
+      >
         {t("cover.whoAmI")}
       </a>
     </div>
