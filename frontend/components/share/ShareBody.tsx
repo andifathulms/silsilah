@@ -14,6 +14,7 @@ import { useI18n } from "@/lib/i18n";
 import { pushLayer } from "@/lib/layers";
 import { treeWords } from "@/lib/tree-words";
 import type { PublicShare } from "@/lib/types";
+import ShareList from "./ShareList";
 import { useShare, type ShareListView } from "./ShareState";
 import { TreeCanvasSkeleton } from "./TreeFrameSkeleton";
 
@@ -44,6 +45,8 @@ export default function ShareBody({ payload }: { payload: PublicShare }) {
   const [zoom, setZoom] = useState(1);
   const [detent, setDetent] = useState<Detent>("peek");
   const [pick, setPick] = useState(0);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const selected = s.selectedId != null && payload.people.some((p) => p.id === s.selectedId) ? s.selectedId : null;
   const drawer = bp === "tablet" && selected != null;
 
@@ -117,7 +120,7 @@ export default function ShareBody({ payload }: { payload: PublicShare }) {
   const showMe = () => {
     if (me == null) return;
     if (pohon) return s.show(me);
-    document.getElementById(`k-${me}`)?.scrollIntoView({ block: "start" });
+    document.querySelector(`.sl [data-row="${me}"]`)?.scrollIntoView({ block: "center" });
   };
 
   const person = selected != null && <SharePerson payload={payload} personId={selected} pick={pick} />;
@@ -152,6 +155,22 @@ export default function ShareBody({ payload }: { payload: PublicShare }) {
       </div>
       <div className="share-main">
         <div className="share-canvas">
+          {!pohon && (
+            <div className="sl-wrap">
+              {/* Without JavaScript (or before the client takes over) the chosen person's profile stands above the list. */}
+              {!mounted && selected != null && <section id="orang" className="sl-person">{person}</section>}
+              <ShareList
+                payload={payload}
+                rootId={s.summary.root_id ?? s.mainRoot}
+                locale={locale}
+                members={!!s.support?.full}
+                selectedId={selected}
+                meId={me}
+                onSelect={(id) => s.select(id)}
+                words={s.captions ? relationWords : undefined}
+              />
+            </div>
+          )}
           {pohon && s.ready && (
             <TreeView
               people={payload.people}

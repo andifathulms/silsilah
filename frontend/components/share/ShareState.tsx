@@ -343,13 +343,31 @@ export default function ShareState({ token, summary, support, person = null, lis
   );
 }
 
-/** The frame of the page: the top bar and the tree or the list. Nothing of it is drawn while the cover shows (the cover
- *  is the page then), so a cover visit does not download it. */
+/** The frame of the page: the skip link, the top bar and the tree or the list. Nothing of it is drawn while the cover
+ *  shows (the cover is the page then), so a cover visit does not download it. */
 export function ShareFrame({ children, header = true }: { children: React.ReactNode; header?: boolean }) {
-  const { cover } = useShare();
+  const { cover, view, setView } = useShare();
+  const { t } = useI18n();
+  if (cover === "open") return <div className="share-frame">{children}</div>;
   return (
     <div className="share-frame">
-      {cover !== "open" && header && <ShareHeader />}
+      {header && (
+        <>
+          <a
+            className="share-skip btn"
+            href="?v=daftar"
+            onClick={(e) => {
+              e.preventDefault();
+              if (view !== "daftar") setView("daftar");
+              // The list mounts on the next frame.
+              requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>("#cari h2")?.focus()));
+            }}
+          >
+            {t("tree.skipToList")}
+          </a>
+          <ShareHeader />
+        </>
+      )}
       {children}
     </div>
   );

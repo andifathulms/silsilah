@@ -98,4 +98,5 @@ export const ROUTES = [
       await context.addCookies([{ name: "silsilah_seen", value: key, url: `${WEB}/share/` }]);
     },
   },
+  { id: "share-list", path: "/share/{share}?v=daftar", as: null, themes: ["L"], from: 5 },
 ];
