@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MousePointerClick, PanelRightClose, PanelRightOpen, Plus, Sprout, UserPlus } from "lucide-react";
+import { Plus, Sprout, UserPlus } from "lucide-react";
 import { ApiError, api, isPlanLimit } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
 import { ChangeSet, commit, type CommitResult } from "@/lib/changes";
@@ -12,7 +12,7 @@ import { depthAfterAdding, generationIndex } from "@/lib/generations";
 import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { fullName } from "@/lib/people";
-import { defaultRoot, familyGraph, lineageSet, rootFor } from "@/lib/lineage";
+import { defaultRoot, descendantSet, familyGraph, foldedFamilies, lineageSet, rootFor } from "@/lib/lineage";
 import { MQ, useBreakpoint } from "@/lib/breakpoints";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { treeWords, wordFill } from "@/lib/tree-words";
@@ -25,14 +25,13 @@ import Legend from "@/components/tree-view/Legend";
 import ZoomBar from "@/components/tree-view/ZoomBar";
 import CommandPalette from "@/components/tree-view/CommandPalette";
 import { OccasionsDialog, useOccasions } from "@/components/occasions/OnThisDay";
-import PersonDetailPanel from "@/components/person-detail/PersonDetailPanel";
 import BottomSheet from "@/components/ui/BottomSheet";
 import { useFeedback, type ToastInput } from "@/components/ui/Feedback";
 import ShareButton from "@/components/share/ShareButton";
-import ProposalCard from "@/components/proposals/ProposalCard";
-import ClaimStrip from "@/components/proposals/ClaimStrip";
 import type { RelativeKind } from "@/components/relationship-form/AddRelativeForm";
 import WorkspaceDialogs from "./WorkspaceDialogs";
+import PersonPanel, { type PanelView } from "./PersonPanel";
+import PersonView from "./PersonView";
 import ViewSwitch, { type ViewPill } from "./ViewSwitch";
 import WorkspaceTopBar from "./WorkspaceTopBar";
 import InboxPopover from "./InboxPopover";
@@ -42,8 +41,6 @@ import { topLayer } from "@/lib/layers";
 import NoticeRow from "@/components/ui/NoticeRow";
 import Dialog from "@/components/ui/Dialog";
 
-const PANEL_W = 340;
-const PANEL_GAP = 12;
 /** Visible height of the phone bottom sheet when collapsed ("peek"). */
 const SHEET_PEEK = 176;
 /** Polling (spec-editor §6.6): every minute while visible, never twice within 5 s. */
@@ -61,6 +58,7 @@ export type WorkspaceDialog =
   | "editPerson"
   | "changeParents"
   | "merge"
+  | "connections"
   | null;
 
 type Status = "loading" | "ready" | "denied" | "error";
@@ -119,6 +117,22 @@ export interface WorkspaceState {
   setGuided: (on: boolean) => void;
   review: (cr: ChangeRequest) => void;
   takeover: () => void;
+  // The person panel (Part B).
+  /** What the panel shows; any value but "person" hides the context bar and turns "Tambah orang" outline (G2). */
+  panelView: PanelView;
+  /** Everyone the tree draws now (the last layout). */
+  drawnIds: Set<number> | null;
+  openSearch: () => void;
+  openMerge: (otherId?: number) => void;
+  toggleLiving: () => void;
+  archivePerson: () => void;
+  pinMainLine: () => void;
+  linkParent: (parentId: number) => void;
+  disconnectRel: (relId: number, otherName: string) => void;
+  coParentSuggestions: Person[];
+  duplicateSuggestions: Person[];
+  /** A selected in-law's own family that the open view leaves out ("Keluarga Nadia: 6 orang tidak ditampilkan"). */
+  hiddenFamily: { n: number; show: () => void } | null;
 }
 
 /** Keep the old object when nothing changed, so memos and the tree do not run again. */
@@ -292,7 +306,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
   const recent = useRef<number[]>([]);
   const drawn = useRef<Set<number> | null>(null);
   const centreNext = useRef<number | null>(null);
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [drawnIds, setDrawnIds] = useState<Set<number> | null>(null);
   const [sheetExpanded, setSheetExpanded] = useState(false);
 
   const nameOf = useCallback((id: number | null) => {
@@ -325,7 +339,6 @@ export default function Workspace({ treeId }: { treeId: number }) {
         toLine();
       }
       setSelectedId(id);
-      setPanelOpen(true);
       if (id > 0) recent.current = [id, ...recent.current.filter((x) => x !== id)].slice(0, 5);
       replace(id > 0 ? `?p=${id}` : "");
       if (opts?.centre) centreNext.current = id;
@@ -445,7 +458,8 @@ export default function Workspace({ treeId }: { treeId: number }) {
   }
 
   /** Owner: the tree opens on this person's family line for everyone. */
-  async function pinMainLine(p: Person) {
+  async function pinMainLine(p: Person | null) {
+    if (!p) return;
     const unpin = tree?.main_root === p.id;
     await attempt(async () => {
       await api.updateTree(treeId, { main_root: unpin ? null : p.id });
@@ -637,8 +651,27 @@ export default function Workspace({ treeId }: { treeId: number }) {
     };
   }
 
-  const docked = !isPhone && panelOpen && people.length > 0;
-  const selectedPendingCount = selected ? pending.filter((cr) => touchesPerson(cr, selected.id)).length : 0;
+  const drawer = bp === "tablet";
+  const panelView: PanelView = selectedGhostRequest ? "review" : "person";
+
+  // A selected in-law whose own family the open view leaves out: "Keluarga Nadia: 6 orang tidak ditampilkan".
+  const hiddenFamily = useMemo(() => {
+    if (!selected || selected.id < 0 || (view !== "lineage" && view !== "descendants")) return null;
+    const visible = view === "lineage" ? line : start != null ? descendantSet(g, start) : null;
+    const id = selected.id;
+    const parents = g.parents.get(id) ?? [];
+    if (!visible || !visible.has(id) || parents.some((p) => visible.has(p))) return null;
+    const n = foldedFamilies(g, visible).counts.get(id) ?? 0;
+    if (n <= 0) return null;
+    return {
+      n,
+      show: () => {
+        setView("lineage");
+        setLineRoot(rootFor(g, parents[0] ?? id));
+        centreNext.current = id;
+      },
+    };
+  }, [selected, view, line, start, g]);
 
   const ws: WorkspaceState = {
     treeId,
@@ -684,65 +717,22 @@ export default function Workspace({ treeId }: { treeId: number }) {
     setGuided,
     review,
     takeover,
+    panelView,
+    drawnIds,
+    openSearch: () => setPalette("search"),
+    openMerge: (otherId?: number) => {
+      setMergeWith(otherId);
+      setDialog("merge");
+    },
+    toggleLiving,
+    archivePerson: removePerson,
+    pinMainLine: () => pinMainLine(selected),
+    linkParent,
+    disconnectRel,
+    coParentSuggestions,
+    duplicateSuggestions,
+    hiddenFamily,
   };
-
-  const panelContent = selectedGhostRequest ? (
-    <div className="panel-proposal">
-      <div className="eyebrow">{t("proposals.ghostTitle")}</div>
-      <ProposalCard treeId={treeId} cr={selectedGhostRequest} people={people} canReview={canReview} treeName={tree?.name} onChanged={() => refresh()} />
-    </div>
-  ) : selected ? (
-    <>
-      {selectedPendingCount > 0 && (
-        <button type="button" className="panel-pending" onClick={() => openProposals(selected.id)}>
-          <span className="panel-pending-dot" aria-hidden>{selectedPendingCount}</span>
-          <span className="grow">
-            {selectedPendingCount === 1 ? t("proposals.personPendingOne") : t("proposals.personPending", { n: selectedPendingCount })}
-          </span>
-          <span className="panel-pending-cta">{t("proposals.view")}</span>
-        </button>
-      )}
-      <PersonDetailPanel
-        treeId={treeId}
-        person={selected}
-        canEdit={canEdit}
-        relationships={relationships}
-        coParentSuggestions={coParentSuggestions}
-        onLinkParent={linkParent}
-        onToggleLiving={toggleLiving}
-        onRemove={removePerson}
-        onDeleteForever={isOwner ? () => deleteForever(selected.id, selected.name, true) : undefined}
-        onDisconnect={disconnectRel}
-        onAddRelative={(kind) => openComposer(selected.id, kind)}
-        onRecenter={(id) => select(id, { centre: true })}
-        onSelectPerson={(id) => select(id, { centre: true })}
-        onEdit={canEdit ? () => setDialog("editPerson") : undefined}
-        onChangeParents={canEdit ? () => setDialog("changeParents") : undefined}
-        onMerge={
-          canEdit
-            ? (otherId) => {
-                setMergeWith(otherId);
-                setDialog("merge");
-              }
-            : undefined
-        }
-        duplicateSuggestions={duplicateSuggestions}
-        onOrderChildren={canEdit ? setOrderParentIds : undefined}
-        onEditMarriage={canEdit ? (relId) => setMarriageRelId(relId) : undefined}
-        onSetMainLine={isOwner ? () => pinMainLine(selected) : undefined}
-        isMainLine={tree?.main_root === selected.id}
-        people={people}
-        meId={tree?.my_person ?? null}
-        kinshipStyle={tree?.kinship_style}
-      />
-      {tree && <ClaimStrip treeId={treeId} tree={tree} person={selected} onChanged={refresh} />}
-    </>
-  ) : (
-    <div className="panel-empty">
-      <div className="empty-icon"><MousePointerClick size={24} /></div>
-      <p className="muted mb-0">{t("tree.selectEmpty")}</p>
-    </div>
-  );
 
   const pick = palette && palette !== "search" ? palette : null;
   const [shareOpen, setShareOpen] = useState(false);
@@ -861,9 +851,11 @@ export default function Workspace({ treeId }: { treeId: number }) {
   const onTreeSelect = useCallback((id: number | null) => selectRef.current(id), []);
   const onTreeOpen = useCallback((id: number) => id > 0 && router.push(`/trees/${treeId}/person/${id}`), [router, treeId]);
   const onTreeLayout = useCallback((layout: TreeLayout) => {
-    drawn.current = new Set(layout.nodes.map((n) => n.id));
+    const ids = new Set(layout.nodes.map((n) => n.id));
+    drawn.current = ids;
+    setDrawnIds((cur) => (cur && cur.size === ids.size && [...ids].every((x) => cur.has(x)) ? cur : ids));
   }, []);
-  const insetRight = docked ? PANEL_W + PANEL_GAP * 2 : 0;
+  const insetRight = drawer && selected ? 416 : 16;
   const insetBottom = isPhone ? SHEET_PEEK : 0;
   const insets = useMemo(() => ({ top: 0, right: insetRight, bottom: insetBottom, left: 0 }), [insetRight, insetBottom]);
   const treeLabel = wordFill(words.canvas.label, { tree: tree?.name ?? "" });
@@ -917,7 +909,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
             : openComposer(selectedReal)
         }
         addLocked={atPeopleLimit}
-        addOutline={selectedGhostRequest != null}
+        addOutline={panelView !== "person"}
         onDeleteTree={handleDeleteTree}
         onOnline={() => {
           toast({ message: t("save.online") });
@@ -979,7 +971,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
               <div style={{ position: "absolute", zIndex: "var(--z-canvas-chrome)", left: railW + 16, bottom: isPhone ? SHEET_PEEK + 12 + 48 + 12 : 16 }}>
                 <Legend audience={canEdit ? "member" : "redacted"} leluhur={view === "ancestors"} presentation={isPhone ? "sheet" : "popover"} />
               </div>
-              <div style={{ position: "absolute", zIndex: "var(--z-canvas-chrome)", right: 16 + (docked ? PANEL_W + PANEL_GAP * 2 : 0), bottom: isPhone ? SHEET_PEEK + 12 : 16 }}>
+              <div style={{ position: "absolute", zIndex: "var(--z-canvas-chrome)", right: 16 + (drawer && selected ? 400 : 0), bottom: isPhone ? SHEET_PEEK + 12 : 16 }}>
                 <ZoomBar
                   camera={cameraRef}
                   k={zoomK}
@@ -991,32 +983,19 @@ export default function Workspace({ treeId }: { treeId: number }) {
           )}
         </div>
 
-        {people.length > 0 && !isPhone && !panelOpen && (
-          <button className="ws-panel-reopen tree-float" onClick={() => setPanelOpen(true)} title={t("tree.showPanel")} aria-label={t("tree.showPanel")}>
-            <PanelRightOpen size={18} />
-          </button>
-        )}
-
-        {people.length > 0 && isPhone && (
+        {people.length > 0 && isPhone && selected && (
           <BottomSheet
             expanded={sheetExpanded}
             onExpandedChange={setSheetExpanded}
-            label={t("tree.panelLabel")}
+            label={t("panel.label", { name: fullName(selected) })}
             expandLabel={t("tree.showPanel")}
             collapseLabel={t("tree.hidePanel")}
           >
-            {panelContent}
+            <PersonView ws={ws} />
           </BottomSheet>
         )}
 
-        {people.length > 0 && !isPhone && panelOpen && (
-          <aside className="ws-panel" aria-label={t("tree.panelLabel")}>
-            <button className="icon-btn sm ghost ws-panel-close" onClick={() => setPanelOpen(false)} title={t("tree.hidePanel")} aria-label={t("tree.hidePanel")}>
-              <PanelRightClose size={16} />
-            </button>
-            {panelContent}
-          </aside>
-        )}
+        {people.length > 0 && !isPhone && <PersonPanel ws={ws} drawer={drawer} />}
 
         {isPhone && canEdit && people.length > 0 && !sheetExpanded && (
           <button className="fab primary" style={{ bottom: SHEET_PEEK + 64 }} onClick={() => setDialog("addPerson")} aria-label={t("tree.addPerson")} title={t("tree.addPerson")}>

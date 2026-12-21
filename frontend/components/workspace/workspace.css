@@ -215,3 +215,18 @@ a.wk-chip { min-height: 48px; text-decoration: none; }
 .inbox .is-pending { color: var(--pending); }
 .inbox .is-success { color: var(--success); }
 .inbox .is-info { color: var(--info); }
+
+/* ---- built in phase 03 Part B beside the reference rules ---- */
+.wk-panel-head { position: sticky; top: 0; z-index: 1; display: flex; justify-content: flex-end; padding: var(--s-2) var(--s-2) 0; background: var(--surface); }
+.wk-panel-head + .pv { padding-top: 0; }
+.pv-section { display: flex; flex-direction: column; }
+.pv-group .person-row { width: 100%; }
+.pv-pending { flex: none; color: var(--pending); }
+.pv-suggest { display: flex; flex-direction: column; gap: var(--s-2); }
+.pv-suggest > h3 { margin: 0; color: var(--muted); font: 600 14px/20px var(--font-sans); }
+.pv-suggest-row { display: flex; align-items: center; gap: var(--s-2); color: var(--ink-soft); font: 400 14px/20px var(--font-sans); }
+.pv-suggest-row > span { flex: 1 1 auto; min-width: 0; }
+.pv-suggest-row > svg { flex: none; }
+.pv-link { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.pv-link > .person-row { flex: 1 1 200px; min-width: 0; }
+.pv-link-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }

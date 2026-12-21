@@ -7,6 +7,10 @@ import { ChangeSet, commit } from "@/lib/changes";
 import { useI18n } from "@/lib/i18n";
 import { genderClass, initials } from "@/lib/people";
 import Modal from "@/components/Modal";
+import Button from "@/components/ui/Button";
+import Dialog from "@/components/ui/Dialog";
+import PersonRow from "@/components/ui/PersonRow";
+import { fullName } from "@/lib/people";
 import PersonForm from "@/components/person-form/PersonForm";
 import RelationshipForm from "@/components/relationship-form/RelationshipForm";
 import AddRelativeForm from "@/components/relationship-form/AddRelativeForm";
@@ -176,6 +180,8 @@ export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
         );
       })()}
 
+      {dialog === "connections" && selected && <ConnectionsDialog ws={ws} />}
+
       {dialog === "connect" && (
         <Modal title={t("tree.connect")} subtitle={t("tree.connectSub")} onClose={closeDialog}>
           <RelationshipForm
@@ -283,6 +289,64 @@ export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
         </Modal>
       )}
     </>
+  );
+}
+
+/** "Ubah hubungan": every parent, spouse and child link of the selected person, to change a marriage or to disconnect;
+ *  it keeps these reachable until phase 04's marriage and link views. */
+function ConnectionsDialog({ ws }: { ws: WorkspaceState }) {
+  const { t } = useI18n();
+  const me = ws.selected!;
+  const byId = new Map(ws.people.map((p) => [p.id, p]));
+  const groups = (["parent", "spouse", "child"] as const).map((kind) => ({
+    kind,
+    links: ws.relationships
+      .filter((r) =>
+        kind === "parent"
+          ? r.type === "parent_child" && r.person_b === me.id
+          : kind === "child"
+            ? r.type === "parent_child" && r.person_a === me.id
+            : r.type === "spouse" && (r.person_a === me.id || r.person_b === me.id)
+      )
+      .map((r) => ({ r, other: byId.get(r.person_a === me.id ? r.person_b : r.person_a) }))
+      .filter((x): x is { r: (typeof x)["r"]; other: NonNullable<(typeof x)["other"]> } => x.other != null),
+  }));
+  return (
+    <Dialog open onClose={ws.closeDialog} title={t("person.editConnections")} width={560}>
+      {groups.every((g) => g.links.length === 0) && <p>{t("panel.noFamily")}</p>}
+      {groups.filter((g) => g.links.length).map((g) => (
+        <section key={g.kind} className="pv-group">
+          <h3>{t(`panel.group.${g.kind}`)}</h3>
+          {g.links.map(({ r, other }) => (
+            <div key={r.id} className="pv-link">
+              <PersonRow
+                person={other}
+                onSelect={(id) => {
+                  ws.closeDialog();
+                  ws.select(id, { centre: true });
+                }}
+              />
+              <div className="pv-link-actions">
+                {g.kind === "spouse" && (
+                  <Button size={40} onClick={() => {
+                    ws.closeDialog();
+                    ws.setMarriageRelId(r.id);
+                  }} aria-label={`${t("marriage.edit")}: ${fullName(other)}`}>
+                    {t("marriage.edit")}
+                  </Button>
+                )}
+                <Button size={40} variant="danger" onClick={() => {
+                  ws.closeDialog();
+                  ws.disconnectRel(r.id, other.name);
+                }} aria-label={`${t("panel.disconnect")}: ${fullName(other)}`}>
+                  {t("panel.disconnect")}
+                </Button>
+              </div>
+            </div>
+          ))}
+        </section>
+      ))}
+    </Dialog>
   );
 }
 
