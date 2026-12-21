@@ -18,4 +18,21 @@ export const ROUTES = [
   { id: "qa-tree-leluhur", path: "/qa/tree?tree=rahman&audience=member&view=ancestors&start=Hana", as: "demo", themes: ["L"], from: 2 },
   { id: "qa-tree-ikhtisar", path: "/qa/tree?tree=rahman&audience=member&view=all&k=0.5", as: "demo", themes: ["L"], from: 2 },
   { id: "qa-tree-600", path: "/qa/tree?tree=uji9&audience=member&view=all&folds=none", as: "demo", themes: ["L"], from: 2 },
+  { id: "workspace", path: "/trees/{tree}", as: "demo", themes: ["L", "D"], from: 3 },
+  { id: "workspace-ahmad", path: "/trees/{tree}?p={person:Ahmad Rahman}", as: "demo", themes: ["L", "D"], from: 3 },
+  { id: "workspace-budi", path: "/trees/{tree}?p={person:Ahmad Rahman}", as: "budi", themes: ["L"], from: 3 },
+  { id: "workspace-citra", path: "/trees/{tree}?p={person:Dewi Rahman, S.Pd.}", as: "citra", themes: ["L"], from: 3 },
+  {
+    id: "workspace-inbox",
+    path: "/trees/{tree}",
+    as: "demo",
+    themes: ["L"],
+    from: 3,
+    // Desktop: "Usulan" in the top bar. Phone: "Usulan (2)" is a row of the ⋯ sheet (BOARDS §12 G6).
+    steps: async (page, { viewport }) => {
+      if (viewport === "phone") await page.locator('[data-testid="more-button"]').first().click();
+      await page.locator('[data-testid="inbox-button"]').first().click();
+      await page.locator('[data-testid="inbox"]').waitFor();
+    },
+  },
 ];
