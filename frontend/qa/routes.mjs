@@ -17,4 +17,5 @@ export const ROUTES = [
   { id: "qa-tree-public", path: "/qa/tree?tree=rahman&audience=public&preset=auto", as: null, themes: ["L", "D"], from: 2 },
   { id: "qa-tree-leluhur", path: "/qa/tree?tree=rahman&audience=member&view=ancestors&start=Hana", as: "demo", themes: ["L"], from: 2 },
   { id: "qa-tree-ikhtisar", path: "/qa/tree?tree=rahman&audience=member&view=all&k=0.5", as: "demo", themes: ["L"], from: 2 },
+  { id: "qa-tree-600", path: "/qa/tree?tree=uji9&audience=member&view=all&folds=none", as: "demo", themes: ["L"], from: 2 },
 ];

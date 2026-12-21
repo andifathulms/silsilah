@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import TreeView, { type TreeViewMode } from "@/components/tree-view/TreeView";
 import { api, fetchPublicShare } from "@/lib/api";
 import { fullName } from "@/lib/people";
 import { buildGhosts, type Ghosts } from "@/lib/proposals";
+import type { TreeLayout } from "@/lib/tree-layout";
 import type { Coparent, Person, Relationship } from "@/lib/types";
 
 /** The search parameters of /qa/tree (CONTRACTS §8, §9.5; phase 02 Appendix 2). */
@@ -84,6 +85,9 @@ export default function QaTree(props: QaTreeProps) {
   const pending = props.pending === "1" && audience === "member";
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The layout's node count, so a check can compare it with the cards drawn (culling, Task 19).
+  const [layoutNodes, setLayoutNodes] = useState<number | null>(null);
+  const onLayout = useCallback((layout: TreeLayout) => setLayoutNodes(layout.nodes.length), []);
 
   useEffect(() => {
     if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
@@ -118,7 +122,7 @@ export default function QaTree(props: QaTreeProps) {
   const k = props.k != null && Number.isFinite(Number(props.k)) ? Number(props.k) : undefined;
 
   return (
-    <div data-testid="qa-tree" style={{ position: "fixed", inset: 0 }}>
+    <div data-testid="qa-tree" data-layout-nodes={layoutNodes ?? undefined} style={{ position: "fixed", inset: 0 }}>
       <h1 className="sr-only">{data?.name ? `Pohon keluarga ${data.name}` : "Pohon keluarga"}</h1>
       {error && <p>{error}</p>}
       {data && (
@@ -137,6 +141,7 @@ export default function QaTree(props: QaTreeProps) {
           preset={props.preset === "full" || props.preset === "compact" ? props.preset : undefined}
           openK={k}
           storageKey={folds != null ? QA_KEY : undefined}
+          onLayout={onLayout}
           label={`Pohon keluarga ${data.name}`}
         />
       )}

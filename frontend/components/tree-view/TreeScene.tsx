@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode, Ref } from "react";
+import { memo, type CSSProperties, type ReactNode, type Ref } from "react";
 import { Plus } from "lucide-react";
 import { cardModel, tableMeasure, type CardState, type Measure } from "@/lib/card-fit";
 import { lifespan } from "@/lib/format";
@@ -8,7 +8,7 @@ import { fullName } from "@/lib/people";
 import type { Ghosts } from "@/lib/proposals";
 import { computeTreeLayout, type TreeLayout } from "@/lib/tree-layout";
 import {
-  chipWidth, drawRuns, findCrossings, foldPills, layoutSegments, lineChips, markPath, pillStems, segmentPieces,
+  chipBox, chipWidth, drawRuns, findCrossings, foldPills, layoutSegments, lineChips, markPath, pillBox, pillStems, segmentPieces,
   type ChipSpec, type LineSegment,
 } from "@/lib/tree-lines";
 import { treeWords, wordFill } from "@/lib/tree-words";
@@ -175,8 +175,37 @@ export function sceneData(props: TreeSceneProps) {
     const card = cardModel({ name: label, yearsLine: "", states: ["reference"], preset, w: q.w }, words, measure);
     return { q, card };
   });
-  return { ghostIds, segments, groups, chips, pills, lines: marked, items, nodeW, nodeH, cards, refs, level };
+  // Culling (Task 19): each line group's box, and the groups of the Jalur, which are always drawn.
+  const groupBoxes = new Map<string, [number, number, number, number]>();
+  const pathGroups = new Set<string>();
+  for (const sg of marked) {
+    if (sg.onPath) pathGroups.add(sg.group);
+    const b = groupBoxes.get(sg.group) ?? [Infinity, Infinity, -Infinity, -Infinity];
+    for (const [x1, y1, x2, y2] of segmentPieces(sg)) {
+      b[0] = Math.min(b[0], x1, x2);
+      b[1] = Math.min(b[1], y1, y2);
+      b[2] = Math.max(b[2], x1, x2);
+      b[3] = Math.max(b[3], y1, y2);
+    }
+    groupBoxes.set(sg.group, b);
+  }
+  return { ghostIds, segments, groups, chips, pills, lines: marked, items, nodeW, nodeH, cards, refs, level, groupBoxes, pathGroups };
 }
+
+/** Culling starts above this many cards (spec-editor §3.2). */
+export const CULL_FROM = 200;
+
+/** An Ikhtisar bar (§8.6): no text in the scaled world; a 48 screen-px hit box at every k (`--inv-k`). */
+const OverviewBar = memo(function OverviewBar({ id, kind, label, x, y, cls, tabbable, bare }: {
+  id: number; kind: "node" | "ref"; label: string; x: number; y: number; cls: string; tabbable: boolean; bare: boolean;
+}) {
+  return (
+    <button type="button" className="bar-hit" {...(bare ? {} : kind === "ref" ? { "data-ref": id } : { "data-node": id })}
+      tabIndex={tabbable ? 0 : -1} aria-label={label} style={{ left: x, top: y }}>
+      <span className={cls} />
+    </button>
+  );
+});
 
 /** Generation rows by card top (a first reveal staggers by row, §7.4): the row of a card, and of a line its lowest
  * card row whose bottom is above the line's top (a stem, bar or drop goes with the children it leads to). */
@@ -202,8 +231,25 @@ export default function TreeScene(props: TreeSceneProps) {
   const level = props.level ?? "baca";
   const words = treeWords(locale);
   const data = props.data ?? sceneData(props);
-  const { ghostIds, items, chips, pills, nodeW, nodeH, cards, refs } = data;
   const baca = level === "baca";
+  const { ghostIds, nodeW, nodeH } = data;
+  // Culling (Task 19, spec-editor §3.2): over 200 cards, only what meets `cull` is drawn, and always the tab stop, the
+  // selected card and the Jalur's line groups.
+  const cull = props.cull && layout.nodes.length > CULL_FROM ? props.cull : null;
+  const meets = (l: number, t: number, r: number, b: number) =>
+    !cull || (l <= cull.x + cull.w && r >= cull.x && t <= cull.y + cull.h && b >= cull.y);
+  const kept = (id: number) => id === tabStopId || id === props.selectedId;
+  const cards = cull ? data.cards.filter(({ n }) => kept(n.id) || meets(n.x, n.y, n.x + nodeW, n.y + nodeH)) : data.cards;
+  const refs = cull ? data.refs.filter(({ q }) => meets(q.x, q.y, q.x + q.w, q.y + q.h)) : data.refs;
+  const placeholders = (layout.placeholders ?? []).filter((ph) => meets(ph.x, ph.y, ph.x + nodeW, ph.y + nodeH));
+  const chips = cull ? data.chips.filter((c) => meets(...chipBox(c))) : data.chips;
+  const pills = cull ? data.pills.filter((p) => meets(...pillBox(p))) : data.pills;
+  const items = cull
+    ? data.items.filter((it) => {
+      const b = data.groupBoxes.get(it.seg.group);
+      return data.pathGroups.has(it.seg.group) || !b || meets(...b);
+    })
+    : data.items;
   // The first reveal (Task 18): each line and card with its generation row (`--row`; rows after the fourth go with it).
   const rows = reveal ? rowsOf(layout, nodeH) : null;
   const lineReveal = rows
@@ -219,18 +265,14 @@ export default function TreeScene(props: TreeSceneProps) {
       return (
         <>
           {cards.map(({ n, card }) => (
-            <button key={n.id} type="button" className="bar-hit" {...(bare ? {} : { "data-node": n.id })}
-              tabIndex={tab(tabStopId != null && n.id === tabStopId) ? 0 : -1} aria-label={card.aria}
-              style={{ left: n.x + nodeW / 2, top: n.y + nodeH / 2 }}>
-              <span className={"node-bar" + (card.frame === "deceased" ? " is-deceased" : "") +
+            <OverviewBar key={n.id} id={n.id} kind="node" label={card.aria} x={n.x + nodeW / 2} y={n.y + nodeH / 2} bare={bare}
+              tabbable={tab(tabStopId != null && n.id === tabStopId)}
+              cls={"node-bar" + (card.frame === "deceased" ? " is-deceased" : "") +
                 (card.frame === "pending" ? " is-pending" : "") + (card.selected ? " is-selected" : "")} />
-            </button>
           ))}
           {refs.map(({ q, card }) => (
-            <button key={`ref:${q.key}`} type="button" className="bar-hit" {...(bare ? {} : { "data-ref": q.id })}
-              tabIndex={-1} aria-label={card.aria} style={{ left: q.x + q.w / 2, top: q.y + q.h / 2 }}>
-              <span className="node-bar" />
-            </button>
+            <OverviewBar key={`ref:${q.key}`} id={q.id} kind="ref" label={card.aria} x={q.x + q.w / 2} y={q.y + q.h / 2}
+              bare={bare} tabbable={false} cls="node-bar" />
           ))}
         </>
       );
@@ -246,7 +288,7 @@ export default function TreeScene(props: TreeSceneProps) {
           <TreeCard key={`ref:${q.key}`} card={card} kind="ref" personId={q.id} gender="" x={q.x} y={q.y} w={q.w} h={q.h}
             tabbable={false} bare={bare} motion={bare ? undefined : cardReveal(q.y)} />
         ))}
-        {privateMarks && (layout.placeholders ?? []).map((ph) => (
+        {privateMarks && placeholders.map((ph) => (
           <div key={ph.key} className="node is-placeholder" aria-hidden="true"
             style={{ left: ph.x, top: ph.y, width: nodeW, height: nodeH }}>
             <Plus size={16} aria-hidden="true" />

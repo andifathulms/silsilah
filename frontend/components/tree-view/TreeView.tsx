@@ -6,7 +6,7 @@ import OverviewLayer, { type OverviewLabel } from "@/components/tree-view/Overvi
 import FoldPill from "@/components/tree-view/FoldPill";
 import TreeCard from "@/components/tree-view/TreeCard";
 import TreeLines from "@/components/tree-view/TreeLines";
-import TreeScene, { growOf, sceneData, type SceneData, type TreeSceneProps } from "@/components/tree-view/TreeScene";
+import TreeScene, { CULL_FROM, growOf, sceneData, type SceneData, type TreeSceneProps } from "@/components/tree-view/TreeScene";
 import {
   centreCam,
   DRAG_PX,
@@ -608,8 +608,20 @@ export default function TreeView(props: TreeViewProps) {
     w: (size?.w ?? 0) - (insets?.left ?? 0) - railW - (insets?.right ?? 0),
     h: (size?.h ?? 0) - (insets?.top ?? 0) - (insets?.bottom ?? 0),
   };
-  const live = useRef({ selectedId, onCamera, storageKey, treeKey, safeH: safe.h });
-  live.current = { selectedId, onCamera, storageKey, treeKey, safeH: safe.h };
+  const big = layout.nodes.length > CULL_FROM;
+  const live = useRef({ selectedId, onCamera, storageKey, treeKey, safeH: safe.h, big, size });
+  live.current = { selectedId, onCamera, storageKey, treeKey, safeH: safe.h, big, size };
+  // Culling (Task 19, spec-editor §3.2): the viewport grown by one viewport on every side, in world px; set when the
+  // opening frame is set, at gesture end and at a level switch, never per frame. Null (nothing culled) on small trees.
+  const [cull, setCull] = useState<Box | null>(null);
+  const updateCull = useCallback((c: Cam) => {
+    const { big: on, size: sz } = live.current;
+    if (!on || !sz) return setCull((prev) => (prev == null ? prev : null));
+    const w = sz.w / c.k;
+    const h = sz.h / c.k;
+    const next = { x: -c.x / c.k - w, y: -c.y / c.k - h, w: 3 * w, h: 3 * h };
+    setCull((prev) => (prev && prev.x === next.x && prev.y === next.y && prev.w === next.w && prev.h === next.h ? prev : next));
+  }, []);
   const gestureTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const chooseLabels = useRef<() => void>(() => {});
   const cameraBox = useRef<TreeCamera | null>(null);
@@ -654,6 +666,7 @@ export default function TreeView(props: TreeViewProps) {
     if (lv !== levelRef.current) {
       levelRef.current = lv;
       setLevel(lv); // the only per-frame state change: a level switch
+      updateCull(c);
     }
   }, []);
   const scheduleGestureEnd = useCallback((c: Cam) => {
@@ -662,6 +675,7 @@ export default function TreeView(props: TreeViewProps) {
       gestureTimer.current = null;
       const { selectedId: p, onCamera: report, storageKey: key, treeKey: tk } = live.current;
       setK(c.k);
+      updateCull(c);
       chooseLabels.current();
       report?.(c.k, levelRef.current);
       if (!key) return;
@@ -1029,6 +1043,7 @@ export default function TreeView(props: TreeViewProps) {
       const saved = storageKey ? readCams()[treeKey] : undefined;
       if (saved && Number.isFinite(saved.k) && (selectedId == null || selectedId === saved.p)) {
         jump({ x: saved.x, y: saved.y, k: saved.k });
+        updateCull(camera.cam);
         return;
       }
       const box = startBox();
@@ -1036,6 +1051,7 @@ export default function TreeView(props: TreeViewProps) {
       const k = openK ?? 1;
       if (k < K_BACA) {
         jump(centreCam(box, safe, k));
+        updateCull(camera.cam);
         return;
       }
       // §12.17: every card, chip and pill in the first frame is whole (the world has no transform yet).
@@ -1048,6 +1064,7 @@ export default function TreeView(props: TreeViewProps) {
         boxes.push({ x: r.left - wr.left, y: r.top - wr.top, w: r.width, h: r.height });
       }
       jump(openingCam(box, boxes, safe, k));
+      updateCull(camera.cam);
       return;
     }
     if (!prev || prev === layout) return;
@@ -1528,7 +1545,7 @@ export default function TreeView(props: TreeViewProps) {
       <p id={descId} className="sr-only">{words.canvas.describe}</p>
       <p className="sr-only" aria-live="polite">{announce}</p>
       {size && (
-        <TreeScene {...sceneProps} data={data} worldRef={worldRef} reveal={reveal}
+        <TreeScene {...sceneProps} data={data} worldRef={worldRef} reveal={reveal} cull={cull}
           exitLines={exitLines} exitNodes={exitNodes} />
       )}
       {size && (
