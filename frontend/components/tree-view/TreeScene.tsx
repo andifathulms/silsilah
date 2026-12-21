@@ -6,11 +6,12 @@ import type { FoldFamily, FoldStem } from "@/lib/lineage";
 import type { Locale } from "@/lib/locale";
 import { fullName } from "@/lib/people";
 import type { Ghosts } from "@/lib/proposals";
-import type { TreeLayout } from "@/lib/tree-layout";
+import { computeTreeLayout, type TreeLayout } from "@/lib/tree-layout";
 import { drawRuns, findCrossings, foldPills, layoutSegments, lineChips, markPath, pillStems } from "@/lib/tree-lines";
 import { treeWords, wordFill } from "@/lib/tree-words";
 import type { Person, Relationship } from "@/lib/types";
 import FoldPill from "./FoldPill";
+import GenerationRail, { railRows } from "./GenerationRail";
 import LineChip from "./LineChip";
 import TreeCard from "./TreeCard";
 import TreeLines from "./TreeLines";
@@ -93,7 +94,7 @@ export function sceneMarks({ layout, people, relationships, folds, privateMarks,
  */
 export default function TreeScene(props: TreeSceneProps) {
   const { layout, people, relationships, folds, preset, locale, privateMarks, selectedId, centredId, youId,
-    pathIds, ghosts, relationWords, paper, tabStopId, worldRef, leaving } = props;
+    pathIds, ghosts, relationWords, paper, tabStopId, worldRef, leaving, rail } = props;
   const level = props.level ?? "baca";
   const words = treeWords(locale);
   const measure = props.measure ?? tableMeasure;
@@ -191,6 +192,11 @@ export default function TreeScene(props: TreeSceneProps) {
     );
   };
   const out = leaving && leaving !== level ? leaving : null;
+  // The static rail (print, Task 16): the same rows, in world px inside the world, so it scales with the tree.
+  const railRowsNow = rail
+    ? railRows(layout, new Map(computeTreeLayout([...people.values()], relationships, { geometry: layout.geometry })
+      .nodes.map((n) => [n.id, n.row ?? 0])), people.values(), words, ghostIds)
+    : [];
 
   return (
     <div ref={worldRef} className={"tree-world" + (paper ? " poster-sheet" : "")} data-tree-world=""
@@ -201,6 +207,7 @@ export default function TreeScene(props: TreeSceneProps) {
       {/* §7.4 level switch: the new layer fades in while the old one fades out; TreeView drops it after DUR.state. */}
       <div className={out ? "lv-in" : undefined}>{layer(level, false)}</div>
       {out && <div className="lv-out" aria-hidden="true">{layer(out, true)}</div>}
+      {rail && <GenerationRail rows={railRowsNow} showDecade={baca} world />}
     </div>
   );
 }

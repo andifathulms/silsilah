@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+import GenerationRail, { railRows } from "@/components/tree-view/GenerationRail";
 import OverviewLayer, { type OverviewLabel } from "@/components/tree-view/OverviewLayer";
 import TreeScene, { sceneMarks } from "@/components/tree-view/TreeScene";
 import {
@@ -239,6 +240,7 @@ export default function TreeView(props: TreeViewProps) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
+  const railRef = useRef<HTMLDivElement>(null);
   const ovData = useRef<OverviewData | null>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   // The first level comes from the opening k (Task 15).
@@ -261,6 +263,9 @@ export default function TreeView(props: TreeViewProps) {
   const [announce, setAnnounce] = useState("");
   const { toast } = useFeedback();
   const coarse = useMediaQuery(MQ.coarse);
+  // The generation rail (§8.8): 36 px below 1024, 64 from 1024 (`--rail-w`); the safe viewport starts right of it.
+  const wideRail = useMediaQuery(MQ.desktop);
+  const railW = wideRail ? 64 : 36;
   const margin = coarse ? MARGIN.coarse : MARGIN.fine;
 
   // 1. The data, with the pending ghosts; archived people only on request.
@@ -401,7 +406,7 @@ export default function TreeView(props: TreeViewProps) {
     (pp: Person[], rr: Relationship[]) => computeTreeLayout(pp, rr, { geometry, ranks }),
     [geometry, ranks]
   );
-  const safeW = size ? size.w - (insets?.left ?? 0) - (insets?.right ?? 0) : 0;
+  const safeW = size ? size.w - (insets?.left ?? 0) - railW - (insets?.right ?? 0) : 0;
   const maxWidth = 1.5 * safeW;
   const autoKey = `${treeKey}|${view}|${root ?? start}|${preset}`;
   const [tapped, setTapped] = useState<{ key: string; fold: Set<number> } | null>(null);
@@ -497,6 +502,15 @@ export default function TreeView(props: TreeViewProps) {
   }, [layout, onLayout]);
   const folds = useMemo(() => ({ families, stems }), [families, stems]);
 
+  // The rail's rows (Task 16): each person's generation in the whole tree, from one extra layout per data change.
+  const absRow = useMemo(() => {
+    const whole = computeTreeLayout(all, rels, { geometry, ranks });
+    return new Map(whole.nodes.map((n) => [n.id, n.row ?? 0]));
+  }, [all, rels, geometry, ranks]);
+  const railRowsNow = useMemo(
+    () => railRows(layout, absRow, all, words, new Set((ghosts?.people ?? []).map((p) => p.id))),
+    [layout, absRow, all, words, ghosts]
+  );
 
   // 8. The Jalur (§11.5).
   const pathIds = useMemo(
@@ -537,9 +551,9 @@ export default function TreeView(props: TreeViewProps) {
   // ---- Task 12: the camera (spec-editor §3, DECISIONS §8.6, §11.6). Pan and zoom write the DOM; React state changes
   // only at gesture end, on a level change, on selection and on data.
   const safe: Box = {
-    x: insets?.left ?? 0,
+    x: (insets?.left ?? 0) + railW,
     y: insets?.top ?? 0,
-    w: (size?.w ?? 0) - (insets?.left ?? 0) - (insets?.right ?? 0),
+    w: (size?.w ?? 0) - (insets?.left ?? 0) - railW - (insets?.right ?? 0),
     h: (size?.h ?? 0) - (insets?.top ?? 0) - (insets?.bottom ?? 0),
   };
   const live = useRef({ selectedId, onCamera, storageKey, treeKey, safeH: safe.h });
@@ -552,6 +566,11 @@ export default function TreeView(props: TreeViewProps) {
     if (!w) return;
     w.style.transform = camTransform(c);
     w.style.setProperty("--inv-k", String(1 / c.k));
+    // The rail moves with the tree's y only (Task 16).
+    const rail = railRef.current;
+    if (rail)
+      for (const row of rail.querySelectorAll<HTMLElement>(".rail-row"))
+        row.style.transform = `translateY(${Number(row.dataset.y) * c.k + c.y}px) translateY(-50%)`;
     // Ikhtisar's overlay: transforms only, no React (Task 15).
     const ov = overlayRef.current;
     const d = ovData.current;
@@ -1169,7 +1188,7 @@ export default function TreeView(props: TreeViewProps) {
   useEffect(() => {
     chooseLabels.current();
   }, [level, selectedId, centredId, youId, layout, overview, safe.x, safe.y, safe.w, safe.h]);
-  // Every commit: the overlay's new elements get their places before paint.
+  // Every commit: the overlay's new elements (and the rail's rows) get their places before paint.
   useLayoutEffect(() => {
     if (opened.current) apply(camera.cam);
   });
@@ -1192,6 +1211,11 @@ export default function TreeView(props: TreeViewProps) {
           privateMarks={privateMarks} level={level} leaving={leaving} selectedId={selectedId} centredId={centredId} youId={youId}
           pathIds={pathIds} ghosts={ghosts} relationWords={relationWords} measure={measureRef.current ?? undefined}
           folds={folds} tabStopId={tabStopId} worldRef={worldRef} />
+      )}
+      {size && (
+        <div ref={railRef}>
+          <GenerationRail rows={railRowsNow} showDecade={wideRail && level === "baca"} />
+        </div>
       )}
       {size && (
         <OverviewLayer pills={ovPills} chips={ovChips} labels={level === "ikhtisar" ? labels : []} tabStopId={tabStopId}

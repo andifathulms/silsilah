@@ -52,6 +52,8 @@ export default function ShareView({
   const cameraRef = useRef<TreeCameraHandle>(null);
   const [zoomK, setZoomK] = useState(1);
   const bp = useBreakpoint();
+  /** The generation rail's width (DECISIONS §8.8): the interim controls keep clear of it. */
+  const railW = bp === "desktop" ? 64 : 36;
 
   const [share, setShare] = useState<PublicShare | null>(null);
   // "gone": revoked or mistyped link; "failed": couldn't reach the server.
@@ -262,7 +264,7 @@ export default function ShareView({
           {cover === "done" && (
             <>
               {/* Interim view switch and zoom bar (phase 05 places them for good). */}
-              <div style={{ position: "absolute", zIndex: "var(--z-canvas-chrome)", top: 10, left: 10, right: 10, padding: 6, overflowX: "auto", pointerEvents: "none" }}>
+              <div style={{ position: "absolute", zIndex: "var(--z-canvas-chrome)", top: 10, left: railW + 10, right: 10, padding: 6, overflowX: "auto", pointerEvents: "none" }}>
                 <div style={{ width: "max-content", pointerEvents: "auto" }}>
                   <SegmentedControl label={words.viewsLabel} value={view} onChange={setView}
                     options={VIEW_ORDER.map((v) => ({ value: v, label: words.views[v] }))} />

@@ -84,3 +84,7 @@
   .tree-world .lv-out { animation: lv-out var(--dur-state) var(--ease-standard) forwards; }
 }
 @keyframes lv-out { to { opacity: 0; } }
+
+/* generation rail (§8.8, Task 16): a column at the canvas's left edge; its rows move with the tree's y only */
+.tree-rail { position: absolute; left: 0; top: 0; bottom: 0; background: var(--bg); z-index: 1; }
+.tree-rail .rail-row { position: absolute; left: 0; top: 0; width: 100%; display: grid; justify-items: center; }
