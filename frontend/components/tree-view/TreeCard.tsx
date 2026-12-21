@@ -43,8 +43,12 @@ function TreeCard({ card, kind, personId, gender, x, y, w, h, tabbable, ghostReq
       aria-label={card.aria} aria-pressed={kind === "node" ? card.selected : undefined} title={card.title}
       style={{ left: x, top: y, width: w, height: h }}>
       {card.tab && <span className="you" aria-hidden="true">{card.tab.icon && <User size={16} aria-hidden="true" />}{card.tab.word}</span>}
+      {card.tab && " "}
       {card.glyph && <GenderGlyph gender={gender} size={24} />}
       <span className={`nm${card.nameTone === "soft" ? " tone-soft" : ""}`}>{card.name}</span>
+      {/* Text joined without a space reads as one word ("Rahmanlahir") to tools that read the visible text (axe
+          label-content-name-mismatch); a whitespace-only text node is not a grid item, so the layout is unchanged. */}
+      {" "}
       <span className={`yr tone-${card.yearsTone}${card.yearsWeight === 600 ? " w600" : ""}`}>
         {Lead && <Lead size={16} aria-hidden="true" className={`lead tone-${card.leadTone}`} />}
         <span className="yt">{card.years}</span>
