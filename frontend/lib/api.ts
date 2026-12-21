@@ -152,8 +152,13 @@ function send(path: string, options: RequestInit = {}): Promise<Response> {
   return fetch(`${API_BASE}${path}`, { ...options, headers });
 }
 
+/** `redirect: false`: a 401 is only an error, the visitor stays on the page (the share page asks who is signed in). */
+export interface RequestOptions {
+  redirect?: boolean;
+}
+
 /** The JSON body of a response, or an ApiError. */
-async function read<T>(res: Response): Promise<T> {
+async function read<T>(res: Response, opts: RequestOptions = {}): Promise<T> {
   if (res.status === 204) return undefined as T;
 
   const text = await res.text();
@@ -166,7 +171,7 @@ async function read<T>(res: Response): Promise<T> {
 
   if (!res.ok) {
     const err = new ApiError(errorText(data) || `Request failed: ${res.status}`, res.status, data);
-    if (res.status === 401) endSession(!!getToken());
+    if (res.status === 401 && opts.redirect !== false) endSession(!!getToken());
     if (isPlanLimit(err) && typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent(PLAN_LIMIT_EVENT, { detail: data }));
     }
@@ -175,8 +180,8 @@ async function read<T>(res: Response): Promise<T> {
   return data as T;
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  return read<T>(await send(path, options));
+async function request<T>(path: string, options: RequestInit = {}, opts?: RequestOptions): Promise<T> {
+  return read<T>(await send(path, options), opts);
 }
 
 /** Every item of a list endpoint: follows `next` to the last page. */
@@ -238,7 +243,7 @@ export const api = {
       body: JSON.stringify({ credential }),
     }),
 
-  me: () => request<User>("/auth/me/"),
+  me: (opts?: RequestOptions) => request<User>("/auth/me/", {}, opts),
 
   logout: () => request<void>("/auth/logout/", { method: "POST" }),
 
@@ -246,7 +251,7 @@ export const api = {
   listTrees: () =>
     listAll<Tree>("/trees/"),
 
-  getTree: (treeId: number) => request<Tree>(`/trees/${treeId}/`),
+  getTree: (treeId: number, opts?: RequestOptions) => request<Tree>(`/trees/${treeId}/`, {}, opts),
 
   onThisDay: (treeId: number) =>
     request<{ today: string; occasions: Occasion[] }>(
@@ -655,7 +660,7 @@ export const api = {
     request<ShareLink>(`/trees/${treeId}/share-links/${id}/`, { method: "PATCH", body: JSON.stringify(body) }),
 
   shareJoinRequest: (token: string, body: { person?: number; new_person?: NewPersonInput; message?: string }) =>
-    request<ShareJoinResult>(`/share/${token}/join-request/`, { method: "POST", body: JSON.stringify(body) }),
+    request<ShareJoinResult>(`/share/${token}/join-request/`, { method: "POST", body: JSON.stringify(body) }, { redirect: false }),
 
   // --- Billing ------------------------------------------------------------
   catalog: () => request<Catalog>("/billing/catalog/"),

@@ -22,6 +22,11 @@ const ShareHeader = dynamic(() => import("./ShareHeader"));
 const PickerSheet = dynamic(() => import("./PickerSheet"), { ssr: false });
 const SearchSheet = dynamic(() => import("./SearchSheet"), { ssr: false });
 const PrivacySheet = dynamic(() => import("./PrivacySheet"), { ssr: false });
+const JoinSheet = dynamic(() => import("./JoinSheet"), { ssr: false });
+const FixSheet = dynamic(() => import("./FixSheet"), { ssr: false });
+
+/** Who is asking (05 Task 20): no account ("guest"), a member of this tree, or signed in without a role ("visitor"). */
+export type Membership = "guest" | "member" | "visitor";
 
 /** The kinship engine and its words, loaded once somebody is picked as "Anda". */
 export type KinLib = typeof import("@/lib/kin-path") & typeof import("@/lib/kin-words");
@@ -82,6 +87,7 @@ export interface ShareValue {
   captions: boolean;
   setCaptions: (on: boolean) => void;
   kin: KinValue;
+  membership: Membership;
 }
 export interface SheetArg {
   notInTree?: boolean;
@@ -94,6 +100,10 @@ export function useShare(): ShareValue {
   const v = useContext(Ctx);
   if (!v) throw new Error("useShare outside ShareState");
   return v;
+}
+
+export function useMembership(): Membership {
+  return useShare().membership;
 }
 
 /** One place computes relations (05 Task 18): the cards, the list and the profile ask here. */
@@ -389,12 +399,35 @@ export default function ShareState({ token, summary, support, person = null, lis
       return k;
     };
   }, [me, kinG, kinLib]);
+  // ---- who is asking: only with a stored token, and the API code comes with it (a guest downloads none) ----
+  const [membership, setMembership] = useState<Membership>("guest");
+  useEffect(() => {
+    if (support) return;
+    let token: string | null = null;
+    try {
+      token = window.localStorage.getItem("silsilah_token");
+    } catch {
+      /* storage blocked: a guest */
+    }
+    if (!token) return;
+    let live = true;
+    import("@/lib/api")
+      .then(({ api }) => api.getTree(summary.tree_id, { redirect: false }))
+      .then(
+        () => live && setMembership("member"),
+        (e: { status?: number }) => live && setMembership(e?.status === 403 || e?.status === 404 ? "visitor" : "guest")
+      );
+    return () => {
+      live = false;
+    };
+  }, [summary.tree_id, support]);
+
   const kin = useMemo<KinValue>(() => ({ lib: kinLib, kinOf, people: kinPeople }), [kinLib, kinOf, kinPeople]);
 
   const value: ShareValue = {
     token, summary, support, cover, leaveCover, opening, preload, ready, payload, setPayload, graph: g, selectedId, select, view, setView,
     mode, setMode, mainRoot, viewRoot, line, show, onTreeLayout, me, setMe, sheet, sheetArg, open, close, camera, say, captions, setCaptions,
-    kin,
+    kin, membership,
   };
   return (
     <Ctx.Provider value={value}>
@@ -402,6 +435,8 @@ export default function ShareState({ token, summary, support, person = null, lis
       {sheet === "picker" && <PickerSheet />}
       {sheet === "search" && <SearchSheet />}
       {sheet === "privacy" && <PrivacySheet />}
+      {sheet === "join" && <JoinSheet />}
+      {sheet === "fix" && <FixSheet />}
       <div className="sr-only" role="status" aria-live="polite">{said}</div>
     </Ctx.Provider>
   );

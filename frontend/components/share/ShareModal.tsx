@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import BottomSheet from "@/components/ui/BottomSheet";
 import Dialog from "@/components/ui/Dialog";
 import { MQ } from "@/lib/breakpoints";
@@ -35,14 +35,27 @@ export interface ShareModalProps {
  *  a text button that closes it, from 760 the dialog of row 13. Escape and Back close only the top one (lib/layers.ts). */
 export default function ShareModal({ title, onClose, closeLabel, width = 560, detent = "full", footer, isDirty, testId, children }: ShareModalProps) {
   const { t } = useI18n();
-  if (useWide())
+  const wide = useWide();
+  const [stop, setStop] = useState(detent);
+  // The layer leaves the page at once when its sheet closes: the focus goes back to what opened it.
+  const [opener] = useState(() => (typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null)));
+  useEffect(
+    () => () => {
+      window.setTimeout(() => {
+        const now = document.activeElement;
+        if (opener?.isConnected && !now?.closest("dialog[open], [aria-modal='true']")) opener.focus({ preventScroll: true });
+      }, 0);
+    },
+    [opener]
+  );
+  if (wide)
     return (
       <Dialog open title={title} onClose={onClose} width={width} footer={footer} isDirty={isDirty}>
         <div className="smod" data-testid={testId}>{children}</div>
       </Dialog>
     );
   return (
-    <BottomSheet detent={detent} onDetentChange={() => {}} modal onClose={onClose} label={title} testId={testId} footer={footer && <div className="smod-foot">{footer}</div>}>
+    <BottomSheet detent={stop} onDetentChange={(d) => (d === "peek" ? onClose() : setStop(d))} modal onClose={onClose} label={title} testId={testId} footer={footer && <div className="smod-foot">{footer}</div>}>
       <div className="smod">
         <div className="smod-head">
           <h2>{title}</h2>

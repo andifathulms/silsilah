@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, Ellipsis, Eye, EyeOff, Info, Languages, Link as LinkIcon, Sprout, UserRound, UserRoundX } from "lucide-react";
+import { ArrowRight, Check, Ellipsis, Eye, EyeOff, Info, Languages, Link as LinkIcon, MessageCircle, Sprout, UserPlus, UserRound, UserRoundX } from "lucide-react";
 import Mark from "@/components/brand/Mark";
 import Wordmark from "@/components/brand/Wordmark";
 import LanguageChoice from "@/components/chrome/LanguageChoice";
@@ -114,6 +114,12 @@ export default function ShareHeader() {
             </>
           )}
           <MenuItem icon={<LinkIcon size={20} aria-hidden />} onSelect={() => void copyTree()}>{t("menu.copyTree")}</MenuItem>
+          {!s.support && s.summary.allow_join && s.membership !== "member" && (
+            <MenuItem icon={<UserPlus size={20} aria-hidden />} onSelect={() => s.open("join")}>{t("ask.button")}</MenuItem>
+          )}
+          {!s.support && (
+            <MenuItem icon={<MessageCircle size={20} aria-hidden />} onSelect={() => s.open("fix")}>{t("fix.menu")}</MenuItem>
+          )}
           <MenuItem icon={<Info size={20} aria-hidden />} onSelect={() => void aboutTree()}>{t("menu.aboutTree")}</MenuItem>
           {bp === "phone" && (
             <MenuItem icon={<Languages size={20} aria-hidden />} onSelect={() => setLocale(locale === "id" ? "en" : "id")}>

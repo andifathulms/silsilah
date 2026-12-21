@@ -67,6 +67,9 @@ export const peopleEn: Dict = {
   "picker.singles": "Single",
   "picker.you": "You",
   "privacy.lockNote": "Living. Their birth date, photo and notes are visible only to this tree's Owner and Contributors.",
+  "picker.spouseOf.male": "husband of {names}",
+  "picker.spouseOf.female": "wife of {names}",
+  "picker.spouseOf.none": "spouse of {names}",
 };
 
 export const peopleId: Dict = {
@@ -131,4 +134,7 @@ export const peopleId: Dict = {
   "picker.singles": "Sendiri",
   "picker.you": "Anda",
   "privacy.lockNote": "Masih hidup. Tanggal lahir, foto, dan catatannya hanya terlihat oleh Pemilik dan Kontributor pohon ini.",
+  "picker.spouseOf.male": "suami {names}",
+  "picker.spouseOf.female": "istri {names}",
+  "picker.spouseOf.none": "pasangan {names}",
 };

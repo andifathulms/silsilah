@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, ArrowRight, Link as LinkIcon, Lock, MessageCircle, UserRound } from "lucide-react";
 import { useFeedback } from "@/components/ui/Feedback";
 import Avatar from "@/components/ui/Avatar";
+import Card from "@/components/ui/Card";
 import IconButton from "@/components/ui/IconButton";
 import Lightbox from "@/components/ui/Lightbox";
 import PersonRow from "@/components/ui/PersonRow";
@@ -250,6 +251,21 @@ function Profile({ payload, personId, peek = false, onSeePath, onClose, words }:
           onClose={() => setPhoto(null)}
         />
       )}
+
+      {!s.support && s.membership === "member" ? (
+        <Card as="section" className="pp-askcard">
+          <p>{t("ask.member")}</p>
+          <a className="btn" href={`/trees/${s.summary.tree_id}?p=${person.id}`}>{t("ask.open")}</a>
+        </Card>
+      ) : !s.support && s.summary.allow_join ? (
+        <Card as="section" className="pp-askcard" aria-labelledby={`ask-${person.id}`}>
+          <h3 id={`ask-${person.id}`}>{t("ask.title")}</h3>
+          <p>{t("ask.body")}</p>
+          <button type="button" className="btn btn-filled btn-block" onClick={() => s.open("join")}>
+            {s.me != null && s.graph.byId.get(s.me) ? t("ask.buttonAs", { name: fullName(s.graph.byId.get(s.me)!) }) : t("ask.button")}
+          </button>
+        </Card>
+      ) : null}
 
       {!s.support && (
         <p className="pp-foot">

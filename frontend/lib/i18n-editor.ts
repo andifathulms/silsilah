@@ -187,9 +187,6 @@ export const editorId: Dict = {
   // Person picker
   "picker.inTree": "Sudah ada di pohon?",
   "picker.addNew": "Tambah ‘{name}’ sebagai orang baru",
-  "picker.spouseOf.male": "suami {names}",
-  "picker.spouseOf.female": "istri {names}",
-  "picker.spouseOf.none": "pasangan {names}",
   "picker.impossible": "Tidak bisa dipilih ({n})",
   // Dates
   "dateinput.day": "Tanggal",
@@ -634,9 +631,6 @@ export const editorEn: Dict = {
   // Person picker
   "picker.inTree": "Already in the tree?",
   "picker.addNew": "Add ‘{name}’ as a new person",
-  "picker.spouseOf.male": "husband of {names}",
-  "picker.spouseOf.female": "wife of {names}",
-  "picker.spouseOf.none": "spouse of {names}",
   "picker.impossible": "Can't be chosen ({n})",
   // Dates
   "dateinput.day": "Day",

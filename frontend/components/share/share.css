@@ -264,3 +264,18 @@
 .smod-hint { font-size: 16px; line-height: 24px; color: var(--ink-soft); }
 .smod-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .smod-foot { display: flex; flex-direction: column; gap: 8px; padding: 12px var(--page-pad) 16px; border-top: 1px solid var(--border); background: inherit; }
+.pp-askcard { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.pp-askcard h3 { font: 600 var(--t-h3)/var(--lh-h3) var(--font-sans); color: var(--ink); }
+.pp-askcard p { font-size: 16px; line-height: 24px; color: var(--ink-soft); }
+
+/* "Minta bergabung" and "Ada yang salah?" (05 Task 20). */
+.sj { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.sj-block { display: flex; flex-direction: column; gap: 16px; }
+.sj-you { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; font-size: 16px; line-height: 24px; }
+.sj-help, .sj-note { margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-soft); }
+.sj-error { display: flex; gap: 6px; margin: 0; font-size: 14px; line-height: 20px; color: var(--danger); }
+.sj-error .icon { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.sj-result { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.sj-result h2 { margin: 0; font: 700 var(--t-h3)/var(--lh-h3) var(--font-sans); outline: none; }
+.sj-result p { margin: 0; font-size: 16px; line-height: 24px; }
+.smod-foot > .btn { width: 100%; }
