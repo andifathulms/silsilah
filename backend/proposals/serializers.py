@@ -44,6 +44,7 @@ class ChangeRequestCommentSerializer(serializers.ModelSerializer):
 
 class ChangeRequestSerializer(serializers.ModelSerializer):
     author_username = serializers.CharField(source="author.username", read_only=True, default=None)
+    author_name = serializers.SerializerMethodField()
     author_role = serializers.SerializerMethodField()
     reviewed_by_username = serializers.CharField(
         source="reviewed_by.username", read_only=True, default=None
@@ -65,6 +66,7 @@ class ChangeRequestSerializer(serializers.ModelSerializer):
             "tree",
             "author",
             "author_username",
+            "author_name",
             "author_role",
             "kind",
             "status",
@@ -86,6 +88,10 @@ class ChangeRequestSerializer(serializers.ModelSerializer):
     def get_is_mine(self, obj):
         request = self.context.get("request")
         return bool(request and obj.author_id == request.user.id)
+
+    def get_author_name(self, obj):
+        """What the family calls the author: their first name, else the username."""
+        return (obj.author.first_name or obj.author.username) if obj.author else None
 
     def get_author_role(self, obj):
         roles = self.context.get("roles")

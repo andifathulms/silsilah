@@ -1,4 +1,5 @@
 import { RELATIONSHIP_DATA_DEFAULTS, RELATIONSHIP_DATA_FIELDS } from "./types";
+import { fullName } from "./people";
 import type { ChangeOp, ChangeRequest, Person, Relationship, RelationshipDataField } from "./types";
 
 /**
@@ -111,7 +112,9 @@ export function refName(cr: ChangeRequest, ref: unknown, people?: Person[]): str
     return String(op?.payload.name ?? "?");
   }
   if (typeof ref === "number") {
-    return cr.names[String(ref)] ?? people?.find((p) => p.id === ref)?.name ?? `#${ref}`;
+    const person = people?.find((p) => p.id === ref);
+    if (person) return fullName(person);
+    return cr.names[String(ref)] ?? `#${ref}`;
   }
   return "?";
 }
@@ -142,12 +145,12 @@ export function proposalTitle(cr: ChangeRequest, t: T, people?: Person[]): strin
   const merge = ops.find((o) => o.action === "merge_person");
   if (merge)
     return t("cr.titleMerge", {
-      name: merge.target_name ?? refName(cr, merge.target_person, people),
+      name: (typeof merge.target_person === "number" && people?.some((p) => p.id === merge.target_person) ? refName(cr, merge.target_person, people) : merge.target_name ?? refName(cr, merge.target_person, people)),
       into: refName(cr, merge.payload.into, people),
     });
   const first = ops[0];
   if (!first) return t("cr.titleEmpty");
-  const target = first.target_name ?? refName(cr, first.target_person, people);
+  const target = (typeof first.target_person === "number" && people?.some((p) => p.id === first.target_person) ? refName(cr, first.target_person, people) : first.target_name ?? refName(cr, first.target_person, people));
   switch (first.action) {
     case "update_person":
       return t("cr.titleEdit", { name: target });

@@ -580,6 +580,8 @@ export interface ChangeRequest {
   tree: number;
   author: number | null;
   author_username: string | null;
+  /** First name, else the username (phase 03). */
+  author_name: string | null;
   author_role: Role;
   kind: "proposal" | "suggestion";
   status: ChangeStatus;

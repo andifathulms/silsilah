@@ -6,7 +6,8 @@ import { MousePointerClick, PanelRightClose, PanelRightOpen, Plus, Sprout, UserP
 import { ApiError, api, isPlanLimit } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
 import { ChangeSet, commit, type CommitResult } from "@/lib/changes";
-import { buildGhosts, relativeTime, touchesPerson, type Ghosts } from "@/lib/proposals";
+import { buildGhosts, proposalTitle, touchesPerson, type Ghosts } from "@/lib/proposals";
+import { inboxCount as countInbox, notices, pickNotice, type NoticeKind } from "@/lib/notices";
 import { depthAfterAdding, generationIndex } from "@/lib/generations";
 import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
@@ -34,6 +35,9 @@ import type { RelativeKind } from "@/components/relationship-form/AddRelativeFor
 import WorkspaceDialogs from "./WorkspaceDialogs";
 import ViewSwitch, { type ViewPill } from "./ViewSwitch";
 import WorkspaceTopBar from "./WorkspaceTopBar";
+import InboxPopover from "./InboxPopover";
+import NoticeRow from "@/components/ui/NoticeRow";
+import Dialog from "@/components/ui/Dialog";
 
 const PANEL_W = 340;
 const PANEL_GAP = 12;
@@ -113,6 +117,8 @@ export interface WorkspaceState {
   guided: boolean;
   setGuided: (on: boolean) => void;
   proposalsPerson: number | null;
+  review: (cr: ChangeRequest) => void;
+  takeover: () => void;
 }
 
 /** Keep the old object when nothing changed, so memos and the tree do not run again. */
@@ -382,8 +388,6 @@ export default function Workspace({ treeId }: { treeId: number }) {
 
   const selectedGhostRequest =
     selectedId != null && selectedId < 0 ? pending.find((cr) => cr.id === ghosts.ghostRequest.get(selectedId)) ?? null : null;
-  const minePending = pending.filter((cr) => cr.is_mine);
-  const oldestPending = pending.reduce<string | null>((o, cr) => (o == null || cr.created_at < o ? cr.created_at : o), null);
 
   // A parent's spouse who isn't ALSO a parent of the selected person is a likely missing co-parent.
   const coParentSuggestions: Person[] = useMemo(() => {
@@ -449,6 +453,13 @@ export default function Workspace({ treeId }: { treeId: number }) {
       await refresh();
       toast({ tone: "success", message: unpin ? t("lineage.unpinned") : t("lineage.pinned", { name: p.name }) });
     });
+  }
+
+  /** Show a proposal: its ghost, else the first real person it touches; the panel shows it. */
+  function review(cr: ChangeRequest) {
+    const ghost = [...ghosts.ghostRequest.entries()].find(([, rid]) => rid === cr.id)?.[0];
+    const id = ghost ?? people.find((p) => touchesPerson(cr, p.id))?.id;
+    if (id != null) select(id, { centre: true });
   }
 
   function openProposals(personId: number | null = null) {
@@ -674,6 +685,8 @@ export default function Workspace({ treeId }: { treeId: number }) {
     guided,
     setGuided,
     proposalsPerson,
+    review,
+    takeover,
   };
 
   const panelContent = selectedGhostRequest ? (
@@ -754,7 +767,63 @@ export default function Workspace({ treeId }: { treeId: number }) {
   const [shareOpen, setShareOpen] = useState(false);
   const [occasionsOpen, setOccasionsOpen] = useState(false);
   const inboxAnchor = useRef<HTMLSpanElement>(null);
-  const inboxCount = (canReview ? pending : pending.filter((cr) => cr.is_mine)).length + decisions.length;
+  const inboxCount = tree ? countInbox(tree, pending, decisions) : 0;
+  const [inboxOpen, setInboxOpen] = useState(false);
+  // "Usulan" may sit in ⋯ (the last fit step): the popover then stands by ⋯.
+  const inboxAt = useMemo(
+    () => ({
+      get current(): HTMLElement | null {
+        return inboxAnchor.current ?? document.querySelector<HTMLElement>('[data-testid="more-button"]');
+      },
+    }),
+    []
+  );
+  const [whyOpen, setWhyOpen] = useState(false);
+  const [dismissed, setDismissed] = useState(0);
+  const openInbox = () => {
+    writeKey("local", seenKey, new Date().toISOString()); // the decisions on screen stay until it closes
+    setInboxOpen(true);
+  };
+  const closeInbox = () => {
+    setInboxOpen(false);
+    setSeen(readKey("local", seenKey));
+  };
+  const notice = useMemo(() => {
+    if (!tree) return null;
+    const list = notices({
+      tree,
+      people: people.length,
+      pending,
+      decisions,
+      view,
+      nameOf: (id) => nameOf(id) || null,
+      titleOf: (cr) => proposalTitle(cr, t, people),
+      t,
+    });
+    return pickNotice(list, (kind) => readKey("session", `silsilah_notice_${treeId}_${kind}`));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tree, people, pending, decisions, view, nameOf, t, treeId, dismissed]);
+  function noticeAction(kind: NoticeKind): { onClick?: () => void; href?: string } {
+    const mine = pending.filter((cr) => cr.is_mine);
+    switch (kind) {
+      case "takeover":
+        return { onClick: takeover };
+      case "review":
+        return { onClick: () => pending[0] && review(pending[0]) };
+      case "join":
+        return { href: `/trees/${treeId}/anggota` };
+      case "decision":
+        return { onClick: openInbox };
+      case "mine":
+        return { onClick: () => mine[0] && review(mine[0]) };
+      case "suggestOnly":
+        return { onClick: () => setWhyOpen(true) };
+      case "claim":
+        return { onClick: () => setPalette({ title: t("notice.claim"), onPick: (id) => select(id, { centre: true }) }) };
+      default:
+        return {};
+    }
+  }
   const atPeopleLimit = tree?.entitlements?.max_people != null && people.length >= tree.entitlements.max_people;
 
   return (
@@ -768,7 +837,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
         generations={gens.total}
         inboxCount={inboxCount}
         inboxAnchor={inboxAnchor}
-        onInbox={() => openProposals(null)}
+        onInbox={openInbox}
         onSearch={() => setPalette("search")}
         onShare={() => setShareOpen(true)}
         onOccasions={() => setOccasionsOpen(true)}
@@ -789,50 +858,19 @@ export default function Workspace({ treeId }: { treeId: number }) {
       {status === "error" && <div className="error ws-error">{humanizeError(loadError, t)}</div>}
       {status === "denied" && <div className="error ws-error">{humanizeError(loadError, t)}</div>}
 
-      {canReview && !isOwner && (
-        <div className="cr-banner" role="status">
-          <span>{t("backup.reviewing", { n: tree?.owner_inactive_days ?? 0 })}</span>
-        </div>
-      )}
-      {tree?.takeover_state && (
-        <div className="cr-banner" role="status">
-          <span>
-            {tree.takeover_state === "request"
-              ? t("backup.canRequest", { n: tree.owner_inactive_days ?? 0 })
-              : tree.takeover_state === "waiting"
-                ? t("backup.waiting")
-                : t("backup.canConfirm")}
-          </span>
-          {tree.takeover_state !== "waiting" && (
-            <button className="sm" onClick={takeover}>
-              {tree.takeover_state === "request" ? t("backup.request") : t("backup.confirm")}
-            </button>
-          )}
-        </div>
-      )}
-      {isOwner && (tree?.join_request_count ?? 0) > 0 && (
-        <div className="cr-banner" role="status">
-          <span>
-            <b>{tree!.join_request_count === 1 ? t("joinreq.bannerOne") : t("joinreq.banner", { n: tree!.join_request_count ?? 0 })}</b>
-          </span>
-          <button className="primary sm" onClick={() => setDialog("members")}>{t("joinreq.review")}</button>
-        </div>
-      )}
-      {canReview && pending.length > 0 && (
-        <div className="cr-banner" role="status">
-          <span>
-            <b>{pending.length === 1 ? t("proposals.bannerOwnerOne") : t("proposals.bannerOwner", { n: pending.length })}</b>
-            {oldestPending && (
-              <span className="muted hide-sm"> · {t("proposals.bannerOldest", { when: relativeTime(oldestPending, locale) })}</span>
-            )}
-          </span>
-          <button className="primary sm" onClick={() => openProposals(null)}>{t("proposals.review")}</button>
-        </div>
-      )}
-      {!canReview && minePending.length > 0 && (
-        <div className="cr-banner" role="status">
-          <span>{minePending.length === 1 ? t("proposals.bannerMineOne") : t("proposals.bannerMine", { n: minePending.length })}</span>
-          <button className="sm" onClick={() => openProposals(null)}>{t("proposals.view")}</button>
+      {notice && (
+        <div data-testid="notice-row" className="anim-fade-in">
+          <NoticeRow
+            tone={notice.tone}
+            action={notice.action ? { label: notice.action, ...noticeAction(notice.kind) } : undefined}
+            onDismiss={() => {
+              writeKey("session", `silsilah_notice_${treeId}_${notice.kind}`, String(notice.count));
+              setDismissed((n) => n + 1);
+            }}
+          >
+            {notice.head}
+            {notice.detail && <span className="rest"> · {notice.detail}</span>}
+          </NoticeRow>
         </div>
       )}
 
@@ -953,6 +991,10 @@ export default function Workspace({ treeId }: { treeId: number }) {
       />
 
       <WorkspaceDialogs ws={ws} />
+      <InboxPopover open={inboxOpen} onClose={closeInbox} anchorRef={inboxAt} ws={ws} />
+      <Dialog open={whyOpen} onClose={() => setWhyOpen(false)} title={t("notice.suggestOnly")} width={440}>
+        <p>{t("workspace.overLimit")}</p>
+      </Dialog>
       {tree && ws.canEdit && (
         <ShareButton treeId={treeId} treeName={tree.name} onManage={() => setDialog("share")} open={shareOpen} onClose={() => setShareOpen(false)} />
       )}

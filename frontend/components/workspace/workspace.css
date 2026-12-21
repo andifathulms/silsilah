@@ -212,3 +212,6 @@ a.wk-chip { min-height: 48px; text-decoration: none; }
 .wk-who { display: grid; }
 .wk-who > b { font: 600 16px/22px var(--font-sans); }
 .wk-who > small { color: var(--muted); font: 400 14px/20px var(--font-sans); }
+.inbox .is-pending { color: var(--pending); }
+.inbox .is-success { color: var(--success); }
+.inbox .is-info { color: var(--info); }

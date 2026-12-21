@@ -567,3 +567,17 @@ class DigestTests(ProposalTestBase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["o@example.com"])
         self.assertIn("1 usulan", mail.outbox[0].subject)
+
+
+class AuthorNameTests(ProposalTestBase):
+    """The notice row and the Kotak masuk name people, not usernames (phase 03)."""
+
+    def test_first_name_else_username(self):
+        self.editor.first_name = "Budi"
+        self.editor.save()
+        self.propose(self.editor, self.add_child_ops(self.rina.id))
+        self.propose(self.viewer, [{"action": "update_person", "target_person": self.rina.id, "payload": {"notes": "x"}}])
+        self.as_(self.owner)
+        names = {cr["author_username"]: cr["author_name"] for cr in self.client.get(self.url).json()}
+        self.assertEqual(names["editor"], "Budi")
+        self.assertEqual(names["viewer"], "viewer")
