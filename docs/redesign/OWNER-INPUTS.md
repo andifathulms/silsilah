@@ -68,6 +68,10 @@ Rulings during the build: 2026-12-21 (02 C2): a tree card's aria-label puts the 
 
 2026-12-21 (03 B): an add button (context bar, sheet footer) is named by its visible word ("Orang tua"); the person comes from the toolbar or group around it ("Tambah keluarga untuk Ahmad Rahman"), with no per-button aria-label.
 
+2026-12-21 (after 04 F): once the guided start is closed, a writer's (owner, editor) empty tree reads "Pohon ini masih kosong." / "Mulai dari diri Anda atau orang tertua yang Anda ingat." (EN "This tree is still empty." / "Start with yourself or the oldest relative you remember.") with "Tambah orang", which reopens the guided start; readers (viewers, public links) keep "Pemilik pohon sedang menyiapkannya."
+
+2026-12-21 (after 04 F): a reviewer (`Tree.can_review`) can release another member's "Ini saya" claim from the person panel's ⋯ menu, "Lepaskan klaim {name}", after a confirmation; it calls `DELETE /people/{id}/claim/`, and the member stays in the tree and can claim again.
+
 ---
 
 ## Part B: Values only you can supply
