@@ -39,8 +39,8 @@ export default function LoginPage() {
     try {
       const res =
         mode === "login"
-          ? await api.login({ username, password })
-          : await api.register({ username, email, password });
+          ? await api.login({ identifier: username, password })
+          : await api.register({ name: username, email, password });
       enter(res.token);
     } catch (err) {
       setError(humanizeError(err, t));

@@ -217,17 +217,13 @@ async function getGraph(treeId: number): Promise<TreeGraph> {
 
 // --- Auth -----------------------------------------------------------------
 export const api = {
-  register: (body: {
-    username: string;
-    email: string;
-    password: string;
-  }) =>
+  register: (body: { name: string; email: string; password: string }) =>
     request<{ token: string; user: User }>("/auth/register/", {
       method: "POST",
       body: JSON.stringify(body),
     }),
 
-  login: (body: { username: string; password: string }) =>
+  login: (body: { identifier: string; password: string }) =>
     request<{ token: string; user: User }>("/auth/login/", {
       method: "POST",
       body: JSON.stringify(body),

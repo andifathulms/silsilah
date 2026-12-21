@@ -1,5 +1,3 @@
-import re
-
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import transaction
@@ -11,35 +9,55 @@ from rest_framework.views import APIView
 
 from . import google
 from .auth import touch
-from .models import GoogleIdentity
-from .serializers import LoginSerializer, RegisterSerializer, UserSerializer
+from .models import AccountProfile, GoogleIdentity
+from .serializers import UserSerializer, find_by_credentials, register, register_errors
+from .usernames import username_from
+
+
+def invalid(fields):
+    """400 with a code per field: {"detail", "code": "invalid", "email": ["email_taken"]}."""
+    return Response({"detail": "Periksa kembali isian.", "code": "invalid", **fields}, status=status.HTTP_400_BAD_REQUEST)
+
+
+def signed_in(user, http=status.HTTP_200_OK, **extra):
+    token, _ = Token.objects.get_or_create(user=user)
+    touch(user)
+    return Response({"token": token.key, "user": UserSerializer(user).data, **extra}, status=http)
+
+
+INACTIVE = {"detail": "Akun ini sedang dinonaktifkan.", "code": "inactive"}
 
 
 class RegisterView(APIView):
+    """POST {name, email, password, username?}."""
+
     permission_classes = [AllowAny]
+    authentication_classes = []
 
     def post(self, request):
-        serializer = RegisterSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        user = serializer.save()
-        token, _ = Token.objects.get_or_create(user=user)
-        touch(user)
-        return Response(
-            {"token": token.key, "user": UserSerializer(user).data},
-            status=status.HTTP_201_CREATED,
-        )
+        errors = register_errors(request.data)
+        if errors:
+            return invalid(errors)
+        return signed_in(register(request.data), status.HTTP_201_CREATED)
 
 
 class LoginView(APIView):
+    """POST {identifier, password}; `identifier` is an email or a username (`username` still works)."""
+
     permission_classes = [AllowAny]
+    authentication_classes = []
 
     def post(self, request):
-        serializer = LoginSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        user = serializer.validated_data["user"]
-        token, _ = Token.objects.get_or_create(user=user)
-        touch(user)
-        return Response({"token": token.key, "user": UserSerializer(user).data})
+        identifier = request.data.get("identifier") or request.data.get("username")
+        user = find_by_credentials(identifier, request.data.get("password"))
+        if user is None:
+            return Response(
+                {"detail": "Email/nama pengguna atau kata sandi tidak cocok.", "code": "invalid_credentials"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not user.is_active:
+            return Response(INACTIVE, status=status.HTTP_403_FORBIDDEN)
+        return signed_in(user)
 
 
 class LogoutView(APIView):
@@ -62,9 +80,11 @@ class GoogleLoginView(APIView):
     client id for the button); POST {credential} takes the ID token from Google
     Identity Services and logs in, creating the account the first time.
 
-    An email that already belongs to a password account is not linked
-    automatically: whoever registered it first may not own the address, and
-    linking would hand them the Google user's trees (account pre-hijacking)."""
+    An email that already belongs to a password account is linked only when that
+    account proved it owns the address (AccountProfile.email_verified_at, set by
+    a used reset link). Otherwise 409 email_taken: whoever registered it first
+    may not own the address, and linking would hand them the Google user's
+    trees (account pre-hijacking)."""
 
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -90,22 +110,24 @@ class GoogleLoginView(APIView):
         if identity:
             user = identity.user
             if not user.is_active:
-                return Response(
-                    {"detail": "Akun ini dinonaktifkan."}, status=status.HTTP_403_FORBIDDEN
-                )
+                return Response(INACTIVE, status=status.HTTP_403_FORBIDDEN)
         else:
             email = claims["email"].strip().lower()
-            if User.objects.filter(email__iexact=email).exists():
-                return Response(
-                    {
-                        "detail": "Email ini sudah terdaftar. Masuk dengan username dan kata sandi Anda.",
-                        "code": "email_taken",
-                    },
-                    status=status.HTTP_409_CONFLICT,
-                )
+            owner = User.objects.filter(email__iexact=email).order_by("id").first()
+            if owner:
+                profile = AccountProfile.objects.filter(user=owner, email_verified_at__isnull=False).first()
+                if not profile or hasattr(owner, "google_identity"):
+                    return Response(
+                        {"detail": "Email Google ini sudah dipakai akun yang masuk dengan kata sandi.", "code": "email_taken"},
+                        status=status.HTTP_409_CONFLICT,
+                    )
+                if not owner.is_active:
+                    return Response(INACTIVE, status=status.HTTP_403_FORBIDDEN)
+                GoogleIdentity.objects.create(user=owner, sub=claims["sub"])
+                return signed_in(owner, created=False)
             with transaction.atomic():
                 user = User.objects.create_user(
-                    username=_username_from(email),
+                    username=username_from(email),
                     email=email,
                     first_name=(claims.get("given_name") or "")[:150],
                     last_name=(claims.get("family_name") or "")[:150],
@@ -114,19 +136,6 @@ class GoogleLoginView(APIView):
                 user.save(update_fields=["password"])
                 GoogleIdentity.objects.create(user=user, sub=claims["sub"])
             created = True
-        token, _ = Token.objects.get_or_create(user=user)
-        touch(user)
-        return Response(
-            {"token": token.key, "user": UserSerializer(user).data, "created": created},
-            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
-        )
-
-
-def _username_from(email):
-    """dinda.raka@gmail.com -> dinda.raka (or dinda.raka2, 3, ... when taken)."""
-    base = re.sub(r"[^a-z0-9._]", "", email.split("@")[0].lower())[:24] or "pengguna"
-    name, n = base, 1
-    while User.objects.filter(username__iexact=name).exists():
-        n += 1
-        name = f"{base}{n}"
-    return name
+        if user.email.lower() == claims["email"].strip().lower():
+            AccountProfile.mark_verified(user)
+        return signed_in(user, status.HTTP_201_CREATED if created else status.HTTP_200_OK, created=created)

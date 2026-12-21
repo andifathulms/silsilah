@@ -6,6 +6,8 @@ export interface User {
   email: string;
   first_name?: string;
   last_name?: string;
+  /** The name other people see: first and last name, else a tidy form of the email (never the username). */
+  display_name: string;
   /** Silsilah staff: writes the blog at /staf/blog. */
   is_staff?: boolean;
   is_superuser?: boolean;

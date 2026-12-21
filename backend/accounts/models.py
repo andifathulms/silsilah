@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class GoogleIdentity(models.Model):
@@ -22,3 +23,19 @@ class UserActivity(models.Model):
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="activity")
     last_seen_at = models.DateTimeField(db_index=True)
+
+
+class AccountProfile(models.Model):
+    """Facts about an account that Django's User has no field for. `email_verified_at` is set when the user proved
+    they receive mail at `user.email` (a used reset link, or a Google sign-in); only then may Google be linked to a
+    password account."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="account_profile")
+    email_verified_at = models.DateTimeField(null=True, blank=True)
+
+    @classmethod
+    def mark_verified(cls, user):
+        profile, _ = cls.objects.get_or_create(user=user)
+        if not profile.email_verified_at:
+            profile.email_verified_at = timezone.now()
+            profile.save(update_fields=["email_verified_at"])
