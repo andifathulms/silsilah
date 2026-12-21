@@ -26,6 +26,8 @@ export default function SegmentedControl<T extends string>({ label, options, val
       return;
     }
   }
+  // Nothing chosen yet: the first option that can be chosen takes the tab stop.
+  const stop = options.some((o) => o.value === value) ? -1 : options.findIndex((o) => !o.disabled);
   return (
     <div className="seg" role="radiogroup" aria-label={label}>
       {options.map((o, i) => {
@@ -37,7 +39,7 @@ export default function SegmentedControl<T extends string>({ label, options, val
             type="button"
             role="radio"
             aria-checked={on}
-            tabIndex={on ? 0 : -1}
+            tabIndex={on || i === stop ? 0 : -1}
             disabled={o.disabled}
             onClick={() => onChange(o.value)}
             onKeyDown={(e) => onKeyDown(e, i)}

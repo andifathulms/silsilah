@@ -335,6 +335,11 @@ html:has(.dialog[open]) { overflow: hidden; }
 .radio-card .text { font: 400 14px/20px var(--font-sans); color: var(--ink-soft); font-variant-numeric: lining-nums tabular-nums; }
 .radio-card .picked { flex: none; display: inline-flex; align-items: center; gap: 4px; font: 600 14px/20px var(--font-sans); color: var(--link); }
 .radio-card .picked .icon { width: 16px; height: 16px; }
+.radio-card-icon { flex: none; margin-top: 2px; color: var(--ink-soft); }
+.radio-card.is-off { cursor: not-allowed; }
+.radio-card.is-off:hover { border-color: var(--border-control); }
+.radio-card.is-off .title, .radio-card.is-off .radio-card-icon { color: var(--muted); }
+.radio-card.is-off input { cursor: not-allowed; }
 
 /* ------------------------------------------------------ PageHeader -- */
 .page-header { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-4); }

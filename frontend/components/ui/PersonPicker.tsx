@@ -249,24 +249,9 @@ export default function PersonPicker({
         </div>
       );
     const p = o.person;
-    const y = years(p);
-    const meta = second(p, o.reason);
-    const why = `${o.id}-why`;
     return (
-      <div key={o.id} id={o.id} role="option" aria-selected={on} aria-disabled={o.reason ? true : undefined}
-        aria-describedby={o.reason ? why : undefined} className={`picker-row${on ? " is-active" : ""}`}
-        onMouseDown={down} onMouseEnter={hover} onClick={() => choose(o)}>
-        <GenderGlyph gender={p.gender} />
-        <span className="picker-words">
-          <span className="picker-line">
-            <span className="picker-name" title={fullName(p)}>{fullName(p)}</span>
-            {y && <span className="picker-years num"> · {y}</span>}
-          </span>
-          {meta && (
-            <span className="picker-meta" id={o.reason ? why : undefined} aria-hidden={o.reason ? true : undefined}>{meta}</span>
-          )}
-        </span>
-      </div>
+      <PersonOption key={o.id} id={o.id} person={p} active={on} reason={o.reason} years={years(p)} meta={second(p, o.reason)}
+        onHover={hover} onChoose={() => choose(o)} />
     );
   }
 
@@ -365,6 +350,42 @@ export default function PersonPicker({
           </BottomSheet>,
           document.body
         )}
+    </div>
+  );
+}
+
+export interface PersonOptionProps {
+  /** The option's DOM id (aria-activedescendant). */
+  id: string;
+  person: Person;
+  active: boolean;
+  /** Why this person can't be chosen: shown as the second line, named by aria-describedby. */
+  reason?: string;
+  years?: string;
+  /** The second line when there is no reason. */
+  meta?: string;
+  onHover: () => void;
+  onChoose: () => void;
+}
+
+/** One person row of a person list (`role="option"`): PersonPicker's list and the composer's name fields. */
+export function PersonOption({ id, person, active, reason, years, meta, onHover, onChoose }: PersonOptionProps) {
+  const why = `${id}-why`;
+  const line = reason ?? meta;
+  return (
+    <div id={id} role="option" aria-selected={active} aria-disabled={reason ? true : undefined}
+      aria-describedby={reason ? why : undefined} className={`picker-row${active ? " is-active" : ""}`}
+      onMouseDown={(e) => e.preventDefault() /* the input keeps focus */} onMouseEnter={onHover} onClick={onChoose}>
+      <GenderGlyph gender={person.gender} />
+      <span className="picker-words">
+        <span className="picker-line">
+          <span className="picker-name" title={fullName(person)}>{fullName(person)}</span>
+          {years && <span className="picker-years num"> · {years}</span>}
+        </span>
+        {line && (
+          <span className="picker-meta" id={reason ? why : undefined} aria-hidden={reason ? true : undefined}>{line}</span>
+        )}
+      </span>
     </div>
   );
 }

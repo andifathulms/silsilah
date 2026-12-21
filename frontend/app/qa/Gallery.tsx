@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Archive, ArrowDown, Copy, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { Archive, ArrowDown, ArrowLeftRight, ArrowUp, Copy, Heart, Pencil, Plus, Trash2, Users } from "lucide-react";
 import GarisKeluarga from "@/components/brand/GarisKeluarga";
 import Mark from "@/components/brand/Mark";
 import Wordmark from "@/components/brand/Wordmark";
@@ -183,6 +183,7 @@ export default function Gallery({ theme }: { theme?: "light" | "dark" }) {
   const [checked, setChecked] = useState(true);
   const [mother, setMother] = useState<string | null>("rina");
   const [role, setRole] = useState<string | null>("viewer");
+  const [relKind, setRelKind] = useState<string | null>(null);
   const [dialog, setDialog] = useState(false);
   const [ask, setAsk] = useState(false);
   const [pop, setPop] = useState(false);
@@ -431,8 +432,14 @@ export default function Gallery({ theme }: { theme?: "light" | "dark" }) {
       </Row>
 
       <Row id="33" title="33 RadioCardGroup">
-        <div style={{ maxWidth: 560 }}>
+        <div style={{ maxWidth: 560, display: "grid", gap: "var(--s-6)" }}>
           <RadioCardGroup label="Peran" name="peran" value={role} onChange={setRole} options={[{ value: "viewer", title: "Pembaca", text: "Melihat pohon dan menyarankan koreksi. Gratis, tanpa batas." }, { value: "editor", title: "Kontributor", text: "Ikut mengisi pohon.", meta: "2 dari 5 terpakai" }]} />
+          <RadioCardGroup label="Tambah keluarga untuk Ahmad Rahman" name="jenis" value={relKind} onChange={setRelKind} options={[
+            { value: "parent", title: "Orang tua", icon: ArrowUp, disabled: true, reason: "Ayah dan ibu sudah ada" },
+            { value: "spouse", title: "Pasangan", text: "Istri atau suami Ahmad Rahman", icon: Heart },
+            { value: "child", title: "Anak", text: "Anak kandung, angkat, atau asuh", icon: ArrowDown },
+            { value: "sibling", title: "Saudara", text: "Kakak atau adik Ahmad Rahman", icon: ArrowLeftRight },
+          ]} />
         </div>
       </Row>
 
