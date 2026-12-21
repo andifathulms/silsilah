@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
+import { useRouter } from "next/navigation";
 import type { TreeCameraHandle, TreeViewMode } from "@/components/tree-view/TreeView";
 import type { TreeLayout } from "@/lib/tree-layout";
 import type { PublicShare, PublicShareSummary } from "@/lib/types";
@@ -10,6 +11,7 @@ import { useI18n } from "@/lib/i18n";
 import { DUR, prefersReducedMotion } from "@/lib/motion";
 import { markSeen } from "@/lib/share-seen";
 import { readThemeChoice, setThemeChoice } from "@/lib/theme";
+import { loadFrame } from "./frame-code";
 
 export interface ShareSupport {
   backHref: string;
@@ -25,6 +27,10 @@ export interface ShareValue {
   support?: ShareSupport;
   cover: "open" | "leaving" | "gone";
   leaveCover: () => void;
+  /** The cover waits for the family or the frame's code. */
+  opening: boolean;
+  /** Start downloading the frame's code (a finger or the focus on a cover button). */
+  preload: () => void;
   /** The payload is here (set by ShareView in its first effect). */
   ready: boolean;
   payload: PublicShare | null;
@@ -51,6 +57,9 @@ export interface ShareValue {
   camera: RefObject<TreeCameraHandle | null>;
   /** A sentence for the page's one polite live region. */
   say: (text: string) => void;
+  /** "Anda" words on the cards (on while a person is picked; not stored). */
+  captions: boolean;
+  setCaptions: (on: boolean) => void;
 }
 
 const Ctx = createContext<ShareValue | null>(null);
@@ -104,7 +113,15 @@ export interface ShareStateProps {
 
 /** The share page's one state (05 Task 12): cover, payload, selection, view, "Anda", the open sheet and the camera. */
 export default function ShareState({ token, summary, support, person = null, list = false, join = false, cover: coverShown = false, children }: ShareStateProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const router = useRouter();
+  // A new language: the server-rendered parts (cover, list headings, metadata) follow.
+  const firstLocale = useRef(locale);
+  useEffect(() => {
+    if (locale === firstLocale.current) return;
+    firstLocale.current = locale;
+    if (!support) router.refresh();
+  }, [locale, router, support]);
   const [cover, setCover] = useState<"open" | "leaving" | "gone">(coverShown && !support ? "open" : "gone");
   const [payload, setPayloadState] = useState<PublicShare | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(person);
@@ -113,12 +130,15 @@ export default function ShareState({ token, summary, support, person = null, lis
   const [me, setMeState] = useState<number | null>(null);
   const [sheet, setSheet] = useState<ShareSheet>(join && !support ? "join" : null);
   const [said, setSaid] = useState("");
+  const [captions, setCaptions] = useState(true);
   const [lineRoot, setLineRoot] = useState<number | null>(null); // null = the line of summary.root_id
   const [start, setStart] = useState<number | null>(null); // Leluhur and Keturunan
   const camera = useRef<TreeCameraHandle | null>(null);
   const drawn = useRef<Set<number> | null>(null);
   const centreNext = useRef<number | null>(null);
   const leaveAsked = useRef(false);
+  const [codeHere, setCodeHere] = useState(!coverShown || !!support);
+  const [opening, setOpening] = useState(false);
 
   const ready = payload != null;
   const setPayload = useCallback((p: PublicShare) => setPayloadState((cur) => (cur === p ? cur : p)), []);
@@ -253,15 +273,37 @@ export default function ShareState({ token, summary, support, person = null, lis
     focus();
     return () => cancelAnimationFrame(frame);
   }, [cover]); // eslint-disable-line react-hooks/exhaustive-deps
+  const preload = useCallback(() => {
+    loadFrame().then(
+      () => setCodeHere(true),
+      () => {} // tried again on the tap
+    );
+  }, []);
   const leaveCover = useCallback(() => {
     if (cover !== "open" || leaveAsked.current) return;
     leaveAsked.current = true;
     void markSeen(token);
-    if (ready) finishLeave();
-  }, [cover, token, ready, finishLeave]);
+    setOpening(true);
+    loadFrame().then(
+      () => setCodeHere(true),
+      () => window.location.assign("?v=daftar") // no tree code (offline, a new release): the list is a page of its own
+    );
+  }, [cover, token]);
   useEffect(() => {
-    if (ready && leaveAsked.current && cover === "open") finishLeave();
-  }, [ready, cover, finishLeave]);
+    if (ready && codeHere && leaveAsked.current && cover === "open") {
+      setOpening(false);
+      finishLeave();
+    }
+  }, [ready, codeHere, cover, finishLeave]);
+
+  // The cookie replaced this key (CONTRACTS §8): forget it once.
+  useEffect(() => {
+    try {
+      window.localStorage.removeItem(`silsilah_share_seen_${token}`);
+    } catch {
+      /* storage blocked */
+    }
+  }, [token]);
 
   // ---- the theme follows the device, never silsilah_theme (DECISIONS §3.1) ----
   useEffect(() => {
@@ -284,8 +326,8 @@ export default function ShareState({ token, summary, support, person = null, lis
   const close = useCallback(() => setSheet(null), []);
 
   const value: ShareValue = {
-    token, summary, support, cover, leaveCover, ready, payload, setPayload, graph: g, selectedId, select, view, setView,
-    mode, setMode, mainRoot, viewRoot, line, show, onTreeLayout, me, setMe, sheet, open, close, camera, say,
+    token, summary, support, cover, leaveCover, opening, preload, ready, payload, setPayload, graph: g, selectedId, select, view, setView,
+    mode, setMode, mainRoot, viewRoot, line, show, onTreeLayout, me, setMe, sheet, open, close, camera, say, captions, setCaptions,
   };
   return (
     <Ctx.Provider value={value}>
@@ -295,7 +337,8 @@ export default function ShareState({ token, summary, support, person = null, lis
   );
 }
 
-/** The frame of the page: the header and the tree or the list (the cover lies over it from Task 13). */
-export function ShareFrame({ children }: { children: React.ReactNode }) {
+/** The frame of the page: the tree or the list. Nothing of it is drawn while the cover shows (the cover is the page
+ *  then), so a cover visit does not download it. */
+export function ShareFrame({ children }: { children: React.ReactNode; header?: boolean }) {
   return <div className="share-frame">{children}</div>;
 }

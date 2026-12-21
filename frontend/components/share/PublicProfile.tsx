@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Copy, Lock, X } from "lucide-react";
-import { mediaUrl } from "@/lib/api";
+import { mediaUrl } from "@/lib/api-base";
 import type { Person, PublicPerson } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
 import { formatPersonDate, fullName, genderClass, initials, lifespan } from "@/lib/people";
 import { familyTitle } from "@/lib/family-title";
 import { birthPosition, lifeMoments, relativesOf, type ShareGraph } from "@/lib/share-family";
-import { WhatsAppGlyph } from "./ShareButton";
+import WhatsAppGlyph from "./WhatsAppGlyph";
 
 interface Props {
   person: PublicPerson;

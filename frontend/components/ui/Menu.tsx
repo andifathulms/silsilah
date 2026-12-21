@@ -60,7 +60,7 @@ export default function Menu({
   const exit = useExit(open && wide, DUR.exit * 0.75);
 
   const items = () =>
-    Array.from(popRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])') ?? []);
+    Array.from(popRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"]), [role="menuitemradio"]:not([aria-disabled="true"])') ?? []);
 
   useEffect(() => {
     if (!open) return;
@@ -181,9 +181,11 @@ export interface MenuItemProps {
   disabled?: boolean;
   hint?: React.ReactNode;
   testId?: string;
+  /** One of a set of choices (a view): `menuitemradio`, checked or not. */
+  checked?: boolean;
 }
 
-export function MenuItem({ children, icon, onSelect, href, danger, disabled, hint, testId }: MenuItemProps) {
+export function MenuItem({ children, icon, onSelect, href, danger, disabled, hint, testId, checked }: MenuItemProps) {
   const { close } = useContext(MenuCtx);
   const cls = `menu-row${danger ? " is-danger" : ""}`;
   const body = (
@@ -203,7 +205,8 @@ export function MenuItem({ children, icon, onSelect, href, danger, disabled, hin
   return (
     <button
       type="button"
-      role="menuitem"
+      role={checked === undefined ? "menuitem" : "menuitemradio"}
+      aria-checked={checked}
       className={cls}
       tabIndex={-1}
       data-testid={testId}

@@ -74,16 +74,6 @@ export const workspaceEn: Dict = {
   "inbox.empty": "Nothing is waiting.",
   "inbox.emptyBody": "Proposals from Contributors appear here.",
   // people search
-  "search.placeholder": "Search a name…",
-  "search.label": "Search a name",
-  "search.you": "You",
-  "search.youRow": "See yourself",
-  "search.recent": "Recently opened",
-  "search.results": "Results",
-  "search.none": "Nothing matches “{q}”. Try another spelling, e.g. ‘Ahmad’ or ‘Achmad’.",
-  "search.childOf": "child of {a} & {b}",
-  "search.childOf1": "child of {a}",
-  "search.spouseOf": "spouse of {a}",
   // tree views
   "view.button": "View: {view}",
   "view.hint.lineage": "One family line and its spouses. Best for large trees.",
@@ -181,8 +171,6 @@ export const workspaceEn: Dict = {
   "panel.hiddenFamily": "Family of {name}: {n} people not shown",
   "panel.showFamily": "Show the family of {name}",
   "panel.addFor": "Add {kind} for {name}",
-  "panel.pickTitle": "Choose someone",
-  "panel.pickBody": "Tap a card in the tree to see their family.",
   "panel.noFamily": "No relatives recorded yet.",
   // add entries
   "add.for": "Add for {name}:",
@@ -277,16 +265,6 @@ export const workspaceId: Dict = {
   "inbox.empty": "Tidak ada yang menunggu.",
   "inbox.emptyBody": "Usulan dari Kontributor akan muncul di sini.",
   // people search
-  "search.placeholder": "Cari nama…",
-  "search.label": "Cari nama",
-  "search.you": "Anda",
-  "search.youRow": "Lihat diri Anda",
-  "search.recent": "Terakhir dibuka",
-  "search.results": "Hasil",
-  "search.none": "Tidak ada yang cocok untuk “{q}”. Coba ejaan lain, mis. ‘Ahmad’ atau ‘Achmad’.",
-  "search.childOf": "anak {a} & {b}",
-  "search.childOf1": "anak {a}",
-  "search.spouseOf": "pasangan {a}",
   // tree views
   "view.button": "Tampilan: {view}",
   "view.hint.lineage": "Satu garis keluarga dan pasangan-pasangannya. Cocok untuk pohon besar.",
@@ -384,8 +362,6 @@ export const workspaceId: Dict = {
   "panel.hiddenFamily": "Keluarga {name}: {n} orang tidak ditampilkan",
   "panel.showFamily": "Lihat keluarga {name}",
   "panel.addFor": "Tambah {kind} untuk {name}",
-  "panel.pickTitle": "Pilih seseorang",
-  "panel.pickBody": "Ketuk kartu di pohon untuk melihat keluarganya.",
   "panel.noFamily": "Belum ada keluarga yang tercatat.",
   // add entries
   "add.for": "Tambah untuk {name}:",

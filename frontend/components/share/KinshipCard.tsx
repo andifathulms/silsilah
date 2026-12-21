@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, GitCompareArrows } from "lucide-react";
 import type { Person } from "@/lib/types";
 import type { KinshipStyleCode } from "@/lib/types";
-import { useI18n } from "@/lib/i18n";
+import { I18nExtend, useI18n, type DictSet } from "@/lib/i18n";
+import { KIN_WORDS } from "@/lib/kin-words";
 import { kinLabel, regionalTerm } from "@/lib/kinship";
 import { genderClass, initials, lifespan } from "@/lib/people";
 import { kinStruct, type ShareGraph } from "@/lib/share-family";
@@ -14,6 +15,11 @@ interface Props {
   graph: ShareGraph;
   person: Person;
   kinshipStyle?: KinshipStyleCode;
+  /** The page's "Anda" (ShareState), when the page keeps it; told when the visitor picks or changes it. */
+  me?: number | null;
+  onMe?: (id: number | null) => void;
+  /** A new value opens the name picker ("Saya yang mana?" in the chip row). */
+  pick?: number;
 }
 
 const meKey = (token: string) => `silsilah_share_me_${token}`;
@@ -32,9 +38,19 @@ function readMe(token: string): number | null {
  * once (remembered for this link), and every profile answers in a sentence,
  * with what their family's tradition calls that relative.
  */
-export default function KinshipCard({ token, graph, person, kinshipStyle }: Props) {
+/** The share page loads the kinship words with this card, not with the page. */
+export default function KinshipCard(props: Props) {
+  return (
+    <I18nExtend dicts={KIN_WORDS as DictSet}>
+      <KinshipAnswer {...props} />
+    </I18nExtend>
+  );
+}
+
+function KinshipAnswer({ token, graph, person, kinshipStyle, me: pageMe, onMe, pick }: Props) {
   const { t, locale } = useI18n();
-  const [me, setMe] = useState<number | null>(null);
+  const [ownMe, setMe] = useState<number | null>(null);
+  const me = pageMe !== undefined ? pageMe : ownMe;
   const [picking, setPicking] = useState(false);
   const [q, setQ] = useState("");
 
@@ -42,9 +58,13 @@ export default function KinshipCard({ token, graph, person, kinshipStyle }: Prop
     const saved = readMe(token);
     if (saved != null && graph.byId.has(saved)) setMe(saved);
   }, [token, graph]);
+  useEffect(() => {
+    if (pick) setPicking(true);
+  }, [pick]);
 
   function choose(id: number | null) {
     setMe(id);
+    onMe?.(id);
     setPicking(false);
     setQ("");
     try {

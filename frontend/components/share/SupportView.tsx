@@ -70,7 +70,7 @@ export default function SupportView({ id, full = false }: { id: number; full?: b
   return (
     <div className="share">
       <ShareState token={`support-${id}`} summary={summary} support={{ backHref, full, expiresAt: data.expires_at }}>
-        <ShareFrame>
+        <ShareFrame header={false}>
           <header className="share-bar share-support-bar" data-testid="site-header">
             <Button variant="text" href={backHref} icon={ArrowLeft}>Kembali ke pohon</Button>
             <div className="share-names">

@@ -40,17 +40,9 @@ import type {
   User,
 } from "./types";
 
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000/api";
+import { API_BASE } from "./api-base";
 
-/** The server serves media at the site root (e.g. /media/...), not under
- * /api — resolve a returned relative image path against the API origin. */
-export function mediaUrl(path: string | null): string | null {
-  if (!path) return null;
-  if (/^https?:\/\//.test(path)) return path;
-  const origin = API_BASE.replace(/\/api\/?$/, "");
-  return `${origin}${path.startsWith("/") ? "" : "/"}${path}`;
-}
+export { API_BASE, mediaUrl } from "./api-base";
 
 /** Fetch the tree's GEDCOM export with auth and trigger a browser download. */
 export async function downloadGedcom(treeId: number, treeName: string): Promise<void> {

@@ -1,4 +1,4 @@
-import { API_BASE } from "./api";
+import { API_BASE } from "./api-base";
 
 /** After a deploy, a tab still running the old release asks for code files
  * that no longer exist. Reloading once fetches the new release. */

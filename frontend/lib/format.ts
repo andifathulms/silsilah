@@ -81,6 +81,14 @@ export function event(iso: string, locale: Locale = "id"): string {
   return `${DAYS[locale][d.getDay()]}, ${d.getDate()} ${MONTHS[locale].long[d.getMonth()]} ${d.getFullYear()} · ${clock(d, locale)}`;
 }
 
+/** "Desember 2026", in Jakarta time (WIB = UTC+7): the month a link was shared. */
+export function monthYear(iso: string, locale: Locale = "id"): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const j = new Date(d.getTime() + 7 * 3_600_000);
+  return `${MONTHS[locale].long[j.getUTCMonth()]} ${j.getUTCFullYear()}`;
+}
+
 /** The years line of a card, row, chip or poster (DECISIONS §4.7, column "Card years line"). */
 export function lifespan(p: LifeFields, locale: Locale = "id"): string {
   const w = WORDS[locale];

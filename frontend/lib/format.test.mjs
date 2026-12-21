@@ -2,7 +2,7 @@
 process.env.TZ = "Asia/Jakarta";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MONTHS, age, day, dayLong, event, isoDate, lifeLine, lifespan, num, parseDateInput, parseMonth, relative, stamp, todayIso } from "./format.ts";
+import { MONTHS, age, day, dayLong, event, isoDate, lifeLine, lifespan, monthYear, num, parseDateInput, parseMonth, relative, stamp, todayIso } from "./format.ts";
 
 const TODAY = "2026-12-13";
 const life = (o) => ({ is_living: true, birth_date: null, death_date: null, birth_date_precision: "exact", death_date_precision: "exact", ...o });
@@ -56,6 +56,8 @@ test("format: day, dayLong, event", () => {
   assert.equal(dayLong("1965-11-02"), "2 November 1965");
   assert.equal(event("2027-04-12T03:00:00Z"), "Senin, 12 April 2027 · 10.00");
   assert.equal(event("2027-04-12T03:00:00Z", "en"), "Monday, 12 April 2027 · 10:00");
+  assert.equal(monthYear("2026-11-30T18:00:00Z"), "Desember 2026"); // 1 Dec, 01.00 WIB
+  assert.equal(monthYear("2026-12-15T03:00:00Z", "en"), "December 2026");
 });
 
 test("format: month tables", () => {
