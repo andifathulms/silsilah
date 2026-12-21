@@ -1,6 +1,6 @@
 "use client";
 
-import GenderSwitch from "@/components/person-form/GenderSwitch";
+import GenderChoice from "@/components/ui/GenderChoice";
 import { useId, useState } from "react";
 import { AlertTriangle, Check, Layers, MessageCircle, Pencil, RotateCcw, Send, Undo2, X } from "lucide-react";
 import { api, isPlanLimit } from "@/lib/api";
@@ -457,7 +457,12 @@ function FieldInput({
     );
   if (field === "gender")
     return (
-      <GenderSwitch id={id} value={String(value ?? "")} onChange={onChange} />
+      <GenderChoice
+        hideLabel
+        label={t("cr.field.gender")}
+        value={value === "male" || value === "female" ? value : ""}
+        onChange={onChange}
+      />
     );
   if (field.endsWith("_precision"))
     return (

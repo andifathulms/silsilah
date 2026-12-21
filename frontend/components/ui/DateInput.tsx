@@ -366,6 +366,11 @@ export default function DateInput({ label, value, onChange, hintYear, error, id,
 /** 3 x 4 month names; arrows move, Enter chooses, Escape closes (the popover's layer). */
 function MonthGrid({ current, names, onChoose }: { current: number | null; names: string[]; onChoose: (m: number) => void }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  // The popover shows itself a frame after it mounts: focus the current month then.
+  useEffect(() => {
+    const id = requestAnimationFrame(() => refs.current[current ? current - 1 : 0]?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(id);
+  }, []);
   function onKeyDown(e: React.KeyboardEvent, i: number) {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : e.key === "ArrowDown" ? 3 : e.key === "ArrowUp" ? -3 : 0;
     if (!step) return;

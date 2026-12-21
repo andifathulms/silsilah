@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react";
 import type { DatePrecision, Person } from "@/lib/types";
 import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
-import GenderSwitch from "./GenderSwitch";
+import GenderChoice from "@/components/ui/GenderChoice";
 
 export interface PersonFormValues {
   name: string;
@@ -143,8 +143,11 @@ export default function PersonForm({ initial, submitLabel, proposing, onSubmit, 
       </div>
       <div className="pf-who">
         <div className="field">
-          <span className="label-like" id={id("gender-l")}>{t("form.gender")}</span>
-          <GenderSwitch value={values.gender} onChange={(v) => set("gender", v)} />
+          <GenderChoice
+            label={t("form.gender")}
+            value={values.gender === "male" || values.gender === "female" ? values.gender : ""}
+            onChange={(v) => set("gender", v)}
+          />
         </div>
         <label className="pf-toggle">
           <input type="checkbox" role="switch" checked={values.is_living} onChange={(e) => set("is_living", e.target.checked)} />

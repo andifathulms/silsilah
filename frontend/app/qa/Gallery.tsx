@@ -24,6 +24,7 @@ import IconButton from "@/components/ui/IconButton";
 import Menu, { MenuItem, MenuLabel, MenuSeparator } from "@/components/ui/Menu";
 import NoticeRow from "@/components/ui/NoticeRow";
 import PageHeader from "@/components/ui/PageHeader";
+import PersonPicker, { usePersonIndex } from "@/components/ui/PersonPicker";
 import PersonRow from "@/components/ui/PersonRow";
 import Popover from "@/components/ui/Popover";
 import RadioGroup from "@/components/ui/Radio";
@@ -44,6 +45,7 @@ import ContextBar from "@/components/workspace/ContextBar";
 import SheetAddFooter from "@/components/workspace/SheetAddFooter";
 import { lifeLine, lifespan, type LifeFields } from "@/lib/format";
 import { ApiError } from "@/lib/api";
+import type { Person, Relationship } from "@/lib/types";
 
 const living = (o: Partial<LifeFields>): LifeFields => ({ is_living: true, birth_date: null, death_date: null, ...o });
 const LIFE: [string, LifeFields][] = [
@@ -123,6 +125,50 @@ const NOT_REAL: Step[] = [{ day: "31" }, { month: "feb" }, { year: "2001" }, { l
 function DemoGender({ start }: { start: GenderValue }) {
   const [value, setValue] = useState<GenderValue>(start);
   return <GenderChoice value={value} onChange={setValue} />;
+}
+
+/** Six people of the Rahman family (BOARDS §1), written here: the pickers need no API. */
+const rahman = (id: number, name: string, gender: string, birth: string, extra: Partial<Person> = {}): Person => ({
+  id, tree: 1, name, gender, birth_date: birth, death_date: null, is_living: true, photo: null, notes: null,
+  is_archived: false, created_at: "2026-01-01T00:00:00Z", birth_date_precision: "exact", ...extra,
+});
+const RAHMAN: Person[] = [
+  rahman(3, "Ahmad Rahman", "male", "1965-11-02"),
+  rahman(4, "Nadia", "female", "1968-04-20"),
+  rahman(5, "Rina", "female", "1972-09-14"),
+  rahman(6, "Dewi Rahman", "female", "1968-02-10", { title_suffix: "S.Pd." }),
+  rahman(7, "Budi", "male", "1992-06-01"),
+  rahman(8, "Citra", "female", "1995-03-08"),
+];
+const link = (id: number, type: "spouse" | "parent_child", a: number, b: number): Relationship => ({
+  id, tree: 1, type, person_a: a, person_b: b, start_date: null, end_date: null, is_biological: type === "parent_child" ? true : null,
+});
+const RAHMAN_LINKS: Relationship[] = [
+  link(1, "spouse", 3, 4), link(2, "spouse", 3, 5),
+  link(3, "parent_child", 3, 7), link(4, "parent_child", 4, 7), link(5, "parent_child", 3, 8), link(6, "parent_child", 4, 8),
+];
+const NOT_BUDI = new Map([[7, "Tidak bisa: keturunan Nadia"]]);
+function DemoPickers() {
+  const index = usePersonIndex(RAHMAN, RAHMAN_LINKS);
+  const [ahmad, setAhmad] = useState<number | null>(3);
+  const [who, setWho] = useState<number | null>(null);
+  const [father, setFather] = useState<number | null>(null);
+  const typed = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const input = typed.current?.querySelector<HTMLInputElement>("input");
+    if (!input) return;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Bud");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }, []);
+  return (
+    <div style={{ display: "grid", gap: "var(--s-6)", maxWidth: 400 }}>
+      <PersonPicker people={RAHMAN} relationships={RAHMAN_LINKS} index={index} label="Ayah" value={ahmad} onChange={setAhmad} />
+      <PersonPicker people={RAHMAN} relationships={RAHMAN_LINKS} index={index} label="Tambah keluarga untuk siapa?" value={who} onChange={setWho} inline youId={6} recent={[3, 8]} />
+      <div ref={typed}>
+        <PersonPicker people={RAHMAN} relationships={RAHMAN_LINKS} index={index} anchorId={4} label="Ayah Nadia" value={father} onChange={setFather} inline exclude={NOT_BUDI} />
+      </div>
+    </div>
+  );
 }
 
 export default function Gallery({ theme }: { theme?: "light" | "dark" }) {
@@ -410,6 +456,7 @@ export default function Gallery({ theme }: { theme?: "light" | "dark" }) {
           <DemoDate label="Tanggal wafat" script={UNKNOWN} />
           <DemoDate label="Tanggal menikah" script={NEED_DAY} />
           <DemoDate label="Tanggal lahir" script={NOT_REAL} />
+          <DemoPickers />
         </div>
       </Row>
     </main>
