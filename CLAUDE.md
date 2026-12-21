@@ -7,10 +7,10 @@ scope; this file is about how to build it.
 
 - **Backend**: Django + Django REST Framework, PostgreSQL
 - **Frontend**: Next.js (App Router), TypeScript
-- **Tree rendering**: `family-chart` (npm) as the default choice — it does the
-  layout math for multi-marriage, multi-generation trees out of the box. Only
-  reach for custom D3 if `family-chart`'s styling can't be pushed far enough
-  visually; don't build a layout engine from scratch.
+- **Tree rendering**: our own engine and renderer. The app does not use
+  `family-chart`, D3 or any other tree library; don't add one. The engine is
+  `frontend/lib/tree-layout.ts`, the renderer `frontend/components/tree-view/`
+  (see "Frontend notes").
 - **Media storage**: S3-compatible (MinIO in dev, matching other projects) for
   Person photos.
 - **Auth**: Django sessions or DRF token auth to start; add OAuth later if
@@ -31,7 +31,7 @@ frontend/
     trees/[treeId]/           # tree view page
     trees/[treeId]/person/[id]/  # person detail
   components/
-    tree-view/        # wraps family-chart
+    tree-view/        # TreeView (camera, folds, gestures), TreeScene (server-safe drawing)
     person-form/
     relationship-form/
 ```
@@ -98,10 +98,21 @@ class PersonChangeLog(models.Model):
 
 ## Key business logic notes
 
-- **Cycle prevention (PRD #15)**: before saving a `parent_child` Relationship,
-  walk up from the proposed parent through existing `parent_child` edges — if
-  the proposed child appears in that ancestor chain, reject the write. Do this
-  in a model `clean()` / serializer `validate()`, not just in the frontend.
+- **Link rules (PRD #15)**: every rule about links and dates lives in
+  `people/rules.py`, called by `Relationship.clean()` and the serializers,
+  never only in the frontend. It refuses: a link to oneself or across trees, a
+  cycle (nobody is their own ancestor), a second link of the same type for a
+  pair in either order, a marriage between an ancestor and a descendant, more
+  parents of one kind than `LIMITS` allows (two by birth, two adoptive, four
+  raising), a field that doesn't fit the link type, and impossible dates
+  (precision-aware). A rule that reads other rows runs only when its own
+  inputs change, so old data stays editable.
+- **Error contract**: a refused structural write answers 400 with `{detail,
+  code, params}`, plus `op` through `/change-requests/`. Raise `RuleError`
+  with a stable code; views and serializers turn it into
+  `rules.Refused(error_payload(exc))`, because DRF rewrites errors raised
+  inside `validate()`. A new code also goes into `lib/errors.ts` `ERROR_KEYS`
+  with its text in both languages. Plan limits keep their 402 body.
 - **Deriving siblings**: given a Person, find all `parent_child` edges where
   they're `person_b`, collect the `person_a` set (their parents), then find all
   other People who share at least one parent in that set. Full sibling = both
@@ -112,6 +123,19 @@ class PersonChangeLog(models.Model):
   strips `birth_date`, `photo`, contact fields when `is_living=True` and the
   requester is a Viewer (or anonymous, via a public link). Don't rely on the
   frontend to hide fields it already received.
+- **Privacy of links**: `people/privacy.py` has three audiences: `FULL` (owner,
+  editors), `VIEWER` and `PUBLIC`. Every endpoint that returns links passes
+  them through `redact_edges` (or `ranked_view`, which adds the ranks) over the
+  whole tree first, and only then filters a branch. Viewers and public links
+  get the same rules: no dates or end reason on a marriage with a living
+  partner; an ended marriage between two living people is left out, and a
+  dateless `coparents` entry keeps its place; a living child shows only the
+  parents it is drawn under, with no word about adoption. Viewers see their own
+  parents and marriages unredacted.
+- **Ranks**: `marriage_rank` (per spouse) and `sibling_rank` are computed on
+  the unredacted links and sent to every audience, so the order stays right
+  when dates are hidden. The engine uses ranks before dates
+  (`lib/ranks.ts`). No marriage order is ever stored.
 - **Gender** is `male`, `female` or empty: no third option, in the UI or
   the API (`people/genders.normalize_gender`, used by the serializer and
   proposals).
@@ -127,9 +151,16 @@ class PersonChangeLog(models.Model):
   their own claimed person → applied. Editors of approval-mode trees get 403
   `approval_required` from the plain people/relationship/GEDCOM-import
   endpoints (`approval_gated` on the view). Proposals store intended ops,
-  never shadow rows, so derived queries can't see pending data. New Person
-  fields must be added to `PERSON_FIELDS` (proposals), `TRACKED_FIELDS`
-  (changelog) and the frontend `lib/changes.ts` list.
+  never shadow rows, so derived queries can't see pending data.
+- **New-field checklist**: a new Person field goes, in one commit, into
+  `PERSON_FIELDS` (proposals), `TRACKED_FIELDS` (changelog), both person
+  serializers (decide who may see it) and the frontend `lib/changes.ts` list.
+  A new Relationship field goes into `Relationship.DATA_DEFAULTS`
+  (`DATA_FIELDS` follows) and the frontend `RelationshipDataField` with its
+  default: proposals, revert, merge and redaction iterate that list, and
+  redaction hides a new field until `people/privacy.py` says otherwise. Never
+  add a link field to one of those paths by hand. A list that misses a field
+  drops its value silently.
 - **Merging duplicates** (`merge_person` op, `proposals/merge.py`): moves
   every link, photo/event/fact/heritage/comment, share link, invitation,
   join request, main line and the claim from the copy to the kept person,
@@ -168,6 +199,7 @@ POST       /api/join/{code}/accept/           {person?} → member | joined | pe
 GET        /api/trees/{id}/join-requests/     # approve {role?} / decline {note?}
 GET        /api/me/join-requests/
 PATCH      /api/trees/{id}/people/{id}/contact/ # claimant only
+GET        /api/trees/{id}/graph/             # whole tree in one call: people, links, ranks, coparents; ETag, 304; redacted by audience
 GET/POST   /api/trees/{id}/people/
 GET/PATCH  /api/trees/{id}/people/{id}/
 GET        /api/trees/{id}/people/{id}/siblings/   # derived, computed
@@ -190,29 +222,73 @@ above — don't scatter role checks inline in each view.
 
 ## Frontend notes
 
-- `family-chart` expects a specific person/relationship JSON shape — write a
-  thin adapter that transforms API responses into that shape rather than
-  contorting the Django models to match the library.
-- Tree view should lazy-load: fetch the requested person's immediate family
-  first, expand outward on interaction, rather than pulling the whole tree for
-  large families (NFR in PRD — 500+ people).
+- The tree is four layers; keep them apart. `lib/tree-layout.ts` computes
+  positions only. `lib/card-fit.ts`, `lib/tree-lines.ts` and
+  `lib/tree-words.ts` decide what a card, line, chip and pill shows.
+  `TreeScene` draws one layout with no hooks or browser APIs, so the landing
+  and print can use it. `TreeView` adds views, folding, the camera and gestures.
+- A change to a layout constant or rule updates these notes and
+  `lib/tree-layout.test.mjs` in the same commit; a new family structure gets a
+  fixture, run under both presets.
+- The whole tree loads once from `/graph/` (`api.getGraph`: ETag cache, 304).
+  Large trees stay fast because only cards near the screen are drawn, and a pan
+  or zoom causes no React commit: the camera writes one `transform` on
+  `.tree-world`. Row `qa-tree-600` of the QA gate holds this at 600 people.
+- Two geometry presets, always passed to the engine: `GEOMETRY_FULL` (cards
+  184x76, 34px between siblings, 64px between families) from 760px, and
+  `GEOMETRY_COMPACT` (148x76, 20px and 40px) below it and in the landing hero.
+  Print uses FULL. No gap or card size is written anywhere else.
 - Tree lines are drawn per family, not per child: `computeTreeLayout`
   returns `families` (one set of parents + their children in one row) with a
   stem, a bar spanning only those children, and lanes so no two bars in a
-  gap touch. Siblings stay side by side (34px apart; 64px between families),
-  remarriages get one bar per couple, adopted children a dashed drop.
+  gap touch. Siblings stay side by side; remarriages get one bar per couple.
   When the visible tree is a forest (a family line, Keturunan) x is laid
   out bottom-up (`tidyLayout`): each couple exactly over the middle of its
   children. Leluhur uses `computePedigreeLayout`: father left, mother
   right, dashed "belum diisi" boxes for missing parents, nothing folds.
-- Wide trees fold: when the tree is over 1.5× the screen, families fold
-  into a "N anak" pill from the youngest generation upward until it fits;
-  the top two generations and the centred person's line never fold, and
-  in-laws fold with their partner. A viewer's own folds are kept per tree
-  (localStorage) and switch the automatic folding off.
-- Person detail panel calls the `/siblings/` (and equivalent grandparent/
-  cousin) derived endpoints rather than recomputing the graph walk in the
-  frontend.
+- One place per person. A child hangs from one set of parents (adoptive
+  before birth); other parents are panel text (`extraParents`), never a line.
+  Someone met a second time is a reference card, "sudah tampil".
+- Spouse order: a couple stands husband left, wife right. A person with
+  several partners stands in the middle, partners in marriage order, the
+  first half to the left; a partner with other partners of their own stands
+  at the outer end. A partner not next to them is joined by a bracket under
+  the cards, never through a card. Order key: the server's rank, start date,
+  eldest child's birth, link id.
+- One meaning per mark: "=" is a marriage, a break with two ticks a divorce,
+  a single bracket two parents with no marriage line, an open ring an adopted
+  child. Dashed means "not real yet" (a proposal or an empty slot) and
+  nothing else. Every line that isn't plain carries its word as a chip and has
+  a row in "Keterangan". Divorce and adoption marks show only with
+  `privateMarks` (owner, editors).
+- Two zoom levels, Baca and Ikhtisar (bars with screen-size labels): the
+  switch is at k 0.85 going out and 0.95 coming in. No name is ever drawn
+  under 14px. A tree opens at k 1 on its start person, never at "fit all".
+- Views: Garis keturunan (default) starts from a founder by birth, climbs only
+  through the parents each child is drawn under, and includes spouses and
+  co-parents (the other parent of each child); Keturunan includes co-parents
+  too. Spouses' own parents and siblings stay out of both.
+- Wide trees fold: when the tree is over 1.5× the free canvas width, families
+  fold into a "N anak" pill from the youngest generation upward until it fits;
+  the top two generations and the centred person's line never fold
+  (`lib/lineage.ts` `autoFold`). Candidates go in the engine's family order,
+  never the API's; a fold that doesn't make the tree narrower isn't made, and
+  none is kept under another fold. When an automatic fold opens, folding runs
+  again on the people it hid, so a tap never hides anyone in view.
+- A fold belongs to a family: the parents stay, joined, with the pill under
+  the pair, and every descendant is hidden, whoever the other parent is. The
+  fold above holds them. In-laws fold with their partner only when a fold
+  above hides that partner. Pills never collide: the later family's pill
+  moves down its own stem.
+- Fold safety: the selected and centred people, their close family, people
+  added in this tab and people edited in the last 10 minutes never fold away
+  (`keepOpen`), and their partners are never hidden. Pending people are never
+  folded or counted in "N anak".
+- A viewer's own folds are kept per tree (localStorage) and switch the
+  automatic folding off; opening an automatic fold does not.
+- The person panel takes its family rows from a derived endpoint or from the
+  `/graph/` payload, which is already redacted for this viewer. The grouping
+  lives in one `lib/` module with tests, never in a component.
 
 ## Landing page & SEO
 
