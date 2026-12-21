@@ -230,3 +230,6 @@ a.wk-chip { min-height: 48px; text-decoration: none; }
 .pv-link { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .pv-link > .person-row { flex: 1 1 200px; min-width: 0; }
 .pv-link-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+/* The avatar primitive is `.portrait`: the peek shows no avatar (Task B3). */
+.ps[data-detent="peek"] .pv-who > .portrait { display: none; }
+.ps-peek .btn { min-width: 0; }

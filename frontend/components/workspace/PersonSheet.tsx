@@ -1,0 +1,85 @@
+"use client";
+
+import { useEffect } from "react";
+import { Pencil } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
+import { pushLayer } from "@/lib/layers";
+import { fullName } from "@/lib/people";
+import BottomSheet, { type Detent } from "@/components/ui/BottomSheet";
+import Button from "@/components/ui/Button";
+import type { RelativeKind } from "@/components/relationship-form/AddRelativeForm";
+import PersonView from "./PersonView";
+import SheetAddFooter from "./SheetAddFooter";
+import type { WorkspaceState } from "./Workspace";
+
+export interface PersonSheetProps {
+  ws: WorkspaceState;
+  detent: Detent;
+  onDetentChange: (d: Detent) => void;
+  onAdd: (kind: RelativeKind) => void;
+  disabled?: Partial<Record<RelativeKind, string>>;
+  locked?: Partial<Record<RelativeKind, string>>;
+}
+
+/** The phone person sheet (DECISIONS §9 rows 14, 23): the person view in a sheet with three stops, the add buttons at
+ *  its foot. Not modal: the tree stays live above it. */
+export default function PersonSheet({ ws, detent, onDetentChange, onAdd, disabled, locked }: PersonSheetProps) {
+  const { t } = useI18n();
+  const person = ws.selected!;
+  const name = fullName(person);
+  const ghost = person.id < 0;
+  const writes = ws.tree?.my_write_mode != null;
+  const mine = ws.tree?.my_person === person.id;
+  const profile = `/trees/${ws.treeId}/person/${person.id}`;
+
+  // Escape and the phone's Back step down once; at the peek Back leaves the page.
+  useEffect(() => {
+    if (detent === "peek") return;
+    return pushLayer(() => onDetentChange(detent === "full" ? "half" : "peek"));
+  }, [detent, onDetentChange]);
+
+  const expand = () => {
+    onDetentChange("half");
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>('[data-testid="sheet-add-footer"] button:not([aria-disabled="true"])')?.focus()
+      )
+    );
+  };
+
+  const footer = (d: Detent) => (
+    <SheetAddFooter
+      personName={name}
+      detent={d}
+      onAdd={onAdd}
+      disabled={disabled}
+      locked={locked}
+      onExpand={expand}
+      aside={<Button icon={Pencil} onClick={() => ws.openDialog("editPerson")}>{t("panel.edit")}</Button>}
+    />
+  );
+
+  return (
+    <BottomSheet
+      detent={detent}
+      onDetentChange={onDetentChange}
+      label={t("panel.label", { name })}
+      modal={false}
+      testId="person-sheet"
+      footer={detent !== "peek" && writes && !ghost ? footer(detent) : undefined}
+    >
+      <div className="ps" data-detent={detent}>
+        <PersonView ws={ws} detent={ghost ? undefined : detent} />
+        {detent === "peek" && !ghost && (writes ? footer("peek") : (
+          <div className="ps-peek">
+            {mine ? (
+              <Button icon={Pencil} href={`${profile}?edit=1`}>{t("panel.editMine")}</Button>
+            ) : (
+              <Button variant="filled" href={`${profile}?edit=1`}>{t("suggest.button")}</Button>
+            )}
+          </div>
+        ))}
+      </div>
+    </BottomSheet>
+  );
+}

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Sprout, UserPlus } from "lucide-react";
+import { Sprout, UserPlus } from "lucide-react";
 import { ApiError, api, isPlanLimit } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
 import { ChangeSet, commit, type CommitResult } from "@/lib/changes";
@@ -25,13 +25,13 @@ import Legend from "@/components/tree-view/Legend";
 import ZoomBar from "@/components/tree-view/ZoomBar";
 import CommandPalette from "@/components/tree-view/CommandPalette";
 import { OccasionsDialog, useOccasions } from "@/components/occasions/OnThisDay";
-import BottomSheet from "@/components/ui/BottomSheet";
+import type { Detent } from "@/components/ui/BottomSheet";
 import { useFeedback, type ToastInput } from "@/components/ui/Feedback";
 import ShareButton from "@/components/share/ShareButton";
 import type { RelativeKind } from "@/components/relationship-form/AddRelativeForm";
 import WorkspaceDialogs from "./WorkspaceDialogs";
 import PersonPanel, { type PanelView } from "./PersonPanel";
-import PersonView from "./PersonView";
+import PersonSheet from "./PersonSheet";
 import ViewSwitch, { type ViewPill } from "./ViewSwitch";
 import WorkspaceTopBar from "./WorkspaceTopBar";
 import InboxPopover from "./InboxPopover";
@@ -41,8 +41,6 @@ import { topLayer } from "@/lib/layers";
 import NoticeRow from "@/components/ui/NoticeRow";
 import Dialog from "@/components/ui/Dialog";
 
-/** Visible height of the phone bottom sheet when collapsed ("peek"). */
-const SHEET_PEEK = 176;
 /** Polling (spec-editor §6.6): every minute while visible, never twice within 5 s. */
 const POLL_MS = 60_000;
 const POLL_GAP_MS = 5_000;
@@ -307,7 +305,16 @@ export default function Workspace({ treeId }: { treeId: number }) {
   const drawn = useRef<Set<number> | null>(null);
   const centreNext = useRef<number | null>(null);
   const [drawnIds, setDrawnIds] = useState<Set<number> | null>(null);
-  const [sheetExpanded, setSheetExpanded] = useState(false);
+  const [detent, setDetent] = useState<Detent>("peek");
+  // The sheet's stop: the first selection opens at the peek, a ghost at half; a card tap keeps the stop.
+  const prevSelected = useRef<number | null>(null);
+  useEffect(() => {
+    const prev = prevSelected.current;
+    prevSelected.current = selectedId;
+    if (selectedId == null || selectedId === prev) return;
+    if (selectedId < 0) setDetent("half");
+    else if (prev == null) setDetent("peek");
+  }, [selectedId]);
 
   const nameOf = useCallback((id: number | null) => {
     if (id == null) return "";
@@ -673,6 +680,30 @@ export default function Workspace({ treeId }: { treeId: number }) {
     };
   }, [selected, view, line, start, g]);
 
+  // The add entries' reasons for the selected person: "Ayah dan ibu sudah ada" (pending parents count), and the plan's limit.
+  const parentLinks = selected
+    ? [...relationships, ...ghosts.relationships].filter((r) => r.type === "parent_child" && r.person_b === selected.id).length
+    : 0;
+  const addDisabled = useMemo(
+    () => (parentLinks >= 2 ? { parent: t("add.parentsFull") } : undefined),
+    [parentLinks, t]
+  );
+  const planName = tree?.plan?.name ?? "";
+  const addLocked = useMemo(() => {
+    if (!selected || selected.id < 0) return undefined;
+    const out: Partial<Record<RelativeKind, string>> = {};
+    for (const kind of ["parent", "spouse", "child", "sibling"] as RelativeKind[]) {
+      if (addBlockedBy(selected.id, kind)) out[kind] = t("add.planLimit", { plan: planName });
+    }
+    return Object.keys(out).length ? out : undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected, people.length, gens, tree?.entitlements, planName, t]);
+  const selectedRef = useRef<number | null>(null);
+  selectedRef.current = selectedReal;
+  const openComposerRef = useRef(openComposer);
+  openComposerRef.current = openComposer;
+  const onAddFor = useCallback((kind: RelativeKind) => selectedRef.current != null && openComposerRef.current(selectedRef.current, kind), []);
+
   const ws: WorkspaceState = {
     treeId,
     tree,
@@ -856,7 +887,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
     setDrawnIds((cur) => (cur && cur.size === ids.size && [...ids].every((x) => cur.has(x)) ? cur : ids));
   }, []);
   const insetRight = drawer && selected ? 416 : 16;
-  const insetBottom = isPhone ? SHEET_PEEK : 0;
+  const insetBottom = isPhone ? 200 : 0;
   const insets = useMemo(() => ({ top: 0, right: insetRight, bottom: insetBottom, left: 0 }), [insetRight, insetBottom]);
   const treeLabel = wordFill(words.canvas.label, { tree: tree?.name ?? "" });
   const mainRootId = tree?.main_root ?? null;
@@ -888,7 +919,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
   );
 
   return (
-    <div className="wk">
+    <div className="wk" data-sheet={isPhone && people.length > 0 && selected ? "true" : undefined}>
       <a className="wk-skip btn" href="#pohon">{t("workspace.skip")}</a>
       <h1 className="sr-only">{t("workspace.title", { tree: tree?.name ?? "" })}</h1>
       <WorkspaceTopBar
@@ -968,10 +999,10 @@ export default function Workspace({ treeId }: { treeId: number }) {
                   <ViewSwitch view={view} onChange={changeView} pill={pill} />
                 </div>
               </div>
-              <div style={{ position: "absolute", zIndex: "var(--z-canvas-chrome)", left: railW + 16, bottom: isPhone ? SHEET_PEEK + 12 + 48 + 12 : 16 }}>
+              <div style={{ position: "absolute", zIndex: "var(--z-canvas-chrome)", left: railW + 16, bottom: isPhone ? 200 + 12 + 48 + 12 : 16 }}>
                 <Legend audience={canEdit ? "member" : "redacted"} leluhur={view === "ancestors"} presentation={isPhone ? "sheet" : "popover"} />
               </div>
-              <div style={{ position: "absolute", zIndex: "var(--z-canvas-chrome)", right: 16 + (drawer && selected ? 400 : 0), bottom: isPhone ? SHEET_PEEK + 12 : 16 }}>
+              <div style={{ position: "absolute", zIndex: "var(--z-canvas-chrome)", right: 16 + (drawer && selected ? 400 : 0), bottom: isPhone ? 200 + 12 : 16 }}>
                 <ZoomBar
                   camera={cameraRef}
                   k={zoomK}
@@ -984,24 +1015,11 @@ export default function Workspace({ treeId }: { treeId: number }) {
         </div>
 
         {people.length > 0 && isPhone && selected && (
-          <BottomSheet
-            expanded={sheetExpanded}
-            onExpandedChange={setSheetExpanded}
-            label={t("panel.label", { name: fullName(selected) })}
-            expandLabel={t("tree.showPanel")}
-            collapseLabel={t("tree.hidePanel")}
-          >
-            <PersonView ws={ws} />
-          </BottomSheet>
+          <PersonSheet ws={ws} detent={detent} onDetentChange={setDetent} onAdd={onAddFor} disabled={addDisabled} locked={addLocked} />
         )}
 
         {people.length > 0 && !isPhone && <PersonPanel ws={ws} drawer={drawer} />}
 
-        {isPhone && canEdit && people.length > 0 && !sheetExpanded && (
-          <button className="fab primary" style={{ bottom: SHEET_PEEK + 64 }} onClick={() => setDialog("addPerson")} aria-label={t("tree.addPerson")} title={t("tree.addPerson")}>
-            <Plus size={22} />
-          </button>
-        )}
       </main>
 
       <CommandPalette
@@ -1016,7 +1034,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
           setPalette(null);
           if (pick) pick.onPick(id);
           else select(id, { centre: true });
-          setSheetExpanded(false); // the phone sheet goes back to its peek
+          setDetent("peek"); // a pick from the search opens the sheet at its peek
         }}
       />
       <KeyboardHelp open={keysOpen} onClose={() => setKeysOpen(false)} />
