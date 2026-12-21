@@ -78,4 +78,6 @@ export const ROUTES = [
       await page.getByLabel("Nama", { exact: true }).waitFor();
     },
   },
+  { id: "login", path: "/login", as: null, themes: ["L"], from: 5 },
+  { id: "login-register", path: "/login?mode=register", as: null, themes: ["L"], from: 5 },
 ];

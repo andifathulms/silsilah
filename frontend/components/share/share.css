@@ -40,6 +40,7 @@
 .pw { position: relative; display: block; }
 .pw .input { width: 100%; padding-right: 136px; }
 .pw .btn { position: absolute; top: 0; right: 4px; }
+.field-links { display: flex; flex-wrap: wrap; gap: 0 var(--s-2); margin-left: calc(-1 * var(--s-2)); }
 .auth-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; color: var(--ink-soft); }
 
 @media (min-width: 1024px) {

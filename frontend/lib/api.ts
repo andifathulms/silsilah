@@ -97,9 +97,10 @@ export class ApiError extends Error {
     this.params = body.params && typeof body.params === "object" ? (body.params as Record<string, unknown>) : {};
     this.op = typeof body.op === "number" ? body.op : null;
     this.fields = {};
-    if (!this.code) {
+    // Field errors: DRF's own bodies (no code), and the auth endpoints' {"detail", "code": "invalid", "<field>": [codes]}.
+    if (!this.code || this.code === "invalid") {
       for (const [k, v] of Object.entries(body)) {
-        if (["detail", "ops", "non_field_errors"].includes(k)) continue;
+        if (["detail", "code", "params", "op", "ops", "non_field_errors"].includes(k)) continue;
         if (typeof v === "string") this.fields[k] = [v];
         else if (Array.isArray(v) && v.every((x) => typeof x === "string")) this.fields[k] = v as string[];
       }

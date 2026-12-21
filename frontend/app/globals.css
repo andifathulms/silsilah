@@ -1122,88 +1122,6 @@ button.tree-card-new .empty-icon { margin: 0; width: 44px; height: 44px; }
 .modal-body { padding: 1.25rem; }
 .form-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.25rem; }
 
-/* ---------- Auth / login ---------- */
-.auth-shell {
-  display: grid;
-  grid-template-columns: 1.05fr 0.95fr;
-  min-height: 100vh;
-}
-.auth-hero {
-  position: relative;
-  overflow: hidden;
-  background: var(--grad-hero);
-  color: #eef4ef;
-  padding: 3rem;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-.auth-hero-glow {
-  position: absolute;
-  width: 480px; height: 480px;
-  top: -140px; right: -140px;
-  background: radial-gradient(circle, rgba(224,184,76,0.28), transparent 65%);
-  filter: blur(10px);
-  pointer-events: none;
-}
-.auth-hero-inner { position: relative; z-index: 2; max-width: 460px; animation: fadeInUp 0.6s var(--ease-out) both; }
-.brand-lockup {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  font-family: var(--font-serif);
-  font-size: 1.5rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.brand-lockup .on-dark { color: var(--gold-400); }
-.hero-title {
-  color: #fff;
-  font-size: clamp(2rem, 3.6vw, 3rem);
-  line-height: 1.08;
-  margin: 2rem 0 1rem;
-}
-.hero-accent { color: var(--gold-400); }
-.hero-sub { color: rgba(238,244,239,0.82); font-size: 1.05rem; max-width: 40ch; }
-.hero-features { list-style: none; padding: 0; margin: 2rem 0 0; display: grid; gap: 1rem; }
-.hero-features li { display: flex; gap: 0.85rem; align-items: flex-start; line-height: 1.45; }
-.hero-feature-icon {
-  flex-shrink: 0;
-  width: 40px; height: 40px;
-  display: grid; place-items: center;
-  color: var(--gold-400);
-  border-radius: var(--r-sm);
-  background: rgba(255,255,255,0.1);
-  border: 1px solid rgba(255,255,255,0.14);
-}
-.hero-features strong { display: block; color: #fff; font-family: var(--font-sans); font-size: 0.95rem; }
-.muted-light { color: rgba(238,244,239,0.7); font-size: 0.88rem; }
-.hero-foot {
-  margin-top: 2.5rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid rgba(255,255,255,0.14);
-  font-size: 0.82rem;
-  color: rgba(238,244,239,0.6);
-}
-.tree-art {
-  position: absolute;
-  bottom: -28px; right: -28px;
-  width: 220px; height: 220px;
-  opacity: 0.35;
-  z-index: 1;
-  pointer-events: none;
-}
-
-.auth-panel { position: relative; display: grid; place-items: center; padding: 2rem 1.5rem; }
-.brand-gloss {
-  font-size: 0.9rem;
-  color: var(--gold-400);
-  letter-spacing: 0.02em;
-  margin-top: 0.35rem;
-  font-style: italic;
-  opacity: 0.9;
-}
-
 /* Language toggle */
 .lang-toggle {
   display: inline-flex;
@@ -1230,17 +1148,6 @@ button.tree-card-new .empty-icon { margin: 0; width: 44px; height: 44px; }
   color: var(--forest-700);
   box-shadow: var(--shadow-sm);
 }
-.auth-card { width: 100%; max-width: 400px; }
-.auth-lang { position: absolute; top: 1.25rem; right: 1.5rem; }
-.auth-sub { margin-top: 0.35rem; }
-.input-affix { position: relative; }
-.input-affix input { padding-right: 2.75rem; }
-.input-affix .icon-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); color: var(--muted); }
-.input-affix .icon-btn:active { transform: translateY(-50%) scale(0.96); }
-.auth-submit { margin-top: 0.4rem; min-height: 44px; }
-.auth-heading { margin-bottom: 0.2rem; }
-.mobile-brand { display: none; margin-bottom: 1.25rem; color: var(--forest-700); }
-
 .segmented {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1267,36 +1174,7 @@ button.tree-card-new .empty-icon { margin: 0; width: 44px; height: 44px; }
   box-shadow: var(--shadow-sm);
 }
 
-/* "Masuk dengan Google": Google renders its own button (their terms require
-   it); we only reserve its height and draw the "atau" divider under it. */
-.auth-google { display: flex; justify-content: center; min-height: 44px; margin-bottom: 0.25rem; }
-.auth-google:not([data-shown]) { display: none; }
-.auth-or {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin: 0.9rem 0 1rem;
-  color: var(--muted);
-  font-size: 0.82rem;
-}
-.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
-
-.demo-hint {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  margin-top: 1.25rem;
-  font-size: 0.88rem;
-}
-
 /* ---------- Responsive ---------- */
-@media (max-width: 900px) {
-  .auth-shell { grid-template-columns: 1fr; }
-  .auth-hero { display: none; }
-  .mobile-brand { display: inline-flex; }
-  .auth-card { max-width: 420px; }
-}
 @media (max-width: 1024px) {
   .hide-md { display: none !important; }
 }
