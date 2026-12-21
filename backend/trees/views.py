@@ -254,7 +254,7 @@ class JoinRequestViewSet(viewsets.GenericViewSet):
 
     def get_queryset(self):
         qs = JoinRequest.objects.filter(tree_id=self.kwargs["tree_id"]).select_related(
-            "user", "invitation", "person", "decided_by"
+            "user", "invitation", "person", "decided_by", "share_link__created_by"
         )
         status_param = self.request.query_params.get("status")
         if status_param:
@@ -281,7 +281,7 @@ class MyJoinRequestsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        qs = JoinRequest.objects.filter(user=request.user).select_related("tree", "invitation", "person")[:20]
+        qs = JoinRequest.objects.filter(user=request.user).select_related("tree", "user", "invitation", "person", "share_link__created_by")[:20]
         return Response(JoinRequestSerializer(qs, many=True).data)
 
     def post(self, request, pk=None):

@@ -483,6 +483,8 @@ class ShareLink(models.Model):
         related_name="share_links",
     )
     include_ancestors = models.BooleanField(default=False)
+    # Visitors with an account may ask to join through this link.
+    allow_join_requests = models.BooleanField(default=True)
     created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

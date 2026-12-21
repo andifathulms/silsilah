@@ -12,6 +12,7 @@ from .views import (
     PersonFactViewSet,
     PersonViewSet,
     PlacesView,
+    PublicShareJoinRequestView,
     PublicShareSummaryView,
     PublicShareView,
     RelationshipViewSet,
@@ -52,7 +53,7 @@ comment_list = CommentViewSet.as_view({"get": "list", "post": "create"})
 comment_detail = CommentViewSet.as_view({"delete": "destroy"})
 
 share_list = ShareLinkViewSet.as_view({"get": "list", "post": "create"})
-share_detail = ShareLinkViewSet.as_view({"delete": "destroy"})
+share_detail = ShareLinkViewSet.as_view({"patch": "partial_update", "delete": "destroy"})
 
 urlpatterns = [
     path("trees/<int:tree_id>/people/", person_list, name="person-list"),
@@ -170,4 +171,5 @@ urlpatterns = [
     # Public, tokenized, anonymous read-only access
     path("share/<str:token>/", PublicShareView.as_view(), name="public-share"),
     path("share/<str:token>/summary/", PublicShareSummaryView.as_view(), name="public-share-summary"),
+    path("share/<str:token>/join-request/", PublicShareJoinRequestView.as_view(), name="public-share-join-request"),
 ]

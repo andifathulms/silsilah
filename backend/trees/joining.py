@@ -38,6 +38,28 @@ class CodeUnusable(APIException):
         super().__init__({"code": reason, "detail": messages.get(reason, "This code can't be used.")})
 
 
+class JoinClosed(APIException):
+    """The share link's owner switched asking to join off."""
+
+    status_code = status.HTTP_403_FORBIDDEN
+    default_code = "join_closed"
+
+    def __init__(self):
+        super().__init__({"code": "join_closed", "detail": "This link doesn't take join requests."})
+
+
+class TooManyRequests(APIException):
+    status_code = status.HTTP_429_TOO_MANY_REQUESTS
+    default_code = "too_many_requests"
+
+    def __init__(self):
+        super().__init__({"code": "too_many_requests", "detail": "Too many requests. Try again in an hour."})
+
+
+# Requests one account may send from share links per hour.
+MAX_SHARE_REQUESTS = 5
+
+
 def _client_keys(request):
     ip = (request.META.get("HTTP_X_FORWARDED_FOR") or request.META.get("REMOTE_ADDR") or "").split(",")[0].strip()
     keys = [f"join-fail:ip:{ip}"]
@@ -164,7 +186,7 @@ def _add_me(tree, user, new_person, inv, approved_by=None):
     admin is approving their join; otherwise a proposal for the admin."""
     from proposals import services as proposals
 
-    note = f"Bergabung lewat kode {inv.code}" if inv is not None else ""
+    note = f"Bergabung lewat kode {inv.code}" if inv is not None else "Bergabung lewat tautan berbagi"
     return proposals.submit_for_author(
         tree, user, new_person_ops(new_person), note, approved_by=approved_by, claim_ref="new:1"
     )
@@ -218,6 +240,53 @@ def join(inv, user, person_id=None, new_person=None):
         "claim_pending": claim_pending,
         "warning": warning,
     }
+
+
+@transaction.atomic
+def request_from_share(share, user, person_id=None, new_person=None, message=""):
+    """Ask to join from a public share link. Always a request for the viewer role: the admin checks who it is and may
+    give more. Only people inside the link can be named."""
+    from .models import JoinRequest
+
+    if not share.allow_join_requests:
+        raise JoinClosed()
+    tree = share.tree
+    role = tree.role_for(user)
+    if role:
+        return {"status": "member", "tree": tree.id, "role": role}
+    waiting = JoinRequest.objects.filter(tree=tree, user=user, status=JoinRequest.STATUS_PENDING).first()
+    if waiting and waiting.invitation_id:
+        # Asked with a code already (perhaps for a higher role): keep that one.
+        return {"status": "pending", "request": waiting.id, "created_at": waiting.created_at}
+
+    key = f"share-join:user:{user.id}"
+    cache.add(key, 0, FAIL_WINDOW)
+    if (cache.get(key) or 0) >= MAX_SHARE_REQUESTS:
+        raise TooManyRequests()
+
+    allowed = share.allowed_person_ids()
+    person, _ = _usable_person(tree, user, person_id if person_id in allowed else None)
+    new_person = None if person else clean_new_person(tree, new_person)
+    if new_person:
+        new_person["parents"] = [pid for pid in new_person["parents"] if pid in allowed]
+    req, _ = JoinRequest.objects.update_or_create(
+        tree=tree,
+        user=user,
+        status=JoinRequest.STATUS_PENDING,
+        defaults={
+            "invitation": None,
+            "share_link": share,
+            "role": TreeMembership.ROLE_VIEWER,
+            "person": person,
+            "new_person": new_person,
+            "message": str(message or "").strip()[:300],
+        },
+    )
+    try:
+        cache.incr(key)
+    except ValueError:  # the hour ended in between
+        cache.set(key, 1, FAIL_WINDOW)
+    return {"status": "pending", "request": req.id, "created_at": req.created_at}
 
 
 def _grant(tree, inv, user, role):

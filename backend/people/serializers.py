@@ -256,6 +256,7 @@ class ShareLinkSerializer(serializers.ModelSerializer):
             "root_person",
             "root_person_name",
             "include_ancestors",
+            "allow_join_requests",
             "scope",
             "can_revoke",
             "created_at",

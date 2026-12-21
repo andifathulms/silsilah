@@ -28,6 +28,7 @@ from .models import (
     Relationship,
     ShareLink,
 )
+from .share_summary import family_summary
 from .serializers import (
     CommentSerializer,
     HeritageItemSerializer,
@@ -490,6 +491,19 @@ class ShareLinkViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(tree=self.get_tree(), created_by=self.request.user)
 
+    def partial_update(self, request, *args, **kwargs):
+        """Only the join switch can change; a link keeps its branch and its address for life."""
+        share = self.get_object()
+        allow = request.data.get("allow_join_requests")
+        if not isinstance(allow, bool):
+            return Response(
+                {"detail": "allow_join_requests must be true or false.", "allow_join_requests": ["invalid"]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        share.allow_join_requests = allow
+        share.save(update_fields=["allow_join_requests"])
+        return Response(self.get_serializer(share).data)
+
 
 class PersonContactView(APIView):
     """A member's own contact details (WhatsApp, email) and who may see them.
@@ -780,6 +794,7 @@ class PublicShareView(APIView):
                 # First name only: enough for "Dibagikan oleh Andi".
                 "shared_by": (creator.first_name or "").split(" ")[0] if creator else "",
                 "shared_at": share.created_at,
+                "allow_join": share.allow_join_requests,
                 "people": with_sibling_ranks(
                     PublicPersonSerializer(people, many=True, context={"request": request}).data, sibling_ranks
                 ),
@@ -798,75 +813,34 @@ class PublicShareSummaryView(APIView):
     authentication_classes = []
 
     def get(self, request, token=None):
-        from .graph import generation_depths, line_shape
-
         share = get_object_or_404(ShareLink.objects.select_related("tree", "created_by"), token=token)
-        allowed = share.allowed_person_ids()
-        people = {
-            p["id"]: p
-            for p in Person.objects.filter(pk__in=allowed, is_archived=False).values(
-                "id", "is_living", "birth_date", "birth_order"
-            )
-        }
-        ids = set(people)
-        edges = [
-            (a, b)
-            for a, b in Relationship.objects.filter(
-                tree=share.tree, type=Relationship.TYPE_PARENT_CHILD
-            ).values_list("person_a_id", "person_b_id")
-            if a in ids and b in ids
-        ]
-        spouse_pairs = [
-            (a, b)
-            for a, b in Relationship.objects.filter(
-                tree=share.tree, type=Relationship.TYPE_SPOUSE
-            ).values_list("person_a_id", "person_b_id")
-            if a in ids and b in ids
-        ]
-        children_of, parents_of, spouses_of = {}, {}, {}
-        for a, b in edges:
-            children_of.setdefault(a, []).append(b)
-            parents_of.setdefault(b, []).append(a)
-        for a, b in spouse_pairs:
-            spouses_of.setdefault(a, []).append(b)
-            spouses_of.setdefault(b, []).append(a)
-
-        def descendants(start):
-            seen, stack = set(), [start]
-            while stack:
-                for kid in children_of.get(stack.pop(), ()):
-                    if kid not in seen:
-                        seen.add(kid)
-                        stack.append(kid)
-            return len(seen)
-
-        root = share.root_person_id
-        if root is None and share.tree.main_root_id in ids:
-            root = share.tree.main_root_id
-        if root is None:
-            tops = [i for i in ids if i not in parents_of]
-            root = max(tops, key=lambda i: (descendants(i), -i), default=None)
-
-        def sort_key(pid):
-            p = people[pid]
-            return (p["birth_order"] or 999, str(p["birth_date"] or "9999"), pid)
-
-        shape = (
-            line_shape([root] + sorted(spouses_of.get(root, [])), children_of, sort_key)
-            if root is not None
-            else {"nodes": [], "edges": []}
-        )
-        # Only the dead give away a birth year: living people's are private.
-        years = [p["birth_date"].year for p in people.values() if p["birth_date"] and not p["is_living"]]
         creator = share.created_by
         return Response(
             {
+                "tree_id": share.tree_id,
                 "tree_name": share.tree.name,
+                "kinship_style": share.tree.kinship_style,
                 "scope": "branch" if share.root_person_id else "whole_tree",
-                "people": len(ids),
-                "generations": max(generation_depths(ids, edges).values(), default=0),
-                "since": min(years) if years else None,
+                # First name only: enough for "Dibagikan oleh Dewi".
                 "shared_by": (creator.first_name or "").split(" ")[0] if creator else "",
-                "shape": shape,
+                "shared_at": share.created_at,
+                "allow_join": share.allow_join_requests,
+                **family_summary(share.tree, share.allowed_person_ids(), share.root_person_id),
             }
+        )
+
+
+class PublicShareJoinRequestView(APIView):
+    """POST {person?, new_person?, message?}: ask to join the tree from its share link. The admin decides."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, token=None):
+        from trees import joining
+
+        share = get_object_or_404(ShareLink.objects.select_related("tree"), token=token)
+        return Response(
+            joining.request_from_share(
+                share, request.user, request.data.get("person"), request.data.get("new_person"), request.data.get("message")
+            )
         )

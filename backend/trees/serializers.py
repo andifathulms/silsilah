@@ -1,6 +1,8 @@
 from django.contrib.auth.models import User
 from rest_framework import serializers
 
+from accounts.display import display_name
+
 from .models import Invitation, JoinRequest, Tree, TreeMembership, display_code
 
 
@@ -100,6 +102,8 @@ class TreeMembershipSerializer(serializers.ModelSerializer):
 
 class JoinRequestSerializer(serializers.ModelSerializer):
     username = serializers.CharField(source="user.username", read_only=True)
+    user_name = serializers.SerializerMethodField()
+    via_share_link_by = serializers.SerializerMethodField()
     tree_name = serializers.CharField(source="tree.name", read_only=True)
     person_name = serializers.CharField(source="person.name", read_only=True, default=None)
     person_claimed_by_other = serializers.SerializerMethodField()
@@ -112,8 +116,15 @@ class JoinRequestSerializer(serializers.ModelSerializer):
         fields = [
             "id", "tree", "tree_name", "user", "username", "role", "current_role", "person", "person_name",
             "person_claimed_by_other", "new_person", "new_person_label", "code", "status",
-            "created_at", "decided_at", "note",
+            "created_at", "decided_at", "note", "user_name", "message", "via_share_link_by",
         ]
+
+    def get_user_name(self, obj):
+        return display_name(obj.user)
+
+    def get_via_share_link_by(self, obj):
+        """Who made the share link this came through; None for requests made with a code."""
+        return display_name(obj.share_link.created_by) or "" if obj.share_link_id else None
 
     def get_code(self, obj):
         return display_code(obj.invitation.code) if obj.invitation_id else None
