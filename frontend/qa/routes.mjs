@@ -80,4 +80,5 @@ export const ROUTES = [
   },
   { id: "login", path: "/login", as: null, themes: ["L"], from: 5 },
   { id: "login-register", path: "/login?mode=register", as: null, themes: ["L"], from: 5 },
+  { id: "login-forgot", path: "/login/lupa", as: null, themes: ["L"], from: 5 },
 ];

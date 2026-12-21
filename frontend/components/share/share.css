@@ -6,6 +6,7 @@
 .flow { box-sizing: border-box; width: 100%; max-width: 480px; margin: 0 auto; padding: 20px 20px 24px;
   display: flex; flex-direction: column; gap: 16px; }
 .flow p { margin: 0; }
+.flow .address { overflow-wrap: anywhere; }
 .flow-head { display: flex; flex-direction: column; gap: 8px; }
 .flow-head h1, .flow-head h2 { margin: 0; text-wrap: balance; }
 .flow-head p { color: var(--ink-soft); }

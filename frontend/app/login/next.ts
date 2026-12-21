@@ -1,6 +1,15 @@
 // app/login/next.ts: where a visitor goes after signing in (spec-share §4.2). Plain TypeScript: login-next.test.mjs
 // imports it.
 
+/** Field codes of the auth endpoints (CONTRACTS §6.3) → their sentence; anything else reads as "{field} perlu diisi." */
+export const FIELD_KEY: Record<string, string> = {
+  email_taken: "error.email_taken",
+  invalid: "error.auth.email_invalid",
+  password_too_short: "error.password_too_short",
+  password_too_common: "error.password_too_common",
+  password_entirely_numeric: "error.password_entirely_numeric",
+};
+
 /** A path on this site, or null: "/trees/3", never "//evil.example" or "https:…". */
 export function safeNext(v: string | string[] | undefined): string | null {
   return typeof v === "string" && v.startsWith("/") && !v.startsWith("//") && !v.startsWith("/\\") ? v : null;

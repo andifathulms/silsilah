@@ -13,7 +13,7 @@ import { setToken } from "@/lib/auth";
 import { MQ } from "@/lib/breakpoints";
 import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
-import { pendingPath, pendingTreeName } from "./next";
+import { FIELD_KEY, pendingPath, pendingTreeName } from "./next";
 import PasswordField from "./PasswordField";
 
 type Mode = "login" | "register";
@@ -22,13 +22,6 @@ type FieldName = "identifier" | "name" | "email" | "password";
 type Outcome = { text: string; reset?: boolean };
 
 const SAMPLE_URL = process.env.NEXT_PUBLIC_DEMO_SHARE_URL || "";
-const FIELD_KEY: Record<string, string> = {
-  email_taken: "error.email_taken",
-  invalid: "error.auth.email_invalid",
-  password_too_short: "error.password_too_short",
-  password_too_common: "error.password_too_common",
-  password_entirely_numeric: "error.password_entirely_numeric",
-};
 const ORDER: Record<Mode, FieldName[]> = { login: ["identifier", "password"], register: ["name", "email", "password"] };
 
 /** The left half from 1024 px: why the app exists, in the reader's language (board Masuk, frame 1). */
