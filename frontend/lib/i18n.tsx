@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { LOCALE_COOKIE, isLocale, writeLocale, type Locale } from "./locale";
 import { collabEn, collabId } from "./i18n-collab";
 import { shareEn, shareId } from "./i18n-share";
+import { workspaceEn, workspaceId } from "./i18n-workspace";
 
 export type { Locale } from "./locale";
 
@@ -1423,8 +1424,8 @@ const id: Dict = {
 };
 
 const DICTS: Record<Locale, Dict> = {
-  en: { ...en, ...collabEn, ...shareEn },
-  id: { ...id, ...collabId, ...shareId },
+  en: { ...en, ...collabEn, ...shareEn, ...workspaceEn },
+  id: { ...id, ...collabId, ...shareId, ...workspaceId },
 };
 
 export const LOCALE_LABELS: Record<Locale, string> = { en: "EN", id: "ID" };
