@@ -1,7 +1,11 @@
+import uuid
+
+from django.db import IntegrityError
 from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404
-from rest_framework import mixins, status, viewsets
+from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ErrorDetail
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -83,9 +87,26 @@ class ChangeRequestViewSet(
         return Response(data, status=code)
 
     def create(self, request, tree_id=None):
-        cr, refs = services.submit(
-            self.get_tree(), request.user, request.data.get("ops"), request.data.get("note", "")
-        )
+        tree = self.get_tree()
+        raw = request.data.get("idempotency_key")
+        try:
+            key = uuid.UUID(str(raw)) if raw not in (None, "") else None
+        except ValueError:
+            raise serializers.ValidationError(
+                {"idempotency_key": [ErrorDetail("Must be a valid UUID.", code="invalid")]}
+            )
+        replay = services.replayed_request(tree, request.user, key)
+        if replay is not None:
+            return self._respond(replay, status.HTTP_200_OK, refs=services.request_refs(replay))
+        try:
+            cr, refs = services.submit(
+                tree, request.user, request.data.get("ops"), request.data.get("note", ""), idempotency_key=key
+            )
+        except IntegrityError:  # the same key raced in from a second tab
+            replay = services.replayed_request(tree, request.user, key)
+            if replay is None:
+                raise
+            return self._respond(replay, status.HTTP_200_OK, refs=services.request_refs(replay))
         code = status.HTTP_201_CREATED if cr.status == ChangeRequest.STATUS_APPROVED else status.HTTP_202_ACCEPTED
         return self._respond(cr, code, refs=refs)
 

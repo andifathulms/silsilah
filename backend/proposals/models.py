@@ -64,9 +64,16 @@ class ChangeRequest(models.Model):
     )
     reverted_at = models.DateTimeField(null=True, blank=True)
 
+    # BE-6: the client's key for one user action, so a retried save returns
+    # this request instead of making a second one (proposals.services.replayed_request).
+    idempotency_key = models.UUIDField(null=True, blank=True)
+
     class Meta:
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["tree", "status"])]
+        constraints = [
+            models.UniqueConstraint(fields=["tree", "author", "idempotency_key"], name="one_request_per_idempotency_key")
+        ]
 
     def __str__(self):
         return f"ChangeRequest #{self.pk} ({self.status}) on {self.tree}"

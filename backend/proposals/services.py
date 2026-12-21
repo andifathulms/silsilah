@@ -35,6 +35,29 @@ def can_self_revert(cr, user, now=None):
         and now - cr.reviewed_at <= SELF_REVERT_WINDOW
     )
 
+# BE-6: how long an idempotency key holds its request.
+IDEMPOTENCY_WINDOW = timedelta(hours=24)
+
+
+def replayed_request(tree, author, key):
+    """BE-6: the request this author already sent with this key in the last 24 hours, or None.
+    An older request gives the key up, so it can be used again."""
+    if key is None:
+        return None
+    cr = ChangeRequest.objects.filter(tree=tree, author=author, idempotency_key=key).first()
+    if cr is None:
+        return None
+    if timezone.now() - cr.created_at <= IDEMPOTENCY_WINDOW:
+        return cr
+    ChangeRequest.objects.filter(pk=cr.pk).update(idempotency_key=None)
+    return None
+
+
+def request_refs(cr):
+    """temp_ref -> created person id, as submit() returns them, rebuilt from the ops."""
+    return {op.temp_ref: op.result_id for op in cr.ops.all()
+            if op.action == ChangeOp.CREATE_PERSON and op.temp_ref and op.result_id}
+
 
 # Person fields a proposal may set. Kept in one list so the write serializer,
 # conflict detection and revert agree.
@@ -560,9 +583,10 @@ def _build_ops(request, normalized):
 # --- Lifecycle --------------------------------------------------------------
 
 @transaction.atomic
-def submit(tree, author, raw_ops, note=""):
+def submit(tree, author, raw_ops, note="", idempotency_key=None):
     """Create a ChangeRequest. Applied at once when the author doesn't need
-    approval; otherwise validated and left pending.
+    approval; otherwise validated and left pending. A new request keeps the
+    client's `idempotency_key` (BE-6); one merged into an open edit doesn't.
 
     Returns (change_request, refs) — refs maps temp_ref → new person id for
     applied requests, and is empty for pending ones."""
@@ -577,6 +601,7 @@ def submit(tree, author, raw_ops, note=""):
         cr.status = ChangeRequest.STATUS_APPROVED
         cr.auto_applied = True
         cr.reviewed_at = timezone.now()
+        cr.idempotency_key = idempotency_key
         cr.save()
         for op in ops:
             op.request = cr
@@ -587,6 +612,7 @@ def submit(tree, author, raw_ops, note=""):
     merged = _merge_into_open_edit(tree, author, normalized)
     if merged is not None:
         return merged, {}
+    cr.idempotency_key = idempotency_key
     cr.save()
     for op in ops:
         op.request = cr

@@ -1,7 +1,6 @@
 "use client";
 
-import { api } from "./api";
-import { RELATIONSHIP_DATA_DEFAULTS, RELATIONSHIP_DATA_FIELDS } from "./types";
+import { RELATIONSHIP_DATA_DEFAULTS, RELATIONSHIP_DATA_FIELDS } from "./types.ts";
 import type {
   ChangeOpInput,
   ChangeRequest,
@@ -11,7 +10,7 @@ import type {
   RelationshipDataField,
   RelationshipType,
   WriteMode,
-} from "./types";
+} from "./types.ts";
 
 /** Person fields a change may set (mirrors proposals.services.PERSON_FIELDS). */
 export const PERSON_FIELDS = [
@@ -173,17 +172,42 @@ const announce = (phase: SaveEventDetail["phase"]) => {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent<SaveEventDetail>(SAVE_EVENT, { detail: { phase } }));
 };
 
-export async function commit(treeId: number, changes: ChangeSet, note = ""): Promise<CommitResult | null> {
+/** A v4 UUID. crypto.randomUUID() needs a secure context; getRandomValues does not. */
+export function newIdempotencyKey(): string {
+  const c = globalThis.crypto;
+  if (typeof c.randomUUID === "function") return c.randomUUID();
+  const b = c.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/** How long an author may take back their own applied change (BE-5). */
+export const UNDO_WINDOW_MS = 15 * 60 * 1000;
+
+export async function commit(
+  treeId: number, changes: ChangeSet, note = "", idempotencyKey?: string
+): Promise<CommitResult | null> {
   if (changes.empty) return null;
   announce("start");
   try {
-    const request = await api.submitChanges(treeId, changes.ops, note);
+    const { api } = await import("./api"); // dynamic: keeps ChangeSet loadable by node --test
+    const request = await api.submitChanges(treeId, changes.ops, note, idempotencyKey);
     announce("done");
     return { applied: request.status === "approved", request, refs: request.refs ?? {} };
   } catch (err) {
     announce("error");
     throw err;
   }
+}
+
+/** "Urungkan": revert an applied request (BE-5), withdraw a pending one. */
+export async function undoCommit(treeId: number, request: ChangeRequest): Promise<ChangeRequest> {
+  const { api } = await import("./api");
+  return request.status === "pending"
+    ? api.withdrawChangeRequest(treeId, request.id)
+    : api.revertChangeRequest(treeId, request.id);
 }
 
 /** Whether this user's ordinary edits will wait for approval. */

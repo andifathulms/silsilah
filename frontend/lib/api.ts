@@ -436,10 +436,12 @@ export const api = {
   // --- Proposals (Usulan) -------------------------------------------------
   /** Every structural change goes here; the server applies it at once or
    * keeps it pending for the owner, depending on the author's role. */
-  submitChanges: (treeId: number, ops: ChangeOpInput[], note = "") =>
+  /** `idempotencyKey` (BE-6): one key per user action, so a retried save
+   * returns the first request instead of making a second one. */
+  submitChanges: (treeId: number, ops: ChangeOpInput[], note = "", idempotencyKey?: string) =>
     request<ChangeRequest>(`/trees/${treeId}/change-requests/`, {
       method: "POST",
-      body: JSON.stringify({ ops, note }),
+      body: JSON.stringify({ ops, note, idempotency_key: idempotencyKey }), // undefined: no key sent
     }),
 
   listChangeRequests: (
