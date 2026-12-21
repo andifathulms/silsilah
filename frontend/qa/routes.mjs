@@ -54,4 +54,17 @@ export const ROUTES = [
       await composer.locator("textarea").first().fill("Gilang");
     },
   },
+  {
+    id: "edit-person",
+    path: "/trees/{tree}?p={person:Ahmad Rahman}",
+    as: "demo",
+    themes: ["L"],
+    from: 4,
+    // "Ubah" in the panel (phone: in the person sheet), then the edit view's "Nama".
+    steps: async (page, { viewport }) => {
+      const where = viewport === "phone" ? '[data-testid="person-sheet"]' : '[data-testid="person-panel"]';
+      await page.locator(where).getByRole("button", { name: "Ubah", exact: true }).click();
+      await page.getByLabel("Nama", { exact: true }).waitFor();
+    },
+  },
 ];
