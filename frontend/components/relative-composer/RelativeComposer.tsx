@@ -50,6 +50,8 @@ import FamilyPreview from "./FamilyPreview";
 import KindSwitch, { KINDS } from "./KindSwitch";
 import NameOrPerson from "./NameOrPerson";
 import NamesField, { DateField } from "./NamesField";
+import { registerDraft } from "@/lib/form-draft";
+import { RetryAlert } from "@/components/workspace/SaveStatus";
 
 export interface RelativeComposerProps {
   treeId: number;
@@ -69,7 +71,10 @@ export interface RelativeComposerProps {
   phone: boolean;
   /** "Lihat paket" goes to the billing page for the owner, else opens the upgrade sheet. */
   isOwner?: boolean;
-  onSubmit(changes: ChangeSet, summary: string, note: string): Promise<void>;
+  /** `onRetrying`: the workspace calls it when the save waits to be sent again (the form turns read-only). */
+  onSubmit(changes: ChangeSet, summary: string, note: string, onRetrying: () => void): Promise<void>;
+  /** The values kept across a 401 (lib/form-draft.ts): the form starts from them. */
+  initial?: ComposerState;
   onDirty(dirty: boolean): void;
   onCancel(): void;
   onChangeParents(personId: number): void;
@@ -122,7 +127,7 @@ function writeKind(kind: RelativeKind) {
 export default function RelativeComposer(props: RelativeComposerProps) {
   const {
     treeId, anchorId, kind: startKind, context, people, relationships, index, writeMode, entitlements, planName,
-    peopleCount, ready, phone, isOwner, onSubmit, onDirty, onCancel, onChangeParents, onEditMarriage, preselect = false,
+    peopleCount, ready, phone, isOwner, onSubmit, onDirty, onCancel, onChangeParents, onEditMarriage, preselect = false, initial,
   } = props;
   const { t } = useI18n();
   const router = useRouter();
@@ -131,7 +136,9 @@ export default function RelativeComposer(props: RelativeComposerProps) {
   const alertRef = useRef<HTMLDivElement>(null);
   const family = useMemo(() => familyOf(anchorId, people, relationships), [anchorId, people, relationships]);
 
-  const [state, setState] = useState<ComposerState | null>(() => (startKind && family ? initialState(startKind, family, context) : null));
+  const [state, setState] = useState<ComposerState | null>(() =>
+    initial && family ? initial : startKind && family ? initialState(startKind, family, context) : null
+  );
   const [choice, setChoice] = useState<RelativeKind | null>(() => {
     if (!preselect || !family) return null;
     let last: string | null = null;
@@ -159,6 +166,7 @@ export default function RelativeComposer(props: RelativeComposerProps) {
     });
 
   const [submitting, setSubmitting] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const busy = useRef(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   useEffect(() => setRefusal(null), [state]);
@@ -233,9 +241,21 @@ export default function RelativeComposer(props: RelativeComposerProps) {
     };
   }, [phone]);
 
+  // "Batal" while the save is retrying asks first, and "Buang" stops it (the workspace's leaveView).
   const cancel = () => {
-    if (!busy.current) onCancel();
+    if (!busy.current || retrying) onCancel();
   };
+
+  // A session that ends keeps what was typed (lib/form-draft.ts); files and photos are not kept.
+  const draftRef = useRef<ComposerState | null>(null);
+  draftRef.current = dirty ? state : null;
+  useEffect(
+    () =>
+      registerDraft(() =>
+        draftRef.current ? { view: { view: "composer", anchorId, kind: draftRef.current.kind, context }, values: draftRef.current } : null
+      ),
+    [anchorId, context]
+  );
 
   async function submit() {
     if (!state || !family || !preview || !preview.canSubmit || refusal || busy.current) return;
@@ -243,13 +263,14 @@ export default function RelativeComposer(props: RelativeComposerProps) {
     busy.current = true;
     setSubmitting(true);
     try {
-      await onSubmit(changes, preview.summary, proposing ? state.note.trim() : "");
+      await onSubmit(changes, preview.summary, proposing ? state.note.trim() : "", () => setRetrying(true));
     } catch (err) {
       // A 402 already opened the upgrade sheet over the intact form.
       if (!isPlanLimit(err)) setRefusal(humanizeError(err, t));
     } finally {
       busy.current = false;
       setSubmitting(false);
+      setRetrying(false);
     }
   }
 
@@ -425,12 +446,13 @@ export default function RelativeComposer(props: RelativeComposerProps) {
   );
   const footer = (
     <>
-      {alert}
+      {retrying ? <RetryAlert phone={phone} /> : alert}
       <ComposerFooter
         preview={p}
         proposing={proposing}
         phone={phone}
         submitting={submitting}
+        retrying={retrying}
         refusal={refusal}
         cancelOnly={parentsFull}
         onCancel={cancel}

@@ -18,8 +18,7 @@ import GenderGlyph from "@/components/ui/GenderGlyph";
 import PersonPicker, { usePersonIndex } from "@/components/ui/PersonPicker";
 import RadioCardGroup from "@/components/ui/RadioCard";
 import type { WorkspaceState } from "@/components/workspace/Workspace";
-import { ViewAlert } from "@/components/workspace/views/MarriageView";
-import { DialogFoot, useDialogSave } from "./dialog-save";
+import { DialogAlert, DialogFoot, useDialogSave } from "./dialog-save";
 
 /** Details compared side by side. A date carries its precision with it. */
 const COMPARED: PersonField[] = [
@@ -225,10 +224,10 @@ export default function MergeForm({ ws, person, initialOther, open, onClose }: {
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={save.discard}
       title={t("merge.title")}
       width={640}
-      isDirty={() => dirty && !save.busy}
+      isDirty={save.isDirty}
       footer={
         <DialogFoot save={save} submitLabel={ws.proposing || trusted ? t("composer.submit.propose") : t("merge.submit")} disabled={!keep || !drop} onSubmit={submit} />
       }
@@ -305,7 +304,7 @@ export default function MergeForm({ ws, person, initialOther, open, onClose }: {
           </>
         )}
       </fieldset>
-      <ViewAlert text={save.alert} />
+      <DialogAlert save={save} phone={ws.isPhone} />
     </Dialog>
   );
 }

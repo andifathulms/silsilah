@@ -11,8 +11,7 @@ import type { Person } from "@/lib/types";
 import Dialog from "@/components/ui/Dialog";
 import GenderGlyph from "@/components/ui/GenderGlyph";
 import type { WorkspaceState } from "@/components/workspace/Workspace";
-import { ViewAlert } from "@/components/workspace/views/MarriageView";
-import { DialogFoot, useDialogSave } from "./dialog-save";
+import { DialogAlert, DialogFoot, useDialogSave } from "./dialog-save";
 
 const EDGE = 48; // the list scrolls while the pointer is this close to its edge
 const GAP = 4;
@@ -195,9 +194,9 @@ export default function BirthOrderForm({ ws, parents, open, onClose }: { ws: Wor
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={save.discard}
       title={t("order.title")}
-      isDirty={() => dirty && !save.busy}
+      isDirty={save.isDirty}
       footer={<DialogFoot save={save} submitLabel={ws.proposing ? t("composer.submit.propose") : t("order.save")} disabled={!changed && !never} onSubmit={submit} />}
     >
       <p className="dlg-sub">{t("order.sub", { name: parentsName })}</p>
@@ -255,7 +254,7 @@ export default function BirthOrderForm({ ws, parents, open, onClose }: { ws: Wor
       </ol>
       {never && <p className="rc-muted">{t("order.never")}</p>}
       <span className="sr-only" aria-live="assertive">{said}</span>
-      <ViewAlert text={save.alert} />
+      <DialogAlert save={save} phone={ws.isPhone} />
     </Dialog>
   );
 }

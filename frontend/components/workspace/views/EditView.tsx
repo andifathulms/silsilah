@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChangeSet } from "@/lib/changes";
+import { registerDraft } from "@/lib/form-draft";
 import { familyOf } from "@/lib/composer";
 import { useI18n } from "@/lib/i18n";
 import { fullName } from "@/lib/people";
@@ -23,6 +24,14 @@ export default function EditView({ ws, phone }: { ws: WorkspaceState; phone: boo
     () => (person && person.id > 0 ? familyOf(person.id, ws.people, ws.relationships) : null),
     [person, ws.people, ws.relationships]
   );
+  const [retrying, setRetrying] = useState(false);
+  // A session that ends keeps what was typed (lib/form-draft.ts); the photo uploads apart and is not kept.
+  const values = useRef<PersonFormValues | null>(null);
+  const personId = person?.id;
+  useEffect(
+    () => registerDraft(() => (values.current && personId != null ? { view: { view: "edit", mode, personId }, values: values.current } : null)),
+    [mode, personId]
+  );
   if (!person || person.id < 0) return null;
   const name = fullName(person);
   const own = mode === "edit" && ws.tree?.my_person === person.id && ws.tree?.my_write_mode == null;
@@ -38,7 +47,16 @@ export default function EditView({ ws, phone }: { ws: WorkspaceState; phone: boo
       return;
     }
     const summary = t(mode === "wafat" ? "edit.deathDone" : "edit.done", { name: p.name });
-    await ws.saveChanges(changes, { summary, note, pending: t("undo.pending", { summary: t("cr.titleEdit", { name: p.name }) }) });
+    try {
+      await ws.saveChanges(changes, {
+        summary,
+        note,
+        pending: t("undo.pending", { summary: t("cr.titleEdit", { name: p.name }) }),
+        onRetrying: () => setRetrying(true),
+      });
+    } finally {
+      setRetrying(false);
+    }
   }
 
   const form = (
@@ -54,6 +72,11 @@ export default function EditView({ ws, phone }: { ws: WorkspaceState; phone: boo
       onCancel={close}
       onPhotoChange={() => void ws.refresh()}
       onSubmit={onSubmit}
+      retrying={retrying}
+      draft={ws.viewState.draft as Partial<PersonFormValues> | undefined}
+      onValues={(v) => {
+        values.current = v;
+      }}
     />
   );
   const help = mode === "suggest" ? <p className="rc-muted">{t("view.suggestHelp")}</p> : null;

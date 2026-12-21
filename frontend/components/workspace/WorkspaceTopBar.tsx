@@ -112,6 +112,9 @@ export default function WorkspaceTopBar(props: WorkspaceTopBarProps) {
     if (!el?.parentElement) return;
     const ro = new ResizeObserver(() => setStep(0)); // start again, then shrink until it fits
     ro.observe(el.parentElement);
+    // The save status grows while a save is retrying ("Belum tersimpan, mencoba lagi" + "Coba sekarang").
+    const save = el.querySelector(".wk-save-slot");
+    if (save) ro.observe(save);
     // Widths change once the faces are in: measure again from the start.
     let alive = true;
     document.fonts?.ready.then(() => alive && setStep(0));
@@ -283,7 +286,9 @@ export default function WorkspaceTopBar(props: WorkspaceTopBarProps) {
         </span>
       )}
       {planChip}
-      <SaveStatus onOnline={props.onOnline} />
+      <span className="wk-save-slot">
+        <SaveStatus onOnline={props.onOnline} />
+      </span>
       <span className="wk-grow" />
       {step >= 8 ? (
         <IconButton kind="search" size={40} label={t("search.label")} onClick={props.onSearch} data-testid="search" />

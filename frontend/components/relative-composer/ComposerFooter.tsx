@@ -11,6 +11,8 @@ export interface ComposerFooterProps {
   proposing: boolean;
   phone: boolean;
   submitting: boolean;
+  /** The save waits to be sent again: "Batal" still asks (and "Buang" stops it). */
+  retrying?: boolean;
   /** A server refusal in the alert's words: it replaces the sentence until a field changes (DECISIONS §12.16). */
   refusal: string | null;
   /** Nothing to send (Orang tua with both parents recorded): "Batal" alone. */
@@ -23,7 +25,7 @@ export interface ComposerFooterProps {
 const LIVE_MS = 300;
 
 /** The composer's sticky footer (kit `composerFooter`, DECISIONS §12.8): the preview sentence over "Batal" and the submit. */
-export default function ComposerFooter({ preview, proposing, phone, submitting, refusal, cancelOnly = false, onCancel, onSeePlans, onSubmit }: ComposerFooterProps) {
+export default function ComposerFooter({ preview, proposing, phone, submitting, retrying = false, refusal, cancelOnly = false, onCancel, onSeePlans, onSubmit }: ComposerFooterProps) {
   const { t } = useI18n();
   const uid = useId();
   const lineId = `${uid}-line`;
@@ -72,7 +74,7 @@ export default function ComposerFooter({ preview, proposing, phone, submitting, 
           </p>
         ) : <span className="rc-hint" />)}
         <div className="rc-foot-buttons">
-          <Button size={phone ? 56 : 48} onClick={() => !submitting && onCancel()}>{t("common.cancel")}</Button>
+          <Button size={phone ? 56 : 48} onClick={() => (!submitting || retrying) && onCancel()}>{t("common.cancel")}</Button>
           {cancelOnly ? null : preview.limit ? (
             <Button size={phone ? 56 : 48} onClick={onSeePlans}>{t("composer.seePlans")}</Button>
           ) : (

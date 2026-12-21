@@ -30,7 +30,7 @@ export default function LinkView({ ws, phone }: { ws: WorkspaceState; phone: boo
     : undefined;
   const other = ws.people.find((p) => p.id === otherRel?.person_a);
   const [both, setBoth] = useState(true);
-  const { alert, setAlert, busy, run } = useViewSave(ws);
+  const { alert, setAlert, busy, run, retrying, onRetrying } = useViewSave(ws);
   const dirty = kind !== initial;
   const setViewDirty = ws.setViewDirty;
   useEffect(() => setViewDirty(dirty), [dirty, setViewDirty]);
@@ -55,7 +55,7 @@ export default function LinkView({ ws, phone }: { ws: WorkspaceState; phone: boo
       parents.push(other);
     }
     const summary = t(`link.done.${kind}`, { child: child!.name, of: parents.map((p) => p.name).join(" & ") });
-    return run(() => ws.saveChanges(changes, { summary }));
+    return run(() => ws.saveChanges(changes, { summary, onRetrying }));
   }
 
   async function remove() {
@@ -71,7 +71,7 @@ export default function LinkView({ ws, phone }: { ws: WorkspaceState; phone: boo
     const alone = [child!, parent!].find((p) => links(p.id) === 0);
     const summary = t("link.removed", { a: parent!.name, b: child!.name }) + (alone ? " " + t("link.alone", { name: alone.name }) : "");
     await run(() =>
-      ws.saveChanges(new ChangeSet().unlink(rel!.id), { summary, pending: pendingOf(t("cr.titleUnlink", { a: parent!.name, b: child!.name })) })
+      ws.saveChanges(new ChangeSet().unlink(rel!.id), { summary, pending: pendingOf(t("cr.titleUnlink", { a: parent!.name, b: child!.name })), onRetrying })
     );
   }
 
@@ -130,8 +130,9 @@ export default function LinkView({ ws, phone }: { ws: WorkspaceState; phone: boo
             </div>
           </fieldset>
         </div>
-        <ViewAlert text={alert} />
+        <ViewAlert text={alert} retrying={retrying} phone={phone} />
         <FormFooter
+          retrying={retrying}
           phone={phone}
           submitLabel={ws.proposing ? t("composer.submit.propose") : t("common.save")}
           reason={!dirty ? t("edit.nothingChanged") : null}

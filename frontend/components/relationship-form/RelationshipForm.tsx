@@ -10,9 +10,8 @@ import Dialog from "@/components/ui/Dialog";
 import PersonPicker, { usePersonIndex } from "@/components/ui/PersonPicker";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import type { WorkspaceState } from "@/components/workspace/Workspace";
-import { ViewAlert } from "@/components/workspace/views/MarriageView";
 import MarriageForm, { effectiveEnd, endBeforeStart, type MarriageValues } from "./MarriageForm";
-import { DialogFoot, useDialogSave } from "./dialog-save";
+import { DialogAlert, DialogFoot, useDialogSave } from "./dialog-save";
 
 type Role = "parent" | "child" | "spouse";
 /** How many parents of each kind a child may have (people/rules.py LIMITS). */
@@ -118,9 +117,9 @@ export default function RelationshipForm({ ws, anchorId, open, onClose }: { ws: 
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={save.discard}
       title={t("connect.title")}
-      isDirty={() => dirty && !save.busy}
+      isDirty={save.isDirty}
       footer={<DialogFoot save={save} submitLabel={ws.proposing ? t("composer.submit.propose") : t("connect.submit")} disabled={blocked} onSubmit={submit} />}
     >
       <fieldset className="dlg-fields" disabled={save.readOnly}>
@@ -162,7 +161,7 @@ export default function RelationshipForm({ ws, anchorId, open, onClose }: { ws: 
         )}
         {line && <p className="dlg-preview">{line}</p>}
       </fieldset>
-      <ViewAlert text={save.alert} />
+      <DialogAlert save={save} phone={ws.isPhone} />
     </Dialog>
   );
 }

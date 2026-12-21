@@ -5,7 +5,7 @@ import { useI18n } from "@/lib/i18n";
 import { pushLayer } from "@/lib/layers";
 import { DUR } from "@/lib/motion";
 import { fullName } from "@/lib/people";
-import RelativeComposer from "@/components/relative-composer/RelativeComposer";
+import RelativeComposer, { type RelativeComposerProps } from "@/components/relative-composer/RelativeComposer";
 import BottomSheet from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
@@ -137,8 +137,9 @@ export function ComposerView({ ws, phone }: { ws: WorkspaceState; phone: boolean
       ready={ws.status === "ready"}
       phone={phone}
       isOwner={ws.isOwner}
-      onSubmit={async (changes, summary, note) => {
-        await ws.saveChanges(changes, { summary, note });
+      initial={v.draft as RelativeComposerProps["initial"]}
+      onSubmit={async (changes, summary, note, onRetrying) => {
+        await ws.saveChanges(changes, { summary, note, onRetrying });
       }}
       onDirty={ws.setViewDirty}
       onCancel={close}

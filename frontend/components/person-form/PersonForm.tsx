@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Camera, ChevronDown, CircleAlert, Info, LoaderCircle } from "lucide-react";
 import { ApiError, api, isPlanLimit, mediaUrl } from "@/lib/api";
+import { RetryAlert } from "@/components/workspace/SaveStatus";
 import type { ComposerFamily } from "@/lib/composer";
 import { fieldErrors, humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
@@ -70,6 +71,12 @@ export interface PersonFormProps {
   /** After the profile photo changed (it uploads at once, outside the save). */
   onPhotoChange?: () => void;
   footer?: boolean;
+  /** The save waits to be sent again (Task 25): read-only, the retry alert, "Batal" still works. */
+  retrying?: boolean;
+  /** Values kept across a 401 (lib/form-draft.ts): the form starts from them. */
+  draft?: Partial<PersonFormValues>;
+  /** Reads the form's values for lib/form-draft.ts while it is open. */
+  onValues?: (values: PersonFormValues | null) => void;
 }
 
 type Section = "names" | "places" | "culture";
@@ -169,7 +176,7 @@ function pick(v: PersonFormValues, keys: (keyof PersonFormValues)[] | null): Par
  */
 export default function PersonForm({
   initial, mode = "edit", proposing: proposingProp = false, own = false, family, submitLabel, treeId, onSubmit, onCancel,
-  onDirty, onPhotoChange, footer = true,
+  onDirty, onPhotoChange, footer = true, retrying = false, draft, onValues,
 }: PersonFormProps) {
   const { t } = useI18n();
   const uid = useId();
@@ -181,7 +188,7 @@ export default function PersonForm({
   const alertRef = useRef<HTMLDivElement>(null);
 
   const [values, setValues] = useState<PersonFormValues>(() => {
-    const v = valuesOf(initial);
+    const v = { ...valuesOf(initial), ...draft };
     return mode === "wafat" ? { ...v, is_living: false } : v;
   });
   const [otherNames, setOtherNames] = useState((initial?.other_names ?? []).join(", "));
@@ -222,6 +229,9 @@ export default function PersonForm({
   const onDirtyRef = useRef(onDirty);
   onDirtyRef.current = onDirty;
   useEffect(() => onDirtyRef.current?.(dirty), [dirty]);
+  const onValuesRef = useRef(onValues);
+  onValuesRef.current = onValues;
+  useEffect(() => onValuesRef.current?.(dirty ? values : null), [dirty, values]);
 
   // Focus "Nama" on opening (wafat: the date).
   useEffect(() => {
@@ -586,7 +596,7 @@ export default function PersonForm({
           {fields}
         </fieldset>
       </div>
-      {alert && (
+      {retrying ? <RetryAlert phone={phone} /> : alert && (
         <div ref={alertRef} className="rc-alert" role="alert" tabIndex={-1}>
           <CircleAlert size={20} aria-hidden />
           <p>{alert}</p>
@@ -600,6 +610,7 @@ export default function PersonForm({
           reason={!changed ? t("edit.nothingChanged") : null}
           blocked={blocked}
           submitting={busy}
+          retrying={retrying}
           onCancel={onCancel}
           onSubmit={submit}
         />
@@ -703,6 +714,8 @@ export interface FormFooterProps {
   /** The submit does nothing (a reason above, or an invalid field that says so itself). */
   blocked: boolean;
   submitting: boolean;
+  /** The save waits to be sent again: "Batal" still asks (and "Buang" stops it). */
+  retrying?: boolean;
   onCancel?: () => void;
   onSubmit: () => void;
   /** A danger text button at the left (desktop) or above the buttons, full width (phone). */
@@ -710,7 +723,7 @@ export interface FormFooterProps {
 }
 
 /** The sticky footer of the edit, marriage and link views: the composer's footer without the preview line. */
-export function FormFooter({ note, phone, submitLabel, reason, blocked, submitting, onCancel, onSubmit, danger }: FormFooterProps) {
+export function FormFooter({ note, phone, submitLabel, reason, blocked, submitting, retrying = false, onCancel, onSubmit, danger }: FormFooterProps) {
   const { t } = useI18n();
   const whyId = useId();
   const spin = useSpinner(submitting);
@@ -722,7 +735,7 @@ export function FormFooter({ note, phone, submitLabel, reason, blocked, submitti
       <div className="rc-foot-row">
         {!phone && danger ? <span className="rc-hint pf-foot-left">{danger}</span> : !phone && <span className="rc-hint" />}
         <div className="rc-foot-buttons">
-          {onCancel && <Button size={phone ? 56 : 48} onClick={() => !submitting && onCancel()}>{t("common.cancel")}</Button>}
+          {onCancel && <Button size={phone ? 56 : 48} onClick={() => (!submitting || retrying) && onCancel()}>{t("common.cancel")}</Button>}
           <button
             type="button"
             className={`btn btn-filled${phone ? " btn-lg" : ""}`}

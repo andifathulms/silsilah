@@ -2,6 +2,7 @@
 
 import { clearToken, getToken } from "./auth";
 import { stripChangePrefix } from "./errors";
+import { keepDraft } from "./form-draft";
 import type {
   ChangeLogEntry,
   ChangeOpInput,
@@ -117,6 +118,7 @@ function errorText(v: unknown): string {
 /** The session is over: back to the login page, then back here (the banner text is `session.ended`). */
 function endSession(hadToken: boolean) {
   if (typeof window === "undefined" || window.location.pathname.startsWith("/login")) return;
+  keepDraft(window.location.pathname); // what the open form held comes back after signing in
   clearToken();
   const next = encodeURIComponent(window.location.pathname + window.location.search);
   window.location.assign(`/login?next=${next}${hadToken ? "&sesi=berakhir" : ""}`);

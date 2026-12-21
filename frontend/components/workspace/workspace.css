@@ -26,6 +26,8 @@
 .wk-chip { display: inline-flex; align-items: center; gap: var(--s-1); min-height: 24px; font: 600 14px/20px var(--font-sans); color: var(--ink-soft); }
 .wk-save { display: inline-flex; align-items: center; gap: var(--s-1); font: 400 14px/20px var(--font-sans); color: var(--muted); }
 .wk-save[data-state="offline"] { color: var(--pending); font-weight: 600; }
+.wk-save[data-state="retrying"] { gap: var(--s-2); }
+.wk-save-words { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--danger); font-weight: 600; white-space: nowrap; }
 .wk-account { display: inline-grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
 .wk-top :is(.wk-home, .wk-switch, .wk-account):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 @media (hover: hover) and (pointer: fine) { .wk-top :is(.wk-home, .wk-switch, .wk-account):hover { background: var(--surface-2); } }
@@ -277,6 +279,7 @@ a.wk-chip { min-height: 48px; text-decoration: none; }
 .rc-info > svg { color: var(--info); }
 .rc-info > div { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
 .rc-info p, .rc-alert p { margin: 0; }
+.rc-alert-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); min-width: 0; }
 .rc-info-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .rc-alert { flex: none; margin: 0 var(--s-6) var(--s-3); border-color: var(--danger-edge); background: var(--danger-tint); color: var(--danger); }
 .rc-alert:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -508,3 +511,8 @@ a.wk-chip { min-height: 48px; text-decoration: none; }
 }
 /* Inside a dialog the picker's list flows under its field, so the dialog's own scroll shows all of it. */
 .dialog-body .picker-list.is-floating { position: static; max-height: none; }
+.wk-save-slot { display: inline-flex; flex: none; min-width: 0; }
+/* Phone: a retrying save takes its own row under the bar, words and "Coba sekarang" (spec-editor §6.6). */
+.wk-top:has(> .wk-save.is-row) { flex-wrap: wrap; height: auto; min-height: 56px; padding-top: var(--s-1); }
+.wk-top > .wk-save.is-row { order: 10; flex: 1 0 100%; justify-content: space-between; min-height: 48px; padding-left: var(--s-1); }
+.wk-top:has(> .wk-save.is-row) > .wk-switch-slot { flex: 1 1 0; }

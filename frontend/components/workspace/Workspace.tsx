@@ -6,7 +6,9 @@ import { Clock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { ApiError, api, isPlanLimit } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
-import { ChangeSet, commit, newIdempotencyKey, undoCommit, type CommitResult } from "@/lib/changes";
+import { announceSave, ChangeSet, commit, newIdempotencyKey, undoCommit, type CommitResult } from "@/lib/changes";
+import { isRetryable, retryDelay, RETRY_EVENT } from "@/lib/save-retry";
+import { takeDraft } from "@/lib/form-draft";
 import { familyOf, kindReasons, type RelativeKind } from "@/lib/composer";
 import { dropUndo, newestUndoable, pushUndo, type UndoEntry } from "@/lib/undo";
 import { buildGhosts, proposalTitle, touchesPerson, type Ghosts } from "@/lib/proposals";
@@ -78,6 +80,8 @@ export interface PanelViewState {
   /** Composer chooser opened by the key T: the last kind is already chosen. */
   preselect?: boolean;
   anchorId?: number | null; // composer; null = "untuk siapa?"
+  /** The form's values kept across a 401 (lib/form-draft.ts): its initial state. */
+  draft?: unknown;
   relationshipId?: number; // marriage, link
   requestId?: number; // review
   mode?: "edit" | "suggest" | "wafat"; // edit
@@ -94,6 +98,8 @@ export interface SaveOptions {
   action?: { label: string; onAction: () => void };
   /** Runs after "Urungkan" took the change back (archive: select the person again). */
   onUndo?: () => void;
+  /** The save met no answer or a server error and waits to be sent again: the form turns read-only and says so. */
+  onRetrying?: () => void;
 }
 
 /** What the workspace's parts need (CONTRACTS §5.2). */
@@ -127,8 +133,11 @@ export interface WorkspaceState {
   closeView: () => Promise<boolean>;
   /** A view reports whether it holds unsaved input (the dirty guard asks before leaving). */
   setViewDirty: (dirty: boolean) => void;
-  /** The one save of the editor: one request, one refetch, one toast with "Urungkan" (spec-editor §4.0, §6.5). */
+  /** The one save of the editor: one request, one refetch, one toast with "Urungkan" (spec-editor §4.0, §6.5). A save
+   *  that meets a dead connection is sent again with the same key until it is through (Task 25); stopped, it gives null. */
   saveChanges: (changes: ChangeSet, opts: SaveOptions) => Promise<CommitResult | null>;
+  /** "Buang" on a form whose save is retrying: the loop stops and nothing is sent again. */
+  stopRetry: () => void;
   /** A change made outside saveChanges (an approval): its toast with "Urungkan", and Ctrl/⌘ + Z. */
   toastUndo: (request: ChangeRequest, summary: string, message?: string) => void;
   isPhone: boolean;
@@ -167,6 +176,15 @@ export interface WorkspaceState {
   duplicateSuggestions: Person[];
   /** A selected in-law's own family that the open view leaves out ("Keluarga Nadia: 6 orang tidak ditampilkan"). */
   hiddenFamily: { n: number; show: () => void } | null;
+}
+
+/** What a retrying save gives back after "Buang". */
+const STOPPED = Symbol("stopped");
+
+/** Leaving the page while a save is retrying asks first (the browser's own question). */
+function askBeforeLeaving(e: BeforeUnloadEvent) {
+  e.preventDefault();
+  e.returnValue = "";
 }
 
 /** Keep the old object when nothing changed, so memos and the tree do not run again. */
@@ -214,6 +232,10 @@ export default function Workspace({ treeId }: { treeId: number }) {
   const [decided, setDecided] = useState<ChangeRequest[]>([]);
   const ready = useRef(false);
   const lastRefresh = useRef(0);
+  // A save that waits to be sent again (Task 25): polling pauses, leaving the page asks first.
+  const retryingRef = useRef(false);
+  const retryLoop = useRef<{ stop: () => void } | null>(null);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const [user, setUser] = useState<User | null>(null);
   useEffect(() => {
     api.me().then(setUser).catch(() => setUser(null));
@@ -253,7 +275,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
   // Read again every minute while visible, when the page comes back, never twice within 5 s, never under a dialog.
   useEffect(() => {
     const again = () => {
-      if (!ready.current || document.visibilityState !== "visible" || anyDialogOpen()) return;
+      if (!ready.current || document.visibilityState !== "visible" || anyDialogOpen() || retryingRef.current) return;
       if (navigator.onLine === false) return; // offline: the tree works from memory; "online" reads again
       if (Date.now() - lastRefresh.current < POLL_GAP_MS) return;
       refresh();
@@ -447,6 +469,23 @@ export default function Workspace({ treeId }: { treeId: number }) {
     else if (panel === "arsip") setDialog("archived");
   }, [status, tree, pending, ghosts, people, g, select]);
 
+  // What a form held when the session ended comes back once, after signing in again (lib/form-draft.ts).
+  const draftDone = useRef(false);
+  useEffect(() => {
+    if (status !== "ready" || !tree || draftDone.current) return;
+    draftDone.current = true;
+    const kept = takeDraft(window.location.pathname);
+    const v = kept?.view as (PanelViewState & { personId?: number }) | undefined;
+    if (!kept || !v) return;
+    const id = v.view === "composer" ? v.anchorId : v.personId;
+    if (id == null || !g.byId.has(id)) return;
+    select(id, { centre: true });
+    const { personId: _skip, ...view } = v;
+    void _skip;
+    setViewState({ ...view, draft: kept.values });
+    toast({ message: t("save.draftBack") });
+  }, [status, tree, g, select, toast, t]);
+
   // Generation depth for the free plan's limit (the server still enforces it).
   const gens = useMemo(() => generationIndex(people.map((p) => p.id), relationships), [people, relationships]);
 
@@ -517,8 +556,8 @@ export default function Workspace({ treeId }: { treeId: number }) {
   /** Leave the open view; a dirty one asks first ("Buang perubahan?"). False when the reader keeps it. */
   async function leaveView(): Promise<boolean> {
     if (viewRef.current.view === "person") return true;
-    if (savingRef.current) return false;
-    if (dirtyRef.current) {
+    if (savingRef.current && !retryingRef.current) return false;
+    if (dirtyRef.current || retryingRef.current) {
       const ok = await confirm({
         title: t("dirty.title"),
         body: t("dirty.body"),
@@ -528,6 +567,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
       });
       if (!ok) return false;
     }
+    retryLoop.current?.stop(); // "Buang": nothing is sent again
     dirtyRef.current = false;
     saveKey.current = null;
     setViewState({ view: "person" });
@@ -575,33 +615,93 @@ export default function Workspace({ treeId }: { treeId: number }) {
    * A refusal is thrown back to the form, which keeps every value.
    */
   async function saveChanges(changes: ChangeSet, opts: SaveOptions): Promise<CommitResult | null> {
-    const note = opts.note ?? "";
-    const content = JSON.stringify([changes.ops, note]);
-    if (saveKey.current?.content !== content) saveKey.current = { content, key: newIdempotencyKey() };
-    savingRef.current = true;
-    let result: CommitResult | null;
+    // One save at a time: a second one waits for the first (and for its retries).
+    const before = saveQueue.current;
+    let release = () => {};
+    saveQueue.current = new Promise<void>((r) => (release = r));
+    await before;
     try {
-      result = await commit(treeId, changes, note, saveKey.current.key);
-      await refresh();
+      const note = opts.note ?? "";
+      const content = JSON.stringify([changes.ops, note]);
+      if (saveKey.current?.content !== content) saveKey.current = { content, key: newIdempotencyKey() };
+      const key = saveKey.current.key;
+      savingRef.current = true;
+      let result: CommitResult | null;
+      try {
+        const sent = await commitRetrying(changes, note, key, opts.onRetrying);
+        if (sent === STOPPED) return null;
+        result = sent;
+        await refresh();
+      } finally {
+        savingRef.current = false;
+      }
+      dirtyRef.current = false;
+      saveKey.current = null;
+      setViewState({ view: "person" });
+      if (isPhone) setDetent("half");
+      if (!result) return null;
+      const entry: UndoEntry = { request: result.request, summary: opts.summary, at: Date.now() };
+      undoStack.current = pushUndo(undoStack.current, entry);
+      if (opts.onUndo) afterUndo.current.set(result.request.id, opts.onUndo);
+      const action = opts.action ?? { label: t("common.undo"), onAction: () => undo(entry) };
+      toast(
+        result.applied
+          ? { tone: "success", message: opts.summary, action }
+          : { message: opts.pending ?? t("undo.pending", { summary: opts.summary }), icon: Clock, action }
+      );
+      opts.after?.(result);
+      return result;
     } finally {
-      savingRef.current = false;
+      release();
     }
-    dirtyRef.current = false;
-    saveKey.current = null;
-    setViewState({ view: "person" });
-    if (isPhone) setDetent("half");
-    if (!result) return null;
-    const entry: UndoEntry = { request: result.request, summary: opts.summary, at: Date.now() };
-    undoStack.current = pushUndo(undoStack.current, entry);
-    if (opts.onUndo) afterUndo.current.set(result.request.id, opts.onUndo);
-    const action = opts.action ?? { label: t("common.undo"), onAction: () => undo(entry) };
-    toast(
-      result.applied
-        ? { tone: "success", message: opts.summary, action }
-        : { message: opts.pending ?? t("undo.pending", { summary: opts.summary }), icon: Clock, action }
-    );
-    opts.after?.(result);
-    return result;
+  }
+
+  /**
+   * `commit`, sent again while it meets no answer or a server error (spec-editor §6.6): the same bundle, note and key,
+   * after 2, 4, 8, 16 s and then every 30 s, or at once on the window's `online` event or "Coba sekarang". Any other
+   * answer ends the loop and is thrown back to the form. STOPPED after "Buang".
+   */
+  async function commitRetrying(changes: ChangeSet, note: string, key: string, onRetrying?: () => void): Promise<CommitResult | null | typeof STOPPED> {
+    const ctl = { stopped: false, wake: null as null | (() => void) };
+    let n = 0;
+    try {
+      for (;;) {
+        try {
+          return await commit(treeId, changes, note, key);
+        } catch (err) {
+          if (!isRetryable(err)) throw err;
+          n += 1;
+          if (n === 1) {
+            retryingRef.current = true;
+            retryLoop.current = { stop: () => { ctl.stopped = true; ctl.wake?.(); } };
+            window.addEventListener("beforeunload", askBeforeLeaving);
+            onRetrying?.();
+          }
+          announceSave("retrying");
+          await new Promise<void>((resolve) => {
+            const go = () => {
+              window.clearTimeout(timer);
+              window.removeEventListener("online", go);
+              window.removeEventListener(RETRY_EVENT, go);
+              ctl.wake = null;
+              resolve();
+            };
+            const timer = window.setTimeout(go, retryDelay(n));
+            window.addEventListener("online", go);
+            window.addEventListener(RETRY_EVENT, go);
+            ctl.wake = go;
+          });
+          if (ctl.stopped) return STOPPED;
+        }
+      }
+    } finally {
+      if (n > 0) {
+        retryingRef.current = false;
+        retryLoop.current = null;
+        window.removeEventListener("beforeunload", askBeforeLeaving);
+      }
+      if (ctl.stopped) announceSave("error"); // the top bar stops saying "mencoba lagi"
+    }
   }
 
   function toastUndo(request: ChangeRequest, summary: string, message?: string) {
@@ -891,6 +991,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
     closeView: () => leaveView(),
     setViewDirty,
     saveChanges,
+    stopRetry: () => retryLoop.current?.stop(),
     toastUndo,
     isPhone,
     recent: recent.current,

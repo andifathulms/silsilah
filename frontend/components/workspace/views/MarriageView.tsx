@@ -13,12 +13,16 @@ import MarriageForm, { effectiveEnd, endBeforeStart, marriageValuesOf, type Marr
 import { useFeedback } from "@/components/ui/Feedback";
 import type { WorkspaceState } from "../Workspace";
 import ViewHeader, { PhoneView } from "./ViewHeader";
+import { RetryAlert } from "../SaveStatus";
 
 /** A refusal of a view's save: "Hubungan ini sudah tidak ada." refreshes and closes; anything else stays in the form. */
 export function useViewSave(ws: WorkspaceState) {
   const { t } = useI18n();
   const [alert, setAlert] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The save waits to be sent again (Task 25): read-only, the retry alert.
+  const [retrying, setRetrying] = useState(false);
+  const onRetrying = useCallback(() => setRetrying(true), []);
   const run = useCallback(
     async (fn: () => Promise<unknown>) => {
       setBusy(true);
@@ -36,19 +40,21 @@ export function useViewSave(ws: WorkspaceState) {
         } else setAlert(text);
       } finally {
         setBusy(false);
+        setRetrying(false);
       }
     },
     [ws, t]
   );
-  return { alert, setAlert, busy, run };
+  return { alert, setAlert, busy, run, retrying, onRetrying };
 }
 
-/** The form alert above the footer (`role="alert"`, focus moved to it). */
-export function ViewAlert({ text }: { text: string | null }) {
+/** The form alert above the footer (`role="alert"`, focus moved to it); while the save retries, the retry alert. */
+export function ViewAlert({ text, retrying = false, phone = false }: { text: string | null; retrying?: boolean; phone?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (text) ref.current?.focus();
   }, [text]);
+  if (retrying) return <RetryAlert phone={phone} />;
   if (!text) return null;
   return (
     <div ref={ref} className="rc-alert" role="alert" tabIndex={-1}>
@@ -85,7 +91,7 @@ export default function MarriageView({ ws, phone }: { ws: WorkspaceState; phone:
   const [initial] = useState(() => (rel ? marriageValuesOf(rel) : null));
   const [values, setValues] = useState<MarriageValues | null>(initial);
   const [badDate, setBadDate] = useState<Record<string, boolean>>({});
-  const { alert, setAlert, busy, run } = useViewSave(ws);
+  const { alert, setAlert, busy, run, retrying, onRetrying } = useViewSave(ws);
   const dirty = JSON.stringify(values) !== JSON.stringify(initial);
   const setViewDirty = ws.setViewDirty;
   useEffect(() => setViewDirty(dirty), [dirty, setViewDirty]);
@@ -114,7 +120,7 @@ export default function MarriageView({ ws, phone }: { ws: WorkspaceState; phone:
       end_reason: v.status === "married" ? "" : v.status,
     });
     const summary = t("marriage.done", names);
-    return run(() => ws.saveChanges(changes, { summary, pending: pendingOf(t("cr.titleMarriage", names)) }));
+    return run(() => ws.saveChanges(changes, { summary, pending: pendingOf(t("cr.titleMarriage", names)), onRetrying }));
   }
 
   async function remove() {
@@ -126,7 +132,7 @@ export default function MarriageView({ ws, phone }: { ws: WorkspaceState; phone:
     });
     if (!ok) return;
     const summary = t("marriage.removed", names);
-    await run(() => ws.saveChanges(new ChangeSet().unlink(rel!.id), { summary, pending: pendingOf(t("cr.titleUnlink", names)) }));
+    await run(() => ws.saveChanges(new ChangeSet().unlink(rel!.id), { summary, pending: pendingOf(t("cr.titleUnlink", names)), onRetrying }));
   }
 
   const danger = (
@@ -169,13 +175,14 @@ export default function MarriageView({ ws, phone }: { ws: WorkspaceState; phone:
             />
           </fieldset>
         </div>
-        <ViewAlert text={alert} />
+        <ViewAlert text={alert} retrying={retrying} phone={phone} />
         <FormFooter
           phone={phone}
           submitLabel={ws.proposing ? t("composer.submit.propose") : t("common.save")}
           reason={!dirty ? t("edit.nothingChanged") : null}
           blocked={blocked}
           submitting={busy}
+          retrying={retrying}
           onCancel={close}
           onSubmit={save}
           danger={danger}

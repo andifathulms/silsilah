@@ -8,6 +8,7 @@ import { useI18n } from "@/lib/i18n";
 import Button from "@/components/ui/Button";
 import { useFeedback } from "@/components/ui/Feedback";
 import type { SaveOptions, WorkspaceState } from "@/components/workspace/Workspace";
+import { ViewAlert } from "@/components/workspace/views/MarriageView";
 
 export type Saving = "idle" | "sending" | "retrying";
 
@@ -21,6 +22,9 @@ export function useDialogSave(ws: WorkspaceState, onClose: () => void) {
   const [alert, setAlert] = useState<string | null>(null);
   const [saving, setSaving] = useState<Saving>("idle");
   const dirty = useRef(false);
+  const stopped = useRef(false);
+  const savingRef = useRef<Saving>("idle");
+  savingRef.current = saving;
   const setDirty = useCallback((d: boolean) => {
     dirty.current = d;
   }, []);
@@ -30,7 +34,8 @@ export function useDialogSave(ws: WorkspaceState, onClose: () => void) {
       setSaving("sending");
       setAlert(null);
       try {
-        await ws.saveChanges(changes, opts);
+        const result = await ws.saveChanges(changes, { ...opts, onRetrying: () => setSaving("retrying") });
+        if (!result && stopped.current) return; // "Buang" stopped the retries; the dialog is already gone
         dirty.current = false;
         onClose();
       } catch (err) {
@@ -48,9 +53,23 @@ export function useDialogSave(ws: WorkspaceState, onClose: () => void) {
     [ws, onClose, t]
   );
 
-  /** "Batal": a dirty form asks first ("Buang perubahan?"). */
+  /** Closing for good: a save that is retrying stops ("Buang"), nothing is sent again. */
+  const discard = useCallback(() => {
+    if (savingRef.current === "retrying") {
+      stopped.current = true;
+      ws.stopRetry();
+    }
+    dirty.current = false;
+    onClose();
+  }, [ws, onClose]);
+
+  /** The dialog's own close (Escape, ×, the scrim) asks while something is typed or a save is retrying. */
+  const isDirty = useCallback(() => (dirty.current && savingRef.current === "idle") || savingRef.current === "retrying", []);
+
+  /** "Batal": a dirty form, or a save that is retrying, asks first ("Buang perubahan?"). */
   const cancel = useCallback(async () => {
-    if (dirty.current) {
+    if (savingRef.current === "sending") return;
+    if (dirty.current || savingRef.current === "retrying") {
       const ok = await confirm({
         title: t("dirty.title"),
         body: t("dirty.body"),
@@ -60,14 +79,18 @@ export function useDialogSave(ws: WorkspaceState, onClose: () => void) {
       });
       if (!ok) return;
     }
-    dirty.current = false;
-    onClose();
-  }, [confirm, onClose, t]);
+    discard();
+  }, [confirm, discard, t]);
 
-  return { alert, setAlert, saving, busy: saving !== "idle", readOnly: saving !== "idle", run, cancel, setDirty };
+  return { alert, setAlert, saving, busy: saving !== "idle", readOnly: saving !== "idle", run, cancel, discard, isDirty, setDirty };
 }
 
 export type DialogSave = ReturnType<typeof useDialogSave>;
+
+/** The form alert of a dialog: the refusal, or while the save retries the retry alert. */
+export function DialogAlert({ save, phone }: { save: DialogSave; phone: boolean }) {
+  return <ViewAlert text={save.alert} retrying={save.saving === "retrying"} phone={phone} />;
+}
 
 /** The dialog's sticky footer: outline "Batal", the filled action on the right. */
 export function DialogFoot({ save, submitLabel, disabled, onSubmit }: { save: DialogSave; submitLabel: string; disabled?: boolean; onSubmit: () => void }) {

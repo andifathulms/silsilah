@@ -17,8 +17,7 @@ import PersonPicker, { usePersonIndex, type Couple } from "@/components/ui/Perso
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import Switch from "@/components/ui/Switch";
 import type { WorkspaceState } from "@/components/workspace/Workspace";
-import { DialogFoot, useDialogSave } from "./dialog-save";
-import { ViewAlert } from "@/components/workspace/views/MarriageView";
+import { DialogAlert, DialogFoot, useDialogSave } from "./dialog-save";
 
 const KIND_LINE: Record<LinkKind, string> = { bio: "changeParents.nowBio", adopted: "changeParents.nowAdopted", raised: "changeParents.nowRaised" };
 
@@ -135,9 +134,9 @@ export default function ChangeParentsForm({ ws, child, open, onClose }: { ws: Wo
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={save.discard}
       title={t("changeParents.titleFor", { name: fullName(child) })}
-      isDirty={() => dirty && !save.busy}
+      isDirty={save.isDirty}
       footer={
         <DialogFoot
           save={save}
@@ -214,7 +213,7 @@ export default function ChangeParentsForm({ ws, child, open, onClose }: { ws: Wo
         <p className="rc-muted">{t("changeParents.hint", { name: child.name })}</p>
         {trusted && <p className="rc-muted">{t("link.needsReview")}</p>}
       </fieldset>
-      <ViewAlert text={save.alert} />
+      <DialogAlert save={save} phone={ws.isPhone} />
     </Dialog>
   );
 }

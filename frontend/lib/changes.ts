@@ -171,10 +171,12 @@ export interface CommitResult {
 
 /** Every write of the tree announces itself; the top bar listens (spec-editor §6.6). */
 export const SAVE_EVENT = "silsilah:save";
-export type SaveEventDetail = { phase: "start" | "done" | "error" };
-const announce = (phase: SaveEventDetail["phase"]) => {
+/** "retrying": a save met no answer or a server error and waits to be sent again (spec-editor §6.6). */
+export type SaveEventDetail = { phase: "start" | "done" | "error" | "retrying" };
+export function announceSave(phase: SaveEventDetail["phase"]): void {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent<SaveEventDetail>(SAVE_EVENT, { detail: { phase } }));
-};
+}
+const announce = announceSave;
 
 /** A v4 UUID. crypto.randomUUID() needs a secure context; getRandomValues does not. */
 export function newIdempotencyKey(): string {
