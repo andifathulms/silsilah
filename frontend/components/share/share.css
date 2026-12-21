@@ -193,3 +193,48 @@
 .sl-go { flex: none; }
 @media (hover: hover) and (pointer: fine) { .sl-row:hover { background: var(--surface-2); } }
 @media (min-width: 760px) { .sl > section { max-width: 680px; margin-inline: auto; } }
+
+/* The visitor's person sheet, panel and drawer (05 Task 17; boards Share-phone frame 4, Share-desktop frames 2-3). */
+.pp { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.pp h2, .pp h3, .pp p, .pp dl, .pp dd, .pp ol { margin: 0; }
+.pp-head { display: flex; flex-direction: column; gap: 12px; }
+.pp-who { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.pp-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pp-name { font: 600 var(--t-name-lg)/var(--lh-name-lg) var(--font-serif); color: var(--ink); text-wrap: balance; overflow-wrap: anywhere; }
+.pp-nick { font-size: 16px; line-height: 24px; color: var(--muted); }
+.pp-life { font-size: 14px; line-height: 20px; color: var(--ink-soft); }
+.pp-relation { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.pp-chip { box-sizing: border-box; height: 32px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: var(--r-pill);
+  background: var(--accent-tint); color: var(--link); font: 600 14px/20px var(--font-sans); }
+.pp-ask { height: auto; min-height: 48px; padding-block: 12px; white-space: normal; text-align: left; justify-content: flex-start; }
+.pp-lock { display: flex; flex-direction: column; align-items: flex-start; }
+.pp-lock p { display: flex; gap: 8px; font-size: 14px; line-height: 20px; color: var(--muted); }
+.pp-lock svg { flex: none; margin-top: 2px; }
+.pp-lock .btn { margin-left: 16px; }
+.pp-section { display: flex; flex-direction: column; gap: 8px; }
+.pp-section > h3 { font: 600 14px/20px var(--font-sans); color: var(--muted); }
+.pp-moments { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pp-moments li { display: flex; gap: 16px; font-size: 16px; line-height: 24px; }
+.pp-moments b { flex: none; width: 40px; font-size: 14px; font-weight: 600; color: var(--ink-soft); }
+.pp-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; font-size: 16px; line-height: 24px; }
+.pp-facts > div { display: contents; }
+.pp-facts dt { color: var(--muted); font-size: 14px; }
+.pp-facts dd { overflow-wrap: anywhere; }
+.pp-family { margin: 0 -12px; gap: 16px; }
+.pp-family > h3 { margin: 0 12px; }
+.pp-group { display: flex; flex-direction: column; }
+.pp .pp-sub { margin: 0 12px 4px; font: 600 14px/20px var(--font-sans); color: var(--ink-soft); }
+.pp-group .person-row { width: 100%; }
+.pp-notes { font-size: 16px; line-height: 24px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pp-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pp-photos > * { display: block; aspect-ratio: 1; padding: 0; border: 0; border-radius: var(--r-sm); overflow: hidden; background: var(--surface-2); cursor: zoom-in; }
+.pp-photos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pp-foot { font-size: 14px; line-height: 20px; color: var(--muted); }
+.pp-foot a { font-weight: 600; }
+.pp-foot svg { vertical-align: -2px; }
+/* The phone sheet at its 200 px stop: everything fits. */
+.pp.is-peek { gap: 4px; }
+.pp-peek-head { display: flex; align-items: flex-start; gap: 8px; margin-right: -8px; }
+.pp.is-peek .pp-name { flex: 1 1 auto; min-width: 0; font-size: 24px; line-height: 30px; padding-top: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp.is-peek .pp-life { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 8px; }
+.pp.is-peek .pp-ask { max-height: 64px; }

@@ -1,237 +1,282 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Copy, Lock, X } from "lucide-react";
+import { useEffect, useMemo, useRef } from "react";
+import { ArrowLeftRight, ArrowRight, Link as LinkIcon, Lock, MessageCircle, UserRound } from "lucide-react";
+import { useFeedback } from "@/components/ui/Feedback";
+import Avatar from "@/components/ui/Avatar";
+import IconButton from "@/components/ui/IconButton";
+import PersonRow from "@/components/ui/PersonRow";
 import { mediaUrl } from "@/lib/api-base";
-import type { Person, PublicPerson } from "@/lib/types";
-import { useI18n } from "@/lib/i18n";
-import { formatPersonDate, fullName, genderClass, initials, lifespan } from "@/lib/people";
 import { familyTitle } from "@/lib/family-title";
-import { birthPosition, lifeMoments, relativesOf, type ShareGraph } from "@/lib/share-family";
-import WhatsAppGlyph from "./WhatsAppGlyph";
+import { day, lifeLine } from "@/lib/format";
+import { I18nExtend, useI18n, type DictSet } from "@/lib/i18n";
+import { peopleEn, peopleId } from "@/lib/i18n-people";
+import { panelFamily, type FamilyGroup, type FamilySection } from "@/lib/panel-family";
+import { fullName } from "@/lib/people";
+import { birthPosition, lifeMoments, shareGraph } from "@/lib/share-family";
+import type { Person, PublicPerson, PublicShare } from "@/lib/types";
+import KinshipCard from "./KinshipCard";
+import { useShare } from "./ShareState";
 
-interface Props {
-  person: PublicPerson;
-  graph: ShareGraph;
-  treeName: string;
-  /** Link to this person on the share page (`?p=<id>`). */
-  personUrl: string;
-  /** Staff support view: no "share this profile". */
-  noShare?: boolean;
-  onSelect: (id: number) => void;
-  /** "How am I related?" card, rendered under the family. */
-  kinship?: React.ReactNode;
+const PEOPLE: DictSet = { en: peopleEn, id: peopleId };
+
+export interface PublicProfileProps {
+  payload: PublicShare;
+  personId: number;
+  /** The phone sheet at its 200 px stop: name, one line and one action. */
+  peek?: boolean;
+  /** "Lihat jalurnya": the sheet goes up to its half stop, at the kinship block. */
+  onSeePath?: () => void;
+  /** Close the phone sheet (clears the selection). */
+  onClose?: () => void;
+  /** Relation words of living people once "Anda" is picked. */
+  words?: Map<number, string>;
+  /** A new value opens the name picker inside the kinship block. */
+  pick?: number;
 }
 
-/** Read-only profile for a share-link visitor. No edit, comment or claim. */
-export default function PublicProfile({ person, graph, treeName, personUrl, onSelect, kinship, noShare }: Props) {
+/**
+ * What a visitor reads about one person (05 Task 17; boards Share-phone frame 4, Share-desktop frames 2-3): the
+ * sheet, the docked panel and the drawer. Its own chunk with its own words: loaded with the first selection.
+ */
+export default function PublicProfile(props: PublicProfileProps) {
+  return (
+    <I18nExtend dicts={PEOPLE}>
+      <Profile {...props} />
+    </I18nExtend>
+  );
+}
+
+function Profile({ payload, personId, peek = false, onSeePath, onClose, words, pick }: PublicProfileProps) {
   const { t, locale } = useI18n();
-  const [copied, setCopied] = useState(false);
-  const [lightbox, setLightbox] = useState<number | null>(null);
-  const g = genderClass(person.gender);
-  const photo = mediaUrl(person.photo);
-  const rel = relativesOf(graph, person.id);
+  const { toast } = useFeedback();
+  const s = useShare();
+  const top = useRef<HTMLElement>(null);
+  const graph = useMemo(() => shareGraph(payload.people, payload.relationships), [payload]);
+  const person: PublicPerson | undefined = graph.byId.get(personId) as PublicPerson | undefined;
+  const full = !!s.support?.full;
+
+  // A new person starts at the top of the panel; the focus stays in the tree.
+  useEffect(() => {
+    const el = top.current;
+    const scroller = el?.closest(".share-panel, .detent-body, .sl-person");
+    if (scroller) scroller.scrollTop = 0;
+  }, [personId]);
+
+  if (!person) return null;
+  const name = fullName(person);
+  const f = panelFamily({
+    person, centredId: null, people: payload.people, relationships: payload.relationships, coparents: payload.coparents ?? [],
+    editor: full, canReview: false, nameOf: fullName, t, locale,
+  });
   const pos = birthPosition(graph, person.id);
-  const moments = lifeMoments(graph, person.id);
-  const born = formatPersonDate(person.birth_date, person.birth_date_precision, locale);
-  const died = formatPersonDate(person.death_date, person.death_date_precision, locale);
-  const span = lifespan(person);
-  const siblings = [...rel.siblingsFull, ...rel.siblingsHalf];
+  const life = [lifeLine(person, locale), pos ? t("panel.birthPos", { n: pos.n, of: pos.of }) : ""].filter(Boolean).join(" · ");
+  const isMe = s.me === person.id;
+  const word = s.me != null && !isMe ? words?.get(person.id) : undefined;
 
-  useEffect(() => setLightbox(null), [person.id]);
+  const relation =
+    s.me == null || s.support ? null : isMe ? (
+      <p className="pp-relation">
+        <span className="pp-chip"><UserRound size={16} aria-hidden />{t("kin.isYou")}</span>
+        <button type="button" className="btn btn-text" onClick={() => s.setMe(null)}>{t("kin.notMe")}</button>
+      </p>
+    ) : word ? (
+      <p className="pp-relation">
+        <span className="pp-chip"><UserRound size={16} aria-hidden />{word}</span>
+        {peek && onSeePath && <button type="button" className="btn btn-text" onClick={onSeePath}>{t("kin.seePath")}</button>}
+      </p>
+    ) : null;
+  const ask =
+    !s.support && s.me == null && payload.people.length > 1 ? (
+      <button type="button" className="btn btn-block pp-ask" onClick={() => s.open("picker")}>
+        <ArrowLeftRight className="icon" aria-hidden />
+        <span>{t("kin.ask", { name })}</span>
+      </button>
+    ) : null;
 
-  const sub = [
-    pos ? t("spub.birthPos", { n: pos.n, of: pos.of }) : "",
-    person.birth_place || person.origin_place || "",
-  ].filter(Boolean);
+  if (peek)
+    return (
+      <article className="pp is-peek" ref={top}>
+        <div className="pp-peek-head">
+          <h2 className="pp-name">{name}</h2>
+          {onClose && <IconButton kind="close" label={t("common.close")} onClick={onClose} />}
+        </div>
+        <p className="pp-life num">{life}</p>
+        {relation ?? ask}
+      </article>
+    );
 
-  async function copy() {
+  const url = typeof window === "undefined" ? `/share/${s.token}?p=${person.id}` : `${window.location.origin}/share/${s.token}?p=${person.id}`;
+  const copy = async () => {
     try {
-      await navigator.clipboard.writeText(personUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
+      await navigator.clipboard.writeText(url);
+      toast({ message: t("spub.copied"), tone: "success" });
     } catch {
-      window.prompt(t("sharebtn.copy"), personUrl);
+      window.prompt(t("spub.copy"), url);
     }
-  }
-  const wa = `https://wa.me/?text=${encodeURIComponent(
-    t("spub.waText", { name: fullName(person), familyTitle: familyTitle(treeName, locale), url: personUrl })
-  )}`;
+  };
+  const wa = `https://wa.me/?text=${encodeURIComponent(t("spub.waText", { name, familyTitle: familyTitle(payload.tree.name, locale), url }))}`;
+
+  const moments = lifeMoments(graph, person.id);
+  const born = person.birth_date ? day(person.birth_date, person.birth_date_precision ?? "exact", locale) : "";
+  const died = person.death_date ? day(person.death_date, person.death_date_precision ?? "exact", locale) : "";
+  const facts: [string, string][] = (
+    [
+      [t("spub.born"), [born, person.birth_place].filter(Boolean).join(", ")],
+      [t("spub.died"), [died, person.death_place].filter(Boolean).join(", ")],
+      [t("spub.burial"), [person.burial_place, person.burial_plot].filter(Boolean).join(", ")],
+      [t("spub.origin"), person.origin_place ?? ""],
+      [t("spub.marga"), person.marga ?? ""],
+    ] as [string, string][]
+  ).filter(([, v]) => v && (!person.is_living || full || v === person.marga));
+  const living = (p: Person) => p.is_living;
+  const metaOf = (p: Person, meta: string) => meta || (living(p) ? (s.me != null && s.me !== p.id ? words?.get(p.id) : undefined) ?? t("spub.living") : "");
+  const photos = !person.is_living ? person.media : [];
 
   return (
-    <article className="sp">
-      <header className={`sp-head ${person.is_living ? "living" : "deceased"}`}>
-        <div className={`sp-portrait ${g}${photo ? " has-photo" : ""}`}>
-          {photo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} alt="" />
-          ) : (
-            <span aria-hidden>{initials(person.name)}</span>
-          )}
+    <article className="pp" ref={top}>
+      <header className="pp-head">
+        <div className="pp-who">
+          <Avatar person={person} photoUrl={person.is_living && !full ? null : mediaUrl(person.photo)} />
+          <div className="pp-id">
+            <h2 className="pp-name">{name}</h2>
+            {person.nickname && <p className="pp-nick">“{person.nickname}”</p>}
+          </div>
         </div>
-        <div className="sp-id">
-          <h2 className="sp-name">{fullName(person)}</h2>
-          {person.nickname && <div className="sp-nick">&ldquo;{person.nickname}&rdquo;</div>}
-          <div className="sp-life num">{span || (person.is_living ? t("spub.living") : "")}</div>
-          {sub.length > 0 && <div className="sp-sub">{sub.join(" · ")}</div>}
-        </div>
+        <p className="pp-life num">{life}</p>
+        {relation}
       </header>
 
+      {!s.support && (s.me != null || (pick ?? 0) > 0) && payload.people.length > 1 ? (
+        <KinshipCard token={s.token} graph={graph} person={person} kinshipStyle={payload.tree.kinship_style} me={s.me} onMe={s.setMe} pick={pick} />
+      ) : (
+        ask
+      )}
+
+      {person.is_living && !full && (
+        <div className="pp-lock">
+          <p><Lock size={16} aria-hidden />{t("privacy.lockNote")}</p>
+          <button type="button" className="btn btn-text" onClick={() => s.open("privacy")}>{t("common.learnMore")}</button>
+        </div>
+      )}
+
       {moments.length >= 2 && (
-        <ol className="sp-timeline" aria-label={t("spub.timeline")}>
-          {moments.map((m) => (
-            <li key={m.kind}>
-              <b className="num">{m.year}</b>
-              <span>{t(`spub.moment.${m.kind}`)}</span>
-            </li>
+        <section className="pp-section">
+          <h3>{t("spub.timeline")}</h3>
+          <ol className="pp-moments">
+            {moments.map((m, i) => (
+              <li key={i}>
+                <b className="num">{m.year}</b>
+                <span>
+                  {m.kind === "married" && m.partner != null && graph.byId.get(m.partner)
+                    ? t("spub.moment.marriedTo", { name: fullName(graph.byId.get(m.partner)!) })
+                    : t(`spub.moment.${m.kind}`)}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {facts.length > 0 && (
+        <dl className="pp-facts">
+          {facts.map(([k, v]) => (
+            <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
           ))}
-        </ol>
-      )}
-
-      {person._private_redacted && (
-        <p className="sp-private"><Lock size={14} /> {t("spub.private")}</p>
-      )}
-
-      {(born || died || person.burial_place || person.origin_place || person.marga) && (
-        <dl className="sp-facts">
-          {born && (<><dt>{t("spub.born")}</dt><dd>{[born, person.birth_place].filter(Boolean).join(", ")}</dd></>)}
-          {died && (<><dt>{t("spub.died")}</dt><dd>{[died, person.death_place].filter(Boolean).join(", ")}</dd></>)}
-          {person.burial_place && (
-            <><dt>{t("spub.burial")}</dt><dd>{[person.burial_place, person.burial_plot].filter(Boolean).join(", ")}</dd></>
-          )}
-          {person.origin_place && (<><dt>{t("spub.origin")}</dt><dd>{person.origin_place}</dd></>)}
-          {person.marga && (<><dt>{t("spub.marga")}</dt><dd>{person.marga}</dd></>)}
         </dl>
       )}
 
-      <div className="sp-family">
-        <FamilyRow label={t("panel.parents")} people={rel.parents} onSelect={onSelect} />
-        <FamilyRow label={t("panel.spouses")} people={rel.spouses} onSelect={onSelect} />
-        <FamilyRow label={t("panel.children")} people={rel.children} onSelect={onSelect} />
-        <FamilyRow label={t("spub.siblings")} people={siblings} onSelect={onSelect} />
-      </div>
+      {f.groups.some((g) => g.count > 0) && (
+        <section className="pp-section pp-family">
+          <h3>{t("spub.family")}</h3>
+          {familyBlocks(f.groups, person, graph, t).map((b) => (
+            <div key={b.key} className="pp-group">
+              <p className="pp-sub">{b.label}</p>
+              {b.rows.map((r) => (
+                <PersonRow key={r.person.id} person={r.person} meta={metaOf(r.person, r.meta) || undefined} onSelect={(id) => s.select(id, { centre: true })} />
+              ))}
+            </div>
+          ))}
+        </section>
+      )}
 
-      {kinship}
+      {!person.is_living && person.notes && <p className="pp-notes">{person.notes}</p>}
 
-      {person.notes && <p className="sp-notes prewrap">{person.notes}</p>}
-
-      {person.media.length > 0 && (
-        <section className="sp-photos" aria-label={t("spub.photos")}>
-          <div className="sp-label">{t("spub.photos")}</div>
-          <div className="sp-grid">
-            {person.media.map((m, i) => (
-              <button key={m.id} type="button" className="sp-thumb" onClick={() => setLightbox(i)} aria-label={m.caption || t("spub.photo", { n: i + 1 })}>
+      {photos.length > 0 && (
+        <section className="pp-section">
+          <h3>{t("spub.photos")}</h3>
+          <div className="pp-photos">
+            {photos.map((m, i) => (
+              <a key={m.id} href={mediaUrl(m.image) ?? "#"} target="_blank" rel="noopener noreferrer" aria-label={m.caption || t("spub.photo", { n: i + 1 })}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={mediaUrl(m.image) ?? ""} alt="" loading="lazy" />
-              </button>
+              </a>
             ))}
           </div>
         </section>
       )}
 
-      {!noShare && <div className="sp-share">
-        <div className="sp-label">{t("spub.shareThis")}</div>
-        <div className="sp-share-row">
-          <button type="button" onClick={copy}>
-            {copied ? <Check size={15} /> : <Copy size={15} />}
-            {copied ? t("sharebtn.copied") : t("sharebtn.copy")}
+      {!s.support && (
+        <section className="pp-section pp-share">
+          <h3>{t("spub.shareThis")}</h3>
+          <button type="button" className="btn btn-block" onClick={() => void copy()}>
+            <LinkIcon className="icon" aria-hidden />
+            {t("spub.copy")}
           </button>
-          <a className="btn primary" href={wa} target="_blank" rel="noopener noreferrer">
-            <WhatsAppGlyph size={15} /> WhatsApp
+          <a className="btn btn-block" href={wa} target="_blank" rel="noopener noreferrer">
+            <MessageCircle className="icon" aria-hidden />
+            {t("spub.whatsapp")}
           </a>
-        </div>
-      </div>}
+        </section>
+      )}
 
-      {lightbox != null && person.media[lightbox] && (
-        <Lightbox
-          items={person.media}
-          index={lightbox}
-          onIndex={setLightbox}
-          onClose={() => setLightbox(null)}
-        />
+      {!s.support && (
+        <p className="pp-foot">
+          {t("pub.madeWith")} · <a href={locale === "en" ? "/en" : "/"}>{t("pub.makeYours")} <ArrowRight size={14} aria-hidden /></a>
+        </p>
       )}
     </article>
   );
 }
 
-function FamilyRow({ label, people, onSelect }: { label: string; people: Person[]; onSelect: (id: number) => void }) {
-  if (!people.length) return null;
-  return (
-    <div className="sp-row">
-      <div className="sp-label">{label}</div>
-      <div className="sp-chips">
-        {people.map((p) => {
-          const photo = mediaUrl(p.photo);
-          return (
-            <button key={p.id} type="button" className="sp-chip" onClick={() => onSelect(p.id)}>
-              <span className={`sp-chip-av ${genderClass(p.gender)}${p.is_living ? "" : " deceased"}`}>
-                {photo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={photo} alt="" />
-                ) : (
-                  initials(p.name)
-                )}
-              </span>
-              <span className="truncate">{p.nickname || p.name}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
+/** Siblings by the parents they share, as panel-family's siblingWord decides "seayah": two known parents on both sides. */
+function sideOf(graph: ReturnType<typeof shareGraph>, me: number, other: number): "full" | "paternal" | "maternal" | "one" {
+  const mine = graph.parents.get(me) ?? [];
+  const theirs = graph.parents.get(other) ?? [];
+  const shared = mine.filter((x) => theirs.includes(x));
+  if (!(shared.length === 1 && mine.length >= 2 && theirs.length >= 2)) return "full";
+  const g = graph.byId.get(shared[0])?.gender;
+  return g === "male" ? "paternal" : g === "female" ? "maternal" : "one";
 }
 
-function Lightbox({
-  items,
-  index,
-  onIndex,
-  onClose,
-}: {
-  items: PublicPerson["media"];
-  index: number;
-  onIndex: (i: number) => void;
-  onClose: () => void;
-}) {
-  const { t } = useI18n();
-  const item = items[index];
-  const many = items.length > 1;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      else if (e.key === "ArrowRight" && many) onIndex((index + 1) % items.length);
-      else if (e.key === "ArrowLeft" && many) onIndex((index - 1 + items.length) % items.length);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [index, items.length, many, onClose, onIndex]);
+type T = (key: string, vars?: Record<string, string | number>) => string;
+interface Block { key: string; label: string; rows: FamilySection["rows"] }
 
-  return (
-    <div className="sp-lightbox" role="dialog" aria-modal="true" aria-label={item.caption || t("spub.photos")} onClick={onClose}>
-      <button type="button" className="sp-lb-close icon-btn" onClick={onClose} aria-label={t("spub.close")}>
-        <X size={20} />
-      </button>
-      <figure onClick={(e) => e.stopPropagation()}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={mediaUrl(item.image) ?? ""} alt={item.caption || ""} />
-        {(item.caption || many) && (
-          <figcaption>
-            {item.caption}
-            {many && <span className="num"> · {index + 1}/{items.length}</span>}
-          </figcaption>
-        )}
-      </figure>
-      {many && (
-        <>
-          <button type="button" className="sp-lb-nav prev icon-btn" aria-label={t("spub.prev")}
-            onClick={(e) => { e.stopPropagation(); onIndex((index - 1 + items.length) % items.length); }}>
-            <ChevronLeft size={22} />
-          </button>
-          <button type="button" className="sp-lb-nav next icon-btn" aria-label={t("spub.next")}
-            onClick={(e) => { e.stopPropagation(); onIndex((index + 1) % items.length); }}>
-            <ChevronRight size={22} />
-          </button>
-        </>
-      )}
-    </div>
-  );
+/** The family as the profile lists it: "Orang tua", "Pasangan", "Anak" or "Anak dari Nadia (2)" per other parent, then
+ *  the siblings split by the parents they share ("Saudara kandung", "Saudara seayah", …). */
+function familyBlocks(groups: FamilyGroup[], person: Person, graph: ReturnType<typeof shareGraph>, t: T): Block[] {
+  const out: Block[] = [];
+  for (const g of groups) {
+    if (!g.count) continue;
+    if (g.kind === "parent") out.push({ key: "parent", label: t("panel.parents"), rows: g.sections.flatMap((x) => x.rows) });
+    else if (g.kind === "spouse") out.push({ key: "spouse", label: t("panel.spouses"), rows: g.sections.flatMap((x) => x.rows) });
+    else if (g.kind === "child") {
+      g.sections.forEach((sec, i) => {
+        if (sec.label == null) return out.push({ key: `child-${i}`, label: t("panel.children"), rows: sec.rows });
+        const other = (graph.parents.get(sec.rows[0].person.id) ?? []).find((p) => p !== person.id);
+        const otherP = other != null ? graph.byId.get(other) : undefined;
+        const label = otherP ? t("list.childrenOf", { name: fullName(otherP) }) : t("list.childrenOneParent");
+        out.push({ key: `child-${i}`, label: t("spub.childrenN", { label, n: sec.rows.length }), rows: sec.rows });
+      });
+    } else {
+      const sides = new Map<string, Block>();
+      for (const r of g.sections.flatMap((x) => x.rows)) {
+        const side = sideOf(graph, person.id, r.person.id);
+        if (!sides.has(side)) sides.set(side, { key: `sib-${side}`, label: t(`spub.sib.${side}`), rows: [] });
+        sides.get(side)!.rows.push(r);
+      }
+      for (const side of ["full", "paternal", "maternal", "one"]) if (sides.has(side)) out.push(sides.get(side)!);
+    }
+  }
+  return out;
 }

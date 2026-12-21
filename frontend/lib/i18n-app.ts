@@ -236,8 +236,6 @@ export const appEn: Dict = {
   "media.dateLabel": "Photo date",
   "timeline.typeLabel": "Event type",
   "timeline.dateLabel": "Event date",
-  "gender.male": "Male",
-  "gender.female": "Female",
 
   "tree.addPersonSub": "Only a name is required — connect them to others anytime.",
   "tree.connectSub": "Parent → child, or spouse. Direction matters for parent-child.",
@@ -680,8 +678,6 @@ export const appId: Dict = {
   "media.dateLabel": "Tanggal foto",
   "timeline.typeLabel": "Jenis peristiwa",
   "timeline.dateLabel": "Tanggal peristiwa",
-  "gender.male": "Laki-laki",
-  "gender.female": "Perempuan",
 
   "tree.addPersonSub": "Cukup nama saja. Hubungannya bisa diatur kapan saja.",
   "tree.connectSub": "Orang tua → anak, atau pasangan. Arah penting untuk orang tua-anak.",

@@ -99,4 +99,5 @@ export const ROUTES = [
     },
   },
   { id: "share-list", path: "/share/{share}?v=daftar", as: null, themes: ["L"], from: 5 },
+  { id: "share-person", path: "/share/{share}?p={person:Dewi Rahman, S.Pd.}", as: null, themes: ["L"], from: 5 },
 ];

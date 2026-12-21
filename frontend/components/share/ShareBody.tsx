@@ -14,13 +14,12 @@ import { useI18n } from "@/lib/i18n";
 import { pushLayer } from "@/lib/layers";
 import { treeWords } from "@/lib/tree-words";
 import type { PublicShare } from "@/lib/types";
+import PublicProfile from "./PublicProfile";
 import ShareList from "./ShareList";
 import { useShare, type ShareListView } from "./ShareState";
 import { TreeCanvasSkeleton } from "./TreeFrameSkeleton";
 
 const TreeView = dynamic(() => import("@/components/tree-view/TreeView"), { ssr: false, loading: () => <TreeCanvasSkeleton /> });
-// Loaded when somebody is first selected, or the search first opens: not with the tree.
-const SharePerson = dynamic(() => import("./SharePerson"));
 const CommandPalette = dynamic(() => import("@/components/tree-view/CommandPalette"), { ssr: false });
 
 type Insets = { top: number; right: number; bottom: number; left: number };
@@ -41,7 +40,7 @@ export default function ShareBody({ payload }: { payload: PublicShare }) {
   const { t, locale } = useI18n();
   const s = useShare();
   const bp = useBreakpoint();
-  const words = treeWords(locale);
+  const tw = treeWords(locale);
   const [zoom, setZoom] = useState(1);
   const [detent, setDetent] = useState<Detent>("peek");
   const [pick, setPick] = useState(0);
@@ -123,7 +122,24 @@ export default function ShareBody({ payload }: { payload: PublicShare }) {
     document.querySelector(`.sl [data-row="${me}"]`)?.scrollIntoView({ block: "center" });
   };
 
-  const person = selected != null && <SharePerson payload={payload} personId={selected} pick={pick} />;
+  const words = s.captions ? relationWords : undefined;
+  const profile = (peek = false) =>
+    selected != null && (
+      <PublicProfile
+        payload={payload}
+        personId={selected}
+        pick={pick}
+        words={relationWords}
+        peek={peek}
+        onClose={() => s.select(null)}
+        onSeePath={() => {
+          setDetent("half");
+          // The sheet has grown on the next frames: bring the kinship block up.
+          window.setTimeout(() => document.querySelector(".person-sheet-kin, .kin-card")?.scrollIntoView({ block: "start" }), 50);
+        }}
+      />
+    );
+  const person = profile();
 
   return (
     <div className="share-body">
@@ -141,7 +157,7 @@ export default function ShareBody({ payload }: { payload: PublicShare }) {
           (me != null ? (
             <button type="button" className="btn" onClick={showMe}>
               <LocateFixed className="icon" aria-hidden />
-              {words.zoom.toMe}
+              {tw.zoom.toMe}
             </button>
           ) : (
             <button type="button" className="btn" onClick={() => s.open("picker")}>
@@ -167,7 +183,7 @@ export default function ShareBody({ payload }: { payload: PublicShare }) {
                 selectedId={selected}
                 meId={me}
                 onSelect={(id) => s.select(id)}
-                words={s.captions ? relationWords : undefined}
+                words={words}
               />
             </div>
           )}
@@ -187,7 +203,7 @@ export default function ShareBody({ payload }: { payload: PublicShare }) {
               onLayout={s.onTreeLayout}
               onSelect={(id) => s.select(id)}
               onOpen={(id) => s.select(id)}
-              relationWords={s.captions ? relationWords : undefined}
+              relationWords={words}
               insets={insets}
               cameraRef={s.camera}
               onCamera={(k) => setZoom(k)}
@@ -222,7 +238,7 @@ export default function ShareBody({ payload }: { payload: PublicShare }) {
       </div>
       {bp === "phone" && selected != null && (
         <BottomSheet detent={detent} onDetentChange={setDetent} label={t("tree.panelLabel")} testId="person-sheet">
-          {person}
+          {profile(detent === "peek")}
         </BottomSheet>
       )}
       {s.sheet === "search" && (

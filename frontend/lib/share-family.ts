@@ -102,21 +102,22 @@ const yearOf = (d: string | null | undefined) => (d ? Number(d.slice(0, 4)) : nu
 export interface LifeMoment {
   kind: "born" | "married" | "firstChild" | "died";
   year: number;
+  /** "married": the partner of that marriage. */
+  partner?: number;
 }
 
-/** A few dated moments of a life, oldest first; empty when nothing is dated. */
+/** A few dated moments of a life, oldest first; one per dated marriage; empty when nothing is dated. */
 export function lifeMoments(g: ShareGraph, id: number): LifeMoment[] {
   const p = g.byId.get(id);
   if (!p) return [];
   const out: LifeMoment[] = [];
   const born = yearOf(p.birth_date);
   if (born) out.push({ kind: "born", year: born });
-  const married = g.rels
-    .filter((r) => r.type === "spouse" && (r.person_a === id || r.person_b === id))
-    .map((r) => yearOf(r.start_date))
-    .filter((y): y is number => !!y)
-    .sort((a, b) => a - b)[0];
-  if (married) out.push({ kind: "married", year: married });
+  for (const r of g.rels) {
+    if (r.type !== "spouse" || (r.person_a !== id && r.person_b !== id)) continue;
+    const year = yearOf(r.start_date);
+    if (year) out.push({ kind: "married", year, partner: r.person_a === id ? r.person_b : r.person_a });
+  }
   const firstChild = (g.children.get(id) ?? [])
     .map((c) => yearOf(g.byId.get(c)?.birth_date))
     .filter((y): y is number => !!y)
