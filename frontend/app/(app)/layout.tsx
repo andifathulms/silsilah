@@ -1,13 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import "./globals.css";
-import "./tokens.css";
-import "./tokens-legacy.css";
-import "./ui.css";
+import "../globals.css";
+import "../tokens.css";
+import "../tokens-legacy.css";
+import "../ui.css";
 import "@/components/tree-view/tree.css";
 import "@/components/workspace/workspace.css";
 import "@/components/share/share.css";
-import { fontVariables } from "./fonts";
+import { fontVariables } from "../fonts";
 import { THEME_COLOR } from "@/components/brand/colors";
 import Providers from "@/components/Providers";
 import { DEFAULT_LOCALE, LOCALE_HEADER, isLocale } from "@/lib/locale";

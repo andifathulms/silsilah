@@ -10,6 +10,8 @@ const API_FOR_REWRITES = (process.env.API_INTERNAL_URL || process.env.NEXT_PUBLI
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // One 404 page for every unmatched URL: the app has three root layouts (03-file-conventions/not-found.md).
+  experimental: { globalNotFound: true },
   // Production image runs `node server.js` from .next/standalone (Dockerfile.prod).
   output: "standalone",
   // The preview cards read these at run time (lib/og-image.tsx).

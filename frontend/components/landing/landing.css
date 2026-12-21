@@ -287,3 +287,6 @@
   .lp-pulse { animation: none; }
   .lp-demo-links path, .lp-node-av, .lp-faq summary::after { transition: none; }
 }
+
+/* 404 bar until Task 5 puts the public header here (DECISIONS §11.8: 56, 64 from 1024) */
+.ld-404-bar { display: flex; align-items: center; min-height: var(--h-topbar); padding: 0 var(--page-pad); background: var(--surface); border-bottom: 1px solid var(--border); }
