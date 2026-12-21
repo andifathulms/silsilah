@@ -5,6 +5,7 @@ import { appEn, appId } from "@/lib/i18n-app";
 import { authEn, authId } from "@/lib/i18n-auth";
 import { collabEn, collabId } from "@/lib/i18n-collab";
 import { editorEn, editorId } from "@/lib/i18n-editor";
+import { joinEn, joinId } from "@/lib/i18n-join";
 import { peopleEn, peopleId } from "@/lib/i18n-people";
 import { shareEn, shareId } from "@/lib/i18n-share";
 import { workspaceEn, workspaceId } from "@/lib/i18n-workspace";
@@ -14,8 +15,8 @@ import UpgradeSheet from "@/components/billing/UpgradeSheet";
 
 /** Every dictionary but the common one (components/Providers.tsx), in the order they were always merged. */
 const DICTS: DictSet = {
-  en: { ...appEn, ...KIN_WORDS.en, ...collabEn, ...authEn, ...shareEn, ...workspaceEn, ...editorEn, ...peopleEn },
-  id: { ...appId, ...KIN_WORDS.id, ...collabId, ...authId, ...shareId, ...workspaceId, ...editorId, ...peopleId },
+  en: { ...appEn, ...KIN_WORDS.en, ...collabEn, ...authEn, ...shareEn, ...workspaceEn, ...editorEn, ...peopleEn, ...joinEn },
+  id: { ...appId, ...KIN_WORDS.id, ...collabId, ...authId, ...shareId, ...workspaceId, ...editorId, ...peopleId, ...joinId },
 };
 
 /** The app's own providers (every page but the public share page): all its words, the theme and the plan sheet. */

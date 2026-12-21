@@ -20,6 +20,11 @@
 .outcome > div { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .outcome p { margin: 0; }
 
+/* /join and /join/[code] (Part E). */
+.code-input { height: var(--h-primary); padding: 0 16px; }
+.join-form { display: flex; flex-direction: column; gap: 16px; }
+.join-note { font-size: 14px; line-height: 20px; color: var(--muted); }
+
 .state-dot { width: 48px; height: 48px; border-radius: var(--r-pill); display: grid; place-items: center; }
 .state-dot.is-success { background: var(--success-tint); color: var(--success); }
 .state-dot.is-pending { background: var(--pending-tint); color: var(--pending); }
