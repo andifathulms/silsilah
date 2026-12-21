@@ -151,8 +151,8 @@
 .cover-lock svg { flex: none; margin-top: 2px; }
 .cover-lock .btn { margin-left: 16px; }
 .cover-top .garis.is-cover-desktop { display: none; }
-.privacy-text { display: flex; flex-direction: column; gap: 12px; }
-.privacy-text p { margin: 0; }
+.privacy-text { display: flex; flex-direction: column; gap: 12px; margin: 0; padding-left: 20px; font-size: 16px; line-height: 24px; }
+.privacy-text b { font-weight: 600; }
 @media (min-width: 1024px) {
   .cover-top { min-height: 420px; padding: 32px 48px 48px; }
   .cover-top .garis { top: 24px; right: 24px; }

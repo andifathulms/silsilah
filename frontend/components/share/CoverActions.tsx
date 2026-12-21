@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import { ArrowRight, LoaderCircle } from "lucide-react";
-import Dialog from "@/components/ui/Dialog";
 import { useI18n } from "@/lib/i18n";
 import { useShare } from "./ShareState";
 
@@ -94,27 +93,5 @@ export function CoverMore() {
     <button type="button" className="btn btn-text" onClick={() => open("privacy")}>
       {t("common.learnMore")}
     </button>
-  );
-}
-
-/** The five privacy texts in a plain dialog; 05 Task 19 replaces it with the privacy sheet. */
-export function PrivacyDialog() {
-  const { t } = useI18n();
-  const { sheet, close } = useShare();
-  return (
-    <Dialog
-      open={sheet === "privacy"}
-      onClose={close}
-      title={t("privacy.title")}
-      width={440}
-      footer={<button type="button" className="btn" onClick={close}>{t("privacy.ok")}</button>}
-    >
-      <div className="privacy-text">
-        <p>{t("privacy.visible")}</p>
-        <p>{t("privacy.hidden")}</p>
-        <p>{t("privacy.never")}</p>
-        <p>{t("privacy.revoke")}</p>
-      </div>
-    </Dialog>
   );
 }

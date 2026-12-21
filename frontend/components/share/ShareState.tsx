@@ -20,6 +20,8 @@ import { loadFrame } from "./frame-code";
 const ShareHeader = dynamic(() => import("./ShareHeader"));
 // The layers load when they open: none of them is part of a cover visit (owner ruling, 21 Dec).
 const PickerSheet = dynamic(() => import("./PickerSheet"), { ssr: false });
+const SearchSheet = dynamic(() => import("./SearchSheet"), { ssr: false });
+const PrivacySheet = dynamic(() => import("./PrivacySheet"), { ssr: false });
 
 /** The kinship engine and its words, loaded once somebody is picked as "Anda". */
 export type KinLib = typeof import("@/lib/kin-path") & typeof import("@/lib/kin-words");
@@ -398,6 +400,8 @@ export default function ShareState({ token, summary, support, person = null, lis
     <Ctx.Provider value={value}>
       {children}
       {sheet === "picker" && <PickerSheet />}
+      {sheet === "search" && <SearchSheet />}
+      {sheet === "privacy" && <PrivacySheet />}
       <div className="sr-only" role="status" aria-live="polite">{said}</div>
     </Ctx.Provider>
   );

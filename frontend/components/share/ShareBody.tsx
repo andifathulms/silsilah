@@ -21,7 +21,6 @@ import { useKin, useShare, type ShareListView } from "./ShareState";
 import { TreeCanvasSkeleton } from "./TreeFrameSkeleton";
 
 const TreeView = dynamic(() => import("@/components/tree-view/TreeView"), { ssr: false, loading: () => <TreeCanvasSkeleton /> });
-const CommandPalette = dynamic(() => import("@/components/tree-view/CommandPalette"), { ssr: false });
 
 const NONE = { type: "none" } as Kin;
 
@@ -226,21 +225,6 @@ export default function ShareBody({ payload }: { payload: PublicShare }) {
         <BottomSheet detent={detent} onDetentChange={setDetent} label={t("tree.panelLabel")} testId="person-sheet">
           {profile(detent === "peek")}
         </BottomSheet>
-      )}
-      {s.sheet === "search" && (
-        <CommandPalette
-          open
-          onClose={s.close}
-          people={payload.people}
-          relationships={payload.relationships}
-          onPickPerson={(id) => {
-            s.close();
-            s.select(id, { centre: true });
-          }}
-          placeholder={t("spub.searchPlaceholder")}
-          meId={me}
-          selectedId={selected}
-        />
       )}
     </div>
   );

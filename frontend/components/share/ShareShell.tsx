@@ -1,6 +1,5 @@
 import type { Locale } from "@/lib/locale";
 import type { PublicShareSummary } from "@/lib/types";
-import { PrivacyDialog } from "./CoverActions";
 import ShareCover from "./ShareCover";
 import ShareState, { ShareFrame } from "./ShareState";
 
@@ -27,7 +26,6 @@ export default function ShareShell({ token, summary, locale, cover, person, list
       <ShareState token={token} summary={summary} person={person} list={list} join={join} cover={cover}>
         {cover && <ShareCover summary={summary} locale={locale} />}
         <ShareFrame>{children}</ShareFrame>
-        <PrivacyDialog />
       </ShareState>
     </div>
   );

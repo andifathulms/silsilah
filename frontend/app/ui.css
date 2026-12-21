@@ -448,3 +448,23 @@ html:has(.dialog[open]) { overflow: hidden; }
 .picker-sheet-title { margin: 0; font: 700 var(--t-h3)/var(--lh-h3) var(--font-sans); }
 .picker-more { justify-content: space-between; color: var(--ink-soft); }
 .picker-more[data-open] > svg { transform: rotate(180deg); }
+
+/* Row 35 Lightbox (DECISIONS §9, §12.7): full screen on the toast's backdrop at full opacity, no blur. */
+.lightbox { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  background: var(--toast-bg); color: var(--toast-ink); }
+.lightbox::backdrop { background: var(--toast-bg); }
+.lightbox[open] { display: grid; grid-template-columns: minmax(0, 1fr); }
+@media (prefers-reduced-motion: no-preference) { .lightbox[open] { animation: fade-in var(--dur-enter) var(--ease-enter) both; } }
+.lightbox figure { box-sizing: border-box; height: 100%; margin: 0; padding: 64px 16px 16px; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 12px; justify-items: center; min-height: 0; }
+.lightbox img { width: 100%; height: 100%; object-fit: contain; touch-action: pinch-zoom pan-x pan-y; user-select: none; }
+.lightbox figcaption { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; font-size: 14px; line-height: 20px; text-align: center; }
+.lightbox .lightbox-close { position: absolute; top: 8px; right: 8px; z-index: 1; }
+.lightbox .icon-btn { color: var(--toast-ink); }
+.lightbox-nav { position: absolute; top: 50%; transform: translateY(-50%); display: none; }
+.lightbox-nav.is-prev { left: 8px; }
+.lightbox-nav.is-next { right: 8px; }
+.lightbox-nav:disabled { color: var(--muted); cursor: default; }
+@media (min-width: 760px) {
+  .lightbox figure { padding: 64px 72px 24px; }
+  .lightbox-nav { display: inline-grid; }
+}

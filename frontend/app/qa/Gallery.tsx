@@ -21,6 +21,7 @@ import Field, { Input, Select, Textarea } from "@/components/ui/Field";
 import GenderChoice, { type GenderValue } from "@/components/ui/GenderChoice";
 import GenderGlyph from "@/components/ui/GenderGlyph";
 import IconButton from "@/components/ui/IconButton";
+import Lightbox from "@/components/ui/Lightbox";
 import Menu, { MenuItem, MenuLabel, MenuSeparator } from "@/components/ui/Menu";
 import NoticeRow from "@/components/ui/NoticeRow";
 import PageHeader from "@/components/ui/PageHeader";
@@ -149,6 +150,25 @@ const RAHMAN_LINKS: Relationship[] = [
   link(3, "parent_child", 3, 7), link(4, "parent_child", 4, 7), link(5, "parent_child", 3, 8), link(6, "parent_child", 4, 8),
 ];
 const NOT_BUDI = new Map([[7, "Tidak bisa: keturunan Nadia"]]);
+/** Two drawn pictures (no people) for the Lightbox example. */
+const picture = (fill: string, shape: string) =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480"><rect width="640" height="480" fill="${fill}"/>${shape}</svg>`)}`;
+const PICTURES = [
+  { src: picture("honeydew", '<circle cx="320" cy="240" r="120" fill="seagreen"/>'), alt: "Lingkaran hijau", caption: "Contoh gambar pertama" },
+  { src: picture("beige", '<rect x="200" y="140" width="240" height="200" fill="darkslategray"/>'), alt: "Persegi hijau tua", caption: "Contoh gambar kedua" },
+];
+function DemoLightbox() {
+  const [open, setOpen] = useState<number | null>(null);
+  return (
+    <Line>
+      {PICTURES.map((p, i) => (
+        <Button key={i} onClick={() => setOpen(i)}>{`Buka gambar ${i + 1}`}</Button>
+      ))}
+      {open != null && <Lightbox images={PICTURES} index={open} onIndexChange={setOpen} onClose={() => setOpen(null)} />}
+    </Line>
+  );
+}
+
 function DemoPickers() {
   const index = usePersonIndex(RAHMAN, RAHMAN_LINKS);
   const [ahmad, setAhmad] = useState<number | null>(3);
@@ -409,6 +429,10 @@ export default function Gallery({ theme }: { theme?: "light" | "dark" }) {
             />
           ))}
         </div>
+      </Row>
+
+      <Row id="35" title="35 Lightbox">
+        <DemoLightbox />
       </Row>
 
       <Row id="27" title="27 SearchField">

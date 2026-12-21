@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, ArrowRight, Link as LinkIcon, Lock, MessageCircle, UserRound } from "lucide-react";
 import { useFeedback } from "@/components/ui/Feedback";
 import Avatar from "@/components/ui/Avatar";
 import IconButton from "@/components/ui/IconButton";
+import Lightbox from "@/components/ui/Lightbox";
 import PersonRow from "@/components/ui/PersonRow";
 import { mediaUrl } from "@/lib/api-base";
 import { familyTitle } from "@/lib/family-title";
@@ -51,6 +52,7 @@ function Profile({ payload, personId, peek = false, onSeePath, onClose, words }:
   const s = useShare();
   const kin = useKin();
   const top = useRef<HTMLElement>(null);
+  const [photo, setPhoto] = useState<number | null>(null);
   const graph = useMemo(() => shareGraph(payload.people, payload.relationships), [payload]);
   const person: PublicPerson | undefined = graph.byId.get(personId) as PublicPerson | undefined;
   const full = !!s.support?.full;
@@ -60,6 +62,7 @@ function Profile({ payload, personId, peek = false, onSeePath, onClose, words }:
     const el = top.current;
     const scroller = el?.closest(".share-panel, .detent-body, .sl-person");
     if (scroller) scroller.scrollTop = 0;
+    setPhoto(null);
   }, [personId]);
 
   if (!person) return null;
@@ -213,10 +216,10 @@ function Profile({ payload, personId, peek = false, onSeePath, onClose, words }:
           <h3>{t("spub.photos")}</h3>
           <div className="pp-photos">
             {photos.map((m, i) => (
-              <a key={m.id} href={mediaUrl(m.image) ?? "#"} target="_blank" rel="noopener noreferrer" aria-label={m.caption || t("spub.photo", { n: i + 1 })}>
+              <button key={m.id} type="button" onClick={() => setPhoto(i)} aria-label={m.caption || t("spub.photo", { n: i + 1 })}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={mediaUrl(m.image) ?? ""} alt="" loading="lazy" />
-              </a>
+              </button>
             ))}
           </div>
         </section>
@@ -237,6 +240,15 @@ function Profile({ payload, personId, peek = false, onSeePath, onClose, words }:
             <p><button type="button" className="btn btn-text" onClick={() => s.open("fix")}>{t("fix.menu")}</button></p>
           )}
         </section>
+      )}
+
+      {photo != null && photos[photo] && (
+        <Lightbox
+          images={photos.map((m, i) => ({ src: mediaUrl(m.image) ?? "", alt: m.caption || t("spub.photo", { n: i + 1 }), caption: m.caption || undefined }))}
+          index={photo}
+          onIndexChange={setPhoto}
+          onClose={() => setPhoto(null)}
+        />
       )}
 
       {!s.support && (
