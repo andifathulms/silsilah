@@ -391,9 +391,13 @@ export default function PersonDetailPage() {
                 <h2 className="card-title">{canSuggest ? t("suggest.title") : t("person.editDetails")}</h2>
                 {canSuggest && <p className="hint mt-0">{t("suggest.hint")}</p>}
                 <PersonForm
+                  treeId={treeId}
                   initial={person}
+                  mode={canSuggest ? "suggest" : "edit"}
+                  own={isSelf}
                   submitLabel={t("person.saveChanges")}
                   proposing={proposing}
+                  onPhotoChange={load}
                   onCancel={() => setEditing(false)}
                   onSubmit={async (values, note) => {
                     const result = await commit(treeId, new ChangeSet().updatePerson(person, { ...values }), note);

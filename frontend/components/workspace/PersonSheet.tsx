@@ -8,7 +8,7 @@ import { fullName } from "@/lib/people";
 import BottomSheet, { type Detent } from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
 import type { RelativeKind } from "@/lib/composer";
-import { ComposerView } from "./PersonPanel";
+import { OpenView } from "./PersonPanel";
 import PersonView from "./PersonView";
 import SheetAddFooter from "./SheetAddFooter";
 import type { WorkspaceState } from "./Workspace";
@@ -31,7 +31,6 @@ export default function PersonSheet({ ws, detent, onDetentChange, onAdd, disable
   const ghost = person.id < 0;
   const writes = ws.tree?.my_write_mode != null;
   const mine = ws.tree?.my_person === person.id;
-  const profile = `/trees/${ws.treeId}/person/${person.id}`;
 
   // Escape and the phone's Back step down once; at the peek Back leaves the page.
   useEffect(() => {
@@ -56,7 +55,7 @@ export default function PersonSheet({ ws, detent, onDetentChange, onAdd, disable
       disabled={disabled}
       locked={locked}
       onExpand={expand}
-      aside={<Button icon={Pencil} onClick={() => ws.openDialog("editPerson")}>{t("panel.edit")}</Button>}
+      aside={<Button icon={Pencil} onClick={() => void ws.openView({ view: "edit" })}>{t("panel.edit")}</Button>}
     />
   );
 
@@ -74,9 +73,9 @@ export default function PersonSheet({ ws, detent, onDetentChange, onAdd, disable
         {detent === "peek" && !ghost && (writes ? footer("peek") : (
           <div className="ps-peek">
             {mine ? (
-              <Button icon={Pencil} href={`${profile}?edit=1`}>{t("panel.editMine")}</Button>
+              <Button icon={Pencil} onClick={() => void ws.openView({ view: "edit", mode: "edit" })}>{t("panel.editMine")}</Button>
             ) : (
-              <Button variant="filled" href={`${profile}?edit=1`}>{t("suggest.button")}</Button>
+              <Button variant="filled" onClick={() => void ws.openView({ view: "edit", mode: "suggest" })}>{t("suggest.button")}</Button>
             )}
           </div>
         ))}
@@ -85,9 +84,10 @@ export default function PersonSheet({ ws, detent, onDetentChange, onAdd, disable
   );
 }
 
-/** Phone: the composer is a full modal sheet over the person sheet (phase 04 Task 16 step 3). After a save it closes
- *  and the person sheet stands at half. */
+/** Phone: the composer, edit, marriage and link views are full modal sheets over the person sheet (phase 04 Task 16
+ *  step 3, "Values" 3); review stays in the person sheet. After a save it closes and the person sheet stands at half. */
 export function ViewSheet({ ws }: { ws: WorkspaceState }) {
-  if (ws.viewState.view !== "composer") return null;
-  return <ComposerView ws={ws} phone />;
+  const v = ws.viewState.view;
+  if (v === "person" || v === "review") return null;
+  return <OpenView ws={ws} phone />;
 }

@@ -57,7 +57,6 @@ export type WorkspaceDialog =
   | "places"
   | "archived"
   | "rename"
-  | "editPerson"
   | "changeParents"
   | "merge"
   | "connections"
@@ -153,7 +152,8 @@ export interface WorkspaceState {
   drawnIds: Set<number> | null;
   openSearch: () => void;
   openMerge: (otherId?: number) => void;
-  toggleLiving: () => void;
+  /** "Tandai masih hidup": asks once, then clears every death field (spec-editor §4.5). */
+  markLiving: () => void;
   archivePerson: () => void;
   pinMainLine: () => void;
   linkParent: (parentId: number) => void;
@@ -431,8 +431,15 @@ export default function Workspace({ treeId }: { treeId: number }) {
       const touched = people.find((x) => touchesPerson(cr, x.id))?.id;
       const id = ghost ?? touched;
       if (id != null) select(id, { centre: true });
-    } else if (p && g.byId.has(p)) select(p, { centre: true });
-    else if (tree.my_person != null && g.byId.has(tree.my_person)) select(tree.my_person);
+    } else if (p && g.byId.has(p)) {
+      select(p, { centre: true });
+      // ?usul=1 (CONTRACTS §8.2): that person's edit view, or "Sarankan koreksi"; `usul` leaves the URL, the depth stays.
+      if (q.get("usul") === "1") {
+        const editor = tree.my_role === "owner" || tree.my_role === "editor";
+        setViewState({ view: "edit", mode: editor ? "edit" : "suggest" });
+        window.history.replaceState({ silsilahDepth: window.history.state?.silsilahDepth ?? 0 }, "", "?p=" + p);
+      }
+    } else if (tree.my_person != null && g.byId.has(tree.my_person)) select(tree.my_person);
     const panel = q.get("panel");
     if (panel === "bagikan") setDialog("share");
     else if (panel === "arsip") setDialog("archived");
@@ -525,6 +532,13 @@ export default function Workspace({ treeId }: { treeId: number }) {
     return true;
   }
   async function openView(next: PanelViewState) {
+    if (viewRef.current.view === "person") {
+      // From the person view nothing can be lost: mount inside the tap, and focus there, so a phone opens its keyboard.
+      dirtyRef.current = false;
+      flushSync(() => setViewState(next));
+      document.querySelector<HTMLElement>(".view-sheet [data-autofocus], .wk-view [data-autofocus]")?.focus({ preventScroll: true });
+      return;
+    }
     if (!(await leaveView())) return;
     dirtyRef.current = false;
     setViewState(next);
@@ -638,24 +652,23 @@ export default function Workspace({ treeId }: { treeId: number }) {
     }
   }
 
-  // Reversible: apply immediately, offer Undo.
-  async function toggleLiving() {
-    if (!selected) return;
+  /** "Tandai masih hidup" (spec-editor §4.5): one question, then the same clearing change as the edit view. */
+  async function markLiving() {
+    if (!selected || selected.id < 0 || selected.is_living) return;
     const p = selected;
+    const ok = await confirm({
+      title: t("edit.livingTitle", { name: p.name }),
+      body: t("edit.livingBody"),
+      confirmLabel: t("edit.markLiving"),
+    });
+    if (!ok) return;
+    const changes = new ChangeSet().updatePerson(p, {
+      is_living: true, death_date: null, death_date_precision: "exact", death_place: "", burial_place: "", burial_plot: "", burial_lat: null, burial_lng: null,
+    });
     await attempt(async () => {
-      const result = await commit(treeId, new ChangeSet().updatePerson(p, { is_living: !p.is_living }));
-      await refresh();
-      if (announceProposal(result)) return;
-      toast({
-        message: t(p.is_living ? "feedback.markedDeceased" : "feedback.markedLiving", { name: p.name }),
-        action: {
-          label: t("common.undo"),
-          onAction: () =>
-            attempt(async () => {
-              await commit(treeId, new ChangeSet().updatePerson({ ...p, is_living: !p.is_living }, { is_living: p.is_living }));
-              await refresh();
-            }),
-        },
+      await saveChanges(changes, {
+        summary: t("edit.livingDone", { name: p.name }),
+        pending: t("undo.pending", { summary: t("cr.titleEdit", { name: p.name }) }),
       });
     });
   }
@@ -897,7 +910,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
       setMergeWith(otherId);
       setDialog("merge");
     },
-    toggleLiving,
+    markLiving,
     archivePerson: removePerson,
     pinMainLine: () => pinMainLine(selected),
     linkParent,
@@ -962,6 +975,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
     else if (k === "f" || k === "F") {
       if (selectedReal != null) cameraRef.current?.toggleFold(selectedReal);
     } else if (k === "i" || k === "I") openInbox();
+    else if ((k === "u" || k === "U") && tree?.my_write_mode != null && selectedReal != null && selectedReal > 0) openView({ view: "edit" });
     else if (k === "?") setKeysOpen(true);
     else done = false;
     if (done) e.preventDefault();
@@ -1170,7 +1184,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
 
         {status === "ready" && people.length > 0 && !isPhone && <PersonPanel ws={ws} drawer={drawer} />}
 
-        {status === "ready" && people.length > 0 && isPhone && viewState.view === "composer" && <ViewSheet ws={ws} />}
+        {status === "ready" && people.length > 0 && isPhone && <ViewSheet ws={ws} />}
 
       </main>
 

@@ -221,9 +221,9 @@ function PersonActions({
     return (
       <div className="pv-actions">
         {mine ? (
-          <Button size={40} icon={Pencil} href={`${profile}?edit=1`}>{t("panel.editMine")}</Button>
+          <Button size={40} icon={Pencil} onClick={() => void ws.openView({ view: "edit", mode: "edit" })}>{t("panel.editMine")}</Button>
         ) : (
-          <Button size={40} variant="filled" href={`${profile}?edit=1`}>{t("suggest.button")}</Button>
+          <Button size={40} variant="filled" onClick={() => void ws.openView({ view: "edit", mode: "suggest" })}>{t("suggest.button")}</Button>
         )}
         <Button size={40} variant="text" href={profile}>{t("panel.openProfile")}</Button>
         <span className="wk-grow" />
@@ -234,14 +234,18 @@ function PersonActions({
 
   return (
     <div className="pv-actions">
-      <Button size={40} icon={Pencil} onClick={() => ws.openDialog("editPerson")}>{t("panel.edit")}</Button>
+      <Button size={40} icon={Pencil} onClick={() => void ws.openView({ view: "edit" })}>{t("panel.edit")}</Button>
       <Button size={40} variant="text" href={profile}>{t("panel.openProfile")}</Button>
       <span className="wk-grow" />
       {menu(
         <>
-          <MenuItem icon={person.is_living ? <Flower2 size={20} aria-hidden /> : <HeartPulse size={20} aria-hidden />} onSelect={ws.toggleLiving}>
-            {t(person.is_living ? "panel.markDeceased" : "panel.markLiving")}
-          </MenuItem>
+          {person.is_living ? (
+            <MenuItem icon={<Flower2 size={20} aria-hidden />} onSelect={() => void ws.openView({ view: "edit", mode: "wafat" })}>
+              {t("edit.markDeceased")}
+            </MenuItem>
+          ) : (
+            <MenuItem icon={<HeartPulse size={20} aria-hidden />} onSelect={ws.markLiving}>{t("edit.markLiving")}</MenuItem>
+          )}
           <MenuItem icon={<Users size={20} aria-hidden />} onSelect={() => ws.openDialog("changeParents")}>{t("changeParents.title")}</MenuItem>
           {childCount >= 2 && (
             <MenuItem icon={<ArrowUpDown size={20} aria-hidden />} onSelect={() => ws.setOrderParentIds([id])}>{t("order.title")}</MenuItem>

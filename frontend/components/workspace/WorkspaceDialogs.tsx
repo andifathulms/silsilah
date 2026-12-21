@@ -33,6 +33,7 @@ export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
       {dialog === "addPerson" && (
         <Modal title={t("tree.addPerson")} subtitle={t("tree.addPersonSub")} onClose={closeDialog}>
           <PersonForm
+            treeId={treeId}
             submitLabel={t("tree.addPerson")}
             proposing={proposing}
             onCancel={closeDialog}
@@ -61,23 +62,6 @@ export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
             onFinish={() => ws.setGuided(false)}
           />
         </div>
-      )}
-
-      {dialog === "editPerson" && selected && (
-        <Modal title={t("panel.editDetails")} subtitle={selected.name} onClose={closeDialog}>
-          <PersonForm
-            initial={selected}
-            submitLabel={t("person.saveChanges")}
-            proposing={proposing}
-            onCancel={closeDialog}
-            onSubmit={async (values, note) => {
-              const result = await commit(treeId, new ChangeSet().updatePerson(selected, { ...values }), note);
-              closeDialog();
-              await refresh();
-              if (!announceProposal(result) && result) ws.toast({ tone: "success", message: t("feedback.saved") });
-            }}
-          />
-        </Modal>
       )}
 
       {ws.orderParentIds != null && (() => {

@@ -25,6 +25,8 @@ export interface DateInputProps {
   onValidity?: (ok: boolean) => void;
   /** Offer "Tidak diketahui". Default true. */
   allowUnknown?: boolean;
+  /** With no date yet, start on "Tidak diketahui" (spec-editor §4.5: an empty save is honest). */
+  startUnknown?: boolean;
 }
 
 type Chip = DatePrecision | "none";
@@ -87,13 +89,15 @@ function outcome(p: Parts): Outcome {
 
 /** A date with honest precision (spec-editor §6.2, CONTRACTS §5.1): day, month and year segments plus the
  *  precision chips. Never stores "exact" with a day or month nobody typed. */
-export default function DateInput({ label, value, onChange, hintYear, error, id, onValidity, allowUnknown = true }: DateInputProps) {
+export default function DateInput({ label, value, onChange, hintYear, error, id, onValidity, allowUnknown = true, startUnknown = false }: DateInputProps) {
   const { t, locale } = useI18n();
   const auto = useId();
   const base = id ?? auto;
   const labelId = `${base}-label`;
   const lineId = `${base}-line`;
-  const [parts, setParts] = useState<Parts>(() => partsOf(value));
+  const [parts, setParts] = useState<Parts>(() =>
+    startUnknown && allowUnknown && !value.date ? { ...partsOf(value), chip: "none" } : partsOf(value)
+  );
   const [left, setLeft] = useState(false);
   const [asYear, setAsYear] = useState(false);
   const [monthOpen, setMonthOpen] = useState(false);

@@ -13,6 +13,7 @@ import PersonPicker, { usePersonIndex } from "@/components/ui/PersonPicker";
 import SearchField from "@/components/ui/SearchField";
 import { useExit } from "@/components/ui/useExit";
 import PersonView from "./PersonView";
+import EditView from "./views/EditView";
 import ViewHeader from "./views/ViewHeader";
 import type { WorkspaceState } from "./Workspace";
 
@@ -28,7 +29,7 @@ export default function PersonPanel({ ws, drawer }: { ws: WorkspaceState; drawer
   const { t } = useI18n();
   const el = useRef<HTMLElement>(null);
   const selected = ws.selected;
-  const viewOpen = ws.viewState.view === "composer";
+  const viewOpen = ws.viewState.view !== "person";
   const open = !drawer || selected != null || viewOpen;
   const exit = useExit(open, DUR.exit);
 
@@ -64,7 +65,7 @@ export default function PersonPanel({ ws, drawer }: { ws: WorkspaceState; drawer
       inert={exit.leaving || undefined}
     >
       {viewOpen ? (
-        <ComposerView ws={ws} phone={false} />
+        <OpenView ws={ws} phone={false} />
       ) : (
         <>
           {drawer && (
@@ -88,6 +89,18 @@ export default function PersonPanel({ ws, drawer }: { ws: WorkspaceState; drawer
       )}
     </aside>
   );
+}
+
+/** The open view of the panel (desktop) or its full sheet (phone). */
+export function OpenView({ ws, phone }: { ws: WorkspaceState; phone: boolean }) {
+  switch (ws.viewState.view) {
+    case "composer":
+      return <ComposerView ws={ws} phone={phone} />;
+    case "edit":
+      return <EditView ws={ws} phone={phone} />;
+    default:
+      return null;
+  }
 }
 
 /** The composer view of the panel (desktop) or its full sheet (phone): "untuk siapa?" first when nobody is chosen. */
@@ -119,7 +132,7 @@ export function ComposerView({ ws, phone }: { ws: WorkspaceState; phone: boolean
       }}
       onDirty={ws.setViewDirty}
       onCancel={close}
-      onChangeParents={async (id) => {
+      onChangeParents={async (id: number) => {
         if (!(await ws.closeView())) return;
         ws.select(id, { centre: true });
         ws.openDialog("changeParents");

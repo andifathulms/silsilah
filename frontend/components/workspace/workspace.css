@@ -359,3 +359,39 @@ a.wk-chip { min-height: 48px; text-decoration: none; }
 .wk-whofor { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .wk-whofor .rc-scroll { display: flex; flex-direction: column; gap: var(--s-4); }
 .wk-whofor.is-phone .rc-scroll { padding: 0; overflow: visible; }
+
+/* Person form and the edit views (phase 04 Part E) */
+.view-intro { flex: none; display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-6) var(--s-6) 0; }
+.view-intro + .rc > .rc-scroll { padding-top: var(--s-4); }
+.view-sheet { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.detent-body:has(> .view-sheet) { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.view-sheet-head { flex: none; display: flex; align-items: center; gap: var(--s-2); min-height: 56px; padding: 0 var(--page-pad) 0 var(--s-2); border-bottom: 1px solid var(--border); }
+.view-sheet-head > h2 { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 18px/24px var(--font-sans); }
+.view-sheet .view-intro { padding: var(--s-4) var(--page-pad) 0; }
+.view-sheet .rc > .rc-scroll { padding: var(--s-4) var(--page-pad); }
+.pf-disc { border-bottom: 1px solid var(--border); }
+.pf-disc-head {
+  box-sizing: border-box; display: flex; align-items: center; gap: var(--s-2); width: 100%; min-height: 48px; margin: 0; padding: 0;
+  border: 0; background: transparent; color: var(--ink); text-align: left; cursor: pointer; font: 600 16px/22px var(--font-sans);
+}
+.pf-disc-title { flex: 0 1 auto; min-width: 0; }
+.pf-disc-sum { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; color: var(--muted); font: 400 14px/20px var(--font-sans); }
+.pf-disc-head > svg { flex: none; margin-left: auto; }
+.pf-disc-head[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.pf-disc-head:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.pf-disc-body { display: flex; flex-direction: column; gap: var(--s-4); padding: var(--s-2) 0 var(--s-4); }
+.pf-disc-body[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .pf-disc-head > svg { transition: transform var(--dur-state) var(--ease-standard); }
+  .pf-disc-body:not([hidden]) { animation: fade-in var(--dur-state) var(--ease-standard) both; }
+}
+.pf-warn { display: flex; align-items: center; gap: var(--s-2); margin: 0; color: var(--pending); font: 400 14px/20px var(--font-sans); }
+.pf-warn > svg { flex: none; }
+.pf-step { display: flex; align-items: center; gap: var(--s-2); }
+.pf-step > .input { flex: none; width: 64px; text-align: center; }
+.pf-photo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
+.pf-photo > label.btn { cursor: pointer; }
+.pf-photo > label.btn:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.btn-text.is-danger, .btn-text.is-danger:hover { color: var(--danger); }
+.pf-foot-left { display: flex; align-items: center; }
+.pf-foot-danger { display: flex; flex-direction: column; }
