@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import type { TreeCameraHandle, TreeViewMode } from "@/components/tree-view/TreeView";
 import type { TreeLayout } from "@/lib/tree-layout";
@@ -12,6 +13,8 @@ import { DUR, prefersReducedMotion } from "@/lib/motion";
 import { markSeen } from "@/lib/share-seen";
 import { readThemeChoice, setThemeChoice } from "@/lib/theme";
 import { loadFrame } from "./frame-code";
+
+const ShareHeader = dynamic(() => import("./ShareHeader"));
 
 export interface ShareSupport {
   backHref: string;
@@ -140,7 +143,9 @@ export default function ShareState({ token, summary, support, person = null, lis
   const [codeHere, setCodeHere] = useState(!coverShown || !!support);
   const [opening, setOpening] = useState(false);
 
-  const ready = payload != null;
+  // The payload is here and the first selection's line is open: the tree may be laid out (its opening frame is then
+  // on the person of ?p=, phase 02's TreeView).
+  const [ready, setReady] = useState(false);
   const setPayload = useCallback((p: PublicShare) => setPayloadState((cur) => (cur === p ? cur : p)), []);
 
   // ---- which part of the tree is open (03 Task A2.3 items 6-7) ----
@@ -222,7 +227,8 @@ export default function ShareState({ token, summary, support, person = null, lis
     meRead.current = true;
     const saved = Number(read(meKey(token)));
     if (saved && g.byId.has(saved)) setMeState(saved);
-    if (selectedId != null && g.byId.has(selectedId)) reach(selectedId);
+    if (selectedId != null && g.byId.has(selectedId)) reach(selectedId); // ?p=: its line opens
+    setReady(true);
   }, [payload]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -305,7 +311,7 @@ export default function ShareState({ token, summary, support, person = null, lis
     }
   }, [token]);
 
-  // ---- the theme follows the device, never silsilah_theme (DECISIONS §3.1) ----
+  // ---- the theme follows the device, never the stored choice (DECISIONS §3.1) ----
   useEffect(() => {
     const wrapper = document.querySelector<HTMLElement>(".share");
     const mql = window.matchMedia(DEVICE_DARK);
@@ -337,8 +343,14 @@ export default function ShareState({ token, summary, support, person = null, lis
   );
 }
 
-/** The frame of the page: the tree or the list. Nothing of it is drawn while the cover shows (the cover is the page
- *  then), so a cover visit does not download it. */
-export function ShareFrame({ children }: { children: React.ReactNode; header?: boolean }) {
-  return <div className="share-frame">{children}</div>;
+/** The frame of the page: the top bar and the tree or the list. Nothing of it is drawn while the cover shows (the cover
+ *  is the page then), so a cover visit does not download it. */
+export function ShareFrame({ children, header = true }: { children: React.ReactNode; header?: boolean }) {
+  const { cover } = useShare();
+  return (
+    <div className="share-frame">
+      {cover !== "open" && header && <ShareHeader />}
+      {children}
+    </div>
+  );
 }

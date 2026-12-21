@@ -10,6 +10,10 @@
 // status   expected HTTP status (default 200)
 // before   async ({ context, call }) => {}: before the page opens (cookies, data)
 // steps    async (page, { viewport }) => {}: after it has loaded; ends in the state to check
+import { createHash } from "node:crypto";
+import { SHARE } from "./fixture.mjs";
+import { WEB } from "./stack.mjs";
+
 export const ROUTES = [
   { id: "qa-gallery", path: "/qa", as: null, themes: ["L", "D"], from: 0, skip: ["one-filled", "one-h1"] },
   { id: "qa-tree-full", path: "/qa/tree?tree=rahman&audience=member&preset=full", as: "demo", themes: ["L", "D"], from: 2 },
@@ -82,4 +86,16 @@ export const ROUTES = [
   { id: "login-register", path: "/login?mode=register", as: null, themes: ["L"], from: 5 },
   { id: "login-forgot", path: "/login/lupa", as: null, themes: ["L"], from: 5 },
   { id: "share-cover", path: "/share/{share}", as: null, themes: ["L"], from: 5 },
+  {
+    id: "share-tree",
+    path: "/share/{share}",
+    as: null,
+    themes: ["L", "D"],
+    from: 5,
+    // A second visit: the cookie of a cover already left (lib/share-seen.ts), so the tree shows at once.
+    before: async ({ context }) => {
+      const key = createHash("sha256").update(SHARE).digest("hex").slice(0, 10);
+      await context.addCookies([{ name: "silsilah_seen", value: key, url: `${WEB}/share/` }]);
+    },
+  },
 ];

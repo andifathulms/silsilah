@@ -4,7 +4,7 @@ import { PrivacyDialog } from "./CoverActions";
 import ShareCover from "./ShareCover";
 import ShareState, { ShareFrame } from "./ShareState";
 
-/** Before paint: the share tree follows the device's colour scheme, never `silsilah_theme` (DECISIONS §3.1). Set on the
+/** Before paint: the share tree follows the device's colour scheme, never the stored theme choice (DECISIONS §3.1). Set on the
  *  wrapper and on <html>, so dialogs and toasts follow too. */
 const THEME = `(function(s){var d=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";s.dataset.theme=d;document.documentElement.setAttribute("data-theme",d)})(document.currentScript.parentElement)`;
 

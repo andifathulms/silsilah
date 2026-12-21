@@ -920,14 +920,6 @@ button.tree-card-new .empty-icon { margin: 0; width: 44px; height: 44px; }
   flex-direction: column;
   overflow: hidden;
 }
-.ws-body { position: relative; flex: 1; min-height: 0; }
-.ws-canvas {
-  position: absolute;
-  inset: 0;
-  background-color: var(--bg);
-  background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px);
-  background-size: 20px 20px;
-}
 
 .ws-crumbs { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .ws-crumb { color: var(--muted); font-size: var(--t-md); white-space: nowrap; }
@@ -941,20 +933,6 @@ button.tree-card-new .empty-icon { margin: 0; width: 44px; height: 44px; }
   letter-spacing: -0.01em;
   line-height: 1.3;
 }
-.ws-search {
-  min-width: 0;
-  justify-content: flex-start;
-  gap: 0.5rem;
-  color: var(--muted);
-  background: var(--surface-2);
-  border-color: var(--border);
-  box-shadow: none;
-  font-weight: 450;
-  padding-right: 0.5rem;
-}
-.ws-search:hover { color: var(--ink-soft); background: var(--surface-2); border-color: var(--border-strong); }
-.ws-search span { min-width: 9.5rem; text-align: left; }
-@media (max-width: 1024px) { .ws-search { padding: 0; width: 36px; justify-content: center; } }
 
 /* Docked person panel */
 .ws-panel {
@@ -975,7 +953,6 @@ button.tree-card-new .empty-icon { margin: 0; width: 44px; height: 44px; }
   animation: panelIn 0.22s var(--ease-out) both;
 }
 @keyframes panelIn { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
-.ws-foot { margin: auto 0 0; padding: 0.9rem 1.1rem; border-top: 1px solid var(--border); }
 
 /* Phone: the panel becomes a bottom sheet (peek 176px ↔ expanded) */
 .ws-panel.sheet {
@@ -1657,13 +1634,6 @@ table.history tr:last-child td { border-bottom: none; }
 .sp-lb-nav.next { right: 12px; top: 50%; }
 
 /* ---------- Public share page: header, cover, states ---------- */
-.share-head { display: grid; min-width: 0; line-height: 1.15; }
-.share-title { margin: 0; font-family: var(--font-serif); font-weight: 500; font-size: var(--t-lg); letter-spacing: -0.01em; }
-.share-meta { font-size: var(--t-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.share-cta { display: inline-flex; align-items: center; gap: 0.3rem; font-size: var(--t-sm); font-weight: 600; color: var(--forest-700); white-space: nowrap; }
-.share-cta:hover { color: var(--forest-600); }
-.share-foot a { color: var(--forest-700); font-weight: 600; white-space: nowrap; }
-.share-loading { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 0.75rem; color: var(--forest-700); }
 
 /* ---------- Public share page: "how am I related?" ---------- */
 .kin-card { display: grid; gap: 0.55rem; padding: 0.8rem 0.9rem; border-radius: var(--r); border: 1px solid var(--gold-border); background: var(--gold-100); color: var(--ink); }
@@ -1685,13 +1655,6 @@ table.history tr:last-child td { border-bottom: none; }
 .kin-card, .kin-ask { white-space: normal; width: 100%; }
 
 /* ---------- Public share page: revoked or failed link ---------- */
-.share-dead { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 1.5rem; padding: 2rem max(1rem, env(safe-area-inset-left, 0px)); background: var(--bg); }
-.share-dead-card { width: min(440px, 100%); display: grid; justify-items: center; gap: 0.75rem; text-align: center; padding: 2rem 1.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow); }
-.share-dead-icon { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--gold-100); color: var(--gold-600); }
-.share-dead-title { margin: 0; font-family: var(--font-serif); font-weight: 500; font-size: var(--t-xl); line-height: 1.2; text-wrap: balance; }
-.share-dead-body { margin: 0; color: var(--ink-soft); max-width: 36ch; }
-.share-dead-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 0.4rem; }
-.support-flag { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--gold-500); font-weight: 600; }
 
 /* Workspace top bar: tree switcher, size chip, split "Tambah orang". */
 /* The menu wrapper and its button must be allowed to shrink, or a long

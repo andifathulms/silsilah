@@ -66,14 +66,20 @@
 /* The share page (05 Part C): wrapper, frame, skeleton and dead links. The wrapper follows the device's colour scheme. */
 .share { min-height: 100dvh; background: var(--bg); color: var(--ink); color-scheme: light; }
 .share[data-theme="dark"] { color-scheme: dark; }
-.share-frame { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.share-frame { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
 .share-frame > :only-child { grid-row: 1 / -1; }
-.share-frame > .workspace { height: 100%; }
 .share-bar { box-sizing: border-box; height: 56px; display: flex; align-items: center; gap: 8px; padding: 0 4px 0 12px;
   background: var(--surface); border-bottom: 1px solid var(--border); position: relative; z-index: var(--z-sticky); }
 .share-names { flex: 1 1 auto; min-width: 0; }
 .share-names h1, .share-names p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .share-name { font: 600 18px/24px var(--font-serif); }
+.share-meta { font-size: 14px; line-height: 18px; color: var(--muted); }
+.share-mark { flex: none; width: 48px; height: 48px; display: grid; place-items: center; color: var(--ink); border-radius: var(--r-md); }
+.share-divider { flex: none; width: 1px; height: 24px; background: var(--border); }
+.share-tools { flex: none; display: flex; align-items: center; gap: 4px; }
+.share-tools .field { margin: 0; }
+.share-tools .field > .label { display: none; } /* the segmented control carries the name */
+.share-cta { white-space: nowrap; }
 .share-support-bar { height: auto; min-height: 56px; padding-block: 8px; }
 .share-support-bar .share-names { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .share-body { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
@@ -81,13 +87,28 @@
 .share-main { position: relative; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .share-canvas { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
 .share-panel { box-sizing: border-box; width: var(--w-panel); overflow-y: auto; background: var(--surface); border-left: 1px solid var(--border); padding: 24px; }
+.share-panel.is-drawer { position: absolute; inset: 0 0 0 auto; z-index: var(--z-panel); box-shadow: var(--shadow-float); }
+.share-drawer-close { display: flex; justify-content: flex-end; margin: -16px -16px 0 0; }
+.share-zoom { position: absolute; z-index: var(--z-canvas-chrome); right: 12px; bottom: max(16px, calc(var(--sheet-top, 0px) + 12px)); }
+.share-pick { display: flex; flex-direction: column; gap: 8px; color: var(--ink-soft); }
+.share-pick h2, .share-pick p { margin: 0; }
+.share-pick h2 { font: 600 20px/26px var(--font-serif); color: var(--ink); }
+.share-foot { margin: 24px 0 0; font-size: 14px; line-height: 20px; color: var(--muted); }
+.share-foot a { font-weight: 600; white-space: nowrap; }
+.menu-row .menu-check { width: 20px; height: 20px; flex: none; display: inline-grid; place-items: center; }
+.menu-row .menu-check .lucide { width: 16px; height: 16px; }
 .share-skel-canvas { display: flex; flex-direction: column; align-items: center; gap: 80px; padding-top: 96px; }
 .share-skel-canvas .skel-row { display: flex; gap: 40px; }
 .share-skel-canvas .skel-row.is-three { gap: 34px; }
 .share-skel-panel { display: none; }
 .share-failed { place-content: center; }
 .share-dead { display: flex; flex-direction: column; min-height: 100dvh; gap: 0; padding: 0; background: var(--bg); color: var(--ink); }
-@media (min-width: 760px) { .share-bar { padding: 0 8px 0 16px; } .share-chips { padding: 8px 16px; } }
+@media (min-width: 760px) {
+  .share-bar { padding: 0 8px 0 16px; }
+  .share-chips { padding: 8px 16px; }
+  .share-zoom { right: 16px; bottom: 16px; }
+  .share-zoom.is-drawer { right: 416px; }
+}
 @media (min-width: 1024px) {
   .share-bar { height: 64px; gap: 16px; padding: 0 16px 0 24px; }
   .share-name { font-size: 20px; line-height: 26px; }

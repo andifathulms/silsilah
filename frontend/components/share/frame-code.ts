@@ -6,6 +6,7 @@ let loading: Promise<unknown> | null = null;
 
 export function loadFrame(): Promise<unknown> {
   loading ??= Promise.all([
+    import("./ShareHeader"),
     import("./ShareBody"),
     import("@/components/tree-view/TreeView"),
   ]).catch((e) => {
