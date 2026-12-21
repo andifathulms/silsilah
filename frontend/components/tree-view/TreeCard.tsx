@@ -55,7 +55,9 @@ function TreeCard({ card, kind, personId, gender, x, y, w, h, tabbable, ghostReq
       {" "}
       <span className={`yr tone-${card.yearsTone}${card.yearsWeight === 600 ? " w600" : ""}`}>
         {Lead && <Lead size={16} aria-hidden="true" className={`lead tone-${card.leadTone}`} />}
-        <span className="yt">{card.years}</span>
+        {/* The whole line is in the DOM; CSS cuts it with "…" (owner ruling 2026-12-21: the visible text stays a run
+            inside the aria-label). `card.years` is the measured cut, which the layout and the title use. */}
+        <span className="yt">{card.yearsText}</span>
         {Slot && <Slot size={16} aria-hidden="true" className={`slot tone-${card.slot!.tone}`} />}
       </span>
     </button>

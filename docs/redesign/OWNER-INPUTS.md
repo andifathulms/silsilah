@@ -64,6 +64,10 @@ The specs also asked these. They are not among the 24, so check them once. No an
 
 Rulings during the build: 2026-12-21 (02 C2): a tree card's aria-label puts the gender word after the visible text ("Ahmad Rahman, lahir 1965, laki-laki"; a deceased card "…, 1940–2015, laki-laki, sudah wafat"), for axe `label-content-name-mismatch` / WCAG 2.5.3.
 
+2026-12-21 (03 B): tree cards clamp long names and years lines with CSS; the DOM keeps the full text, so the accessible name contains the visible text.
+
+2026-12-21 (03 B): an add button (context bar, sheet footer) is named by its visible word ("Orang tua"); the person comes from the toolbar or group around it ("Tambah keluarga untuk Ahmad Rahman"), with no per-button aria-label.
+
 ---
 
 ## Part B: Values only you can supply

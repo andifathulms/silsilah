@@ -86,6 +86,11 @@ const ID_FIT: FitWords = { andaSuffix: " Anda", shorten: [["wafat, tahun belum d
  * A port of docs/redesign/reference/kit/tree-draw.mjs fitYearsLine with `metrics` replaced by `measure`.
  */
 export function fitYearsLine(input: FitInput): FitResult {
+  return cutYearsLine(input, wordYearsLine(input));
+}
+
+/** Steps 1-4 of fitYearsLine: the words of the years line before any cut. */
+function wordYearsLine(input: FitInput): { name: string; out: string; steps: number[]; avail: number; fits: (s: string) => boolean; width: (s: string) => number } {
   const { name = "", years = "", preset = "full", column, slot = false, lead = false, keepName = false, weight = 500 } = input;
   const measure = input.measure ?? tableMeasure;
   const words = input.words ?? ID_FIT;
@@ -119,6 +124,15 @@ export function fitYearsLine(input: FitInput): FitResult {
     out = s4[1];
     steps.push(4);
   }
+  return { name: outName, out, steps, avail, fits, width };
+}
+
+/** Step 5 of fitYearsLine: a line that still does not fit is cut and ends in "…". */
+function cutYearsLine(input: FitInput, w: ReturnType<typeof wordYearsLine>): FitResult {
+  const { name = "", years = "" } = input;
+  const { fits, width, steps, avail } = w;
+  const outName = w.name;
+  let out = w.out;
   let ellipsis = false;
   if (!fits(out)) {
     const chars = [...out];
@@ -168,6 +182,9 @@ export interface CardInput {
 
 export interface CardModel {
   name: string;
+  /** The years line as the card's DOM holds it: before step 5's cut. CSS ends it in "…" where it overflows, so the
+   * visible text stays a run inside the aria-label (owner ruling 2026-12-21, WCAG 2.5.3). `years` is the measured cut. */
+  yearsText: string;
   years: string;
   fit: FitResult | null;
   yearsTone: "soft" | "muted" | "pending";
@@ -230,17 +247,22 @@ export function cardModel(input: CardInput, words: TreeWords, measure: Measure =
   }
   let name = full;
   let years = base;
+  let yearsText = base;
   let fit: FitResult | null = null;
   let nameTone: CardModel["nameTone"] = "ink";
   if (isRef) {
     years = words.shownElsewhere;
+    yearsText = years;
     lead = "arrow-up-right";
     leadTone = "muted";
     yearsTone = "muted";
     nameTone = "soft";
   } else {
     const padX = input.preset === "compact" ? 10 : 12;
-    fit = fitYearsLine({ name, years: base, column: w - 2 * padX - 32, slot: !!slot, lead: !!lead, keepName: !!input.keepName, weight: yearsWeight, measure, words: words.fit });
+    const args: FitInput = { name, years: base, column: w - 2 * padX - 32, slot: !!slot, lead: !!lead, keepName: !!input.keepName, weight: yearsWeight, measure, words: words.fit };
+    const worded = wordYearsLine(args);
+    yearsText = worded.out;
+    fit = cutYearsLine(args, worded);
     name = fit.name;
     years = fit.years;
   }
@@ -259,7 +281,7 @@ export function cardModel(input: CardInput, words: TreeWords, measure: Measure =
   const title = fit && fit.ellipsis ? full + " · " + fit.full.years : full;
   const frame: CardModel["frame"] = isRef ? "reference" : isPend ? "pending" : isDec ? "deceased" : isArch ? "archived" : "living";
   return {
-    name, years, fit, yearsTone, yearsWeight, nameTone, lead, leadTone, slot, glyph: !isRef, aria, title,
+    name, years, yearsText, fit, yearsTone, yearsWeight, nameTone, lead, leadTone, slot, glyph: !isRef, aria, title,
     tab: has("anda") && !isRef ? { icon: input.preset !== "compact", word: words.you } : null,
     frame, selected: !isRef && has("selected"),
   };

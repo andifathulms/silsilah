@@ -141,6 +141,16 @@ test('§12.2 step 5: a long string ends in "…"; title and aria keep the full t
   assert.ok(m.aria.includes("lahir 1965 di Denpasar, Bali, Indonesia"));
 });
 
+test("owner ruling 2026-12-21: the card's DOM keeps the whole years line; CSS cuts it, so the visible text is a run inside the aria-label", () => {
+  const m = card({ name: "Ni Luh Putu Ayu", yearsLine: "lahir 1965 di Denpasar, Bali, Indonesia", states: [] }, "compact");
+  assert.ok(m.years.endsWith("…"));
+  assert.equal(m.yearsText, "lahir 1965 di Denpasar, Bali, Indonesia");
+  const dewi = card({ name: "Dewi Rahman, S.Pd.", states: ["redacted", "claimed", "selected"] }, "compact");
+  assert.equal(dewi.yearsText, "Masih hidup");
+  const clean = (x) => x.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, "").replace(/\s+/g, " ").trim();
+  assert.ok(clean(dewi.aria).includes(clean(`${dewi.name} ${dewi.yearsText}`)), dewi.aria);
+});
+
 test('the cascade on cards: colours stay those of the full form (§4.7: "wafat" from "wafat, tahun belum diisi" stays muted)', () => {
   const m = card({ name: "H. Bapak Rahman", yearsLine: "wafat, tahun belum diisi", states: ["deceased"] }, "full");
   assert.deepEqual([m.years, m.yearsTone, m.frame], ["wafat", "muted", "deceased"]);
