@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { LOCALE_COOKIE, isLocale, writeLocale, type Locale } from "./locale";
 import { collabEn, collabId } from "./i18n-collab";
+import { authEn, authId } from "./i18n-auth";
 import { shareEn, shareId } from "./i18n-share";
 import { workspaceEn, workspaceId } from "./i18n-workspace";
 import { editorEn, editorId } from "./i18n-editor";
@@ -580,6 +581,8 @@ const en: Dict = {
   "theme.toLight": "Use the light theme",
   "theme.toDark": "Use the dark theme",
   "lang.label": "Language",
+  "lang.toEn": "Ganti bahasa ke English",
+  "lang.toId": "Switch language to Bahasa Indonesia",
   "lang.id": "Indonesia",
   "lang.en": "English",
   "session.ended": "Your session has ended. Please continue.",
@@ -1233,6 +1236,8 @@ const id: Dict = {
   "theme.toLight": "Pakai tema terang",
   "theme.toDark": "Pakai tema gelap",
   "lang.label": "Bahasa",
+  "lang.toEn": "Ganti bahasa ke English",
+  "lang.toId": "Switch language to Bahasa Indonesia",
   "lang.id": "Indonesia",
   "lang.en": "English",
   "session.ended": "Sesi Anda berakhir. Silakan lanjutkan.",
@@ -1319,8 +1324,8 @@ const id: Dict = {
 };
 
 const DICTS: Record<Locale, Dict> = {
-  en: { ...en, ...collabEn, ...shareEn, ...workspaceEn, ...editorEn },
-  id: { ...id, ...collabId, ...shareId, ...workspaceId, ...editorId },
+  en: { ...en, ...collabEn, ...authEn, ...shareEn, ...workspaceEn, ...editorEn },
+  id: { ...id, ...collabId, ...authId, ...shareId, ...workspaceId, ...editorId },
 };
 
 export const LOCALE_LABELS: Record<Locale, string> = { en: "EN", id: "ID" };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Archive, ArrowDown, ArrowLeftRight, ArrowUp, Copy, Heart, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { Archive, ArrowDown, ArrowLeftRight, ArrowUp, Copy, Heart, Info, Pencil, Plus, Trash2, Users } from "lucide-react";
 import GarisKeluarga from "@/components/brand/GarisKeluarga";
 import Mark from "@/components/brand/Mark";
 import Wordmark from "@/components/brand/Wordmark";
@@ -41,6 +41,7 @@ import SearchField from "@/components/ui/SearchField";
 import PlanMeter from "@/components/billing/PlanMeter";
 import ThemeChoice from "@/components/chrome/ThemeChoice";
 import LanguageChoice from "@/components/chrome/LanguageChoice";
+import SiteHeader from "@/components/chrome/SiteHeader";
 import ContextBar from "@/components/workspace/ContextBar";
 import SheetAddFooter from "@/components/workspace/SheetAddFooter";
 import { lifeLine, lifespan, type LifeFields } from "@/lib/format";
@@ -431,6 +432,13 @@ export default function Gallery({ theme }: { theme?: "light" | "dark" }) {
         </div>
       </Row>
 
+      <Row id="site-header" title="SiteHeader">
+        <SiteHeader variant="focused" />
+        <div className="outcome" style={{ maxWidth: 480 }}>
+          <Info size={20} aria-hidden />
+          <div><p>Email/nama pengguna atau kata sandi tidak cocok. Periksa lagi, atau atur ulang kata sandi.</p></div>
+        </div>
+      </Row>
       <Row id="33" title="33 RadioCardGroup">
         <div style={{ maxWidth: 560, display: "grid", gap: "var(--s-6)" }}>
           <RadioCardGroup label="Peran" name="peran" value={role} onChange={setRole} options={[{ value: "viewer", title: "Pembaca", text: "Melihat pohon dan menyarankan koreksi. Gratis, tanpa batas." }, { value: "editor", title: "Kontributor", text: "Ikut mengisi pohon.", meta: "2 dari 5 terpakai" }]} />

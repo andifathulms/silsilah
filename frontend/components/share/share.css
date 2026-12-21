@@ -1,0 +1,62 @@
+/* Share, join and login (phase 05). Tokens only. */
+.site-header { box-sizing: border-box; height: 56px; display: flex; align-items: center; justify-content: space-between;
+  gap: var(--s-2); padding: 0 12px 0 20px; background: var(--surface); border-bottom: 1px solid var(--border); }
+@media (min-width: 1024px) { .site-header { height: 64px; padding: 0 24px 0 32px; } }
+
+.flow { box-sizing: border-box; width: 100%; max-width: 480px; margin: 0 auto; padding: 20px 20px 24px;
+  display: flex; flex-direction: column; gap: 16px; }
+.flow p { margin: 0; }
+.flow-head { display: flex; flex-direction: column; gap: 8px; }
+.flow-head h1, .flow-head h2 { margin: 0; text-wrap: balance; }
+.flow-head p { color: var(--ink-soft); }
+@media (min-width: 1024px) { .flow { padding-top: 10vh; } }
+
+/* An outcome, not a field mistake: wrong password, expired code, invitation waiting (BOARDS §12 G19). */
+.outcome { box-sizing: border-box; display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px;
+  border: 1px solid var(--info-edge); border-radius: var(--r-md); background: var(--info-tint); color: var(--info);
+  font-size: var(--t-body); line-height: 24px; }
+.outcome > svg { flex: none; margin-top: 2px; }
+.outcome > div { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.outcome p { margin: 0; }
+
+.state-dot { width: 48px; height: 48px; border-radius: var(--r-pill); display: grid; place-items: center; }
+.state-dot.is-success { background: var(--success-tint); color: var(--success); }
+.state-dot.is-pending { background: var(--pending-tint); color: var(--pending); }
+
+.auth { min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg); }
+.auth-story { display: none; }
+.auth-or { display: flex; align-items: center; gap: 12px; font-size: 14px; line-height: 20px; color: var(--muted); }
+.auth-or::before, .auth-or::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--border); }
+.auth-google:not([data-shown]) { display: none; }
+.auth-google { display: flex; justify-content: center; min-height: 44px; }
+.auth-fields { display: flex; flex-direction: column; gap: 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  .auth-fields.is-switch { animation: auth-in var(--dur-state) var(--ease-enter) both; }
+}
+@keyframes auth-in { from { opacity: 0; transform: translateY(4px); } }
+.label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; }
+.label-row label { font: 600 var(--t-label)/var(--lh-label) var(--font-sans); color: var(--ink-soft); }
+.label-row .btn { margin: -14px -8px -14px 0; }
+.pw { position: relative; display: block; }
+.pw .input { width: 100%; padding-right: 136px; }
+.pw .btn { position: absolute; top: 0; right: 4px; }
+.auth-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; color: var(--ink-soft); }
+
+@media (min-width: 1024px) {
+  .auth.has-story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .auth.has-story .auth-story { box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between;
+    gap: 48px; padding: 64px; background: var(--surface-2); }
+  .auth.has-story .auth-form { position: relative; display: flex; flex-direction: column; justify-content: center; }
+  .auth.has-story .site-header { position: absolute; top: 16px; right: 24px; height: 48px; padding: 0; border: 0; background: transparent; }
+  .auth.has-story .site-header > :first-child { display: none; }
+  .auth.has-story .flow { width: 440px; padding: 0; gap: 20px; }
+  .auth .btn-lg { min-height: var(--h-control); }
+}
+.story-body { display: flex; flex-direction: column; gap: 32px; max-width: 520px; }
+.story-body h2 { margin: 0; font: 600 32px/38px var(--font-serif); }
+.story-body .story-line { margin: 8px 0 12px; font: 400 20px/30px var(--font-serif); color: var(--ink-soft); }
+.story-body p, .story-body ul { margin: 0; }
+.story-body ul { padding: 0; list-style: none; display: flex; flex-direction: column; gap: 24px; }
+.story-body li { display: flex; align-items: flex-start; gap: 16px; color: var(--ink-soft); }
+.story-body li strong { display: block; margin-bottom: 4px; font-weight: 600; color: var(--ink); }
+.story-body li svg { flex: none; margin-top: 2px; }

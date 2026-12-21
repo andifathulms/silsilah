@@ -12,7 +12,7 @@ export default function LanguageChoice({ variant }: { variant: "segmented" | "bu
   if (variant === "button") {
     const other: Locale = locale === "id" ? "en" : "id";
     return (
-      <Button onClick={() => setLocale(other)} aria-label={`${other.toUpperCase()}, ${t("lang.label")}`}>
+      <Button onClick={() => setLocale(other)} aria-label={`${other.toUpperCase()}, ${t(other === "en" ? "lang.toEn" : "lang.toId")}`}>
         {other.toUpperCase()}
       </Button>
     );
