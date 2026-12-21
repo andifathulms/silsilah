@@ -11,6 +11,7 @@ import type {
   JoinRequest,
   JoinResult,
   JoinMatch,
+  JoinSummary,
   HeritageItem,
   Comment,
   Invitation,
@@ -321,6 +322,8 @@ export const api = {
 
   // --- Joining with a code --------------------------------------------------
   previewJoin: (code: string) => request<InvitePreview>(`/join/${encodeURIComponent(code)}/`),
+
+  joinSummary: (code: string) => request<JoinSummary>(`/join/${encodeURIComponent(code)}/summary/`),
 
   joinWithCode: (
     code: string,

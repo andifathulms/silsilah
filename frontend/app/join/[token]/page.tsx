@@ -150,7 +150,7 @@ export default function JoinPage() {
         <div className="eyebrow">{t("join.invited")}</div>
         <h2 className="join-title">{preview.tree.name}</h2>
         <p className="muted">
-          {preview.invited_by ? t("join.invitedBy", { who: preview.invited_by }) : t("join.invitedGeneric")}{" "}
+          {preview.inviter_name ? t("join.invitedBy", { who: preview.inviter_name }) : t("join.invitedGeneric")}{" "}
           {t("join.toJoinAs")} <strong>{roleLabel}</strong>.
           {preview.needs_approval && ` ${t("joincode.adminConfirms")}`}
         </p>

@@ -289,6 +289,16 @@ def request_from_share(share, user, person_id=None, new_person=None, message="")
     return {"status": "pending", "request": req.id, "created_at": req.created_at}
 
 
+def role_in_effect(inv):
+    """The role this invitation gives today: an editor invitation gives viewer while the plan has no free slot."""
+    if inv.role == TreeMembership.ROLE_EDITOR:
+        try:
+            entitlements.check_editor_slot(inv.tree)
+        except entitlements.PlanLimitExceeded:
+            return TreeMembership.ROLE_VIEWER
+    return inv.role
+
+
 def _grant(tree, inv, user, role):
     """Add the membership. A contributor role the plan can't cover becomes
     viewer (they can still suggest), rather than failing."""
@@ -370,18 +380,23 @@ def people_matching(inv, query):
     """'Yang mana Anda?': a few people in the tree whose name matches, for a
     code holder. Names only (plus years for those who have died)."""
     from people.models import Person
+    from people.share_summary import person_hints
 
     q = (query or "").strip()
     if len(q) < 3:
         return []
-    out = []
-    for p in Person.objects.filter(tree=inv.tree, is_archived=False, name__icontains=q).order_by("name")[:6]:
-        out.append({
+    found = list(Person.objects.filter(tree=inv.tree, is_archived=False, name__icontains=q).order_by("name")[:6])
+    hints = person_hints(inv.tree, [p.id for p in found])
+    return [
+        {
             "id": p.id,
             "name": p.name,
             "years": None if p.is_living else (
                 f"{p.birth_date.year if p.birth_date else '?'}–{p.death_date.year if p.death_date else '?'}"
             ),
+            "gender": p.gender,
+            "hint": hints.get(p.id, ""),
             "claimed": bool(p.claimed_by_id),
-        })
-    return out
+        }
+        for p in found
+    ]

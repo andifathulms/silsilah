@@ -7,6 +7,7 @@ from .views import (
     MyJoinRequestsView,
     InvitationAcceptView,
     InvitationPreviewView,
+    InvitationSummaryView,
     InvitationViewSet,
     TreeViewSet,
 )
@@ -36,6 +37,7 @@ urlpatterns = router.urls + [
     ),
     # A typed code or a link token; same views.
     path("join/<str:token>/", InvitationPreviewView.as_view(), name="join-preview"),
+    path("join/<str:token>/summary/", InvitationSummaryView.as_view(), name="join-summary"),
     path("join/<str:token>/accept/", InvitationAcceptView.as_view(), name="join-accept"),
     path("join/<str:token>/people/", JoinPeopleView.as_view(), name="join-people"),
     path(

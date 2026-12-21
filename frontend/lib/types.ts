@@ -259,6 +259,9 @@ export interface JoinMatch {
   name: string;
   years: string | null;
   claimed: boolean;
+  gender: string;
+  /** "anak Ahmad Rahman & Nadia", else "istri Budi"; "" when nothing a visitor may know tells them apart. */
+  hint: string;
 }
 
 export interface Invitation {
@@ -288,14 +291,21 @@ export interface Invitation {
 export interface InvitePreview {
   tree: { id: number; name: string };
   role: "editor" | "viewer";
+  /** The role it gives today: viewer while the plan has no editor slot. */
+  effective_role: "editor" | "viewer";
+  approval_mode: ApprovalMode;
   code: string;
-  invited_by: string | null;
+  /** The inviter's public name; "" without one. Never a username. */
+  inviter_name: string;
   already_accepted: boolean;
   already_member: boolean;
   my_role: Role;
+  /** The signed-in visitor's waiting request on this tree. */
+  my_request: { id: number; created_at: string; person_name: string | null } | null;
   problem: "revoked" | "expired" | "used_up" | null;
   needs_approval: boolean;
-  for_person: { id: number; name: string } | null;
+  for_person: { id: number; name: string; gender: string; hint: string } | null;
+  family: FamilySummary;
 }
 
 export interface MediaItem {
@@ -661,6 +671,11 @@ export interface FamilySummary {
 export interface PublicShareSummary extends FamilySummary {
   tree_id: number; tree_name: string; kinship_style: KinshipStyleCode; scope: "branch" | "whole_tree";
   shared_by: string; shared_at: string; allow_join: boolean; root_id: number | null;
+}
+/** What an invitation's page shell and its WhatsApp preview show, from /join/<code>/summary/. A known code that no
+ *  longer works answers too, with its `problem`. */
+export interface JoinSummary extends Pick<FamilySummary, "people" | "generations" | "since" | "shape"> {
+  tree_name: string; inviter_name: string; usable: boolean; problem: InvitePreview["problem"]; expires_at: string | null;
 }
 export interface NewPersonInput { name: string; gender: string; parents: number[] }
 export type ShareJoinResult = { status: "pending"; request: number; created_at: string } | { status: "member"; tree: number; role: Role };

@@ -8,6 +8,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.display import public_name
 from billing import entitlements
 
 from .models import Invitation, JoinRequest, Tree, TreeMembership
@@ -190,30 +191,75 @@ class InvitationViewSet(viewsets.ModelViewSet):
 
 
 class InvitationPreviewView(APIView):
-    """Preview of an invite code or link: only the tree's name, who invited,
-    and the role, never anything from inside the tree. Wrong guesses are
-    rate-limited."""
+    """What an invite code or link leads to: the tree's name, its size and founders, who invites and as what. Never
+    anyone else from inside the tree. Wrong guesses are rate-limited."""
 
     permission_classes = [AllowAny]
 
     def get(self, request, token=None):
+        from people.share_summary import family_summary, person_hints
+
         from .models import display_code
 
         invite = joining.find_invitation(request, token, usable=False)
+        tree = invite.tree
+        role = tree.role_for(request.user)
+        waiting = None
+        if request.user.is_authenticated:
+            waiting = JoinRequest.objects.filter(
+                tree=tree, user=request.user, status=JoinRequest.STATUS_PENDING
+            ).select_related("person").first()
+        family = family_summary(tree, tree.people.filter(is_archived=False).values_list("id", flat=True))
         return Response(
             {
-                "tree": {"id": invite.tree_id, "name": invite.tree.name},
+                "tree": {"id": tree.id, "name": tree.name},
                 "role": invite.role,
+                "effective_role": joining.role_in_effect(invite),
+                "approval_mode": tree.approval_mode,
                 "code": display_code(invite.code),
-                "invited_by": invite.invited_by.username if invite.invited_by else None,
+                "inviter_name": public_name(invite.invited_by),
                 "already_accepted": invite.is_accepted,
-                "already_member": bool(invite.tree.role_for(request.user)),
-                "my_role": invite.tree.role_for(request.user),
+                "already_member": bool(role),
+                "my_role": role,
+                "my_request": waiting and {
+                    "id": waiting.id,
+                    "created_at": waiting.created_at,
+                    "person_name": waiting.person.name if waiting.person_id else (waiting.new_person or {}).get("name"),
+                },
                 "problem": invite.problem(),
                 "needs_approval": invite.needs_approval,
-                "for_person": (
-                    {"id": invite.person_id, "name": invite.person.name} if invite.person_id else None
-                ),
+                "for_person": invite.person and {
+                    "id": invite.person_id,
+                    "name": invite.person.name,
+                    "gender": invite.person.gender,
+                    "hint": person_hints(tree, [invite.person_id]).get(invite.person_id, ""),
+                },
+                "family": {k: family[k] for k in ("people", "generations", "since", "shape", "founders", "more_founders")},
+            }
+        )
+
+
+class InvitationSummaryView(APIView):
+    """The part of an invitation its WhatsApp preview shows. `problem` says why a known code no longer works."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request, token=None):
+        from people.share_summary import family_summary
+
+        invite = joining.find_invitation(request, token, usable=False)
+        tree = invite.tree
+        family = family_summary(tree, tree.people.filter(is_archived=False).values_list("id", flat=True))
+        problem = invite.problem()
+        return Response(
+            {
+                "tree_name": tree.name,
+                "inviter_name": public_name(invite.invited_by),
+                "usable": problem is None,
+                "problem": problem,
+                "expires_at": invite.expires_at if problem == "expired" else None,
+                **{k: family[k] for k in ("people", "generations", "since", "shape")},
             }
         )
 
