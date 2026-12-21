@@ -12,6 +12,8 @@ const nextConfig = {
   reactStrictMode: true,
   // Production image runs `node server.js` from .next/standalone (Dockerfile.prod).
   output: "standalone",
+  // The preview cards read these at run time (lib/og-image.tsx).
+  outputFileTracingIncludes: { "/**": ["./lib/og-fonts/*.ttf"] },
   images: {
     remotePatterns: [
       { protocol: "http", hostname: "localhost" },

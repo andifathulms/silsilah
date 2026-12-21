@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { fetchArticle, fetchImageDataUrl } from "@/lib/blog-server";
-import { OG_SIZE, loadFont, ogFonts } from "@/lib/og-image";
+import { OG_FONTS, OG_SIZE, SANS, SERIF } from "@/lib/og-image";
 import { SITE_URL } from "@/lib/site";
 
 const HOST = SITE_URL.replace(/^https?:\/\//, "");
@@ -19,10 +19,6 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const kicker = a ? a.category_label : "Cerita keluarga, adat, dan leluhur";
   const foot = a ? `${a.reading_minutes} menit baca` : "";
   const cover = a ? await fetchImageDataUrl(a.cover) : null;
-  const [serif, sans] = await Promise.all([
-    loadFont("Fraunces:wght@500", title),
-    loadFont("Inter:wght@500", `Silsilah · Blog${kicker.toUpperCase()}${HOST}/blog· ${foot}`),
-  ]);
   const textW = cover ? 640 : 1000;
   const fontSize = title.length > 90 ? 44 : title.length > 60 ? 52 : 62;
 
@@ -35,7 +31,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
           display: "flex",
           background: "radial-gradient(120% 120% at 0% 0%, #1a6b4c 0%, #14503a 45%, #0b241a 100%)",
           color: "#f5ecd6",
-          fontFamily: sans ? "Inter" : undefined,
+          fontFamily: SANS,
         }}
       >
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "60px 64px", width: textW + 128 }}>
@@ -50,7 +46,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
             <div style={{ fontSize: 22, letterSpacing: 2, textTransform: "uppercase", color: "#e0b84c" }}>{kicker}</div>
-            <div style={{ fontFamily: serif ? "Fraunces" : undefined, fontSize, lineHeight: 1.12, maxWidth: textW }}>
+            <div style={{ fontFamily: SERIF, fontWeight: 600, fontSize, lineHeight: 1.12, maxWidth: textW }}>
               {title}
             </div>
           </div>
@@ -69,10 +65,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
     ),
     {
       ...OG_SIZE,
-      ...ogFonts([
-        sans && { name: "Inter", data: sans, style: "normal" as const, weight: 500 as const },
-        serif && { name: "Fraunces", data: serif, style: "normal" as const, weight: 500 as const },
-      ]),
+      fonts: await OG_FONTS,
     }
   );
 }
