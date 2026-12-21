@@ -129,7 +129,7 @@ export function lifeMoments(g: ShareGraph, id: number): LifeMoment[] {
 }
 
 /** Generation row (0 = the oldest) for everyone, by longest chain of ancestors. */
-export function generationOf(g: ShareGraph): Map<number, number> {
+function generationOf(g: ShareGraph): Map<number, number> {
   const memo = new Map<number, number>();
   const depth = (id: number, stack: Set<number>): number => {
     const known = memo.get(id);

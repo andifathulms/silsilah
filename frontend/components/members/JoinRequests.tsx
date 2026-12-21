@@ -31,11 +31,11 @@ export default function JoinRequests({ treeId, tree, onChanged }: { treeId: numb
         const res = await api.approveJoinRequest(treeId, req.id, roles[req.id] ?? req.role);
         toast({
           tone: "success",
-          message: res.downgraded ? t("joinreq.approvedViewer", { name: req.username }) : t("joinreq.approved", { name: req.username }),
+          message: res.downgraded ? t("joinreq.approvedViewer", { name: req.user_name }) : t("joinreq.approved", { name: req.user_name }),
         });
       } else {
         await api.declineJoinRequest(treeId, req.id);
-        toast({ message: t("joinreq.declined", { name: req.username }) });
+        toast({ message: t("joinreq.declined", { name: req.user_name }) });
       }
       await load();
       onChanged?.();
@@ -54,9 +54,9 @@ export default function JoinRequests({ treeId, tree, onChanged }: { treeId: numb
       </h3>
       {items.map((req) => (
         <div key={req.id} className="joinreq">
-          <div className="avatar brand-av">{req.username.charAt(0).toUpperCase()}</div>
+          <div className="avatar brand-av">{req.user_name.charAt(0).toUpperCase()}</div>
           <div className="joinreq-body">
-            <div className="strong truncate">{req.username}</div>
+            <div className="strong truncate">{req.user_name}</div>
             {req.person_name ? <div className="joinreq-claim">{t("joinreq.says", { name: req.person_name })}</div> : null}
             {req.new_person_label ? (
               <div className="joinreq-claim">
@@ -65,9 +65,14 @@ export default function JoinRequests({ treeId, tree, onChanged }: { treeId: numb
                   : t("joinreq.addMe", { name: req.new_person_label.name })}
               </div>
             ) : null}
+            {req.message ? <div className="joinreq-claim">{t("joinreq.message", { text: req.message })}</div> : null}
             <div className="muted text-xs">
               {[
-                req.code && t("joinreq.withCode", { code: req.code }),
+                req.via_share_link_by != null
+                  ? req.via_share_link_by
+                    ? t("joinreq.viaLink", { name: req.via_share_link_by })
+                    : t("joinreq.viaLinkPlain")
+                  : req.code && t("joinreq.withCode", { code: req.code }),
                 req.current_role && t("joinreq.upgrade", { from: t(`role.${req.current_role}`) }),
                 relativeTime(req.created_at, locale),
               ]

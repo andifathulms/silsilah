@@ -94,8 +94,6 @@
 .share-pick { display: flex; flex-direction: column; gap: 8px; color: var(--ink-soft); }
 .share-pick h2, .share-pick p { margin: 0; }
 .share-pick h2 { font: 600 20px/26px var(--font-serif); color: var(--ink); }
-.share-foot { margin: 24px 0 0; font-size: 14px; line-height: 20px; color: var(--muted); }
-.share-foot a { font-weight: 600; white-space: nowrap; }
 .menu-row .menu-check { width: 20px; height: 20px; flex: none; display: inline-grid; place-items: center; }
 .menu-row .menu-check .lucide { width: 16px; height: 16px; }
 .share-skel-canvas { display: flex; flex-direction: column; align-items: center; gap: 80px; padding-top: 96px; }
@@ -279,3 +277,23 @@
 .sj-result h2 { margin: 0; font: 700 var(--t-h3)/var(--lh-h3) var(--font-sans); outline: none; }
 .sj-result p { margin: 0; font-size: 16px; line-height: 24px; }
 .smod-foot > .btn { width: 100%; }
+
+/* "Bagikan" (05 Task 21): the WhatsApp card, the address, QR and the link manager. */
+.sharebtn { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sharebtn p { margin: 0; }
+.sharebtn-sub { font-size: 16px; line-height: 24px; color: var(--ink-soft); }
+.sharebtn-card { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.sharebtn-card figcaption { font: 600 14px/20px var(--font-sans); color: var(--ink-soft); }
+.sharebtn-frame { position: relative; aspect-ratio: 1200 / 630; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; background: var(--surface-2); }
+.sharebtn-frame > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sharebtn-frame > img.is-loading { opacity: 0; }
+.sharebtn-frame > .skeleton { position: absolute; inset: 0; }
+.sharebtn-more { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.sharebtn-qr { align-self: center; border-radius: var(--r-md); border: 1px solid var(--border); }
+.slinks { display: flex; flex-direction: column; gap: 16px; }
+.slinks p { margin: 0; }
+.slink { display: flex; flex-direction: column; gap: 8px; }
+.slink-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 16px; line-height: 24px; }
+.slink-url { font-size: 14px; line-height: 20px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.slink-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.slinks-new { display: flex; flex-direction: column; gap: 16px; padding-top: 16px; border-top: 1px solid var(--border); }

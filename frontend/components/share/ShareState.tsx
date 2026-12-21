@@ -377,14 +377,15 @@ export default function ShareState({ token, summary, support, person = null, lis
   // ---- "Anda": the kinship engine comes with the first pick, never with the cover ----
   const [kinLib, setKinLib] = useState<KinLib | null>(null);
   const kinAsked = useRef(false);
+  // The picker opening starts the download, so the pick itself answers at once.
   useEffect(() => {
-    if (me == null || kinAsked.current) return;
+    if ((me == null && sheet !== "picker") || kinAsked.current) return;
     kinAsked.current = true;
     Promise.all([import("@/lib/kin-path"), import("@/lib/kin-words")]).then(
       ([a, b]) => setKinLib({ ...a, ...b }),
       () => (kinAsked.current = false) // tried again with the next pick
     );
-  }, [me]);
+  }, [me, sheet]);
   const kinG = useMemo(() => (kinLib && payload ? kinLib.kinGraph(payload.people, payload.relationships) : null), [kinLib, payload]);
   const kinPeople: KinPeople = useMemo(
     () => new Map((payload?.people ?? []).map((p) => [p.id, { name: fullName(p), gender: p.gender }])),

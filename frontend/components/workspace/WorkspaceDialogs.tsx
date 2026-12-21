@@ -107,7 +107,7 @@ export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
 
       {dialog === "share" && tree && (
         <Modal title={t("tree.share")} subtitle={t("tree.shareSub")} onClose={closeDialog} size="lg">
-          <ShareLinksPanel treeId={treeId} people={people} />
+          <ShareLinksPanel treeId={treeId} people={people} relationships={relationships} />
         </Modal>
       )}
 
