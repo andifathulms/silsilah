@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import TreeView from "@/components/tree-view/TreeView";
+import TreeView, { type TreeViewMode } from "@/components/tree-view/TreeView";
 import { api, fetchPublicShare } from "@/lib/api";
 import { fullName } from "@/lib/people";
+import { buildGhosts, type Ghosts } from "@/lib/proposals";
 import type { Coparent, Person, Relationship } from "@/lib/types";
 
 /** The search parameters of /qa/tree (CONTRACTS §8, §9.5; phase 02 Appendix 2). */
@@ -26,6 +27,8 @@ export interface QaTreeProps {
   folds?: string;
   /** "light" or "dark". */
   theme?: string;
+  /** "1": with audience=member, the tree's pending proposals are drawn as ghosts. */
+  pending?: string;
 }
 
 interface Loaded {
@@ -35,12 +38,17 @@ interface Loaded {
   coparents: Coparent[];
   privateMarks: boolean;
   variant: "app" | "share";
+  ghosts?: Ghosts;
 }
 
 const SHARE_TOKEN = "contoh-rahman";
 const RAHMAN = "Keluarga Besar Rahman";
 
-async function load(tree: string, audience: "member" | "public"): Promise<Loaded> {
+const VIEWS: TreeViewMode[] = ["lineage", "all", "ancestors", "descendants"];
+/** The storage key of /qa/tree's folds (`${QA_KEY}:folds`). */
+const QA_KEY = "silsilah_line_qa";
+
+async function load(tree: string, audience: "member" | "public", pending: boolean): Promise<Loaded> {
   if (audience === "public") {
     const share = await fetchPublicShare(SHARE_TOKEN);
     return {
@@ -58,6 +66,7 @@ async function load(tree: string, audience: "member" | "public"): Promise<Loaded
   const found = trees.find((t) => (match ? match.test(t.name) : tree === "rahman" && t.name === RAHMAN));
   if (!found) throw new Error(`Pohon "${tree}" tidak ditemukan`);
   const graph = await api.getGraph(found.id);
+  const ghosts = pending ? buildGhosts(await api.listChangeRequests(found.id, { status: "pending" }), found.id) : undefined;
   return {
     name: found.name,
     people: graph.people,
@@ -65,12 +74,14 @@ async function load(tree: string, audience: "member" | "public"): Promise<Loaded
     coparents: graph.coparents,
     privateMarks: found.my_role === "owner" || found.my_role === "editor",
     variant: "app",
+    ghosts,
   };
 }
 
 /** One tree full-bleed with no chrome (QA only). Its first child is always the page's one h1. */
 export default function QaTree(props: QaTreeProps) {
-  const { tree, audience, start, selected, centred, theme } = props;
+  const { tree, audience, start, selected, centred, you, folds, theme } = props;
+  const pending = props.pending === "1" && audience === "member";
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -80,17 +91,31 @@ export default function QaTree(props: QaTreeProps) {
 
   useEffect(() => {
     let live = true;
-    load(tree, audience).then(
-      (d) => live && setData(d),
+    load(tree, audience, pending).then(
+      (d) => {
+        if (!live) return;
+        // Folds by hand, written before the first render of the tree (Appendix 2: "none" folds nothing).
+        try {
+          if (folds == null) window.localStorage.removeItem(`${QA_KEY}:folds`);
+          else {
+            const ids = folds === "none" ? [] : folds.split(",").map((n) => d.people.find((p) => fullName(p) === n.trim())?.id).filter((x): x is number => x != null);
+            window.localStorage.setItem(`${QA_KEY}:folds`, JSON.stringify(ids));
+          }
+        } catch {
+          /* QA only */
+        }
+        setData(d);
+      },
       (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)),
     );
     return () => {
       live = false;
     };
-  }, [tree, audience]);
+  }, [tree, audience, pending, folds]);
 
   const idOf = (name?: string) => (name && data ? data.people.find((p) => fullName(p) === name)?.id ?? null : null);
-  const mainId = idOf(centred) ?? idOf(start);
+  const view = VIEWS.includes(props.view as TreeViewMode) ? (props.view as TreeViewMode) : "lineage";
+  const k = props.k != null && Number.isFinite(Number(props.k)) ? Number(props.k) : undefined;
 
   return (
     <div data-testid="qa-tree" style={{ position: "fixed", inset: 0 }}>
@@ -103,8 +128,16 @@ export default function QaTree(props: QaTreeProps) {
           coparents={data.coparents}
           privateMarks={data.privateMarks}
           variant={data.variant}
-          mainId={mainId}
+          view={view}
+          lineRootId={idOf(start)}
+          centredId={idOf(centred)}
           selectedId={idOf(selected)}
+          youId={idOf(you)}
+          ghosts={data.ghosts}
+          preset={props.preset === "full" || props.preset === "compact" ? props.preset : undefined}
+          openK={k}
+          storageKey={folds != null ? QA_KEY : undefined}
+          label={`Pohon keluarga ${data.name}`}
         />
       )}
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Package, Printer, Sparkles } from "lucide-react";
@@ -8,7 +8,10 @@ import { api } from "@/lib/api";
 import { byName } from "@/lib/people";
 import { isAuthenticated } from "@/lib/auth";
 import type { Catalog, Coparent, Person, PrintOrder, Relationship, Tree } from "@/lib/types";
-import TreeView from "@/components/tree-view/TreeView";
+import TreeScene from "@/components/tree-view/TreeScene";
+import { K_BACA } from "@/components/tree-view/camera";
+import { layoutRanks } from "@/lib/ranks";
+import { computeTreeLayout, GEOMETRY_FULL } from "@/lib/tree-layout";
 import { useI18n } from "@/lib/i18n";
 import { dayLong, todayIso } from "@/lib/format";
 import { formatIDR } from "@/lib/money";
@@ -54,6 +57,26 @@ export default function PrintPage() {
   }, [treeId, router]);
 
   const today = dayLong(todayIso(), locale);
+
+  // The interim tree (phase 07 builds the poster): TreeScene at FULL, scaled to fit .print-canvas (never above 1) when
+  // that scale is at least 0.9; else at 100 % in a scrolling box, so names are never drawn small (§8.6, §12.5).
+  const layout = useMemo(
+    () => computeTreeLayout(people, rels, { geometry: GEOMETRY_FULL, ranks: layoutRanks({ people, relationships: rels, coparents }) }),
+    [people, rels, coparents]
+  );
+  const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const read = () => setBox({ w: el.clientWidth, h: el.clientHeight });
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    read();
+    return () => ro.disconnect();
+  }, []);
+  const s = box && layout.width ? Math.min(1, box.w / layout.width, box.h / layout.height) : 1;
 
   const canOrder =
     (tree?.my_role === "owner" || tree?.my_role === "editor") &&
@@ -125,8 +148,19 @@ export default function PrintPage() {
           <div className="muted">{t("print.generated", { count: people.length, date: today })}</div>
         </header>
 
-        <div className="print-canvas">
-          <TreeView people={people} relationships={rels} chrome={false} coparents={coparents} privateMarks={canOrder} />
+        <div className="print-canvas" ref={canvasRef}>
+          {box && layout.nodes.length > 0 && (() => {
+            const scene = (
+              <TreeScene layout={layout} people={byId} relationships={rels} preset="full" locale={locale} privateMarks={canOrder} />
+            );
+            return s >= K_BACA ? (
+              <div style={{ width: layout.width * s, height: layout.height * s, margin: "0 auto" }}>
+                <div style={{ transform: `scale(${s})`, transformOrigin: "0 0" }}>{scene}</div>
+              </div>
+            ) : (
+              <div style={{ position: "relative", overflow: "auto", width: box.w, height: box.h }}>{scene}</div>
+            );
+          })()}
         </div>
 
         <footer className="print-foot muted row gap-xs">

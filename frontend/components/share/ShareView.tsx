@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Lock, RotateCw, Search, Sprout } from "lucide-react";
 import { ApiError, fetchPublicShare } from "@/lib/api";
 import type { PublicPerson, PublicShare } from "@/lib/types";
-import TreeView from "@/components/tree-view/TreeView";
+import TreeView, { type TreeCameraHandle, type TreeViewMode } from "@/components/tree-view/TreeView";
+import { treeWords, wordFill } from "@/lib/tree-words";
 import { stamp } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
@@ -40,8 +41,12 @@ export default function ShareView({
   /** Staff support view (/staf/bantuan): no cover, no sign-up prompts. */
   support?: { backHref: string; full?: boolean };
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const words = treeWords(locale);
   const isPhone = useMediaQuery(PHONE_QUERY);
+  const [view, setView] = useState<TreeViewMode>("lineage");
+  const cameraRef = useRef<TreeCameraHandle>(null);
+  const [zoomK, setZoomK] = useState(1);
 
   const [share, setShare] = useState<PublicShare | null>(null);
   // "gone": revoked or mistyped link; "failed": couldn't reach the server.
@@ -235,15 +240,18 @@ export default function ShareView({
             <TreeView
               people={share.people}
               relationships={share.relationships}
-              variant="share"
-              mainId={focusId ?? share.root_person}
-              mainRootId={share.root_person ?? share.main_root}
-              selectedId={selectedId}
-              onSelect={select}
-              insetRight={isPhone ? 0 : PANEL_W + PANEL_GAP * 2}
-              insetBottom={isPhone ? SHEET_PEEK : 0}
               coparents={share.coparents ?? []}
+              variant="share"
               privateMarks={false}
+              view={view}
+              mainRootId={share.root_person ?? share.main_root}
+              centredId={focusId ?? share.root_person}
+              selectedId={selectedId}
+              onSelect={(id) => id != null && select(id)}
+              insets={{ top: 0, right: isPhone ? 0 : PANEL_W + PANEL_GAP * 2, bottom: isPhone ? SHEET_PEEK : 0, left: 0 }}
+              cameraRef={cameraRef}
+              onCamera={(k) => setZoomK(k)}
+              label={wordFill(words.canvas.label, { tree: share.tree.name })}
             />
           )}
         </div>

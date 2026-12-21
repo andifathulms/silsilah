@@ -374,7 +374,7 @@ export function splitStandIns(L: TreeLayout, families: FoldFamily[]): { layout: 
 }
 
 /**
- * The automatic folds of a view too wide for the screen (TreeView `autoFolded`;
+ * The automatic folds of a view too wide for the screen (TreeView `autoFolds`;
  * DECISIONS §12.14 "Automatic folding is deterministic and earns its place").
  * `open` is the view laid out with nothing folded. Candidates come from its
  * families in the engine's order (never from the order people arrive in), one
@@ -388,18 +388,40 @@ export function splitStandIns(L: TreeLayout, families: FoldFamily[]): { layout: 
  * not folded, and then every fold whose opening would leave the drawn tree as
  * narrow is dropped (oldest generation first, in candidate order), so each
  * fold made earns its place. Costs one layout per generation tried and one
- * per fold kept.
+ * per fold kept. Widths are measured as drawn, with `keep` passed to
+ * `hiddenFor` (DECISIONS §12.15: the partners of kept people stay). No fold
+ * is kept under another fold (§12.15): those are dropped, and the folds left
+ * are checked again as they will then be drawn. When the viewer opens an
+ * automatic fold, the renderer runs `autoFold` again with `folded` (the
+ * automatic folds in view) and `opened` (the ones the tap opens): the other
+ * folds stay, only the people the opened folds hid can fold, by the same
+ * rules, so a tap opens one generation at a time where the tree is too wide,
+ * hides nobody who was in view and folds nothing that gains nothing.
  */
 export function autoFold(
   people: Person[],
   relationships: Relationship[],
   fg: FoldGraph,
   open: TreeLayout,
-  opts: { keep: Iterable<number>; maxWidth: number; layout: (people: Person[], relationships: Relationship[]) => TreeLayout }
+  opts: {
+    keep: Iterable<number>;
+    maxWidth: number;
+    layout: (people: Person[], relationships: Relationship[]) => TreeLayout;
+    folded?: Iterable<number>;
+    opened?: Iterable<number>;
+  }
 ): Set<number> {
-  let fold = new Set<number>();
-  if (open.width <= opts.maxWidth) return fold;
+  if (open.width <= opts.maxWidth) return new Set<number>();
   const keep = new Set(opts.keep);
+  const opened = new Set(opts.opened ?? []);
+  const fixed = new Set([...(opts.folded ?? [])].filter((id) => !opened.has(id)));
+  let fold = new Set(fixed);
+  // After a tap, only the people the opened folds hid can fold.
+  let revealed: Set<number> | null = null;
+  if (opened.size) {
+    const still = hiddenFor(fixed, fg, keep);
+    revealed = new Set([...hiddenFor(new Set([...fixed, ...opened]), fg, keep)].filter((id) => !still.has(id)));
+  }
   const depth = new Map<number, number>();
   const depthOf = (id: number, seen = new Set<number>()): number => {
     const known = depth.get(id);
@@ -419,7 +441,7 @@ export function autoFold(
     if (!kids.length) continue;
     const ps = f.parents.filter((p) => fg.byId.has(p) && !fg.pending.has(p)).sort((a, b) => depthOf(b) - depthOf(a) || a - b);
     const c = ps[0];
-    if (c == null || keep.has(c) || isCand.has(c) || (fg.partners.get(c) ?? []).some((p) => isCand.has(p))) continue;
+    if (c == null || keep.has(c) || (revealed && !revealed.has(c)) || isCand.has(c) || (fg.partners.get(c) ?? []).some((p) => isCand.has(p))) continue;
     cands.push(c);
     isCand.add(c);
   }
@@ -428,12 +450,12 @@ export function autoFold(
     relationships.filter((r) => ids.has(r.person_a) && ids.has(r.person_b)),
   ];
   const drawnWidth = (collapsed: Set<number>) => {
-    const hidden = hiddenFor(collapsed, fg);
+    const hidden = hiddenFor(collapsed, fg, keep);
     const shown = new Set(fg.ids.filter((id) => !hidden.has(id)));
     return opts.layout(...withStandIns(...sub(shown), foldFamilies(collapsed, hidden, shown, fg))).width;
   };
-  let width = open.width;
-  const levels = [...new Set(cands.map((id) => depthOf(id)))].filter((lv) => lv >= 2).sort((a, b) => b - a);
+  let width = fixed.size ? drawnWidth(fold) : open.width;
+  const levels = width <= opts.maxWidth ? [] : [...new Set(cands.map((id) => depthOf(id)))].filter((lv) => lv >= 2).sort((a, b) => b - a);
   for (const lv of levels) {
     const next = new Set(fold);
     for (const id of cands) if (depthOf(id) === lv) next.add(id);
@@ -443,17 +465,36 @@ export function autoFold(
     width = w;
     if (w <= opts.maxWidth) break;
   }
-  // Every fold left must make the drawn tree narrower: oldest generation first, in candidate order, a fold whose
-  // opening leaves the width as it is (or narrower) is not made. A fold under another fold stays (it opens a
-  // generation at a time).
-  for (const id of [...fold].sort((a, b) => depthOf(a) - depthOf(b) || cands.indexOf(a) - cands.indexOf(b))) {
-    if (hiddenFor(fold, fg).has(id)) continue;
+  // Every fold made must make the drawn tree narrower: oldest generation first, in candidate order, a fold whose
+  // opening leaves the width as it is (or narrower) is not made; the folds that stay after a tap stay. A fold under
+  // another fold is skipped here and left out below (§12.15: opening the fold above runs the automatic folding again).
+  const rank = (id: number) => (fixed.has(id) ? -1e9 + id : cands.indexOf(id));
+  const order = () => [...fold].sort((a, b) => depthOf(a) - depthOf(b) || rank(a) - rank(b));
+  for (const id of order()) {
+    if (hiddenFor(fold, fg, keep).has(id)) continue;
     const next = new Set(fold);
     next.delete(id);
     const w = drawnWidth(next);
     if (w > width + 0.5) continue;
     fold = next;
     width = Math.min(width, w);
+  }
+  // No fold is kept under another fold (§12.15). When some were, and after a tap, the folds left are checked again as
+  // they will be drawn, until none of them gains nothing.
+  const under = hiddenFor(fold, fg, keep);
+  if (!opened.size && ![...fold].some((id) => under.has(id))) return fold;
+  fold = new Set([...fold].filter((id) => fixed.has(id) || !under.has(id)));
+  for (let dropped = true; dropped; ) {
+    dropped = false;
+    for (const id of order()) {
+      const next = new Set(fold);
+      next.delete(id);
+      const w = drawnWidth(next);
+      if (w > width + 0.5) continue;
+      fold = next;
+      width = Math.min(width, w);
+      dropped = true;
+    }
   }
   return fold;
 }

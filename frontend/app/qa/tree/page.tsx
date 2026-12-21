@@ -9,5 +9,5 @@ export default async function QaTreePage({ searchParams }: { searchParams: Promi
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
   return <QaTree tree={one("tree") ?? "rahman"} audience={one("audience") === "public" ? "public" : "member"}
     preset={one("preset") ?? "auto"} view={one("view") ?? "lineage"} start={one("start")} selected={one("selected")}
-    centred={one("centred")} you={one("you")} k={one("k")} folds={one("folds")} theme={one("theme")} />;
+    centred={one("centred")} you={one("you")} k={one("k")} folds={one("folds")} theme={one("theme")} pending={one("pending")} />;
 }

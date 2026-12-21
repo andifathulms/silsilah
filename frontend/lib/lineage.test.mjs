@@ -1024,3 +1024,60 @@ test("§12.15 partners of the people fold safety keeps in view are never hidden:
   }
   t.diagnostic(`${count.garis} single folds in the default lines, ${count.semua} in Semua`);
 });
+
+// ---- Phase 02 additions (docs/redesign/02-tree.md, Task 11): DECISIONS §12.15, no automatic fold is kept under
+// another fold, and opening one runs the automatic folding again on what the tap reveals (`folded`, `opened`).
+
+test("§12.15 automatic folds are recomputed when a fold opens: none under another fold, a tap hides nobody in view, opens one generation at a time and keeps no fold that gains nothing", (t) => {
+  // every fixture's default line; Semua too for the three random trees whose layout needs the folds checked again
+  // (gen2-7049 and gen2-7054 when the folds under others are dropped, gen2-7059 after a tap)
+  const semua = ["gen2-7049", "gen2-7054", "gen2-7059"];
+  let views = 0, taps = 0, again = 0, alsoOpened = 0;
+  for (const [id, f] of [...scenarios.filter((s) => !s.big).map((s) => [s.id, s.build()]), ...randomTrees()])
+    for (const view of semua.includes(id) ? ["garis", "semua"] : ["garis"]) {
+      const g = familyGraph(f.people, f.rels);
+      const root = defaultRoot(g);
+      if (root == null) continue;
+      const V = view === "garis" ? lineageSet(g, root) : new Set(f.people.map((p) => p.id));
+      const [vp, vr] = sub(f, V);
+      const fg = LIN.foldGraph(familyGraph(vp, vr));
+      const open = computeTreeLayout(vp, vr);
+      const keep = keepOpen(f.rels, [root]);
+      const drawn = (folds) => {
+        const hidden = LIN.hiddenFor(folds, fg, keep);
+        const shown = new Set([...V].filter((x) => !hidden.has(x)));
+        return { hidden, width: computeTreeLayout(...LIN.withStandIns(...sub(f, shown), LIN.foldFamilies(folds, hidden, shown, fg))).width };
+      };
+      // every fold is in view (none under another fold) and makes the drawn tree narrower
+      const check = (folds, what) => {
+        const now = drawn(folds);
+        for (const y of folds) {
+          assert.ok(!now.hidden.has(y), `${what}: ${y} is not under another fold`);
+          assert.ok(drawn(new Set([...folds].filter((z) => z !== y))).width > now.width + 0.5, `${what}: folding ${y} gains something`);
+        }
+        return now;
+      };
+      for (const viewW of [1076, 390]) {
+        if (open.width <= viewW * 1.5) continue;
+        const opts = { keep, maxWidth: viewW * 1.5, layout: (pp, rr) => computeTreeLayout(pp, rr) };
+        const a = LIN.autoFold(vp, vr, fg, open, opts);
+        if (!a.size) continue;
+        views++;
+        const before = check(a, `${id} ${view}@${viewW}`);
+        for (const x of a) {
+          taps++;
+          // the viewer opens x's fold: the automatic folding runs again on what the tap reveals
+          const b = LIN.autoFold(vp, vr, fg, open, { ...opts, folded: a, opened: [x] });
+          const what = `${id} ${view}@${viewW}: opening ${x}`;
+          const now = check(b, what);
+          assert.ok(!b.has(x), `${what}: ${x} stays open`);
+          for (const c of fg.children.get(x) ?? []) if ((fg.drawn.get(c) ?? []).includes(x)) assert.ok(!now.hidden.has(c), `${what}: shows ${c}`);
+          assert.deepEqual([...V].filter((p) => !before.hidden.has(p) && now.hidden.has(p)), [], `${what}: hides nobody who was in view`);
+          if ((fg.children.get(x) ?? []).some((c) => b.has(c) || (fg.partners.get(c) ?? []).some((q) => b.has(q)))) again++;
+          if ([...a].some((y) => y !== x && !b.has(y))) alsoOpened++;
+        }
+      }
+    }
+  t.diagnostic(`${views} auto-folded views, ${taps} folds, each opened: ${again} fold the next generation again, ${alsoOpened} also open a fold that no longer narrows the tree`);
+  assert.ok(again > 0);
+});

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -41,7 +41,8 @@ import { byName, genderClass, initials } from "@/lib/people";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import type { ChangeRequest, Coparent, Person, Relationship, Tree } from "@/lib/types";
 import TopBar from "@/components/TopBar";
-import TreeView from "@/components/tree-view/TreeView";
+import TreeView, { type TreeCameraHandle, type TreeViewMode } from "@/components/tree-view/TreeView";
+import { treeWords, wordFill } from "@/lib/tree-words";
 import CommandPalette, { type PaletteAction } from "@/components/tree-view/CommandPalette";
 import OnThisDay from "@/components/occasions/OnThisDay";
 import DataPanel from "@/components/data/DataPanel";
@@ -91,8 +92,12 @@ export default function TreePage() {
   const params = useParams();
   const router = useRouter();
   const { t, locale } = useI18n();
+  const words = treeWords(locale);
   const { toast, confirm } = useFeedback();
   const treeId = Number(params.treeId);
+  const [view, setView] = useState<TreeViewMode>("lineage");
+  const cameraRef = useRef<TreeCameraHandle>(null);
+  const [zoomK, setZoomK] = useState(1);
   const isPhone = useMediaQuery(PHONE_QUERY);
   const compact = useMediaQuery("(max-width: 820px)");
 
@@ -195,14 +200,6 @@ export default function TreePage() {
 
   // Pending proposals on the canvas: ghost people/links and edit badges.
   const ghosts = useMemo(() => buildGhosts(pending, treeId), [pending, treeId]);
-  const displayPeople = useMemo(
-    () => [
-      ...people.map((p) => (ghosts.editCounts.has(p.id) ? { ...p, _pending_edits: ghosts.editCounts.get(p.id) } : p)),
-      ...ghosts.people,
-    ],
-    [people, ghosts]
-  );
-  const displayRels = useMemo(() => [...relationships, ...ghosts.relationships], [relationships, ghosts]);
   const selectedGhostRequest =
     selectedId != null && selectedId < 0
       ? pending.find((cr) => cr.id === ghosts.ghostRequest.get(selectedId)) ?? null
@@ -713,23 +710,26 @@ export default function TreePage() {
             </div>
           ) : (
             <TreeView
-              people={displayPeople}
-              relationships={displayRels}
-              mainId={mainId}
+              people={people}
+              relationships={relationships}
+              coparents={coparents}
+              ghosts={ghosts}
+              variant="app"
+              privateMarks={canEdit}
+              view={view}
+              mainRootId={tree?.main_root ?? null}
+              centredId={mainId}
               selectedId={selectedId}
               onSelect={(id) => {
                 setSelectedId(id);
-                setPanelOpen(true);
+                if (id != null) setPanelOpen(true);
               }}
               onOpen={(id) => id > 0 && router.push(`/trees/${treeId}/person/${id}`)}
-              insetRight={docked ? PANEL_W + PANEL_GAP * 2 : 0}
-              insetBottom={isPhone ? SHEET_PEEK : 0}
-              onAddRelative={canEdit ? (id, kind, side) => requestAdd(id, kind, side) : undefined}
-              rootStorageKey={`silsilah_line_${treeId}`}
-              mainRootId={tree?.main_root ?? null}
-              addLocked={(id, kind) => addBlockedBy(id, kind) !== null}
-              coparents={coparents}
-              privateMarks={canEdit}
+              insets={{ top: 0, right: docked ? PANEL_W + PANEL_GAP * 2 : 0, bottom: isPhone ? SHEET_PEEK : 0, left: 0 }}
+              storageKey={`silsilah_line_${treeId}`}
+              cameraRef={cameraRef}
+              onCamera={(k) => setZoomK(k)}
+              label={wordFill(words.canvas.label, { tree: tree?.name ?? "" })}
             />
           )}
         </div>
