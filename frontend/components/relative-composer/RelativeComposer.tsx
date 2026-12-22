@@ -389,6 +389,7 @@ export default function RelativeComposer(props: RelativeComposerProps) {
         exclude={exclude}
         first={plan.plan.first}
         hintYear={hintYear}
+        twinChip={GATES.kembar && state.linkKind === "bio"}
         onChangeParents={onChangeParents}
         onValidity={onValidity}
         autoFocus={!(state.kind === "child" && state.coParent === null)}
@@ -411,7 +412,7 @@ export default function RelativeComposer(props: RelativeComposerProps) {
           {names}
           <RadioGroup
             label={t("composer.sib.age")}
-            options={(["older", "younger", "unknown"] as const).map((v) => ({ value: v, label: t(`composer.sib.${v}`) }))}
+            options={(["older", "younger", "unknown"] as const).map((v) => ({ value: v, label: t(v === "unknown" ? "composer.sib.ageUnknown" : `composer.sib.${v}`) }))}
             value={state.siblingAge}
             onChange={(siblingAge) => update({ siblingAge, position: null })}
           />

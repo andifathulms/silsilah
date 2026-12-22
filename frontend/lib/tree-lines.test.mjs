@@ -301,3 +301,24 @@ test("§12.3 no chip, \"Anda\" tab or fold pill covers a line that is not its ow
   assert.ok(items > 5000, `${items} items checked`);
   assert.deepEqual(found, []);
 });
+
+test("a fork at the end of the bar: the bar reaches the fork point, no rounded gap", async () => {
+  const { Fam } = await import("./test-fixtures/fam.mjs");
+  const { twinSets } = await import("./family-rules.ts");
+  for (const geometry of [GEOMETRY_FULL, GEOMETRY_COMPACT]) {
+    const f = new Fam();
+    const h = f.p("Agus", "male", { born: "1975-01-01" });
+    const w = f.p("Maya", "female", { born: "1978-01-01" });
+    f.marry(h, w);
+    const twins = ["Rama", "Shinta"].map((n) => f.kid([h, w], n, n === "Rama" ? "male" : "female", { born: "2002-03-10" }));
+    f.kid([h, w], "Bima", "male", { born: "2009-12-01" });
+    f.kid([h, w], "Cahaya", "female", { born: "2012-02-10" });
+    const layout = computeTreeLayout(f.people, f.rels, { geometry });
+    const { segments } = layoutSegments(layout, { privateMarks: true, twins: twinSets(f.people, f.rels) });
+    const fork = segments.find((s) => s.kind === "twinFork" && s.people.includes(twins[0]));
+    const bars = segments.filter((s) => s.id.startsWith("bar:"));
+    const ends = bars.flatMap((s) => [s.x1, s.x2]);
+    assert.ok(ends.some((x) => Math.abs(x - fork.x1) < 0.5), "a bar piece ends at the fork point");
+    assert.ok(Math.min(...ends) >= fork.x1 - 0.5, "the bar starts at the fork point");
+  }
+});

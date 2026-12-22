@@ -484,6 +484,16 @@ a.wk-chip { min-height: 48px; text-decoration: none; }
 .order-row.is-lifted { z-index: 1; box-shadow: var(--shadow-float); transition: none; }
 .order-list.is-dropping .order-row { transition: none; }
 .order-list.is-dragging { user-select: none; }
+/* "Kembar" on the gap between two rows (spec-editor §4.9): the gap grows to hold it, 48 px with a fine pointer, 56 on touch */
+.order-list.has-twins { gap: 56px; }
+.order-twin { position: absolute; left: 0; right: 0; bottom: 100%; display: flex; align-items: center; justify-content: center; height: 56px; pointer-events: none; }
+.order-twin .chip-hit { pointer-events: auto; }
+.order-list.is-dragging .order-twin { visibility: hidden; }
+@media (pointer: fine) {
+  .order-list.has-twins { gap: 48px; }
+  .order-twin { height: 48px; }
+  .order-twin .chip-hit { min-height: 40px; padding: 0; }
+}
 .order-grip {
   flex: none; display: inline-grid; place-items: center; width: 48px; height: 48px; margin-left: var(--s-1);
   border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-soft); cursor: grab; touch-action: none;

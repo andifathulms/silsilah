@@ -6,7 +6,7 @@ import type { FoldFamily, FoldStem } from "@/lib/lineage";
 import type { Locale } from "@/lib/locale";
 import { fullName } from "@/lib/people";
 import type { Ghosts } from "@/lib/proposals";
-import { raisedLinks } from "@/lib/family-rules";
+import { raisedLinks, twinSets } from "@/lib/family-rules";
 import { GATES } from "@/lib/gates";
 import { computeTreeLayout, type TreeLayout } from "@/lib/tree-layout";
 import {
@@ -96,6 +96,7 @@ export function sceneMarks({ layout, people, relationships, folds, privateMarks,
   const { segments, groups } = layoutSegments(layout, {
     privateMarks, ghostIds, pendingPairs,
     raised: GATES.asuh ? raisedLinks(relationships) : undefined,
+    twins: GATES.kembar ? twinSets(people.values(), relationships) : undefined,
   });
   const chips = lineChips(layout, segments, { relationships, people, words, privateMarks, ghostIds, measure });
   const pills = folds ? foldPills(layout, folds.families, folds.stems, chips, words, measure) : [];

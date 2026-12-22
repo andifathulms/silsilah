@@ -4,27 +4,51 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, GripVertical } from "lucide-react";
 import { displayOrder } from "@/lib/birth-order";
 import { ChangeSet } from "@/lib/changes";
+import { bornTogether, numberWithTwins, twinTokens } from "@/lib/family-rules";
+import { GATES } from "@/lib/gates";
 import { pushLayer } from "@/lib/layers";
 import { useI18n } from "@/lib/i18n";
 import { fullName, year } from "@/lib/people";
 import type { Person } from "@/lib/types";
+import Chip from "@/components/ui/Chip";
 import Dialog from "@/components/ui/Dialog";
 import GenderGlyph from "@/components/ui/GenderGlyph";
 import type { WorkspaceState } from "@/components/workspace/Workspace";
 import { DialogAlert, DialogFoot, useDialogSave } from "./dialog-save";
 
 const EDGE = 48; // the list scrolls while the pointer is this close to its edge
-const GAP = 4;
 
-/** Each child's number: 1..n, except that two neighbours who shared a number (twins) keep sharing it. */
-function numbers(order: Person[]): number[] {
-  const out: number[] = [];
-  order.forEach((p, i) => {
-    const prev = order[i - 1];
-    const twin = prev != null && p.birth_order != null && p.birth_order === prev.birth_order;
-    out.push(i === 0 ? 1 : twin ? out[i - 1] : out[i - 1] + 1);
-  });
-  return out;
+/** Two neighbours born on the same exact day: twins by their dates, whatever the toggle says. */
+const sameDay = (a: Person, b: Person) => bornTogether({ ...a, twin_group: null }, { ...b, twin_group: null });
+
+/** Each child's number, as numberWithTwins() gives it: twins standing together share the first one's ("2 · 2 · 4"). */
+function numbers(order: Person[], tokens: Map<number, number>): number[] {
+  const saved = new Map(numberWithTwins(order, tokens).map((x) => [x.id, x.birth_order]));
+  return order.map((p) => saved.get(p.id) ?? p.birth_order ?? 0);
+}
+
+/** Toggle "Kembar" between rows i - 1 and i: join the two rows' sets (every member takes the smaller token), or take row
+ *  i and those of its set below it out into a set of their own. A set of one has no token. */
+function toggleTwins(order: Person[], tokens: Map<number, number>, i: number): Map<number, number> {
+  const next = new Map(tokens);
+  const a = order[i - 1];
+  const b = order[i];
+  const ta = tokens.get(a.id);
+  const tb = tokens.get(b.id);
+  const setOf = (id: number, t: number | undefined) => (t == null ? [id] : order.filter((p) => tokens.get(p.id) === t).map((p) => p.id));
+  if (ta != null && ta === tb) {
+    const below = order.slice(i).filter((p) => tokens.get(p.id) === ta).map((p) => p.id);
+    const above = order.slice(0, i).filter((p) => tokens.get(p.id) === ta).map((p) => p.id);
+    for (const part of [above, below]) {
+      const token = Math.min(...part);
+      for (const id of part) if (part.length > 1) next.set(id, token); else next.delete(id);
+    }
+  } else {
+    const members = [...setOf(a.id, ta), ...setOf(b.id, tb)];
+    const token = Math.min(...members);
+    for (const id of members) next.set(id, token);
+  }
+  return next;
 }
 
 /**
@@ -54,21 +78,25 @@ export default function BirthOrderForm({ ws, parents, open, onClose }: { ws: Wor
   }, [children, relationships, people, from]);
 
   const [order, setOrder] = useState<Person[]>(children);
+  const startTokens = useMemo(() => twinTokens(children), [children]);
+  const [tokens, setTokens] = useState<Map<number, number>>(startTokens);
   const [lifted, setLifted] = useState<{ id: number; before: Person[] } | null>(null);
   const [drag, setDrag] = useState<{ id: number; from: number; to: number; dy: number } | null>(null);
   const [dropping, setDropping] = useState(false);
   const [said, setSaid] = useState("");
   const listRef = useRef<HTMLOListElement>(null);
-  const dragStart = useRef({ y: 0, scroll: 0, rowH: 64 + GAP });
+  const dragStart = useRef({ y: 0, scroll: 0, rowH: 68 });
   const focusNext = useRef<{ id: number; which: "grip" | "up" | "down" } | null>(null);
 
-  const nums = numbers(order);
+  const nums = numbers(order, tokens);
+  const saves = numberWithTwins(order, tokens);
   const never = children.every((c) => c.birth_order == null);
-  const changed = order.some((p, i) => p.birth_order !== nums[i]);
+  const changed = saves.length > 0;
   const parentsName = parents.map((p) => fullName(p)).join(" & ");
   const save = useDialogSave(ws, onClose);
   const setDirty = save.setDirty;
-  const dirty = order.some((p, i) => p.id !== children[i]?.id);
+  const tokenKey = (m: Map<number, number>) => JSON.stringify([...m].sort((x, y) => x[0] - y[0]));
+  const dirty = order.some((p, i) => p.id !== children[i]?.id) || tokenKey(tokens) !== tokenKey(startTokens);
   useEffect(() => setDirty(dirty), [dirty, setDirty]);
 
   // Moving a row keeps the focus where the reader is: on its grip or on the same arrow.
@@ -139,7 +167,8 @@ export default function BirthOrderForm({ ws, parents, open, onClose }: { ws: Wor
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     const row = (e.currentTarget as HTMLElement).closest("li");
-    dragStart.current = { y: e.clientY, scroll: scroller()?.scrollTop ?? 0, rowH: (row?.getBoundingClientRect().height ?? 64) + GAP };
+    const gap = parseFloat(listRef.current ? getComputedStyle(listRef.current).rowGap : "") || 4;
+    dragStart.current = { y: e.clientY, scroll: scroller()?.scrollTop ?? 0, rowH: (row?.getBoundingClientRect().height ?? 64) + gap };
     setDrag({ id: p.id, from: i, to: i, dy: 0 });
   }
   function onPointerMove(e: React.PointerEvent) {
@@ -181,13 +210,35 @@ export default function BirthOrderForm({ ws, parents, open, onClose }: { ws: Wor
   function submit() {
     if (save.busy) return;
     const changes = new ChangeSet();
-    order.forEach((p, i) => changes.updatePerson(p, { birth_order: nums[i] }));
+    const byId = new Map(order.map((p) => [p.id, p]));
+    for (const x of saves) changes.updatePerson(byId.get(x.id)!, { birth_order: x.birth_order, twin_group: x.twin_group });
     if (changes.empty) {
       onClose();
       return;
     }
     const summary = t("order.doneFor", { name: parentsName });
     void save.run(changes, { summary, pending: t("undo.pending", { summary: t("order.title") }) });
+  }
+
+  /** "Kembar" between rows i - 1 and i, on the gap between them (spec-editor §4.9). Named by its word; the pair comes
+   *  from its group. Neighbours born on the same day are twins by their dates: pressed, with that reason. */
+  function twinToggle(i: number) {
+    const a = order[i - 1];
+    const b = order[i];
+    const byDate = sameDay(a, b);
+    const on = byDate || (tokens.get(a.id) != null && tokens.get(a.id) === tokens.get(b.id));
+    return (
+      <div className="order-twin" role="group" aria-label={t("order.twinPair", { a: a.name, b: b.name })}>
+        <Chip
+          selected={on}
+          disabled={byDate || save.readOnly}
+          reason={byDate ? t("order.twinByDate") : undefined}
+          onClick={() => setTokens((m) => toggleTwins(order, m, i))}
+        >
+          {t("order.twin")}
+        </Chip>
+      </div>
+    );
   }
 
   const dense = !ws.isPhone;
@@ -203,7 +254,7 @@ export default function BirthOrderForm({ ws, parents, open, onClose }: { ws: Wor
       <p>{t("order.intro", { name: parentsName })}</p>
       <ol
         ref={listRef}
-        className={`order-list${drag ? " is-dragging" : ""}${dropping ? " is-dropping" : ""}`}
+        className={`order-list${GATES.kembar ? " has-twins" : ""}${drag ? " is-dragging" : ""}${dropping ? " is-dropping" : ""}`}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
@@ -217,6 +268,7 @@ export default function BirthOrderForm({ ws, parents, open, onClose }: { ws: Wor
               className={`order-row${drag?.id === p.id || lifted?.id === p.id ? " is-lifted" : ""}`}
               style={y ? { transform: `translateY(${y}px)` } : undefined}
             >
+              {GATES.kembar && i > 0 && twinToggle(i)}
               <button
                 type="button"
                 className="order-grip"

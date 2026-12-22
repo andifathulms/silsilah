@@ -3,7 +3,7 @@
  * mark has no gate (K2 shipped in phase 01). Phase 05 adds `kinAffinal`. */
 export const GATES = {
   asuh: true,
-  kembar: false,
+  kembar: true,
   placeholderPerson: false,
   kinAffinal: true, // in-law, step and asuh words on share and landing (phase 08, K16)
 };

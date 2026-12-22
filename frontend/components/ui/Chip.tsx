@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { Check, type LucideIcon } from "lucide-react";
 
 export interface ChipProps {
@@ -8,18 +9,31 @@ export interface ChipProps {
   icon?: LucideIcon;
   count?: number;
   disabled?: boolean;
+  /** Why it is disabled: a line beside the chip; the chip stays focusable and does nothing (DECISIONS §12.12). */
+  reason?: string;
   children: React.ReactNode;
 }
 
 /** Row 7: a filter or a choice. 40 px to look at, 48 px to touch. Selected adds a check, never colour alone. */
-export default function Chip({ selected = false, onClick, icon: Icon, count, disabled, children }: ChipProps) {
+export default function Chip({ selected = false, onClick, icon: Icon, count, disabled, reason, children }: ChipProps) {
+  const reasonId = useId();
+  const explained = !!disabled && !!reason;
   return (
-    <button type="button" className="chip-hit" aria-pressed={selected} disabled={disabled} onClick={onClick}>
+    <button
+      type="button"
+      className={explained ? "chip-hit has-reason" : "chip-hit"}
+      aria-pressed={selected}
+      disabled={disabled && !explained}
+      aria-disabled={explained || undefined}
+      aria-describedby={explained ? reasonId : undefined}
+      onClick={explained ? undefined : onClick}
+    >
       <span className="chip">
         {selected ? <Check className="icon" aria-hidden /> : Icon && <Icon className="icon" aria-hidden />}
         {children}
         {count != null && <span className="n">{count}</span>}
       </span>
+      {explained && <span className="reason" id={reasonId} aria-hidden>{reason}</span>}
     </button>
   );
 }

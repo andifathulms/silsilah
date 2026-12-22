@@ -23,6 +23,7 @@ function line(key: string, s: LineSegment, a: SegAttrs): ReactNode {
   switch (s.kind) {
     case "descent":
     case "coupleCoparent":
+    case "twinFork":
       return <path key={key} className={"line-descent" + pathCls(s) + a.cls} d={p.d} {...at} />;
     case "couple":
       return [
@@ -46,9 +47,8 @@ function line(key: string, s: LineSegment, a: SegAttrs): ReactNode {
       return <path key={key} className={"line-pending" + a.cls} d={p.d} {...at} />;
     case "placeholderLink":
       return <path key={key} className={"line-placeholder" + a.cls} d={p.d} {...at} />;
-    default:
-      return null; // twinFork: GATES.kembar (phase 08)
   }
+  return null;
 }
 
 function casing(key: string, s: LineSegment, a: SegAttrs): ReactNode {

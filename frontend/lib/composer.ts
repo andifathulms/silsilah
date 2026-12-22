@@ -1,3 +1,4 @@
+import { twinGroupFor } from "./family-rules.ts";
 import { displayOrder, naturalPosition, planBirthOrder, type BirthOrderPlan } from "./birth-order.ts";
 import { ChangeSet, type PersonValues } from "./changes.ts";
 import { generationIndex } from "./generations.ts";
@@ -25,6 +26,10 @@ export interface PersonSlot {
   deceased: boolean;
   birth: DateValue;
   death: DateValue;
+  /** Father, mother: "Belum diketahui". Left empty, the person is stored as a placeholder ("Ayah Rizal"). */
+  unknown?: boolean;
+  /** Child, sibling rows after the first: born together with the row above. */
+  twin?: boolean;
 }
 export function emptySlot(gender: GenderValue = ""): PersonSlot {
   return { name: "", personId: null, gender, deceased: false, birth: NO_DATE, death: NO_DATE };
@@ -146,15 +151,15 @@ export function defaultCoParent(f: ComposerFamily, contextId?: number): CoParent
 export function initialState(
   kind: RelativeKind,
   f: ComposerFamily,
-  context: { coParentId?: number; position?: number } = {}
+  context: { coParentId?: number; position?: number; unknownParents?: boolean } = {}
 ): ComposerState {
   const opposite = f.anchor.gender === "male" ? "female" : f.anchor.gender === "female" ? "male" : "";
   return {
     kind,
     linkKind: kind === "parent" && parentsBy(f, "bio").length >= 2 ? "adopted" : "bio",
     rows: [emptySlot(kind === "spouse" ? opposite : "")],
-    father: emptySlot("male"),
-    mother: emptySlot("female"),
+    father: { ...emptySlot("male"), unknown: !!context.unknownParents },
+    mother: { ...emptySlot("female"), unknown: !!context.unknownParents },
     parentsMarried: true,
     parentsStatus: null,
     coParent: defaultCoParent(f, context.coParentId),
@@ -231,9 +236,25 @@ export function siblingParents(s: ComposerState, f: ComposerFamily): { existing:
     const mother = father === a ? b : a;
     return { existing: s.siblingKind === "full" ? shared : [s.siblingKind === "father" ? father : mother], added: [] };
   }
-  const typed = [s.father, s.mother].filter(filled);
+  const typed = [s.father, s.mother].filter(filled).map((x) => ({ ...x, unknown: false }));
   if (shared.length === 1) return { existing: shared, added: typed.filter((x) => x.gender !== shared[0].gender).slice(0, 1) };
-  return { existing: [], added: typed };
+  const label = (x: PersonSlot) => `${x.gender === "female" ? "Ibu" : "Ayah"} ${f.anchor.name}`;
+  return {
+    existing: [],
+    added: [s.father, s.mother].flatMap((x) => (filled(x) ? [{ ...x, unknown: false }] : x.unknown ? [{ ...x, name: label(x) }] : [])),
+  };
+}
+
+/** The rows that are twins of each other: lists of row indexes ("Kembar dengan atas" joins a row to the one above). */
+export function twinRows(rows: PersonSlot[]): number[][] {
+  const sets: number[][] = [];
+  rows.forEach((row, i) => {
+    if (!i || !row.twin) return;
+    const last = sets[sets.length - 1];
+    if (last && last[last.length - 1] === i - 1) last.push(i);
+    else sets.push([i - 1, i]);
+  });
+  return sets;
 }
 
 /* -------------------------------------------------------------------- ops */
@@ -263,6 +284,7 @@ export function buildComposerChanges(s: ComposerState, f: ComposerFamily): Chang
       is_living: !slot.deceased,
       ...dates("birth_date", slot.birth),
       ...(slot.deceased ? dates("death_date", slot.death) : {}),
+      ...(slot.unknown && s.kind === "sibling" ? { is_placeholder: true } : {}),
       ...extra,
     });
   const marry = (a: PersonRef, b: PersonRef, status: MarriageStatus) => set.link("spouse", a, b, marriageData(status, NO_DATE, NO_DATE));
@@ -319,17 +341,30 @@ export function buildComposerChanges(s: ComposerState, f: ComposerFamily): Chang
     const { existing: old, added } = siblingParents(s, f);
     const refs = added.map((slot) => add(slot));
     for (const ref of refs) if (!old.length) set.link("parent_child", ref, anchor, linkData("bio"));
-    if (refs.length === 2 && s.parentsMarried) marry(refs[0], refs[1], statusOf(s.parentsStatus, added.some((x) => isDeceased(x, f))));
+    if (refs.length === 2 && s.parentsMarried && !added.some((x) => x.unknown)) marry(refs[0], refs[1], statusOf(s.parentsStatus, added.some((x) => isDeceased(x, f))));
     parents.push(...old.map((p) => p.id), ...refs);
   }
   for (const u of plan.updates) set.updatePerson(existing.find((c) => c.id === u.id)!, { birth_order: u.birth_order });
+  // Twins share the number of the first of them, and one twin_group (birth links only).
+  const orders = [...plan.created];
+  const groups = new Map<number, number>();
+  const taken = existing.map((c) => ({ id: c.id, birth_order: c.birth_order, twin_group: c.twin_group }));
+  for (const set_ of kind === "bio" ? twinRows(rows) : []) {
+    for (const i of set_) orders[i] = plan.created[set_[0]];
+    const group = twinGroupFor(set_.map((i) => ({ id: -1 - i, birth_order: orders[i], twin_group: null })), taken);
+    for (const i of set_) groups.set(i, group);
+    taken.push({ id: -1 - set_[0], birth_order: null, twin_group: group });
+  }
   rows.forEach((row, i) => {
-    const order = plan.created[i];
-    if (row.personId !== null && order !== null) {
+    const values: PersonValues = {
+      ...(orders[i] === null ? {} : { birth_order: orders[i] }),
+      ...(groups.has(i) ? { twin_group: groups.get(i) } : {}),
+    };
+    if (row.personId !== null && Object.keys(values).length) {
       const person = f.people.find((p) => p.id === row.personId);
-      if (person) set.updatePerson(person, { birth_order: order });
+      if (person) set.updatePerson(person, values);
     }
-    const ref = add(row, order === null ? {} : { birth_order: order });
+    const ref = add(row, values);
     for (const p of parents) set.link("parent_child", p, ref, linkData(kind));
   });
   return set;
@@ -539,7 +574,9 @@ export function composerPreview(s: ComposerState, f: ComposerFamily, ctx: Previe
             ? t("composer.withUnknown", { a: names[0], word: t(`composer.parentWord.${missing}`) })
             : "";
       if (n) {
-        sentence = t(n > 1 ? "composer.s.siblings" : "composer.s.sibling", { name: nameOf(rows[0]), count: n, word, anchor, of });
+        sentence = added.length && added.every((x) => x.unknown)
+          ? t("composer.s.siblingUnknown", { a: n > 1 ? t("composer.sib.count", { count: n }) : nameOf(rows[0]), b: anchor })
+          : t(n > 1 ? "composer.s.siblings" : "composer.s.sibling", { name: nameOf(rows[0]), count: n, word, anchor, of });
         summary = n > 1 ? t("composer.done.siblings", { count: n, anchor }) : t("composer.done.one", { name: nameOf(rows[0]), word: half ? word : base, anchor });
       }
       caption = sentence;

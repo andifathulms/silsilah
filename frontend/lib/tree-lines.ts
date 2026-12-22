@@ -143,8 +143,10 @@ export function layoutSegments(layout: TreeLayout, opts: SegmentOptions): { segm
     const hi = forkX.size ? Math.max(...stops) : f.barHi;
     const wide = hi - lo > 2 * R;
     const outer = (x: number) => (wide && Math.abs(x - lo) < 0.5 ? -1 : wide && Math.abs(x - hi) < 0.5 ? 1 : 0);
-    const barStart = !wide || Math.abs(f.stemX - lo) < 0.5 ? lo : lo + R;
-    const barEnd = !wide || Math.abs(f.stemX - hi) < 0.5 ? hi : hi - R;
+    // A fork leaves the bar from its very end (no rounded corner there), so the bar reaches the fork point.
+    const square = (x: number) => Math.abs(f.stemX - x) < 0.5 || [...forkX.values()].some((v) => Math.abs(v - x) < 0.5);
+    const barStart = !wide || square(lo) ? lo : lo + R;
+    const barEnd = !wide || square(hi) ? hi : hi - R;
     const allRaised = famKind === "descent" && f.children.length > 0 && !(f.refs ?? []).length && f.children.every(isRaised);
     if (f.barY > f.stemY) segments.push({ id: `stem:${f.key}`, kind: allRaised ? "raisedDrop" : famKind, group, people: [...f.parents], x1: f.stemX, y1: f.stemY, x2: f.stemX, y2: f.barY });
     // `x`: where the drop leaves the bar; `to`: where it meets the card.

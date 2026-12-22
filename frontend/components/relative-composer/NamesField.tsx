@@ -26,6 +26,8 @@ interface Edit {
   personId?: number;
   /** "Tanggal lahir" was opened. */
   birthOpen?: boolean;
+  /** "Kembar dengan atas". */
+  twin?: boolean;
 }
 
 export interface NamesFieldProps {
@@ -40,6 +42,8 @@ export interface NamesFieldProps {
   first: number;
   /** The year an empty birth date starts from. */
   hintYear: number;
+  /** "Kembar dengan atas" on rows from the second on (GATES.kembar, a birth link only). */
+  twinChip?: boolean;
   onChangeParents: (personId: number) => void;
   onValidity: (key: string, ok: boolean) => void;
   autoFocus?: boolean;
@@ -69,6 +73,7 @@ function editsOf(rows: PersonSlot[]): Edit[] {
     if (r.birth.date) e.birth = r.birth;
     if (r.death.date) e.death = r.death;
     if (r.personId != null) e.personId = r.personId;
+    if (r.twin) e.twin = true;
     return e;
   });
 }
@@ -82,6 +87,7 @@ function slotOf(line: string, e: Edit): PersonSlot {
     deceased: e.deceased ?? p.deceased,
     birth: e.birth ?? NO_DATE,
     death: e.death ?? NO_DATE,
+    ...(e.twin ? { twin: true } : {}),
   };
 }
 
@@ -91,7 +97,7 @@ function slotOf(line: string, e: Edit): PersonSlot {
  * offers to leave the name; a name already in the tree offers "Pakai orang ini".
  */
 export default function NamesField({
-  kind, rows, onRows, index, anchorId, anchorName, exclude, first, hintYear, onChangeParents, onValidity, autoFocus,
+  kind, rows, onRows, index, anchorId, anchorName, exclude, first, hintYear, twinChip = false, onChangeParents, onValidity, autoFocus,
 }: NamesFieldProps) {
   const { t, locale } = useI18n();
   const uid = useId();
@@ -136,6 +142,17 @@ export default function NamesField({
   // Filled lines, with their line index, in the order they were typed.
   const filled = lines.map((line, i) => ({ line, i, slot: slotOf(line, edits[i] ?? {}) })).filter((x) => x.slot.name.trim() !== "");
   const many = filled.length > 1;
+  // "ke-{n}": a twin takes the number of the first of them, the next child keeps its own place ("2 · 2 · 4").
+  const nths: number[] = [];
+  filled.forEach((x, k) => nths.push(k > 0 && twinChip && x.slot.twin ? nths[k - 1] : first + k));
+
+  /** "Kembar dengan atas": joins this row to the one above, and takes its birth date when this row has none. */
+  function toggleTwin(k: number) {
+    const { i, slot } = filled[k];
+    const above = filled[k - 1].slot;
+    if (slot.twin) return edit(i, { twin: false });
+    edit(i, { twin: true, ...(!slot.birth.date && above.birth.date ? { birth: above.birth } : {}) });
+  }
 
   // Lookalikes, 300 ms after typing stops.
   const [settled, setSettled] = useState(lines);
@@ -274,14 +291,23 @@ export default function NamesField({
             return (
               <div key={i} className="rc-row-block">
                 <div className="rc-row-head">
-                  <span className="rc-nth num">{t("composer.names.nth", { n: first + k })}</span>
+                  <span className="rc-nth num">{t("composer.names.nth", { n: nths[k] })}</span>
                   <span className="rc-row-name">{known ? fullName(known) : slot.name}</span>
                   {!known && (
                     <Chip selected={slot.deceased} onClick={() => edit(i, { deceased: !slot.deceased })}>{t("composer.deceasedShort")}</Chip>
                   )}
                   <IconButton kind="close" label={t("composer.names.remove", { name: slot.name })} onClick={() => remove(i)} />
                 </div>
-                {known ? (
+                {twinChip && k > 0 ? (
+                  <div className="rc-toggles">
+                    {known ? (
+                      <Tag variant="info">{t("composer.names.inTree")}</Tag>
+                    ) : (
+                      <GenderChoice hideLabel label={t("composer.gender")} value={slot.gender} onChange={(g) => edit(i, { gender: g })} />
+                    )}
+                    <Chip selected={!!slot.twin} onClick={() => toggleTwin(k)}>{t("composer.names.twin")}</Chip>
+                  </div>
+                ) : known ? (
                   <Tag variant="info">{t("composer.names.inTree")}</Tag>
                 ) : (
                   <GenderChoice hideLabel label={t("composer.gender")} value={slot.gender} onChange={(g) => edit(i, { gender: g })} />

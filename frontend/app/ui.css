@@ -125,10 +125,12 @@ textarea.input { display: block; min-height: 96px; padding: var(--s-3) var(--s-4
 .chip { border-radius: var(--r-sm); white-space: nowrap; transition: background-color var(--dur-state) var(--ease-standard), border-color var(--dur-state) var(--ease-standard); }
 .chip .icon { width: 16px; height: 16px; }
 .chip .n { color: var(--muted); font-variant-numeric: lining-nums tabular-nums; }
-.chip-hit:not(:disabled):hover .chip { border-color: var(--ink-soft); background: var(--surface-2); }
+.chip-hit:not(:disabled):not([aria-disabled="true"]):hover .chip { border-color: var(--ink-soft); background: var(--surface-2); }
 .chip-hit[aria-pressed="true"] .chip, .chip-hit[aria-pressed="true"]:not(:disabled):hover .chip { background: var(--accent-tint); border-color: var(--accent); }
 .chip-hit[aria-pressed="true"] .chip .n { color: var(--ink-soft); }
-.chip-hit:disabled .chip { border-color: var(--border); color: var(--muted); }
+.chip-hit:disabled .chip, .chip-hit[aria-disabled="true"] .chip { border-color: var(--border); color: var(--muted); }
+.chip-hit.has-reason { gap: var(--s-2); cursor: default; }
+.chip-hit .reason { color: var(--muted); font: 400 14px/18px var(--font-sans); text-align: left; }
 .chip-group { display: flex; flex-wrap: wrap; gap: 0 var(--s-2); }
 
 /* ---------------------------------------- 8-11. Tag, count, status, notice -- */
