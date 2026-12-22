@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { CATALOG } from "./catalog-data";
 import { COPY, LANDING_PATH, type LandingLocale } from "./landing-copy";
+import { LEGAL_PAGES } from "./legal";
+import { LEGAL, type LegalSlug } from "./legal-copy";
 import { fill, priceVars } from "./prices";
 import { SITE_NAME } from "./site";
 
@@ -37,5 +39,18 @@ export function landingMetadata(locale: LandingLocale): Metadata {
       title: m.title,
       description: m.description,
     },
+  };
+}
+
+/** Metadata of one legal page: canonical, the hreflang pair and Open Graph. Indexable. */
+export function legalMetadata(slug: LegalSlug, locale: LandingLocale): Metadata {
+  const d = LEGAL[slug][locale];
+  const { route } = LEGAL_PAGES.find((p) => p.slug === slug)!;
+  const other: LandingLocale = locale === "id" ? "en" : "id";
+  return {
+    title: { absolute: `${d.title} · ${SITE_NAME}` },
+    description: d.description,
+    alternates: { canonical: route[locale], languages: { "id-ID": route.id, en: route.en, "x-default": route.id } },
+    openGraph: { type: "website", siteName: SITE_NAME, url: route[locale], locale: OG_LOCALE[locale], alternateLocale: [OG_LOCALE[other]], title: d.title, description: d.description },
   };
 }

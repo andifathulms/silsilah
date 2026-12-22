@@ -4,23 +4,59 @@ import type { Locale } from "./locale";
  * (docs/redesign/OWNER-INPUTS.md Part B); production images are not built while one is left
  * (scripts/check-owner-values.mjs). Policies are written once per language. Never invent one. */
 export const OWNER = {
-  legalName: "{{OWNER_LEGAL_NAME}}",
-  address: "{{OWNER_ADDRESS}}",
-  email: "{{OWNER_EMAIL}}",
+  legalName: "Andi Fathul Mukminin",
+  address: "Rusun ASN 3 T3, Sepaku, Kabupaten Penajam Paser Utara, Kalimantan Timur",
+  email: "officialandifathul@gmail.com",
   /** Digits only, with the country code: 62812… */
-  whatsapp: "{{OWNER_WA}}",
-  hours: { id: "{{OWNER_HOURS}}", en: "{{OWNER_HOURS}}" },
-  effectiveDate: { id: "{{OWNER_EFFECTIVE_DATE}}", en: "{{OWNER_EFFECTIVE_DATE}}" },
-  processors: { id: "{{OWNER_PROCESSORS}}", en: "{{OWNER_PROCESSORS}}" },
-  pdpStatement: { id: "{{OWNER_PDP_STATEMENT}}", en: "{{OWNER_PDP_STATEMENT}}" },
-  retentionPolicy: { id: "{{OWNER_RETENTION_POLICY}}", en: "{{OWNER_RETENTION_POLICY}}" },
-  changeNotice: { id: "{{OWNER_CHANGE_NOTICE}}", en: "{{OWNER_CHANGE_NOTICE}}" },
-  liability: { id: "{{OWNER_LIABILITY}}", en: "{{OWNER_LIABILITY}}" },
-  governingLaw: { id: "{{OWNER_GOVERNING_LAW}}", en: "{{OWNER_GOVERNING_LAW}}" },
-  refundPolicy: { id: "{{OWNER_REFUND_POLICY}}", en: "{{OWNER_REFUND_POLICY}}" },
-  shippingRule: { id: "{{OWNER_SHIPPING_RULE}}", en: "{{OWNER_SHIPPING_RULE}}" },
-  deliveryEstimate: { id: "{{OWNER_DELIVERY_ESTIMATE}}", en: "{{OWNER_DELIVERY_ESTIMATE}}" },
-  paymentMethods: { id: "{{OWNER_PAYMENT_METHODS}}", en: "{{OWNER_PAYMENT_METHODS}}" },
+  whatsapp: "6281355056456",
+  hours: {
+    id: "hari yang sama, biasanya dalam beberapa jam",
+    en: "the same day, usually within a few hours",
+  },
+  effectiveDate: {
+    id: "22 Desember 2026",
+    en: "22 December 2026",
+  },
+  processors: {
+    id: "Kami memakai penyedia server untuk menyimpan basis data dan foto, Brevo untuk mengirim email, Google jika Anda memilih masuk dengan akun Google, serta Midtrans atau bank untuk memproses pembayaran. Masing-masing hanya menerima data yang diperlukan untuk tugasnya. Kami tidak menjual data keluarga Anda.",
+    en: "We use a server provider to store the database and photos, Brevo to send email, Google if you choose to sign in with a Google account, and Midtrans or a bank to process payments. Each receives only the data its task needs. We do not sell your family's data.",
+  },
+  pdpStatement: {
+    id: "Untuk memakai hak Anda, kirim email ke officialandifathul@gmail.com dari alamat email akun Anda. Kami menanggapi paling lambat 3 x 24 jam. Kami bisa meminta bukti bahwa permintaan itu benar dari Anda. Jika Anda tercatat di pohon yang dibuat kerabat, Anda juga bisa meminta data Anda diperbaiki atau dihapus.",
+    en: "To use your rights, email officialandifathul@gmail.com from your account's email address. We respond within 3 x 24 hours. We may ask you to show that the request is really yours. If a relative has recorded you in their tree, you can also ask us to correct or delete your data.",
+  },
+  retentionPolicy: {
+    id: "Data disimpan selama akun atau pohon masih ada. Jika Pemilik menghapus pohon, datanya langsung dihapus dari aplikasi, lalu berkas foto, dokumen, dan rekamannya kami hapus dari server paling lambat 30 hari. Permintaan penghapusan akun juga kami selesaikan paling lambat 30 hari. Salinan cadangan terhapus sendiri setelah sekitar 14 hari. Catatan pembayaran bisa kami simpan lebih lama jika diwajibkan hukum.",
+    en: "We keep data for as long as the account or tree exists. When an owner deletes a tree, its data is removed from the app at once, and we delete its photo, document and recording files from the server within 30 days. We also complete account deletion requests within 30 days. Backup copies delete themselves after about 14 days. We may keep payment records longer where the law requires it.",
+  },
+  changeNotice: {
+    id: "Jika kebijakan ini berubah, kami memperbarui tanggal di atas halaman ini. Perubahan penting kami beritahukan lewat email paling lambat 7 hari sebelum berlaku.",
+    en: "If this policy changes, we update the date at the top of this page. We announce important changes by email at least 7 days before they take effect.",
+  },
+  liability: {
+    id: "Kami menjaga layanan ini sebaik mungkin, tetapi tidak menjamin layanan selalu tersedia tanpa gangguan. Ketepatan isi pohon adalah tanggung jawab orang yang mengisinya. Simpan salinan GEDCOM secara berkala. Sejauh diizinkan hukum, tanggung jawab kami atas kerugian dibatasi sebesar biaya yang Anda bayarkan dalam 12 bulan terakhir. Batas ini tidak mengurangi hak Anda yang dijamin undang-undang.",
+    en: "We look after the service as well as we can, but do not guarantee that it is always available without interruption. The people who fill in a tree are responsible for its accuracy. Keep a GEDCOM copy from time to time. As far as the law allows, our liability for losses is limited to what you paid in the last 12 months. This limit does not reduce any right the law guarantees you.",
+  },
+  governingLaw: {
+    id: "Ketentuan ini tunduk pada hukum Republik Indonesia. Perselisihan diselesaikan lebih dulu secara musyawarah. Jika tidak tercapai kesepakatan, perselisihan diselesaikan melalui pengadilan yang berwenang di Indonesia.",
+    en: "These terms are governed by the laws of the Republic of Indonesia. We first try to settle any dispute by talking it through. If that fails, the competent court in Indonesia decides.",
+  },
+  refundPolicy: {
+    id: "Dana paket dikembalikan penuh jika Anda memintanya dalam 7 hari setelah membayar. Setelah itu, dana dikembalikan jika terjadi pembayaran ganda atau kesalahan dari pihak kami. Jika patungan dibatalkan sebelum paket aktif, setiap kontribusi dikembalikan penuh kepada pembayarnya. Pengembalian kami proses paling lambat 14 hari kerja setelah permintaan atau pembatalan.",
+    en: "A plan is refunded in full if you ask within 7 days of paying. After that, we refund double payments and mistakes on our side. If a patungan is cancelled before the plan starts, every contribution is returned in full to the person who paid it. We process refunds within 14 working days of the request or cancellation.",
+  },
+  shippingRule: {
+    id: "Saat ini kami tidak menerima pesanan cetak dan tidak mengirim barang. Poster diunduh sebagai PDF, lalu bisa Anda cetak sendiri.",
+    en: "We do not take print orders or ship goods at the moment. Posters are downloaded as a PDF that you can print yourself.",
+  },
+  deliveryEstimate: {
+    id: "Poster PDF bisa diunduh langsung dari halaman poster, tanpa waktu pengiriman.",
+    en: "The PDF poster can be downloaded straight from the poster page, with no delivery time.",
+  },
+  paymentMethods: {
+    id: "Transfer bank atau QRIS. Petunjuknya muncul setelah Anda memilih paket.",
+    en: "Bank transfer or QRIS. The instructions appear after you choose a plan.",
+  },
 };
 
 export type LegalSlug = "privacy" | "terms" | "refunds" | "contact";
