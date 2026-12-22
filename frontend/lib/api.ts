@@ -1026,6 +1026,14 @@ export interface StaffSystem {
   client_errors: { at: string; message: string; stack: string; path: string; release: string; agent: string }[];
 }
 
+/** A tree as a support session sees it: the share payload, the session's reason and two counts. */
+export type StaffSupportView = PublicShare & {
+  expires_at: string | null;
+  full?: boolean;
+  reason: string;
+  counts: { people: number; generations: number };
+};
+
 const qs = (params: Record<string, string | number | undefined>) => {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") q.set(k, String(v));
@@ -1045,7 +1053,9 @@ export const staff = {
     request<Paged<StaffTreeRow> & { counts: Record<string, number> }>(`/staff/trees/${qs(p)}`),
   tree: (id: number) => request<StaffTreeDetail>(`/staff/trees/${id}/`),
   openSupport: (id: number, reason: string) => post<{ expires_at: string }>(`/staff/trees/${id}/support/`, { reason }),
-  supportView: (id: number) => request<PublicShare & { expires_at: string | null; full?: boolean }>(`/staff/trees/${id}/support/view/`),
+  supportView: (id: number) => request<StaffSupportView>(`/staff/trees/${id}/support/view/`),
+  /** Close your own running support session on this tree now (logged). */
+  endSupport: (id: number) => request<void>(`/staff/trees/${id}/support/end/`, { method: "POST" }),
   payments: (p: { status?: string; q?: string; page?: number; days?: number }) =>
     request<Paged<StaffPayment> & { counts: Record<string, number>; revenue: { days: number; total: number; by_product: [string, number][] } }>(
       `/staff/payments/${qs(p)}`

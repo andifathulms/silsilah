@@ -335,6 +335,8 @@ class SupportTreeView(StaffView):
         )
         return Response({
             "tree": {"id": tree.pk, "name": tree.name, "kinship_style": tree.kinship_style},
+            "reason": session.reason if session else "",
+            "counts": {"people": len(people), "generations": generation_count(tree)},
             "scope": "whole_tree", "root_person": None, "main_root": tree.main_root_id,
             "shared_by": "", "shared_at": session.created_at if session else timezone.now(),
             "expires_at": session.expires_at if session else None, "full": full,
@@ -345,6 +347,18 @@ class SupportTreeView(StaffView):
             "relationships": rels,
             "coparents": coparents,
         })
+
+
+class SupportEndView(StaffView):
+    """POST: close your own running support sessions on this tree now."""
+
+    def post(self, request, pk):
+        tree = get_object_or_404(Tree, pk=pk)
+        now = timezone.now()
+        ended = SupportSession.objects.filter(staff=request.user, tree=tree, expires_at__gt=now).update(expires_at=now)
+        if ended:
+            record(request.user, "tree.support_end", f'Mengakhiri sesi bantuan "{tree.name}"', tree)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 # ---- payments ----

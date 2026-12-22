@@ -102,6 +102,39 @@ class PrivacyTests(Base):
         # Other staff still need a reason, and still see the living redacted.
         self.assertEqual(self.helper_c.get(url).status_code, 403)
 
+    def test_support_view_carries_the_reason_and_the_counts(self):
+        url = f"/api/staff/trees/{self.tree.pk}/support/"
+        self.helper_c.post(url, {"reason": "Pemilik minta dibantu"}, format="json")
+        data = self.helper_c.get(url + "view/").json()
+        self.assertEqual(data["reason"], "Pemilik minta dibantu")
+        self.assertEqual(data["counts"], {"people": 2, "generations": 1})
+
+    def test_ending_a_session_closes_the_view_and_is_logged_once(self):
+        url = f"/api/staff/trees/{self.tree.pk}/support/"
+        self.helper_c.post(url, {"reason": "Tiket #12 pohon kosong"}, format="json")
+        self.assertEqual(self.helper_c.post(url + "end/").status_code, 204)
+        res = self.helper_c.get(url + "view/")
+        self.assertEqual((res.status_code, res.json()["code"]), (403, "support_closed"))
+        self.assertEqual(StaffAction.objects.filter(action="tree.support_end", actor=self.helper).count(), 1)
+        # A second end has nothing to close: 204 again, no second line.
+        self.assertEqual(self.helper_c.post(url + "end/").status_code, 204)
+        self.assertEqual(StaffAction.objects.filter(action="tree.support_end").count(), 1)
+
+    def test_ending_only_closes_your_own_session(self):
+        other = User.objects.create_user("helper2", "h2@contoh.id", "x-Strong-pass-91", is_staff=True)
+        other_c = APIClient()
+        other_c.force_authenticate(other)
+        url = f"/api/staff/trees/{self.tree.pk}/support/"
+        self.helper_c.post(url, {"reason": "Tiket #12 pohon kosong"}, format="json")
+        self.assertEqual(other_c.post(url + "end/").status_code, 204)
+        self.assertEqual(self.helper_c.get(url + "view/").status_code, 200)
+        self.assertFalse(StaffAction.objects.filter(action="tree.support_end").exists())
+
+    def test_ending_needs_staff(self):
+        member = APIClient()
+        member.force_authenticate(self.owner)
+        self.assertEqual(member.post(f"/api/staff/trees/{self.tree.pk}/support/end/").status_code, 403)
+
 
 class MoneyTests(Base):
     def test_confirm_a_transfer_activates_the_plan_and_is_logged(self):
