@@ -14,6 +14,3 @@ export function useMediaQuery(query: string): boolean {
   }, [query]);
   return matches;
 }
-
-/** Breakpoint below which the workspace switches to the phone layout. */
-export const PHONE_QUERY = "(max-width: 760px)";

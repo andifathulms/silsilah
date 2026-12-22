@@ -8,7 +8,8 @@ import { bornTogether, numberWithTwins, twinTokens } from "@/lib/family-rules";
 import { GATES } from "@/lib/gates";
 import { pushLayer } from "@/lib/layers";
 import { useI18n } from "@/lib/i18n";
-import { fullName, year } from "@/lib/people";
+import { fullName } from "@/lib/people";
+import { day } from "@/lib/format";
 import type { Person } from "@/lib/types";
 import Chip from "@/components/ui/Chip";
 import Dialog from "@/components/ui/Dialog";
@@ -57,7 +58,7 @@ function toggleTwins(order: Person[], tokens: Map<number, number>, i: number): M
  * "anak ke-N" on every child whose number changes.
  */
 export default function BirthOrderForm({ ws, parents, open, onClose }: { ws: WorkspaceState; parents: Person[]; open: boolean; onClose: () => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { people, relationships } = ws;
   const from = useMemo(() => new Set(parents.map((p) => p.id)), [parents]);
   const children = useMemo(() => {
@@ -288,7 +289,7 @@ export default function BirthOrderForm({ ws, parents, open, onClose }: { ws: Wor
               <span className="order-words">
                 <span className="order-name">
                   {fullName(p)}
-                  {p.birth_date && <span className="order-year num"> · {year(p.birth_date)}</span>}
+                  {p.birth_date && <span className="order-year num"> · {day(p.birth_date, "year", locale)}</span>}
                 </span>
                 {otherOf.get(p.id) && <span className="order-from">{t("order.from", { name: otherOf.get(p.id)! })}</span>}
               </span>

@@ -6,7 +6,7 @@ import { useI18n } from "@/lib/i18n";
 import { lifespan } from "@/lib/format";
 import { relativeTime } from "@/lib/proposals";
 import type { ChangeRequest } from "@/lib/types";
-import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
+import { useBreakpoint } from "@/lib/breakpoints";
 import Button from "@/components/ui/Button";
 import Dialog from "@/components/ui/Dialog";
 import GenderGlyph from "@/components/ui/GenderGlyph";
@@ -30,7 +30,7 @@ function archivedBy(requests: ChangeRequest[], personId: number): ChangeRequest 
  */
 export default function ArchivedDialog({ ws, open, onClose }: { ws: WorkspaceState; open: boolean; onClose: () => void }) {
   const { t, locale } = useI18n();
-  const phone = useMediaQuery(PHONE_QUERY);
+  const phone = useBreakpoint() === "phone";
   const [requests, setRequests] = useState<ChangeRequest[]>([]);
   const treeId = ws.treeId;
   useEffect(() => {

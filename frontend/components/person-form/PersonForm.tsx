@@ -9,7 +9,7 @@ import { fieldErrors, humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { parseQuickName } from "@/lib/quick-names";
 import type { DatePrecision, Person } from "@/lib/types";
-import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
+import { useBreakpoint } from "@/lib/breakpoints";
 import Avatar from "@/components/ui/Avatar";
 import Button, { useSpinner } from "@/components/ui/Button";
 import DateInput, { type DateValue } from "@/components/ui/DateInput";
@@ -184,7 +184,7 @@ export default function PersonForm({
   const { t } = useI18n();
   const uid = useId();
   const fid = (k: string) => `${uid}-${k}`;
-  const phone = useMediaQuery(PHONE_QUERY);
+  const phone = useBreakpoint() === "phone";
   const proposing = proposingProp && !own;
   const redacted = !!initial?._private_redacted && mode === "suggest";
   const formRef = useRef<HTMLFormElement>(null);

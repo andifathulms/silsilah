@@ -179,7 +179,7 @@ export default function GuidedStart({ ws, mode: startMode, onClose }: { ws: Work
     const id = requestAnimationFrame(() => {
       const el = cardRef.current?.querySelector<HTMLElement>("[data-autofocus], input:not([type=hidden]):not(:disabled), textarea, .btn");
       if (!ws.isPhone) el?.focus({ preventScroll: true });
-      else cardRef.current?.closest(".detent-body, .sheet-body")?.scrollTo?.({ top: 0 });
+      else cardRef.current?.closest(".detent-body")?.scrollTo?.({ top: 0 });
     });
     return () => cancelAnimationFrame(id);
   }, [stage, mode, ws.isPhone]);

@@ -21,7 +21,7 @@ import { useI18n } from "@/lib/i18n";
 import { fullName } from "@/lib/people";
 import { defaultRoot, descendantSet, familyGraph, foldedFamilies, lineageSet, rootFor } from "@/lib/lineage";
 import { MQ, useBreakpoint } from "@/lib/breakpoints";
-import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { treeWords, wordFill } from "@/lib/tree-words";
 import { likelyDuplicates } from "@/lib/duplicates";
 import type { ChangeRequest, Coparent, Person, Relationship, Tree, TreeGraph, User } from "@/lib/types";
@@ -228,7 +228,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
   const [zoomK, setZoomK] = useState(1);
   const bp = useBreakpoint();
   const wide = useMediaQuery(MQ.wide);
-  const isPhone = useMediaQuery(PHONE_QUERY);
+  const isPhone = bp === "phone";
 
   // ---- data ----
   const [status, setStatus] = useState<Status>("loading");

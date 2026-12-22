@@ -77,7 +77,7 @@ function jsonLd(a: ArticleData) {
 }
 
 /** Articles on "Adat & kekerabatan" end with the landing's kinship table: static, so the page carries none of the
- * tree's code (KinDemo no longer exists). Markup and classes of components/landing/KinshipSection.tsx. */
+ * tree's code. Markup and classes of components/landing/KinshipSection.tsx. */
 function KinshipBlock() {
   const s = COPY.id.kinship;
   return (

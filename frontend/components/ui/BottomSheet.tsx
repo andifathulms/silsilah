@@ -22,20 +22,6 @@ export interface BottomSheetProps {
   children: React.ReactNode;
 }
 
-/** Today's two-position props, until phases 03 and 05 move their callers (CONTRACTS §5.1 row 14). */
-interface LegacyProps {
-  expanded: boolean;
-  onExpandedChange: (expanded: boolean) => void;
-  label: string;
-  expandLabel: string;
-  collapseLabel: string;
-  children: React.ReactNode;
-}
-
-export default function BottomSheet(props: BottomSheetProps | LegacyProps) {
-  return "detent" in props ? <DetentSheet {...props} /> : <LegacySheet {...props} />;
-}
-
 /** The visible height of a detent: 200 px (never over 45 %), 50 %, 92 % of the window (DECISIONS §9 row 14). */
 function heightOf(d: Detent, vh: number): number {
   return d === "peek" ? Math.min(PEEK, vh * 0.45) : vh * (d === "half" ? 0.5 : 0.92);
@@ -43,7 +29,7 @@ function heightOf(d: Detent, vh: number): number {
 
 /** Row 14. The sheet is always 92 % tall and moves by translateY only; `--sheet-top` tells toasts and canvas controls
  *  how much of the screen it covers. */
-function DetentSheet({ detent, onDetentChange, label, modal = false, onClose, footer, testId, children }: BottomSheetProps) {
+export default function BottomSheet({ detent, onDetentChange, label, modal = false, onClose, footer, testId, children }: BottomSheetProps) {
   const { t } = useI18n();
   const [vh, setVh] = useState(0);
   const [drag, setDrag] = useState<number | null>(null);
@@ -160,77 +146,5 @@ function DetentSheet({ detent, onDetentChange, label, modal = false, onClose, fo
         </div>
       </aside>
     </>
-  );
-}
-
-/**
- * Legacy: phone bottom sheet with two snap points: "peek" (header + primary action)
- * and "expanded". Drag the handle, or tap it, to switch.
- */
-function LegacySheet({
-  expanded,
-  onExpandedChange,
-  label,
-  expandLabel,
-  collapseLabel,
-  children,
-}: LegacyProps) {
-  const start = useRef<{ y: number; t: number } | null>(null);
-  const [dragY, setDragY] = useState(0);
-
-  function onPointerDown(e: React.PointerEvent) {
-    start.current = { y: e.clientY, t: Date.now() };
-    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
-  }
-  function onPointerMove(e: React.PointerEvent) {
-    if (!start.current) return;
-    setDragY(e.clientY - start.current.y);
-  }
-  function onPointerUp(e: React.PointerEvent) {
-    if (!start.current) return;
-    const dy = e.clientY - start.current.y;
-    const dt = Date.now() - start.current.t;
-    start.current = null;
-    setDragY(0);
-    if (Math.abs(dy) < 6 && dt < 300) {
-      onExpandedChange(!expanded); // a tap
-    } else if (dy < -40) {
-      onExpandedChange(true);
-    } else if (dy > 40) {
-      onExpandedChange(false);
-    }
-  }
-
-  // While dragging, follow the finger (clamped so it can't fly off).
-  const offset = start.current ? Math.max(-240, Math.min(240, dragY)) : 0;
-
-  return (
-    <aside
-      className={`ws-panel sheet ${expanded ? "expanded" : ""} ${start.current ? "dragging" : ""}`}
-      aria-label={label}
-      style={offset ? { transform: `translateY(${offset}px)` } : undefined}
-    >
-      <button
-        className="sheet-handle"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={() => {
-          start.current = null;
-          setDragY(0);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            onExpandedChange(!expanded);
-          }
-        }}
-        aria-expanded={expanded}
-        aria-label={expanded ? collapseLabel : expandLabel}
-      >
-        <span />
-      </button>
-      <div className="sheet-body">{children}</div>
-    </aside>
   );
 }
