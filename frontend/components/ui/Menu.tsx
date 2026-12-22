@@ -32,6 +32,9 @@ export interface MenuProps {
   footer?: React.ReactNode;
   /** `data-testid` of the trigger. */
   testId?: string;
+  /** The trigger's own text names it (a visible name plus hidden words): no `aria-label` on the button, so the
+   *  name a screen reader hears is the text a sighted reader sees (WCAG 2.5.3). `label` still names the menu. */
+  namedByTrigger?: boolean;
 }
 
 export default function Menu({
@@ -46,6 +49,7 @@ export default function Menu({
   onOpenChange,
   footer,
   testId,
+  namedByTrigger,
 }: MenuProps) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -124,7 +128,7 @@ export default function Menu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        aria-label={label}
+        aria-label={namedByTrigger ? undefined : label}
         title={title ?? label}
         onClick={() => setOpen((o) => !o)}
       >

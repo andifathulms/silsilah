@@ -1,215 +1,185 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Link2, Plus, Sprout, Users } from "lucide-react";
+import { Plus } from "lucide-react";
+import GarisKeluarga from "@/components/brand/GarisKeluarga";
+import SiteHeader from "@/components/chrome/SiteHeader";
+import { useMe } from "@/components/chrome/useMe";
+import CodeEntry from "@/components/join/CodeEntry";
+import { useMyJoinRequests } from "@/components/join/MyJoinRequests";
+import CreateTreeDialog, { NEW_TREE_KEY } from "@/components/trees/CreateTreeDialog";
+import NeedsYou from "@/components/trees/NeedsYou";
+import TreeCard from "@/components/trees/TreeCard";
+import WeekInFamily from "@/components/trees/WeekInFamily";
+import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
+import ErrorState from "@/components/ui/states/ErrorState";
+import Skeleton, { SkeletonScreen } from "@/components/ui/states/Skeleton";
 import { api } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
-import type { Tree, User } from "@/lib/types";
-import TopBar from "@/components/TopBar";
-import CodeEntry from "@/components/join/CodeEntry";
-import MyJoinRequests from "@/components/join/MyJoinRequests";
-import Modal from "@/components/Modal";
-import { humanizeError } from "@/lib/errors";
+import { greetingKey } from "@/lib/greeting";
 import { useI18n } from "@/lib/i18n";
-import { genderClass, initials } from "@/lib/people";
+import type { Tree } from "@/lib/types";
 
+const LAST_TREES_KEY = "silsilah_last_trees";
+
+/** Ids of the trees opened on this device, most recent first (the workspace writes them). */
+function lastOpened(): number[] {
+  try {
+    const list = JSON.parse(window.localStorage.getItem(LAST_TREES_KEY) ?? "[]");
+    return Array.isArray(list) ? list.filter((x): x is number => typeof x === "number") : [];
+  } catch {
+    return [];
+  }
+}
+
+const byActivity = (a: Tree, b: Tree) => (b.last_activity_at ?? b.created_at).localeCompare(a.last_activity_at ?? a.created_at);
+
+/** Pohon saya (07 Task 10, Pohon-saya frames 1-7): what needs the reader, their trees, the week's occasions, a code. */
 export default function HomePage() {
   const router = useRouter();
   const { t } = useI18n();
-  const [user, setUser] = useState<User | null>(null);
+  const { me } = useMe();
+  const requests = useMyJoinRequests();
   const [trees, setTrees] = useState<Tree[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [creating, setCreating] = useState(false);
+  // Device-dependent things (the clock, the order of this device, the tree just made) wait for the mount, so the
+  // server's HTML and the first client render agree.
+  const [now, setNow] = useState<Date | null>(null);
+  const [recent, setRecent] = useState<number[]>([]);
+  const [fresh, setFresh] = useState<number | null>(null);
+
+  const load = useCallback(() => {
+    setError(null);
+    api.listTrees().then(setTrees, setError);
+  }, []);
 
   useEffect(() => {
     if (!isAuthenticated()) {
-      router.replace("/login");
+      router.replace("/login?next=/trees");
       return;
     }
-    api.me().then(setUser).catch(() => {});
-    api.listTrees().then(setTrees).catch((err) => setError(humanizeError(err, t)));
-  }, [router]);
+    setNow(new Date());
+    setRecent(lastOpened());
+    try {
+      const id = Number(window.sessionStorage.getItem(NEW_TREE_KEY));
+      if (id) setFresh(id);
+      window.sessionStorage.removeItem(NEW_TREE_KEY);
+    } catch {
+      /* storage blocked */
+    }
+    load();
+  }, [load, router]);
 
-  const h = new Date().getHours();
-  const greeting =
-    h < 12 ? t("home.greetMorning") : h < 18 ? t("home.greetAfternoon") : t("home.greetEvening");
+  const ordered = useMemo(() => {
+    if (!trees) return null;
+    const rank = new Map(recent.map((id, i) => [id, i]));
+    const first = trees.filter((tr) => rank.has(tr.id)).sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+    const rest = trees.filter((tr) => !rank.has(tr.id)).sort(byActivity);
+    return [...first, ...rest];
+  }, [trees, recent]);
+
+  const greeting = now ? t(`home.greet.${greetingKey(now.getHours(), now.getMinutes())}`) : t("home.welcome");
+  const hello = me?.first_name ? t("home.greetName", { greeting, name: me.first_name }) : greeting;
+
+  const newButton = (
+    <Button icon={Plus} onClick={() => setCreating(true)}>{t("home.newTree")}</Button>
+  );
+  const titleBlock = (
+    <header className="home-top">
+      <div className="home-top-words">
+        <p className="home-greet">{hello}</p>
+        <h1>{t("home.title")}</h1>
+        <p className="home-lead">{t("home.subtitle")}</p>
+      </div>
+      <div className="home-top-action">{newButton}</div>
+    </header>
+  );
+
+  let body: React.ReactNode;
+  if (error && !trees) {
+    body = (
+      <>
+        {titleBlock}
+        <Card className="home-error">
+          <ErrorState level="section" error={error} title={t("home.loadFailed")} onRetry={load} />
+        </Card>
+      </>
+    );
+  } else if (!ordered) {
+    body = (
+      <SkeletonScreen>
+        <div className="home-skeleton">
+          <div className="home-skeleton-head">
+            <Skeleton width={160} height={16} />
+            <Skeleton width={320} height={32} />
+            <Skeleton width={360} height={16} />
+          </div>
+          <ul className="tree-grid">
+            {[0, 1, 2].map((i) => (
+              <li key={i} className={`tree-card${i === 2 ? " is-third" : ""}`}>
+                <div className="card tree-card-skeleton">
+                  <Skeleton width="70%" height={22} />
+                  <Skeleton width="45%" height={14} />
+                  <Skeleton width="40%" height={14} />
+                  <Skeleton width="60%" height={14} />
+                  <Skeleton width="35%" height={14} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </SkeletonScreen>
+    );
+  } else if (ordered.length === 0) {
+    body = (
+      <>
+        <p className="home-greet">{hello}</p>
+        <NeedsYou trees={[]} requests={requests} now={now} />
+        <div className="only-narrow"><CodeEntry first /></div>
+        <section className="home-empty">
+          <span className="only-wide"><GarisKeluarga on="light" size="cover-desktop" /></span>
+          <span className="only-narrow"><GarisKeluarga on="light" size="cover-phone" /></span>
+          <h1>{t("home.empty.title")}</h1>
+          <p className="home-empty-body">{t("home.empty.body")}</p>
+          <Button variant="filled" size={56} icon={Plus} onClick={() => setCreating(true)}>{t("home.empty.create")}</Button>
+          <ol className="home-steps">
+            <li>{t("home.empty.step1")}</li>
+            <li>{t("home.empty.step2")}</li>
+            <li>{t("home.empty.step3")}</li>
+          </ol>
+          <div className="only-wide home-or-code">
+            <p className="home-or"><span>{t("joincode.or")}</span></p>
+            <CodeEntry first bare />
+          </div>
+        </section>
+      </>
+    );
+  } else {
+    const few = ordered.length <= 1;
+    body = (
+      <>
+        {titleBlock}
+        <NeedsYou trees={ordered} requests={requests} now={now} />
+        {few && <div className="only-narrow"><CodeEntry /></div>}
+        <ul className="tree-grid">
+          {ordered.map((tree) => (
+            <TreeCard key={tree.id} tree={tree} now={now} isNew={tree.id === fresh} />
+          ))}
+        </ul>
+        <WeekInFamily trees={ordered} />
+        <div className={`home-code${few ? " only-wide" : ""}`}><CodeEntry /></div>
+      </>
+    );
+  }
 
   return (
     <>
-      <TopBar />
-      <div className="container home">
-        <header className="home-head">
-          <div>
-            <div className="eyebrow">{greeting}{user ? `, ${user.username}` : ""}</div>
-            <h1 className="home-title">{t("home.title")}</h1>
-            <p className="muted home-sub">{t("home.subtitle")}</p>
-          </div>
-          {trees && trees.length > 0 && (
-            <button className="primary" onClick={() => setCreating(true)}>
-              <Plus size={16} /> {t("home.newTree")}
-            </button>
-          )}
-        </header>
-
-        {error && <div className="error">{error}</div>}
-
-        <MyJoinRequests />
-
-        {trees === null ? (
-          <div className="tree-grid" aria-busy="true">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="card skeleton-card" />
-            ))}
-          </div>
-        ) : trees.length === 0 ? (
-          <div className="empty-state">
-            <div className="empty-icon"><Sprout size={26} /></div>
-            <h2 className="empty-title">{t("home.emptyTitle")}</h2>
-            <p className="muted">{t("home.emptyText")}</p>
-            <div className="start-choices">
-              <button className="primary" onClick={() => setCreating(true)}>
-                <Plus size={16} /> {t("home.createTree")}
-              </button>
-              <span className="muted text-sm">{t("joincode.or")}</span>
-              <CodeEntry />
-            </div>
-          </div>
-        ) : (
-          <div className="tree-grid">
-            {trees.map((tr) => (
-              <TreeCard key={tr.id} tree={tr} />
-            ))}
-            <button className="tree-card tree-card-new" onClick={() => setCreating(true)}>
-              <span className="empty-icon"><Plus size={22} /></span>
-              <span>{t("home.plantNew")}</span>
-            </button>
-          </div>
-        )}
-        {trees && trees.length > 0 && (
-          <div className="home-code">
-            <CodeEntry compact />
-          </div>
-        )}
-      </div>
-
-      {creating && (
-        <Modal title={t("home.plantNew")} subtitle={t("home.plantSub")} onClose={() => setCreating(false)}>
-          <CreateTreeForm
-            onCancel={() => setCreating(false)}
-            onCreate={async (name) => {
-              const tree = await api.createTree(name);
-              router.push(`/trees/${tree.id}`);
-            }}
-          />
-        </Modal>
-      )}
+      <SiteHeader variant="app" />
+      <main className="page-content app-page home">{body}</main>
+      <CreateTreeDialog open={creating} onClose={() => setCreating(false)} />
     </>
-  );
-}
-
-function TreeCard({ tree }: { tree: Tree }) {
-  const { t } = useI18n();
-  const people = tree.people_count ?? 0;
-  const gens = tree.generation_count ?? 0;
-  const preview = tree.preview_people ?? [];
-  const more = Math.max(0, people - preview.length);
-  const role = t(`role.${tree.my_role}`);
-
-  return (
-    <Link href={`/trees/${tree.id}`} className="card card-hover tree-card">
-      {preview.length > 0 ? (
-        <div className="faces" aria-hidden>
-          {preview.map((p) => (
-            <span key={p.id} className={`avatar ${genderClass(p.gender)}`}>{initials(p.name)}</span>
-          ))}
-          {more > 0 && <span className="avatar more num">+{more}</span>}
-        </div>
-      ) : (
-        <div className="faces" aria-hidden>
-          <span className="avatar brand-av"><Sprout size={16} /></span>
-        </div>
-      )}
-      <h2 className="tree-card-name">{tree.name}</h2>
-      {tree.plan && tree.plan.code !== "gratis" && (
-        <span className={`plan-badge sm ${tree.plan.family}`}>{tree.plan.name}</span>
-      )}
-      <div className="tree-card-meta num">
-        {people === 0 ? (
-          <span>{t("home.noPeopleYet")}</span>
-        ) : (
-          <>
-            <span>{t("tree.people", { count: people })}</span>
-            {gens > 0 && (
-              <>
-                <span aria-hidden>·</span>
-                <span>{t(gens === 1 ? "home.generation" : "home.generations", { n: gens })}</span>
-              </>
-            )}
-          </>
-        )}
-      </div>
-      <div className="tree-card-foot">
-        <span className={tree.my_role === "owner" ? "role-owner" : ""}>{role}</span>
-        <span className="tree-card-icons">
-          <span className="row gap-xs" title={t("home.membersCount", { n: tree.member_count })}>
-            <Users size={14} />
-            <span className="num">{tree.member_count}</span>
-          </span>
-          {tree.is_public_link_enabled && (
-            <span title={t("home.shared")} aria-label={t("home.shared")}>
-              <Link2 size={14} />
-            </span>
-          )}
-        </span>
-      </div>
-    </Link>
-  );
-}
-
-function CreateTreeForm({
-  onCreate,
-  onCancel,
-}: {
-  onCreate: (name: string) => Promise<void>;
-  onCancel: () => void;
-}) {
-  const { t } = useI18n();
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <form
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (!name.trim()) return;
-        setBusy(true);
-        setError(null);
-        try {
-          await onCreate(name.trim());
-        } catch (err) {
-          setError(humanizeError(err, t));
-          setBusy(false);
-        }
-      }}
-    >
-      <label htmlFor="new-tree-name">{t("tree.nameLabel")}</label>
-      <input
-        id="new-tree-name"
-        placeholder={t("home.placeholder")}
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        autoComplete="off"
-        required
-      />
-      {error && <div className="error">{error}</div>}
-      <div className="form-actions">
-        <button type="button" onClick={onCancel}>{t("common.cancel")}</button>
-        <button className="primary" type="submit" disabled={busy || !name.trim()}>
-          {busy ? t("home.creating") : t("home.createTree")}
-        </button>
-      </div>
-    </form>
   );
 }

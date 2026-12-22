@@ -127,3 +127,19 @@ class TreeActivityTests(APITestCase):
         for i in range(5):
             self.make_tree(f"Pohon lagi {i}")
         evaluate()
+
+
+class TreeNameTests(APITestCase):
+    def test_name_is_trimmed_and_spaces_collapsed(self):
+        user = User.objects.create_user("dewi", "d@example.com", "pass12345")
+        self.client.force_authenticate(user)
+        res = self.client.post("/api/trees/", {"name": "  Keluarga   Besar\tRahman "}, format="json")
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual(res.data["name"], "Keluarga Besar Rahman")
+        self.assertEqual(Tree.objects.get(pk=res.data["id"]).name, "Keluarga Besar Rahman")
+
+    def test_blank_name_is_refused(self):
+        user = User.objects.create_user("dewi", "d@example.com", "pass12345")
+        self.client.force_authenticate(user)
+        res = self.client.post("/api/trees/", {"name": "   "}, format="json")
+        self.assertEqual(res.status_code, 400)

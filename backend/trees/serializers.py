@@ -297,6 +297,10 @@ class TreeSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         return request.user if request else None
 
+    def validate_name(self, value):
+        """Trimmed, inner spaces collapsed: "  Keluarga   Rahman " is "Keluarga Rahman" (the create dialog does the same)."""
+        return " ".join(str(value).split())
+
     def validate_main_root(self, value):
         if value is not None and self.instance is not None and value.tree_id != self.instance.id:
             raise serializers.ValidationError("That person isn't in this tree.")

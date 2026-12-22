@@ -46,6 +46,7 @@ export default function AppHeader({ back }: AppHeaderProps) {
           label={label}
           align="end"
           testId="account-button"
+          namedByTrigger
           triggerClassName="app-account"
           trigger={
             <>
@@ -55,6 +56,7 @@ export default function AppHeader({ back }: AppHeaderProps) {
                 <span className={`app-account-ph${loading ? "" : " is-idle"}`} aria-hidden />
               )}
               {first && <span className="app-account-name">{first}</span>}
+              <span className="sr-only">{first ? t("nav.accountAfterName") : t("nav.account")}</span>
               <ChevronDown className="icon app-account-chev" aria-hidden />
             </>
           }

@@ -375,66 +375,10 @@ kbd {
 }
 
 /* ---------- Home / trees dashboard ---------- */
-.home { display: grid; gap: 1.75rem; }
 .home-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .home-title { margin: 0.35rem 0 0.35rem; }
 .home-sub { max-width: 52ch; margin: 0; }
 
-.tree-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 1rem;
-}
-.tree-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  padding: 1.25rem;
-  color: var(--ink);
-  min-height: 188px;
-}
-.tree-card:hover { color: var(--ink); }
-.tree-card:focus-visible { outline: none; box-shadow: var(--ring); }
-.faces { display: flex; margin-bottom: 0.4rem; }
-.faces .avatar {
-  width: 34px;
-  height: 34px;
-  margin-left: -8px;
-  font-size: var(--t-2xs);
-  box-shadow: 0 0 0 2px var(--surface), inset 0 0 0 1.5px color-mix(in srgb, var(--c) 45%, transparent);
-}
-.faces .avatar:first-child { margin-left: 0; }
-.faces .avatar.more { --c: var(--muted); color: var(--ink-soft); background: var(--surface-2); }
-.tree-card-name { margin: 0; font-size: var(--t-xl); overflow-wrap: anywhere; }
-.tree-card-meta { display: flex; flex-wrap: wrap; gap: 0.35rem; font-size: var(--t-sm); color: var(--muted); }
-.tree-card-foot {
-  margin-top: auto;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: var(--t-sm);
-  color: var(--ink-soft);
-}
-.role-owner { color: var(--gold-600); font-weight: 550; }
-.tree-card-icons { display: inline-flex; align-items: center; gap: 0.75rem; color: var(--muted); }
-button.tree-card-new {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  white-space: normal;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--r-lg);
-  background: transparent;
-  box-shadow: none;
-  color: var(--muted);
-  font-weight: 550;
-}
-button.tree-card-new:hover { background: var(--surface); color: var(--ink); border-color: var(--forest-400); }
-button.tree-card-new .empty-icon { margin: 0; width: 44px; height: 44px; }
 
 .empty-state {
   text-align: center;
@@ -1487,16 +1431,6 @@ table.history tr:last-child td { border-bottom: none; }
 .big-code-qr { width: 220px; height: 220px; max-width: 100%; border-radius: var(--r-sm); background: #fff; padding: 6px; }
 .member-role { min-height: 32px; }
 
-/* Joining with a code */
-.code-entry { display: grid; gap: 0.4rem; text-align: left; width: 100%; }
-.code-entry-label { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; }
-.code-entry-input { font-family: var(--font-mono, ui-monospace, Menlo, monospace); letter-spacing: 0.06em; text-transform: uppercase; flex: 1; min-width: 0; }
-.home-code { margin-top: 1.5rem; max-width: 440px; }
-.start-choices { display: grid; justify-items: center; gap: 0.75rem; width: 100%; max-width: 380px; margin: 0 auto; }
-.my-joinreqs { display: grid; gap: 0.5rem; margin-bottom: 1.25rem; }
-.my-joinreq { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.7rem 0.9rem; border-radius: var(--r-sm); background: var(--pending-tint); border: 1px solid var(--pending-border); }
-.my-joinreq .lucide { color: var(--pending); flex-shrink: 0; }
-.my-joinreq.declined { background: var(--surface-2); border-color: var(--border); }
 
 /* ---------- Public share page: revoked or failed link ---------- */
 
