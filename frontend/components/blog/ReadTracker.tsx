@@ -2,8 +2,9 @@
 
 import { useEffect } from "react";
 import { PUBLIC_API_BASE } from "@/lib/blog";
+import { todayIso } from "@/lib/format";
 
-/** Counts a reading once per browser session (the server also ignores
+/** Counts a reading once per browser and day (WIB; the server also ignores
  * repeats). A link from the share buttons carries utm_medium=share: sent
  * along, then dropped from the address bar so a reader who copies the
  * address doesn't pass the tag on. */
@@ -17,10 +18,11 @@ export default function ReadTracker({ slug }: { slug: string }) {
       const rest = params.toString();
       window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`);
     }
-    const key = `bl-viewed:${slug}`;
+    const key = `silsilah_blog_viewed_${slug}`;
+    const today = todayIso();
     try {
-      if (sessionStorage.getItem(key)) return;
-      sessionStorage.setItem(key, "1");
+      if (localStorage.getItem(key) === today) return;
+      localStorage.setItem(key, today);
     } catch {
       /* private mode: the server's own check still applies */
     }

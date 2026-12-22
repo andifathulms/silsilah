@@ -114,7 +114,7 @@ def clean(data, instance=None):
     text("cover_alt", 160, label="Teks alt sampul")
     text("seo_title", 70, label="Judul di pencarian")
     if given("author_name"):
-        out["author_name"] = str(data.get("author_name") or "").strip()[:80] or "Tim Silsilah"
+        out["author_name"] = str(data.get("author_name") or "").strip()[:80] or "Tim Jejak Silsilah"
     if given("body"):
         out["body"] = str(data.get("body") or "")
     if given("category"):

@@ -159,6 +159,12 @@ class StaffBlogTests(TestCase):
         moved = self.client.patch(f"/api/staff/blog/articles/{pk}/", {"slug": "alamat-baru"}, format="json")
         self.assertIn("slug", moved.json())
 
+    def test_default_author(self):
+        pk = self.client.post("/api/staff/blog/articles/", {"title": "Tanpa penulis"}, format="json").json()["id"]
+        self.assertEqual(Article.objects.get(pk=pk).author_name, "Tim Jejak Silsilah")
+        self.client.patch(f"/api/staff/blog/articles/{pk}/", {"author_name": "  "}, format="json")
+        self.assertEqual(Article.objects.get(pk=pk).author_name, "Tim Jejak Silsilah")
+
     def test_slugs_stay_unique_and_clear_of_api_paths(self):
         a = self.client.post("/api/staff/blog/articles/", {"title": "Sama"}, format="json").json()
         b = self.client.post("/api/staff/blog/articles/", {"title": "Sama"}, format="json").json()

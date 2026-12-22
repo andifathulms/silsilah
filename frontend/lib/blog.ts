@@ -1,5 +1,5 @@
-import { num } from "./format";
-import { SITE_URL } from "./site";
+import { dayLong, num } from "./format.ts";
+import { SITE_URL } from "./site.ts";
 
 /** The blog's shapes (backend/blog/services.py) and helpers shared by the
  * server pages, the client widgets and the staff editor. */
@@ -64,11 +64,20 @@ export function absoluteImage(path: string | null): string | null {
 
 export const articleUrl = (slug: string) => `${SITE_URL}/blog/${slug}`;
 
-/** The publishing day in WIB, where articles are written ("29 November 2026"). */
-const DAY = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" });
-export const articleDate = (iso: string | null) => (iso ? DAY.format(new Date(iso)) : "");
+/** The publishing day in WIB, where articles are written ("13 Desember 2026"). */
+export function articleDate(iso: string | null): string {
+  const t = Date.parse(iso ?? "");
+  return Number.isNaN(t) ? "" : dayLong(new Date(t + 7 * 3_600_000).toISOString().slice(0, 10));
+}
 
-const COMPACT = new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 });
-/** "120 pembaca", "1,2 rb pembaca"; empty below the public threshold. */
-export const readers = (n: number | null) =>
-  n == null ? "" : `${n < 1000 ? num(n) : COMPACT.format(n)} pembaca`;
+/** "Diperbarui …" shows only when the text changed more than a day after it was published. */
+export function updatedDate(a: Pick<ArticleCardData, "published_at" | "updated_at">): string {
+  if (!a.published_at || !a.updated_at) return "";
+  return Date.parse(a.updated_at) - Date.parse(a.published_at) > 86_400_000 ? articleDate(a.updated_at) : "";
+}
+
+/** "134 pembaca", "1,2 rb pembaca"; empty below the public threshold. */
+export function readers(n: number | null): string {
+  if (n == null) return "";
+  return `${n < 1000 ? num(n) : `${num(n / 1000, "id", 1)} rb`} pembaca`;
+}

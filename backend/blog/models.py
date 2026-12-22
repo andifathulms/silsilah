@@ -38,7 +38,7 @@ class Article(models.Model):
     body = models.TextField(blank=True, help_text="Markdown sederhana (blog/markdown.py).")
     cover = models.ForeignKey(ArticleImage, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     cover_alt = models.CharField(max_length=160, blank=True)
-    author_name = models.CharField(max_length=80, default="Tim Silsilah")
+    author_name = models.CharField(max_length=80, default="Tim Jejak Silsilah")
     seo_title = models.CharField(max_length=70, blank=True, help_text="Judul di hasil pencarian, bila beda dari judul.")
     status = models.CharField(max_length=10, choices=STATUSES, default="draft")
     published_at = models.DateTimeField(null=True, blank=True, db_index=True)
