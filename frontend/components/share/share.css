@@ -211,7 +211,7 @@
 
 /* Daftar (05 Task 15): the tree as a list, complete without JavaScript. */
 .share-frame { position: relative; }
-.share-skip { position: absolute; left: var(--s-4); top: 0; z-index: var(--z-toast); transform: translateY(-120%); }
+.share-skip { position: absolute; left: var(--s-4); top: 0; z-index: var(--z-toast); transform: translateY(-120%); transition-property: background-color, border-color, color; } /* appears at once on Tab (§7.2 rule 13) */
 .share-skip:focus { transform: translateY(var(--s-2)); }
 .sl-wrap { height: 100%; display: flex; flex-direction: column; }
 .sl-wrap > .sl { flex: 1 1 auto; min-height: 0; }

@@ -2,7 +2,7 @@
    and app/ui.css; the canvas itself is components/tree-view/tree.css. Layout only: no new colours or motion values. */
 
 .wk { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; background: var(--bg); color: var(--ink); }
-.wk-skip { position: absolute; left: var(--s-4); top: 0; z-index: var(--z-toast); transform: translateY(-120%); }
+.wk-skip { position: absolute; left: var(--s-4); top: 0; z-index: var(--z-toast); transform: translateY(-120%); transition-property: background-color, border-color, color; } /* appears at once on Tab (§7.2 rule 13) */
 .wk-skip:focus { transform: translateY(var(--s-2)); }
 
 /* ---- top bar ---- */

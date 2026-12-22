@@ -37,6 +37,7 @@ interface FeedbackValue {
 }
 
 const FeedbackCtx = createContext<FeedbackValue | null>(null);
+type Pending = ConfirmInput & { resolve: (v: boolean) => void; id: number };
 
 /** The dialog on top, or the page: a modal dialog makes everything outside it inert, toasts included. */
 function topHost(): HTMLElement {
@@ -48,7 +49,10 @@ function topHost(): HTMLElement {
 export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   const [item, setItem] = useState<(ToastInput & { id: number }) | null>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
-  const [pending, setPending] = useState<(ConfirmInput & { resolve: (v: boolean) => void }) | null>(null);
+  const [pending, setPending] = useState<Pending | null>(null);
+  // The last question stays mounted, closed, so its dialog leaves the top layer the normal way and focus goes back to
+  // what opened it (an open dialog that is only unmounted leaves focus on the page's body).
+  const [last, setLast] = useState<Pending | null>(null);
   const nextId = useRef(1);
 
   useEffect(() => {
@@ -63,7 +67,15 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
     setItem({ ...input, id: nextId.current++ });
   }, []);
   const dismiss = useCallback((id: number) => setItem((cur) => (cur?.id === id ? null : cur)), []);
-  const confirm = useCallback((input: ConfirmInput) => new Promise<boolean>((resolve) => setPending({ ...input, resolve })), []);
+  const confirm = useCallback(
+    (input: ConfirmInput) =>
+      new Promise<boolean>((resolve) => {
+        const p = { ...input, resolve, id: nextId.current++ };
+        setLast(p);
+        setPending(p);
+      }),
+    []
+  );
   const settle = useCallback((v: boolean) => {
     setPending((p) => {
       p?.resolve(v);
@@ -79,7 +91,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
         <div className="toast-host" data-testid="toasts">{item && <Toast key={item.id} item={item} onDismiss={dismiss} />}</div>,
         host
       )}
-      {pending && <Confirm input={pending} onSettle={settle} />}
+      {last && <Confirm key={last.id} input={last} open={pending?.id === last.id} onSettle={settle} />}
     </FeedbackCtx.Provider>
   );
 }
@@ -144,13 +156,13 @@ function Toast({ item, onDismiss }: { item: ToastInput & { id: number }; onDismi
   );
 }
 
-function Confirm({ input, onSettle }: { input: ConfirmInput; onSettle: (v: boolean) => void }) {
+function Confirm({ input, open, onSettle }: { input: ConfirmInput; open: boolean; onSettle: (v: boolean) => void }) {
   const { t } = useI18n();
   const [typed, setTyped] = useState("");
   const ok = !input.requireText || typed.trim() === input.requireText.trim();
   return (
     <ConfirmDialog
-      open
+      open={open}
       title={input.title}
       confirmLabel={input.confirmLabel}
       cancelLabel={input.cancelLabel}

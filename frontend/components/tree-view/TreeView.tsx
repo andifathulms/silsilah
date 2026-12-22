@@ -1084,7 +1084,9 @@ export default function TreeView(props: TreeViewProps) {
       else if (box) camera.animateTo(centreCam(box, safe, 1), DUR.view, "move");
       // The FLIP starts in the same frame as the camera (§7.4 "View switch").
       runMotion(prev, { viewSwitch: true, camShift: { x: 0, y: 0 } });
-      setAnnounce(wordFill(words.canvas.view, { view: words.views[view], n: layout.nodes.length }));
+      // People only: a pending proposal's ghost is not one yet (§12.14).
+      const ghostIds = new Set((ghosts?.people ?? []).map((p) => p.id));
+      setAnnounce(wordFill(words.canvas.view, { view: words.views[view], n: layout.nodes.filter((nd) => !ghostIds.has(nd.id)).length }));
       return;
     }
 

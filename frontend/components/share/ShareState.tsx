@@ -179,6 +179,8 @@ export default function ShareState({ token, summary, support, person = null, lis
   const drawn = useRef<Set<number> | null>(null);
   const centreNext = useRef<number | null>(null);
   const leaveAsked = useRef(false);
+  /** What the live region said since the cover was asked to leave (a pick from the cover): kept after "Pohon dibuka.". */
+  const saidSinceLeave = useRef("");
   const [codeHere, setCodeHere] = useState(!coverShown || !!support);
   const [opening, setOpening] = useState(false);
 
@@ -296,6 +298,7 @@ export default function ShareState({ token, summary, support, person = null, lis
 
   // ---- the cover leaves (Task 13) ----
   const say = useCallback((text: string) => {
+    if (leaveAsked.current) saidSinceLeave.current = text;
     setSaid("");
     window.setTimeout(() => setSaid(text), 50); // a new node for the same sentence: screen readers read it again
   }, []);
@@ -307,7 +310,8 @@ export default function ShareState({ token, summary, support, person = null, lis
   // After the commit that removed the cover, the canvas exists: focus goes there and the live region says so.
   useEffect(() => {
     if (cover !== "gone" || !leaveAsked.current) return;
-    say(t("tree.opened"));
+    const before = saidSinceLeave.current;
+    say(before ? `${t("tree.opened")} ${before}` : t("tree.opened"));
     // The tree's code may still be arriving: try for about a second.
     let frame = 0;
     let tries = 60;

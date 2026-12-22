@@ -444,6 +444,26 @@ export default function Workspace({ treeId }: { treeId: number }) {
   const [viewState, setViewState] = useState<PanelViewState>({ view: "person" });
   const viewRef = useRef(viewState);
   viewRef.current = viewState;
+  // Closing a panel view (a save, "Batal", Escape) returns focus to what opened it, else to the selected card, never
+  // to the page's body (spec-editor §11.1): the last focus outside a view is remembered.
+  const focusBefore = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const on = (e: FocusEvent) => {
+      if (e.target instanceof HTMLElement && !e.target.closest(".wk-view, .view-sheet")) focusBefore.current = e.target;
+    };
+    document.addEventListener("focusin", on);
+    return () => document.removeEventListener("focusin", on);
+  }, []);
+  const viewWas = useRef(viewState.view);
+  useEffect(() => {
+    const was = viewWas.current;
+    viewWas.current = viewState.view;
+    if (was === "person" || viewState.view !== "person") return;
+    const now = document.activeElement;
+    if (now && now !== document.body && now.isConnected) return;
+    const back = focusBefore.current?.isConnected ? focusBefore.current : null;
+    (back ?? (selectedId != null ? document.querySelector<HTMLElement>(`[data-node="${selectedId}"]`) : null))?.focus({ preventScroll: true });
+  }, [viewState.view]); // eslint-disable-line react-hooks/exhaustive-deps
   const dirtyRef = useRef(false);
   const savingRef = useRef(false);
   const saveKey = useRef<{ content: string; key: string } | null>(null);
@@ -1249,6 +1269,18 @@ export default function Workspace({ treeId }: { treeId: number }) {
     [people, relationships, coparents, ghosts, canEdit, view, viewRoot, mainRootId, selectedId, onTreeSelect, onTreeOpen, insets, lineKey, onTreeLayout, treeLabel, guided]
   );
 
+  const controls = {
+    view,
+    onView: changeView,
+    pill,
+    member: canEdit,
+    camera: cameraRef,
+    k: zoomK,
+    wide,
+    toMe: tree?.my_person != null ? () => select(tree.my_person as number, { centre: true }) : undefined,
+    covered: sheetHigh,
+  };
+
   return (
     <div className="wk" data-sheet={isPhone && people.length > 0 && selected ? "true" : undefined}>
       <a className="wk-skip btn" href="#pohon">{t("workspace.skip")}</a>
@@ -1300,6 +1332,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
 
       <main className="wk-body">
         <div className="wk-canvas" id="pohon" tabIndex={-1} data-drawer={drawerOpen || undefined} aria-busy={status === "loading" || undefined}>
+          {status === "ready" && people.length > 0 && <CanvasControls part="top" {...controls} />}
           {status === "loading" ? (
             <>
               <span className="sr-only" role="status">{t("workspace.loading")}</span>
@@ -1315,22 +1348,12 @@ export default function Workspace({ treeId }: { treeId: number }) {
           {status === "ready" && guided && <GuidedStart ws={ws} mode={guided} onClose={() => setGuided(null)} />}
           {status === "ready" && people.length > 0 && (
             <>
-              <CanvasControls
-                view={view}
-                onView={changeView}
-                pill={pill}
-                member={canEdit}
-                camera={cameraRef}
-                k={zoomK}
-                wide={wide}
-                toMe={tree?.my_person != null ? () => select(tree.my_person as number, { centre: true }) : undefined}
-                covered={sheetHigh}
-              />
               {showCtx && selected && (
                 <div className="wk-float wk-ctx">
                   <ContextBar personName={fullName(selected)} showLabel={wide} onAdd={onAddFor} disabled={addDisabled} locked={addLocked} />
                 </div>
               )}
+              <CanvasControls part="bottom" {...controls} />
             </>
           )}
         </div>
