@@ -46,6 +46,8 @@ export const ERROR_KEYS: Record<string, string> = {
   password_too_short: "error.password_too_short",
   password_too_common: "error.password_too_common",
   password_entirely_numeric: "error.password_entirely_numeric",
+  file_too_large: "error.tooLarge",
+  not_gedcom: "error.not_gedcom",
 };
 
 /** DRF field codes and their English messages → i18n key. */

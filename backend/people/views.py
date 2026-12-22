@@ -633,6 +633,10 @@ class PlacesView(APIView):
         return Response({"places": result})
 
 
+class _DryRun(Exception):
+    """Rolls an import back after it has been counted."""
+
+
 class GedcomView(APIView):
     """Export the tree as GEDCOM (GET) or import GEDCOM into it (POST).
 
@@ -658,8 +662,13 @@ class GedcomView(APIView):
         resp["Content-Disposition"] = f'attachment; filename="{safe}.ged"'
         return resp
 
+    MAX_IMPORT_BYTES = 10 * 1024 * 1024
+
     def post(self, request, tree_id=None):
-        from .gedcom import import_gedcom
+        """Import a file. `?dry_run=1` does everything and takes it back, so the
+        app can show what would happen; with `&target=new` it is tried in a new
+        Gratis tree instead of this one."""
+        from .gedcom import count_people, import_gedcom
 
         tree = get_object_or_404(Tree, pk=tree_id)
         if tree.role_for(request.user) not in EDITOR_ROLES:
@@ -668,19 +677,36 @@ class GedcomView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
         upload = request.FILES.get("file")
-        text = upload.read().decode("utf-8", errors="replace") if upload else request.data.get("text", "")
-        if not text.strip():
-            return Response({"detail": "No GEDCOM content provided."}, status=400)
-        # Each individual record is "0 @Ixx@ INDI"; check the plan up front so
-        # an import never half-completes.
-        incoming = sum(
-            1 for line in text.splitlines() if line.strip().startswith("0 @") and line.strip().endswith("INDI")
-        )
-        entitlements.check_people(tree, adding=incoming)
-        with transaction.atomic():
-            before = entitlements.generations_before(tree)
-            result = import_gedcom(tree, text, user=request.user)
-            entitlements.check_generations(tree, before)
+        raw = upload.read(self.MAX_IMPORT_BYTES + 1) if upload else str(request.data.get("text", "")).encode()
+        if len(raw) > self.MAX_IMPORT_BYTES:
+            return Response(
+                {
+                    "code": "file_too_large",
+                    "detail": "Berkas GEDCOM terlalu besar (paling besar 10 MB).",
+                    "params": {"n": 10},
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        text = raw.decode("utf-8", errors="replace")
+        if not count_people(text):
+            return Response(
+                {"code": "not_gedcom", "detail": "Berkas ini bukan GEDCOM, atau tidak berisi orang.", "params": {}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        dry_run = request.query_params.get("dry_run") == "1"
+        try:
+            with transaction.atomic():
+                if dry_run and request.query_params.get("target") == "new":
+                    tree = Tree.objects.create(name="Impor", owner=request.user)
+                # Checked up front, so an import never half-completes.
+                entitlements.check_people(tree, adding=count_people(text))
+                before = entitlements.generations_before(tree)
+                result = import_gedcom(tree, text, user=request.user, dry_run=dry_run)
+                entitlements.check_generations(tree, before)
+                if dry_run:
+                    raise _DryRun
+        except _DryRun:
+            return Response(result)
         return Response(result, status=status.HTTP_201_CREATED)
 
 

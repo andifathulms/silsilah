@@ -20,10 +20,11 @@ const PARAMS = {
   cycle: { a: "Budi", b: "Ahmad Rahman" }, direct_line_spouse: { a: "Budi", b: "Hana" },
   too_many_parents: { child: "Hana", kind: "bio", kind_word: "kandung" },
   field_not_for_type: { field: "end_reason", type: "spouse" }, date_order: { field: "end_date" },
+  file_too_large: { n: 10 },
 };
 
 test("errors: every code has a sentence without gaps, in both languages", () => {
-  assert.equal(Object.keys(ERROR_KEYS).length, 30);
+  assert.equal(Object.keys(ERROR_KEYS).length, 32);
   for (const [code, key] of Object.entries(ERROR_KEYS)) {
     for (const l of ["id", "en"]) {
       assert.ok(dicts[l][key], `${l}: ${key}`);

@@ -191,3 +191,37 @@ class ImportTests(GedcomTestCase):
         ])
         self.assertEqual(Person.objects.filter(tree=tree).count(), 1)
 
+
+class EndpointTests(GedcomTestCase):
+    TEXT = lines("0 HEAD", "1 SOUR OtherApp", *ImportTests.FAMILY)
+
+    def post(self, tree, query="", text=None):
+        return self.client.post(f"/api/trees/{tree.id}/gedcom/{query}", {"text": text or self.TEXT}, format="json")
+
+    def test_dry_run_writes_nothing(self):
+        tree = self.tree()
+        before = (Person.objects.count(), Relationship.objects.count(), Tree.objects.count())
+        for query in ("?dry_run=1", "?dry_run=1&target=new"):
+            res = self.post(tree, query)
+            self.assertEqual(res.status_code, 200, res.data)
+            self.assertEqual(
+                (res.data["people_imported"], res.data["relationships_imported"], res.data["dry_run"]), (3, 3, True)
+            )
+            self.assertEqual((Person.objects.count(), Relationship.objects.count(), Tree.objects.count()), before)
+        res = self.post(tree)
+        self.assertEqual((res.status_code, res.data["dry_run"]), (201, False))
+        self.assertEqual(Person.objects.filter(tree=tree).count(), 3)
+
+    def test_plan_limit_in_both_modes(self):
+        text = lines("0 HEAD", *(row for n in range(51) for row in (f"0 @I{n}@ INDI", f"1 NAME Orang {n}")))
+        gratis, paid = self.tree("gratis"), self.tree()
+        for tree, query in ((gratis, "?dry_run=1"), (gratis, ""), (paid, "?dry_run=1&target=new")):
+            self.assertEqual(self.post(tree, query, text).status_code, 402)
+        self.assertEqual(self.post(paid, "?dry_run=1", text).status_code, 200)
+
+    def test_bad_files(self):
+        tree = self.tree()
+        res = self.post(tree, text="halo")
+        self.assertEqual((res.status_code, res.data["code"]), (400, "not_gedcom"))
+        res = self.post(tree, text="x" * (10 * 1024 * 1024 + 1))
+        self.assertEqual((res.status_code, res.data["code"]), (400, "file_too_large"))

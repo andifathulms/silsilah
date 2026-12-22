@@ -672,6 +672,8 @@ export const collabEn: Dict = {
   "pp.histEmptyTitle": "No changes yet.",
   "pp.histEmptyBody": "Every change to {name} will be recorded here.",
   "pp.seeProposal": "See the proposal",
+  // GEDCOM import (08 Task 4)
+  "error.not_gedcom": "This isn't a GEDCOM file, or it holds no people.",
 };
 
 export const collabId: Dict = {
@@ -1325,4 +1327,6 @@ export const collabId: Dict = {
   "pp.histEmptyTitle": "Belum ada perubahan.",
   "pp.histEmptyBody": "Setiap perubahan pada {name} akan tercatat di sini.",
   "pp.seeProposal": "Lihat usulan",
+  // Impor GEDCOM (08 Task 4)
+  "error.not_gedcom": "Berkas ini bukan GEDCOM, atau tidak berisi orang.",
 };
