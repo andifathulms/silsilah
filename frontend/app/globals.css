@@ -402,31 +402,6 @@ kbd {
   to { background-position: -200% 0; }
 }
 
-/* ---------- Members panel ---------- */
-.member-list { display: grid; gap: 0.4rem; }
-.member-row {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  padding: 0.55rem 0.6rem;
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-}
-
-/* ---------- Share links panel ---------- */
-.share-link-url {
-  display: block;
-  margin-top: 0.4rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.72rem;
-  color: var(--muted);
-  word-break: break-all;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-sm);
-  padding: 0.35rem 0.5rem;
-}
 
 /* ---------- Checkbox rows ---------- */
 .check {
@@ -1297,12 +1272,6 @@ table.history tr:last-child td { border-bottom: none; }
   .cr-op, .cr-field { grid-template-columns: 1fr; }
 }
 
-/* Members: approval setting */
-.approval-setting {
-  display: grid; gap: 0.3rem; margin-bottom: 1rem; padding: 0.75rem 0.9rem;
-  border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2);
-}
-.trusted-check { margin: 0; white-space: nowrap; }
 
 /* "Ini saya" claim strip */
 .claim-strip {
@@ -1396,40 +1365,6 @@ table.history tr:last-child td { border-bottom: none; }
 .chip-btn { min-height: 30px; padding: 0.2rem 0.75rem; border-radius: var(--r-full); font-size: var(--t-sm); font-weight: 500; background: var(--surface); }
 .chip-btn.on { background: var(--accent-fill); color: var(--on-accent); border-color: var(--accent-fill); }
 
-/* Invite codes and join requests */
-.codes, .joinreqs { display: grid; gap: 0.7rem; }
-.joinreqs { margin-bottom: 1rem; padding: 0.8rem 0.9rem; border: 1px solid var(--pending-border); background: var(--pending-tint); border-radius: var(--r-sm); }
-.codes-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; flex-wrap: wrap; }
-.codes-title { font-size: var(--t-md); font-weight: 600; margin: 0; display: flex; align-items: center; gap: 0.4rem; }
-.settings-title { margin-bottom: 0.6rem; }
-.codes-form { border: 1px solid var(--border); border-radius: var(--r-sm); padding: 0.8rem 0.9rem; background: var(--surface-2); }
-.code-list { display: grid; gap: 0.5rem; }
-.code-row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); }
-.code-row.dead { opacity: 0.65; }
-.code-row-top { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-.code-text { font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-weight: 650; letter-spacing: 0.06em; color: var(--forest-700); }
-.code-row-actions { display: flex; gap: 0.3rem; }
-/* Grid items default to min-width:auto, so a long name would widen the card
-   and push the actions out of the dialog. */
-.codes > *, .joinreqs > * { min-width: 0; }
-.joinreq { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.65rem; row-gap: 0.55rem; align-items: start; padding-top: 0.7rem; border-top: 1px dashed var(--pending-border); }
-.joinreq-body { display: grid; gap: 0.15rem; min-width: 0; }
-.joinreq-claim { color: var(--ink-soft); font-size: var(--t-sm); overflow-wrap: anywhere; }
-.joinreq-actions { grid-column: 2; display: grid; grid-template-columns: minmax(0, 11rem) auto auto; justify-content: start; align-items: center; gap: 0.4rem; }
-.codes > .link-btn { justify-self: start; }
-.joinreq-actions select { width: 100%; min-width: 0; }
-.invite-email-title { margin-bottom: 0.3rem; }
-@media (max-width: 560px) {
-  .joinreq-actions { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto auto; }
-  .invite-email-row { flex-wrap: wrap; }
-  .invite-email-row input { flex: 1 1 100%; }
-  .invite-email-row select { flex: 1 1 auto; width: auto; }
-}
-.joinreq:first-of-type { border-top: 0; padding-top: 0; }
-.big-code { display: grid; justify-items: center; gap: 0.75rem; text-align: center; }
-.big-code-text { font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-size: clamp(1.8rem, 7vw, 2.6rem); font-weight: 700; letter-spacing: 0.08em; color: var(--forest-700); background: var(--forest-tint); border-radius: var(--r); padding: 0.4rem 1rem; user-select: all; }
-.big-code-qr { width: 220px; height: 220px; max-width: 100%; border-radius: var(--r-sm); background: #fff; padding: 6px; }
-.member-role { min-height: 32px; }
 
 
 /* ---------- Public share page: revoked or failed link ---------- */

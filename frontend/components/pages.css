@@ -196,3 +196,130 @@ a.crumb { color: var(--link); text-decoration: underline; text-underline-offset:
 .akun-facts dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
 .akun-card .btn-text { margin-left: calc(-1 * var(--s-2)); }
 .akun-skeleton { display: grid; gap: var(--s-4); }
+
+/* ---------------------------------------------------------------- Anggota (07 Task 14) -- */
+.members-body { display: flex; flex-direction: column; gap: var(--s-6); }
+.members-body .tab-panel:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+.members-skeleton { display: grid; gap: var(--s-4); }
+.members p, .members h2 { margin: 0; }
+.members-tab, .invites-tab, .settings-tab { display: flex; flex-direction: column; gap: var(--s-4); }
+
+/* "Menunggu bergabung (n)". */
+.joinreqs { display: flex; flex-direction: column; gap: var(--s-4); padding: var(--s-4) var(--s-5) var(--s-5);
+  border: 1px solid var(--pending-edge); border-radius: var(--r-md); background: var(--pending-tint); }
+.joinreqs-title { display: flex; align-items: center; gap: var(--s-2); font: 700 var(--t-h3)/var(--lh-h3) var(--font-sans);
+  color: var(--pending); }
+.joinreqs-list { margin: 0; padding: 0; list-style: none; }
+.joinreq-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); padding: var(--s-4) 0; }
+.joinreq-row:first-child { padding-top: 0; }
+.joinreq-row:last-child { padding-bottom: 0; }
+.joinreq-row + .joinreq-row { border-top: 1px solid var(--pending-edge); }
+.joinreq-row > .portrait { flex: none; align-self: flex-start; }
+.joinreq-words { flex: 1 1 200px; min-width: 0; display: grid; gap: 2px; color: var(--ink); overflow-wrap: anywhere; }
+.joinreq-meta { font: 400 var(--t-small)/var(--lh-small) var(--font-sans); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.joinreq-message { color: var(--ink-soft); }
+.joinreq-warn { display: flex; align-items: flex-start; gap: var(--s-2); margin-top: 4px; font: 400 var(--t-small)/var(--lh-small) var(--font-sans);
+  color: var(--ink-soft); }
+.joinreq-warn .lucide { flex: none; margin-top: 2px; color: var(--pending); }
+.joinreq-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-2); }
+.joinreq-role { width: 200px; }
+.joinreq-buttons { display: flex; gap: var(--s-2); }
+@media (max-width: 759.98px) {
+  .joinreq-actions, .joinreq-role { width: 100%; }
+  .joinreq-buttons { width: 100%; }
+  .joinreq-buttons > .btn { flex: 1 1 0; }
+}
+
+/* The members card: one row per member; under 760 each member stacks. */
+.member-list { margin: 0; padding: 0; list-style: none; }
+.member-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); padding: var(--s-4); }
+.member-row + .member-row { border-top: 1px solid var(--border); }
+.member-who { position: relative; display: flex; align-items: center; gap: var(--s-3); min-width: 0; padding-right: var(--s-9); }
+.member-words { min-width: 0; }
+.member-name { font: 600 var(--t-body)/var(--lh-body) var(--font-sans); color: var(--ink); overflow-wrap: anywhere; }
+.member-you { font-weight: 400; color: var(--ink-soft); }
+.member-email { font: 400 var(--t-small)/var(--lh-small) var(--font-sans); color: var(--muted); overflow-wrap: anywhere; }
+.member-owner { font-weight: 600; color: var(--ink); }
+.member-trusted:empty { display: none; }
+.member-person { font: 400 var(--t-small)/var(--lh-small) var(--font-sans); color: var(--ink-soft); overflow-wrap: anywhere; }
+.member-person a { display: inline-flex; align-items: center; min-height: 48px; min-width: 48px; color: var(--link); text-decoration: underline;
+  text-underline-offset: 3px; }
+@media (pointer: fine) { .member-person a { min-height: 40px; min-width: 40px; } }
+.member-none { color: var(--muted); }
+.member-more { position: absolute; top: var(--s-4); right: var(--s-3); }
+.member-row { position: relative; }
+.member-more:empty { display: none; }
+.member-note { font: 400 var(--t-small)/var(--lh-small) var(--font-sans); color: var(--muted); }
+.member-locked { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); padding: var(--s-4);
+  border: 1px solid var(--info-edge); border-radius: var(--r-md); background: var(--info-tint); color: var(--ink-soft); }
+.member-locked > .lucide { flex: none; color: var(--info); }
+.member-locked p { flex: 1 1 240px; min-width: 0; }
+@media (min-width: 760px) {
+  .member-row { grid-template-columns: minmax(0, 1fr) 200px 176px 248px 40px; align-items: center; gap: var(--s-4);
+    min-height: 64px; box-sizing: border-box; padding: var(--s-2) var(--s-3) var(--s-2) var(--s-4); }
+  .member-who { padding-right: 0; }
+  .member-trusted:empty { display: block; }
+  .member-more { position: static; }
+  .member-more:empty { display: block; }
+}
+
+/* The Undangan tab: code cards, then share links and e-mail side by side from 1024. */
+.codes { display: flex; flex-direction: column; gap: var(--s-3); }
+.code-cards { display: flex; flex-direction: column; gap: var(--s-3); margin: 0; padding: 0; list-style: none; }
+.code-card { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-6); padding: var(--s-4) var(--s-4) var(--s-4) var(--s-5); }
+.code-card-words { flex: 1 1 320px; min-width: 0; display: grid; gap: 4px; }
+.code-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2) var(--s-3); }
+.code-card-label { font: 600 var(--t-body)/var(--lh-body) var(--font-sans); color: var(--ink); overflow-wrap: anywhere; }
+.code-card-meta { font: 400 var(--t-small)/var(--lh-small) var(--font-sans); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.nowrap { white-space: nowrap; }
+.code-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.code-card.is-old .code-card-head .tag { align-self: center; }
+.codes-old { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3); }
+.codes-old > .code-cards { align-self: stretch; }
+.codes-old > .btn-text, .invites-tab .codes > .state-block .btn { margin-left: calc(-1 * var(--s-2)); }
+.invites-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+@media (min-width: 1024px) { .invites-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+.invites-card { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-5); }
+.invites-card h2 { font: 700 var(--t-h3)/var(--lh-h3) var(--font-sans); }
+.invites-note { font: 400 var(--t-small)/var(--lh-small) var(--font-sans); color: var(--ink-soft); }
+.share-link-list { display: flex; flex-direction: column; gap: var(--s-4); margin: 0; padding: 0; list-style: none; }
+.share-link-item + .share-link-item { padding-top: var(--s-4); border-top: 1px solid var(--border); }
+.share-link-item { display: flex; flex-direction: column; gap: var(--s-2); }
+.share-link-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.invite-email { display: flex; flex-direction: column; gap: var(--s-2); }
+.invite-email-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); align-items: end; }
+@media (min-width: 760px) { .invite-email-row { grid-template-columns: minmax(0, 1fr) 160px auto; } }
+.invite-email .help, .invite-person .help { margin: 0; font: 400 var(--t-small)/var(--lh-small) var(--font-sans); color: var(--muted); }
+
+/* "Undang kerabat": the form, then the code with its QR and message. */
+.invite-form { display: flex; flex-direction: column; gap: var(--s-5); }
+.invite-person { display: flex; flex-direction: column; gap: var(--s-2); }
+.invite-more { display: flex; flex-direction: column; gap: var(--s-4); border-top: 1px solid var(--border); padding-top: var(--s-2); }
+.disclosure { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); width: 100%; min-height: 48px;
+  padding: 0; border: 0; background: none; font: 600 var(--t-body)/var(--lh-body) var(--font-sans); color: var(--ink); cursor: pointer; }
+.disclosure .icon { transition: transform var(--dur-state) var(--ease-standard); }
+.disclosure[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.disclosure:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.invite-more-body { display: flex; flex-direction: column; gap: var(--s-4); }
+.invite-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
+.invite-result { display: flex; flex-direction: column; align-items: center; gap: var(--s-4); text-align: center; }
+.invite-code { margin: 0; font-size: var(--t-h1); line-height: var(--lh-h1); color: var(--ink); overflow-wrap: anywhere; }
+.invite-code:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+.invite-qr { display: grid; place-items: center; padding: 12px; border: 1px solid var(--border); border-radius: var(--r-md);
+  background: var(--paper); }
+.invite-qr img, .invite-qr-slot { display: block; width: 180px; height: 180px; }
+.invite-message { align-self: stretch; margin: 0; padding: var(--s-4); border-radius: var(--r-md); background: var(--surface-2);
+  font: 400 var(--t-body)/24px var(--font-sans); color: var(--ink); text-align: left; white-space: pre-line; overflow-wrap: anywhere; }
+@media (max-width: 759.98px) {
+  .dialog-foot:has(.invite-wa) { flex-wrap: wrap; }
+  .dialog-foot > .invite-wa { flex: 1 1 100%; }
+}
+
+/* Pengaturan: words left, the control right (stacked under 1024). */
+.settings-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); padding: var(--s-5); }
+.settings-words { display: grid; gap: 4px; }
+.settings-words h2 { font: 700 var(--t-h3)/var(--lh-h3) var(--font-sans); }
+.settings-words p { font: 400 var(--t-small)/var(--lh-small) var(--font-sans); color: var(--muted); }
+@media (min-width: 1024px) {
+  .settings-card { grid-template-columns: minmax(0, 1fr) 360px; gap: var(--s-9); align-items: center; }
+}
