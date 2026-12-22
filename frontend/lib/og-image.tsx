@@ -13,6 +13,7 @@ export const OG_CONTENT_TYPE = "image/png";
 export const OG_HOST = SITE_URL.replace(/^https?:\/\//, "");
 
 export interface OgCardInput {
+  kind?: "landing"; // the landing's own layout; only `title` is read
   label?: string; // "Pohon keluarga"
   title: string; // at most two lines (three with titleLines)
   titleLines?: 2 | 3;
@@ -116,7 +117,26 @@ function Line({ text, size, weight = 600, color = ON_DEEP_SOFT, top }: { text: s
   );
 }
 
+/** Board OG, card 1: a larger lock-up, the H1 and the domain. */
+async function landingCard(title: string): Promise<ImageResponse> {
+  return new ImageResponse(
+    (
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 40, position: "relative", background: DEEP, color: ON_DEEP, fontFamily: SANS }}>
+        <Fragment />
+        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <Mark size={48} />
+          <div style={{ fontFamily: SERIF, fontWeight: 600, fontSize: 40, lineHeight: "48px" }}>Jejak Silsilah</div>
+        </div>
+        <div style={{ display: "block", maxWidth: COLUMN, textAlign: "center", fontFamily: SERIF, fontWeight: 600, fontSize: 52, lineHeight: "58px", lineClamp: 4 }}>{title}</div>
+        <div style={{ display: "flex", fontFamily: family(OG_HOST), fontWeight: family(OG_HOST) === SERIF ? 600 : 500, fontSize: 24, lineHeight: "32px", color: ON_DEEP_SOFT }}>{OG_HOST}</div>
+      </div>
+    ),
+    { ...OG_SIZE, fonts: await OG_FONTS }
+  );
+}
+
 export async function ogCard(input: OgCardInput): Promise<ImageResponse> {
+  if (input.kind === "landing") return landingCard(input.title);
   const lines = input.titleLines ?? 2;
   const title = cut(input.title, lines === 3 ? 90 : 60);
   const [fs, lh] = lines === 3 ? [46, 52] : titleSize(title.length);
@@ -167,5 +187,5 @@ export async function ogCard(input: OgCardInput): Promise<ImageResponse> {
 
 /** The landing card in one language, and the card of a dead invitation or patungan; phase 06 gives it its own layout. */
 export function renderOgImage(locale: LandingLocale) {
-  return ogCard({ title: COPY[locale].meta.ogTitle, titleLines: 3 });
+  return ogCard({ kind: "landing", title: COPY[locale].meta.ogTitle });
 }

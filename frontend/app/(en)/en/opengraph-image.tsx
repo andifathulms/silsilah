@@ -1,7 +1,7 @@
 import { COPY } from "@/lib/landing-copy";
 import { OG_SIZE, renderOgImage } from "@/lib/og-image";
 
-export const alt = COPY.en.meta.ogTitle;
+export const alt = `Jejak Silsilah · ${COPY.en.meta.ogTitle} · jejaksilsilah.id`;
 export const size = OG_SIZE;
 export const contentType = "image/png";
 
