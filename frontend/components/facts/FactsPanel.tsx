@@ -8,6 +8,7 @@ import { useI18n } from "@/lib/i18n";
 import type { FactField, PersonFact } from "@/lib/types";
 import { useFeedback } from "@/components/ui/Feedback";
 import LockedFeature from "@/components/billing/LockedFeature";
+import Button from "@/components/ui/Button";
 
 const FIELDS: FactField[] = ["name", "birth_date", "death_date", "birth_place", "death_place", "burial_place", "parents", "other"];
 
@@ -131,9 +132,9 @@ export default function FactsPanel({
       ))}
 
       {canAdd && !adding && (
-        <button type="button" className="sm" onClick={() => setAdding(true)}>
-          <Plus size={14} /> {t("facts.add")}
-        </button>
+        <div>
+          <Button size={40} icon={Plus} onClick={() => setAdding(true)}>{t("facts.add")}</Button>
+        </div>
       )}
 
       {adding && (

@@ -116,6 +116,55 @@ export default function ClaimStrip({ treeId, tree, person, onChanged }: { treeId
   );
 }
 
+/**
+ * The person page's claim line (07 Task 22.3): one line without a box. "Akun {name} terhubung" with "Lepaskan" for the
+ * claimant and for a reviewer, the waiting claim, or "Ini saya?" for a member without a profile.
+ */
+export function ClaimLine({ treeId, tree, person, onChanged }: { treeId: number; tree: Tree; person: Person; onChanged: () => void | Promise<void> }) {
+  const { t } = useI18n();
+  const { toast, confirm } = useFeedback();
+  const { claim } = useClaim(treeId, onChanged);
+  if (person.id < 0) return null;
+  const mine = tree.my_person === person.id;
+  const account = person.claimed_by_ref?.name || person.claimed_by_name || person.claimed_by_username || "";
+  if (person.claimed_by != null || mine) {
+    const canRelease = mine || !!tree.my_can_review;
+    async function release() {
+      const ok = await confirm({ title: t("pp.releaseTitle"), body: t("pp.releaseBody", { name: fullName(person) }), confirmLabel: t("pp.release") });
+      if (!ok) return;
+      try {
+        await api.unclaimPerson(treeId, person.id);
+        await onChanged();
+        toast({ tone: "success", message: mine ? t("claim.released") : t("claim.releasedOther", { name: account }) });
+      } catch (err) {
+        if (!isPlanLimit(err)) toast({ tone: "error", message: humanizeError(err, t) });
+      }
+    }
+    return (
+      <p className="prof-claim">
+        <UserCheck size={16} aria-hidden />
+        <span>{t("panel.claimed", { name: account })}</span>
+        {canRelease && (
+          <Button variant="text" size={40} onClick={() => void release()}>{t("pp.release")}</Button>
+        )}
+      </p>
+    );
+  }
+  if (tree.my_claim_pending === person.id)
+    return (
+      <p className="prof-claim is-pending">
+        <Clock size={16} aria-hidden />
+        <span>{t("claim.pending")}</span>
+      </p>
+    );
+  if (!tree.my_role || tree.my_person != null || tree.my_claim_pending || !person.is_living) return null;
+  return (
+    <p className="prof-claim">
+      <Button variant="text" size={40} icon={UserCheck} onClick={() => void claim(person)}>{t("pp.claimAsk")}</Button>
+    </p>
+  );
+}
+
 /** "Yang mana Anda di pohon ini?": living, unclaimed people only, then the same question as "Ini saya". */
 export function ClaimPicker({
   open, onClose, treeId, people, relationships, onChanged,
