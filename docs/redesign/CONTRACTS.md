@@ -1129,7 +1129,7 @@ Browser (inside `npm run qa`):
 | `perf` | LCP, CLS and TBT of spec-share §5.4 and spec-landing §7 (median of 3, 4× CPU, 1.6 Mbps, 150 ms RTT) | | WARN only |
 | `shots-size` | the phase's folder in `docs/redesign/shots/` is under 2 MB (printed by `--copy-shots`) | §9.3 | WARN only |
 
-`tree-lines`, `tree-names` and `tree-commits` run only on pages that draw a tree (with `[data-tree-world]`); on any other
+`tree-lines`, `tree-names` and `tree-commits` run only on pages that draw a tree (with `[data-tree-world]`; `tree-commits` also needs a pannable `[data-testid="tree-canvas"]`, owner ruling 22 Dec); on any other
 route they report nothing (in phase 02 Parts A-C1 no gate row draws a tree).
 
 ### 9.7 Selectors the kit relies on (never renamed)

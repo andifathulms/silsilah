@@ -195,3 +195,7 @@ mix of old and new looks. You may hold deploys and release several phases togeth
 | 08 Family cues | 4 | Kekerabatan, Struktur, Keterangan, Profil | In-law and step words now appear on the share page |
 | 09 Blog, staff, Reuni | 3 | Blog, Staf, OG | Reuni has no board; judge it by its screenshots. Part D is skipped unless you chose it (S6) |
 | 10 Final check | 2 | every board | Part A should change nothing you can see. Part B is the last look at the whole product, on phone and desktop, light and dark |
+
+2026-12-21 (05 C): `/share` keeps its 170 KB gzip budget. The share route loads only the words it needs and a lighter set of providers (no editor, collab or workspace dictionaries, no UpgradeSheet, no QR library), and the tree's code downloads when a finger or the focus reaches a cover button, not on page load. A return visit with the seen cookie (the tree shown at once) is not measured by `budget-share`.
+
+2026-12-22 (06 C): `tree-commits` runs only where there is a pannable canvas (`[data-testid="tree-canvas"]`); the landing's trees are drawn by `TreeScene` without a camera, so there is nothing to pan.

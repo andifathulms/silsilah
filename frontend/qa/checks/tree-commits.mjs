@@ -4,6 +4,8 @@ export const scope = "page";
 export async function run({ page }) {
   const canvas = page.locator('[data-testid="tree-canvas"]').first();
   if (!(await page.locator("[data-tree-world]").count())) return [];
+  // Owner ruling 22 Dec: a tree that cannot be panned (the landing's TreeScene) has no camera to check.
+  if (!(await canvas.count())) return [];
   const read = () => page.evaluate(() => window.__silsilahQa?.treeCommits ?? null);
   const before = await read();
   if (before === null) return ["window.__silsilahQa.treeCommits is missing"];
