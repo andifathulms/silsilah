@@ -24,6 +24,7 @@ person_list = PersonViewSet.as_view({"get": "list", "post": "create"})
 person_detail = PersonViewSet.as_view(
     {"get": "retrieve", "patch": "partial_update", "put": "update", "delete": "destroy"}
 )
+person_family = PersonViewSet.as_view({"get": "family"})
 person_siblings = PersonViewSet.as_view({"get": "siblings"})
 person_relatives = PersonViewSet.as_view({"get": "relatives"})
 person_changelog = PersonViewSet.as_view({"get": "changelog"})
@@ -58,6 +59,7 @@ share_detail = ShareLinkViewSet.as_view({"patch": "partial_update", "delete": "d
 urlpatterns = [
     path("trees/<int:tree_id>/people/", person_list, name="person-list"),
     path("trees/<int:tree_id>/people/<int:pk>/", person_detail, name="person-detail"),
+    path("trees/<int:tree_id>/people/<int:pk>/family/", person_family, name="person-family"),
     path(
         "trees/<int:tree_id>/people/<int:pk>/siblings/",
         person_siblings,

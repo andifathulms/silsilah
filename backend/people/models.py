@@ -111,59 +111,6 @@ class Person(models.Model):
         ).values_list("person_a_id", flat=True)
         return Person.objects.filter(pk__in=parent_ids, is_archived=False)
 
-    def children(self):
-        child_ids = self.relationships_as_a.filter(
-            type=Relationship.TYPE_PARENT_CHILD
-        ).values_list("person_b_id", flat=True)
-        return Person.objects.filter(pk__in=child_ids, is_archived=False)
-
-    def spouses(self):
-        as_a = self.relationships_as_a.filter(
-            type=Relationship.TYPE_SPOUSE
-        ).values_list("person_b_id", flat=True)
-        as_b = self.relationships_as_b.filter(
-            type=Relationship.TYPE_SPOUSE
-        ).values_list("person_a_id", flat=True)
-        return Person.objects.filter(pk__in=set(as_a) | set(as_b), is_archived=False)
-
-    def siblings(self):
-        """Return (full_siblings, half_siblings) querysets.
-
-        A sibling shares at least one parent. Full = both parents shared,
-        half = exactly one shared. Computed from parent_child edges.
-        """
-        my_parent_ids = set(self.parents().values_list("id", flat=True))
-        if not my_parent_ids:
-            return Person.objects.none(), Person.objects.none()
-
-        candidate_ids = set(
-            Relationship.objects.filter(
-                type=Relationship.TYPE_PARENT_CHILD,
-                person_a_id__in=my_parent_ids,
-            )
-            .exclude(person_b_id=self.id)
-            .values_list("person_b_id", flat=True)
-        )
-
-        full, half = [], []
-        for person in Person.objects.filter(pk__in=candidate_ids, is_archived=False):
-            their_parent_ids = set(person.parents().values_list("id", flat=True))
-            shared = my_parent_ids & their_parent_ids
-            if len(shared) >= 2 and len(my_parent_ids) >= 2:
-                full.append(person.id)
-            elif shared:
-                half.append(person.id)
-        return (
-            Person.objects.filter(pk__in=full),
-            Person.objects.filter(pk__in=half),
-        )
-
-    def grandparents(self):
-        grandparent_ids = set()
-        for parent in self.parents():
-            grandparent_ids.update(parent.parents().values_list("id", flat=True))
-        return Person.objects.filter(pk__in=grandparent_ids)
-
     def branch_ids(self, include_ancestors=False):
         """Return the set of Person ids in this person's branch, for
         branch-scoped share links: this person, all descendants (walking

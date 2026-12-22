@@ -24,6 +24,7 @@ import type {
   Patungan,
   PaymentStatus,
   Person,
+  PersonFamily,
   PlaceGroup,
   PlanLimitDetail,
   PrintOrder,
@@ -440,6 +441,9 @@ export const api = {
 
   deletePerson: (treeId: number, personId: number) =>
     request<void>(`/trees/${treeId}/people/${personId}/`, { method: "DELETE" }),
+
+  getFamily: (treeId: number, personId: number) =>
+    request<PersonFamily>(`/trees/${treeId}/people/${personId}/family/`),
 
   getRelatives: (treeId: number, personId: number) =>
     request<Relatives>(`/trees/${treeId}/people/${personId}/relatives/`),

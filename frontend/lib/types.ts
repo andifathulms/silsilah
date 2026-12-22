@@ -733,3 +733,44 @@ export type ShareJoinResult = { status: "pending"; request: number; created_at: 
 
 export type KinshipStyleCode = "umum" | "jawa" | "sunda" | "batak" | "minang" | "bugis";
 
+
+export type ParentKind = "bio" | "adopted" | "raised" | null; // null: hidden from this audience
+export type SiblingClass =
+  | "full" | "one_parent_known" | "half_paternal" | "half_maternal" | "half" | "adoptive" | "raised" | "step";
+export type MarriageStatus = "ongoing" | "divorced" | "death" | "ended";
+export type Age = "older" | "younger" | null; // the relative, compared with the person
+export type ParentSide = "father" | "mother" | "parent" | "both";
+
+/** GET /trees/{id}/people/{pid}/family/: ids only, the people come from /graph/. */
+export interface PersonFamily {
+  person: number;
+  primary_parents: number[];
+  parents: { id: number; rel: number; kind: ParentKind; role: "father" | "mother" | "parent" }[];
+  step_parents: { id: number; via: number[]; marriage: number; status: MarriageStatus }[];
+  spouses: {
+    id: number; rel: number; order: number; order_basis: "start_date" | "children" | "assumed";
+    status: MarriageStatus; death_of: number | null; concurrent: boolean | null;
+  }[];
+  children: {
+    other_parent: number | null; marriage: number | null; kind: ParentKind;
+    items: { id: number; rel: number; kind: ParentKind; twin: boolean }[];
+  }[];
+  step_children: { id: number; via: number[]; marriage: number }[];
+  siblings: { id: number; class: SiblingClass; shared: number[]; order: Age; twin: boolean }[];
+  grandparents: { id: number; via: number[]; side: ParentSide; kind: ParentKind }[];
+  grandchildren: { id: number; via: number[] }[];
+  piblings: { id: number; via: number[]; side: ParentSide; order: Age; by_marriage: boolean; through: number | null }[];
+  niblings: { id: number; via: number[]; by_marriage: boolean }[];
+  cousins: { id: number; via: number[]; side: ParentSide; double: boolean }[];
+  in_laws: {
+    parents: { id: number; via: number[] }[];
+    children: { id: number; via: number[] }[];
+    siblings: { id: number; via: number[]; path: "spouse_sibling" | "sibling_spouse"; order: Age }[];
+    co_parents: { id: number; via: number[] }[];
+    co_siblings: { id: number; via: number[] }[];
+  };
+  position: { n: number | null; of: number; scope: number; basis: "birth_order" | "birth_date" } | null;
+  twins: number[];
+  suggestions: { co_parents: { parent: number; suggested: number; marriage: number }[] };
+  also: Record<string, string[]>;
+}

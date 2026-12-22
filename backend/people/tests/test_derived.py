@@ -26,4 +26,4 @@ class ArchivedRelativesTests(APITestCase):
                 Person.objects.filter(pk=self.t.id[relative]).update(is_archived=False)
         Person.objects.filter(pk=self.t.id["Bambang"]).update(is_archived=True)
         res = self.client.get(f"/api/trees/{self.t.tree.id}/people/{self.t.id['Anton']}/siblings/")
-        self.assertEqual(res.data, {"full": [], "half": []})
+        self.assertEqual(res.data, {"full": [], "half": [], "classified": []})

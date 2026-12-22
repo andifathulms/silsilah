@@ -4,7 +4,7 @@ from rest_framework.test import APITestCase
 
 from people import structures
 from people.models import Person
-from people.privacy import FULL, PUBLIC, VIEWER, audience_for, self_person_id
+from people.privacy import FULL, PUBLIC, VIEWER, audience_for, primary, redact_edges, self_person_id
 from people.tests.factory import build, link, member
 
 PC, SP = "parent_child", "spouse"
@@ -90,6 +90,26 @@ class AdoptionTests(PrivacyCase):
         )
         self.assertEqual(self.marriage(rows, "Putri Rahmawati", "Andika Pratama")["start_date"], "2016-12-12")
         self.assertIsNone(self.parents_of(rows, "Rudi")["Nur Fadilah"]["is_biological"])
+
+    def test_raised_child_keeps_birth_parents(self):
+        """A raising parent counts only when nobody else is recorded (L10 item 3)."""
+        people = {
+            1: {"is_living": False, "gender": "male", "birth_date": None},
+            2: {"is_living": False, "gender": "female", "birth_date": None},
+            3: {"is_living": True, "gender": "female", "birth_date": None},
+            4: {"is_living": True, "gender": "male", "birth_date": None},
+        }
+
+        def edge(pk, parent, bio, kind=""):
+            return {
+                "id": pk, "type": PC, "person_a": parent, "person_b": 4, "is_biological": bio,
+                "nonbio_kind": kind, "start_date": None, "end_date": None, "end_reason": "",
+            }
+
+        edges = [edge(1, 1, True), edge(2, 2, True), edge(3, 3, False, "raised")]
+        kept = redact_edges(edges, people, PUBLIC)
+        self.assertEqual(sorted(e["person_a"] for e in kept), [1, 2])
+        self.assertEqual(primary(edges, people)[4], [1, 2])
 
     def test_anonymous_needs_the_public_link(self):
         self.client.force_authenticate(None)

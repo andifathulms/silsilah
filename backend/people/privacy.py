@@ -93,7 +93,7 @@ def _ended(edge):
 def _graph(edges, people):
     """parents and children (sorted ids), non-biological (parent, child) pairs,
     and the spouse rows of each pair (id order)."""
-    parents, children, nonbio, rows = {}, {}, set(), {}
+    parents, children, nonbio, rows, raised = {}, {}, set(), {}, set()
     for e in sorted(edges, key=lambda e: e["id"]):
         a, b = e["person_a"], e["person_b"]
         if a == b or a not in people or b not in people:
@@ -101,12 +101,15 @@ def _graph(edges, people):
         if e["type"] == PC:
             if e.get("is_biological") is False:
                 nonbio.add((a, b))
+                if e.get("nonbio_kind") == "raised":
+                    raised.add((a, b))
             parents.setdefault(b, []).append(a)
             children.setdefault(a, []).append(b)
         elif e["type"] == SP:
             rows.setdefault(_pair(a, b), []).append(e)
-    for ids in parents.values():
-        ids.sort()
+    for child, ids in parents.items():
+        # Raising parents count only when nobody else is recorded (L10 item 3).
+        parents[child] = sorted([p for p in ids if (p, child) not in raised] or ids)
     for ids in children.values():
         ids.sort()
     return parents, children, nonbio, rows

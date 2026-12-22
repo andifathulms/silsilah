@@ -1,7 +1,7 @@
 import hashlib
 
 from django.db import transaction
-from django.http import HttpResponse, HttpResponseNotModified
+from django.http import Http404, HttpResponse, HttpResponseNotModified
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.cache import patch_vary_headers
@@ -28,6 +28,8 @@ from .models import (
     Relationship,
     ShareLink,
 )
+from .kinship.family import family
+from .kinship.graph import TreeGraph
 from .share_summary import family_summary
 from .serializers import (
     CommentSerializer,
@@ -131,38 +133,68 @@ class PersonViewSet(TreeScopedMixin, viewsets.ModelViewSet):
         person.save()
         return Response(self.get_serializer(person).data)
 
+    # --- Derived relatives: never stored, always what this requester may see ---
+
+    def tree_graph(self):
+        tree = self.get_tree()
+        audience = privacy.audience_for(tree, self.request.user)
+        own = privacy.self_person_id(tree, self.request.user) if audience == privacy.VIEWER else None
+        return TreeGraph.load(tree, audience, own)
+
+    def known(self, graph, pk):
+        """The person's id, or 404 when archived or not in this tree."""
+        if int(pk) not in graph.nodes:
+            raise Http404
+        return int(pk)
+
+    @action(detail=True, methods=["get"])
+    def family(self, request, tree_id=None, pk=None):
+        """Every relative of one person, by category, as ids (the people
+        themselves come from /graph/)."""
+        graph = self.tree_graph()
+        return Response(family(graph, self.known(graph, pk)))
+
+    def _people(self, groups):
+        """{name: [ids]} -> {name: [PersonSerializer data]} in the same order."""
+        wanted = {pid for ids in groups.values() for pid in ids}
+        rows = {p.id: p for p in Person.objects.filter(tree_id=self.kwargs["tree_id"], id__in=wanted)}
+        ctx = self.get_serializer_context()
+        return {
+            name: PersonSerializer([rows[pid] for pid in ids], many=True, context=ctx).data
+            for name, ids in groups.items()
+        }
+
+    @staticmethod
+    def _sibling_ids(relatives, *classes):
+        return [row["id"] for row in relatives["siblings"] if row["class"] in classes]
+
     @action(detail=True, methods=["get"])
     def siblings(self, request, tree_id=None, pk=None):
-        person = self.get_object()
-        full, half = person.siblings()
-        ctx = self.get_serializer_context()
-        return Response(
-            {
-                "full": PersonSerializer(full, many=True, context=ctx).data,
-                "half": PersonSerializer(half, many=True, context=ctx).data,
-            }
-        )
+        """Deprecated: use /family/. `full` and `half` hold only siblings known
+        to be so; `classified` has everyone, with the class."""
+        graph = self.tree_graph()
+        relatives = family(graph, self.known(graph, pk))
+        return Response({
+            **self._people({
+                "full": self._sibling_ids(relatives, "full"),
+                "half": self._sibling_ids(relatives, "half_paternal", "half_maternal", "half"),
+            }),
+            "classified": relatives["siblings"],
+        })
 
     @action(detail=True, methods=["get"])
     def relatives(self, request, tree_id=None, pk=None):
-        """Derived immediate + extended family for the detail panel."""
-        person = self.get_object()
-        ctx = self.get_serializer_context()
-        full, half = person.siblings()
-
-        def ser(qs):
-            return PersonSerializer(qs, many=True, context=ctx).data
-
-        return Response(
-            {
-                "parents": ser(person.parents()),
-                "children": ser(person.children()),
-                "spouses": ser(person.spouses()),
-                "siblings_full": ser(full),
-                "siblings_half": ser(half),
-                "grandparents": ser(person.grandparents()),
-            }
-        )
+        """Deprecated: use /family/ with /graph/."""
+        graph = self.tree_graph()
+        relatives = family(graph, self.known(graph, pk))
+        return Response(self._people({
+            "parents": [row["id"] for row in relatives["parents"]],
+            "children": [item["id"] for group in relatives["children"] for item in group["items"]],
+            "spouses": [row["id"] for row in relatives["spouses"]],
+            "siblings_full": self._sibling_ids(relatives, "full"),
+            "siblings_half": self._sibling_ids(relatives, "half_paternal", "half_maternal", "half"),
+            "grandparents": [row["id"] for row in relatives["grandparents"]],
+        }))
 
     @action(
         detail=True,
