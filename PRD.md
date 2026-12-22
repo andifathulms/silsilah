@@ -113,8 +113,10 @@ that's the merging problem, deferred).
     or between a new Person and an existing one in a single flow.
 12. Editor+ can create a `spouse` relationship, with optional start/end dates.
 13. A Person can have more than one spouse relationship over time (remarriage).
-14. A Person can have zero, one, or two `parent_child` edges pointing to them as
-    child (supports unknown-parent cases).
+14. A Person can have up to two birth parents, two adoptive parents and four
+    raising parents (asuh) as `parent_child` edges; any of them may be missing
+    (supports unknown-parent cases). The tree draws the person under one set of
+    parents and lists the others in the detail panel.
 15. The system prevents relationship cycles (a person cannot be their own
     ancestor) — validated on write.
 16. Deleting a Relationship does not delete the People it connected.
