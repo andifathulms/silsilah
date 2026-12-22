@@ -2,6 +2,7 @@ import uuid
 
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models.functions import Greatest, Least
 
@@ -41,6 +42,11 @@ class Person(models.Model):
     death_date_precision = models.CharField(max_length=8, choices=PRECISION_CHOICES, default=PRECISION_EXACT)
     # "Anak ke-": orders siblings when birth dates are unknown.
     birth_order = models.PositiveSmallIntegerField(null=True, blank=True)
+    # Siblings with the same biological parents and the same twin_group were born
+    # together (kembar). An opaque small number shared by the group, not a position.
+    twin_group = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(99)]
+    )
     is_living = models.BooleanField(default=True)
     photo = models.ImageField(upload_to="people/", null=True, blank=True)
     notes = models.TextField(blank=True)

@@ -96,6 +96,7 @@ PERSON_FIELDS = [
     "birth_date_precision",
     "death_date_precision",
     "birth_order",
+    "twin_group",
     # Places and the grave
     "birth_place",
     "death_place",

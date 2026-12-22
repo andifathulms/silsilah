@@ -175,6 +175,7 @@ export const collabEn: Dict = {
   "cr.field.birth_date_precision": "Birth date is",
   "cr.field.death_date_precision": "Death date is",
   "cr.field.birth_order": "Birth order",
+  "cr.field.twin_group": "Twin",
   // Sources and other versions
   "cr.status.alternative": "Kept as another version",
   "cr.keepAlternative": "Keep as another version",
@@ -836,6 +837,7 @@ export const collabId: Dict = {
   "cr.field.birth_date_precision": "Tanggal lahir",
   "cr.field.death_date_precision": "Tanggal wafat",
   "cr.field.birth_order": "Anak ke-",
+  "cr.field.twin_group": "Kembar",
   "cr.status.alternative": "Disimpan sebagai versi lain",
   "cr.keepAlternative": "Simpan sebagai versi lain",
   "cr.keepHint": "Jangan ubah data saat ini; simpan usulan ini di sampingnya dengan catatan sebagai sumber.",

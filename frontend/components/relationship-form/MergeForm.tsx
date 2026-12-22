@@ -32,6 +32,7 @@ const COMPARED: PersonField[] = [
   "birth_date",
   "death_date",
   "birth_order",
+  "twin_group",
   "birth_place",
   "origin_place",
   "domicile",
@@ -155,6 +156,7 @@ export default function MergeForm({ ws, person, initialOther, open, onClose }: {
   function fmt(f: PersonField, p: Person): string {
     const v = raw(p, f);
     if (f === "is_living") return v ? t("person.living") : t("person.deceased");
+    if (f === "twin_group") return blank(v) ? t("cr.no") : t("cr.yes");
     if (blank(v)) return "—";
     if (f === "gender") return t(`gender.${v}`);
     if (f === "birth_date" || f === "death_date") return day(String(v), (raw(p, `${f}_precision`) as never) ?? "exact", locale);

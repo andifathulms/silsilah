@@ -51,6 +51,7 @@ export function buildGhosts(requests: ChangeRequest[], treeId: number): Ghosts {
           is_living: p.is_living ?? true,
           photo: null,
           notes: (p.notes as string) ?? "",
+          twin_group: (p.twin_group as number | null | undefined) ?? null,
           is_archived: false,
           created_at: cr.created_at,
           _pending: cr.id,

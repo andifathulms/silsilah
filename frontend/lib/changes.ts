@@ -28,6 +28,7 @@ export const PERSON_FIELDS = [
   "birth_date_precision",
   "death_date_precision",
   "birth_order",
+  "twin_group",
   "birth_place",
   "death_place",
   "origin_place",
@@ -67,7 +68,7 @@ function clean(values: PersonValues): PersonValues {
     if (!(f in values)) continue;
     let v = values[f];
     if (
-      (f === "birth_date" || f === "death_date" || f === "birth_order" || f === "burial_lat" || f === "burial_lng") &&
+      (f === "birth_date" || f === "death_date" || f === "birth_order" || f === "twin_group" || f === "burial_lat" || f === "burial_lng") &&
       (v === "" || v === undefined)
     )
       v = null;

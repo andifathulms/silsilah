@@ -26,6 +26,7 @@ export const FIELD_ORDER = [
   "death_date",
   "death_date_precision",
   "birth_order",
+  "twin_group",
   "is_living",
   "birth_place",
   "origin_place",
@@ -47,6 +48,8 @@ export function useOpFormat(): OpFormat {
   const { t, locale } = useI18n();
   return useCallback(
     (field, value, precision = "exact") => {
+      // The twin number is never shown: only whether the person is a twin.
+      if (field === "twin_group") return value === null || value === undefined || value === "" ? t("cr.no") : t("cr.yes");
       if (value === null || value === undefined || value === "") return t("cr.empty");
       if (field === "is_living") return value ? t("hist.valueAlive") : t("hist.valueDead");
       if (field === "gender") return t(`gender.${value}`);

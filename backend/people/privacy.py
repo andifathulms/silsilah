@@ -74,6 +74,7 @@ def person_facts(persons):
             "birth_date": _iso(p.birth_date),
             "birth_date_precision": p.birth_date_precision,
             "birth_order": p.birth_order,
+            "twin_group": p.twin_group,
         }
         for p in persons
     }
@@ -213,6 +214,7 @@ def _twins(ids, people):
         keys = [
             f"o{p['birth_order']}" if p["birth_order"] is not None else "",
             f"d{p['birth_date']}" if _exact(p) else "",
+            f"t{p['twin_group']}" if p.get("twin_group") is not None else "",
         ]
         for key in keys:
             if not key:
