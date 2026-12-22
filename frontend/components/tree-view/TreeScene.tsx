@@ -282,7 +282,7 @@ export default function TreeScene(props: TreeSceneProps) {
         {cards.map(({ n, p, card }) => (
           <TreeCard key={n.id} card={card} kind="node" personId={n.id} gender={p.gender} x={n.x} y={n.y} w={nodeW}
             h={nodeH} tabbable={tab(tabStopId != null && n.id === tabStopId)} ghostRequest={ghosts?.ghostRequest.get(n.id)} bare={bare}
-            motion={bare ? undefined : cardReveal(n.y)} />
+            motion={bare ? undefined : cardReveal(n.y)} years={props.years ?? true} photo={props.photos?.get(n.id)} />
         ))}
         {refs.map(({ q, card }) => (
           <TreeCard key={`ref:${q.key}`} card={card} kind="ref" personId={q.id} gender="" x={q.x} y={q.y} w={q.w} h={q.h}

@@ -797,3 +797,13 @@ aside.prof-hero { padding: var(--s-6); }
 .prof-entry-head time { flex: none; }
 .prof-entry-line { margin: 0; color: var(--ink-soft); font: 400 var(--t-small)/var(--lh-small) var(--font-sans); overflow-wrap: anywhere; }
 .prof-entry-cr { margin-top: var(--s-2); }
+
+/* ------------------------------------------------------------- Poster (07 Task 29) -- */
+/* The sheet is white whatever the theme; the casings of §12.4 erase to white (DECISIONS §11.22). */
+.poster-sheet { --bg: var(--paper); --surface: var(--paper); --ink: var(--paper-ink); --ink-soft: var(--paper-ink);
+  --muted: var(--paper-ink-muted); --line: var(--paper-line); --deceased-fill: var(--paper); }
+/* TreeScene `years={false}`: the name alone, centred in the card. */
+.tree-world .node.no-years { align-content: center; }
+.tree-world .node.no-years .glyph { grid-row: 1; align-self: center; }
+/* TreeScene `photos`: a 24 px photo in the glyph's shape and frame (.glyph: square, circle, square for no gender). */
+.node .glyph-photo { display: block; box-sizing: border-box; object-fit: cover; }
