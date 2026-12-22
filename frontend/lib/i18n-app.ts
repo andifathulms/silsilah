@@ -293,10 +293,8 @@ export const appEn: Dict = {
   "person.seeAll": "See all",
   "feedback.saved": "Changes saved",
 
-  "panel.fullSiblings": "Full siblings",
   "panel.photos": "Photos",
   "panel.seeAll": "See all",
-  "panel.grandparents": "Grandparents",
   "panel.add": "Add",
   "panel.suggested": "Suggested connection",
   "panel.markDeceased": "Mark as deceased",
@@ -831,10 +829,8 @@ export const appId: Dict = {
   "person.seeAll": "Lihat semua",
   "feedback.saved": "Perubahan disimpan",
 
-  "panel.fullSiblings": "Saudara kandung",
   "panel.photos": "Foto",
   "panel.seeAll": "Lihat semua",
-  "panel.grandparents": "Kakek-nenek",
   "panel.add": "Tambah",
   "panel.suggested": "Saran hubungan",
   "panel.markDeceased": "Tandai telah wafat",

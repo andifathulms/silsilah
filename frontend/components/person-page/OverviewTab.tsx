@@ -6,11 +6,13 @@ import FactsPanel from "@/components/facts/FactsPanel";
 import { ContactCard, GraveCard, RemembranceCard } from "@/components/person-detail/ProfileCards";
 import Button from "@/components/ui/Button";
 import GenderGlyph from "@/components/ui/GenderGlyph";
+import ErrorState from "@/components/ui/states/ErrorState";
+import Skeleton from "@/components/ui/states/Skeleton";
 import { useI18n } from "@/lib/i18n";
 import type { Kin } from "@/lib/kin-path";
 import { kinAnswer, kinCallTerms, kinPathSteps, kinShown, type KinPeople } from "@/lib/kin-words";
 import { fullName } from "@/lib/people";
-import type { Person, PersonFact, Relatives, Tree } from "@/lib/types";
+import type { Person, PersonFact, PersonFamily, Tree } from "@/lib/types";
 
 /** The sentence, the path and what the family says (07 Task 23.1; Profil frame 1). Null for oneself, without a person
  *  of one's own, or when the relation is not known (or not named yet: `GATES.kinAffinal`). */
@@ -59,7 +61,10 @@ export interface OverviewTabProps {
   facts: PersonFact[];
   kin: Kin | null;
   people: KinPeople;
-  relatives: Relatives | null;
+  /** /family/, shared with the Keluarga tab; null while it loads. */
+  family: PersonFamily | null;
+  familyError: unknown;
+  onRetryFamily: () => void;
   isSelf: boolean;
   /** Owner and Kontributor: sources, and the notes' empty state. */
   canEdit: boolean;
@@ -71,11 +76,20 @@ export interface OverviewTabProps {
 
 /** Ringkasan (07 Task 23; Profil frames 1 and 5): one column of static cards; a card without content that the viewer
  *  cannot fill is left out. */
-export default function OverviewTab({ tree, person, facts, kin, people, relatives, isSelf, canEdit, onAddNotes, onChanged, onFacts, onSeeFamily }: OverviewTabProps) {
+export default function OverviewTab({
+  tree, person, facts, kin, people, family, familyError, onRetryFamily, isSelf, canEdit, onAddNotes, onChanged, onFacts, onSeeFamily,
+}: OverviewTabProps) {
   const { t } = useI18n();
   const treeId = tree.id;
   const writes = canEdit || isSelf;
-  const family = relatives ? [...relatives.parents, ...relatives.spouses, ...relatives.children] : [];
+  // Every recorded parent, spouse and child, in the server's order (08 Task 11).
+  const close = family
+    ? [...family.parents.map((p) => p.id), ...family.spouses.map((s) => s.id), ...family.children.flatMap((g) => g.items.map((c) => c.id))]
+        .flatMap((id) => {
+          const p = people.get(id);
+          return p ? [{ id, ...p }] : [];
+        })
+    : [];
   return (
     <div className="prof-column">
       <RelationCard treeId={treeId} tree={tree} person={person} kin={kin} people={people} />
@@ -108,26 +122,34 @@ export default function OverviewTab({ tree, person, facts, kin, people, relative
           onChanged={onFacts}
         />
       )}
-      {relatives && (
-        <section className="card prof-card">
-          <h2 className="prof-card-title">{t("person.family")}</h2>
-          {family.length === 0 ? (
-            <p className="prof-text">{t("pp.familyEmpty")}</p>
+      <section className="card prof-card">
+        <h2 className="prof-card-title">{t("person.family")}</h2>
+        {!family ? (
+          familyError ? (
+            <ErrorState level="section" error={familyError} title={t("family.loadError")} onRetry={onRetryFamily} />
           ) : (
-            <div className="prof-chips">
-              {family.slice(0, MAX_CHIPS).map((p) => (
-                <Link key={p.id} href={`/trees/${treeId}/person/${p.id}`} className="chip-hit" title={fullName(p)}>
-                  <span className="chip">
-                    <GenderGlyph gender={p.gender} size={16} />
-                    {fullName(p)}
-                  </span>
-                </Link>
+            <div className="prof-chips" aria-busy="true">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} width={120} height={40} radius="lg" />
               ))}
-              <Button variant="text" size={40} onClick={onSeeFamily}>{t("person.seeAll")}</Button>
             </div>
-          )}
-        </section>
-      )}
+          )
+        ) : close.length === 0 ? (
+          <p className="prof-text">{t("pp.familyEmpty")}</p>
+        ) : (
+          <div className="prof-chips">
+            {close.slice(0, MAX_CHIPS).map((p) => (
+              <Link key={p.id} href={`/trees/${treeId}/person/${p.id}`} className="chip-hit" title={p.name}>
+                <span className="chip">
+                  <GenderGlyph gender={p.gender} size={16} />
+                  {p.name}
+                </span>
+              </Link>
+            ))}
+            <Button variant="text" size={40} onClick={onSeeFamily}>{t("person.seeAll")}</Button>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

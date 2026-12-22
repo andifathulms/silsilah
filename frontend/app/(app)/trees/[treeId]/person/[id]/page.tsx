@@ -10,8 +10,8 @@ import { factRows } from "@/components/person-page/FactsList";
 import CompareCard from "@/components/person-page/CompareCard";
 import HistoryFeed from "@/components/person-page/HistoryFeed";
 import MemoriesTab from "@/components/person-page/MemoriesTab";
+import FamilyTab from "@/components/person-page/FamilyTab";
 import OverviewTab, { RelationCard } from "@/components/person-page/OverviewTab";
-import RelativesTab from "@/components/person-page/RelativesTab";
 import PersonHero, { type HeroAction } from "@/components/person-page/PersonHero";
 import LifeTimeline from "@/components/timeline/LifeTimeline";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
@@ -29,13 +29,15 @@ import { isAuthenticated } from "@/lib/auth";
 import { MQ } from "@/lib/breakpoints";
 import { ChangeSet, commit } from "@/lib/changes";
 import { humanizeError } from "@/lib/errors";
+import { familyCount } from "@/lib/family-tab";
 import { useI18n } from "@/lib/i18n";
 import { kinGraph, kinPath } from "@/lib/kin-path";
 import { kinTerm } from "@/lib/kin-words";
 import { personFeed } from "@/lib/history";
 import { fullName } from "@/lib/people";
 import { birthScope, shareGraph } from "@/lib/share-family";
-import type { ChangeLogEntry, ChangeRequest, Person, PersonFact, Relationship, Relatives, Tree } from "@/lib/types";
+import type { ChangeLogEntry, ChangeRequest, Person, PersonFact, Tree, TreeGraph } from "@/lib/types";
+import { useFamily } from "@/lib/useFamily";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
 type TabId = "ringkasan" | "keluarga" | "lini-masa" | "kenangan" | "riwayat";
@@ -108,8 +110,9 @@ function PersonShell() {
   const [person, setPerson] = useState<Person | null>(null);
   const [treeError, setTreeError] = useState<unknown>(null);
   const [missing, setMissing] = useState(false);
-  const [graph, setGraph] = useState<{ people: Person[]; relationships: Relationship[] } | null>(null);
-  const [relatives, setRelatives] = useState<Relatives | null>(null);
+  // The object api.getGraph gave: a new one only when the tree changed, so /family/ is asked again only then.
+  const [graph, setGraph] = useState<TreeGraph | null>(null);
+  const [graphError, setGraphError] = useState<unknown>(null);
   const [facts, setFacts] = useState<PersonFact[]>([]);
   const [requests, setRequests] = useState<ChangeRequest[] | null>(null);
   const [changelog, setChangelog] = useState<ChangeLogEntry[] | null>(null);
@@ -143,8 +146,13 @@ function PersonShell() {
     }
     setMissing(p.value.is_archived);
     setPerson(p.value);
-    api.getGraph(treeId).then((g) => setGraph({ people: g.people, relationships: g.relationships }), () => setGraph(null));
-    api.getRelatives(treeId, personId).then(setRelatives, () => setRelatives(null));
+    api.getGraph(treeId).then(
+      (g) => {
+        setGraphError(null);
+        setGraph(g);
+      },
+      (err) => setGraphError(err)
+    );
     loadFacts();
     loadRequests();
     if (tr.value.my_role === "owner" || tr.value.my_role === "editor") {
@@ -210,7 +218,7 @@ function PersonShell() {
     const right = left + el.offsetWidth;
     if (left < row.scrollLeft) row.scrollLeft = Math.max(0, left - 16);
     else if (right > row.scrollLeft + row.clientWidth) row.scrollLeft = right - row.clientWidth + 16;
-  }, [tab, desktop, person, relatives]);
+  }, [tab, desktop, person, graph]);
 
   const g = useMemo(() => (graph ? shareGraph(graph.people, graph.relationships) : null), [graph]);
   const kg = useMemo(() => (graph ? kinGraph(graph.people, graph.relationships) : null), [graph]);
@@ -219,6 +227,10 @@ function PersonShell() {
     return kinPath(kg, tree.my_person, person.id);
   }, [kg, tree?.my_person, person]);
   const [compareFocus, setCompareFocus] = useState(0);
+  // One /family/ for both tabs (Keluarga and Ringkasan's chips). Without /graph/ it is never asked: its error stands in.
+  const fam = useFamily(treeId, personId, graph);
+  const familyError = fam.error ?? (graph ? null : graphError);
+  const retryFamily = () => (graph ? fam.retry() : void load());
 
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => setNow(new Date()), [requests]);
@@ -324,7 +336,7 @@ function PersonShell() {
   const term = kin && kin.type !== "self" ? kinTerm(kin, person, locale) : "";
   const chip = isSelf ? t("claim.you") : term ? t("pp.chip", { term: locale === "id" ? term.charAt(0).toUpperCase() + term.slice(1) : term }) : null;
   const rows = factRows(person, facts, g ? birthScope(g, person.id) : null, t, locale);
-  const familyCount = relatives ? relatives.parents.length + relatives.spouses.length + relatives.children.length : 0;
+  const editor = tree.my_write_mode != null;
   const pending = (requests ?? []).filter((cr) => cr.status === "pending").length;
   const showHistory = canEditThis;
 
@@ -377,7 +389,7 @@ function PersonShell() {
 
   const tabs = [
     { id: "ringkasan", label: t("person.tabOverview") },
-    { id: "keluarga", label: t("person.family"), count: familyCount },
+    { id: "keluarga", label: t("person.family"), count: fam.family ? familyCount(fam.family, editor) : undefined },
     { id: "lini-masa", label: t("person.tabTimeline") },
     { id: "kenangan", label: t("pp.tabMemories") },
     ...(showHistory ? [{ id: "riwayat", label: t("person.tabHistory") }] : []),
@@ -416,7 +428,9 @@ function PersonShell() {
                 facts={facts}
                 kin={kin}
                 people={kinPeople}
-                relatives={relatives}
+                family={fam.family}
+                familyError={familyError}
+                onRetryFamily={retryFamily}
                 isSelf={isSelf}
                 canEdit={canEdit}
                 onAddNotes={() => {
@@ -430,13 +444,16 @@ function PersonShell() {
             </TabPanel>
 
             <TabPanel id="keluarga" active={tab} idPrefix="profile">
-              <RelativesTab
+              <FamilyTab
                 tree={tree}
                 person={person}
-                relatives={relatives}
-                writes={canEdit}
-                before={<RelationCard treeId={treeId} tree={tree} person={person} kin={kin} people={kinPeople} />}
-                after={
+                people={graph?.people ?? [person]}
+                relationships={graph?.relationships ?? []}
+                family={fam.family}
+                error={familyError}
+                onRetry={retryFamily}
+                relation={<RelationCard treeId={treeId} tree={tree} person={person} kin={kin} people={kinPeople} />}
+                compare={
                   <CompareCard
                     tree={tree}
                     person={person}

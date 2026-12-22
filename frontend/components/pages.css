@@ -711,10 +711,47 @@ aside.prof-hero { padding: var(--s-6); }
 .prof-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); }
 .prof-chips .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .prof-chips a.chip-hit { text-decoration: none; }
-/* Keluarga until phase 08 (07 Task 24): groups of rows, then the comparison. */
-.prof-family { gap: var(--s-7); }
 .prof-group { display: flex; flex-direction: column; gap: var(--s-2); }
-.prof-rows { display: flex; flex-direction: column; }
+/* Keluarga (08 Task 11; Profil frame 2): sections of rows, one card per marriage with its children as chips. */
+.fam-tab { display: flex; flex-direction: column; gap: var(--s-7); max-width: var(--w-read); }
+.fam-section { display: flex; flex-direction: column; gap: var(--s-3); margin: 0; }
+.fam-h2 { margin: 0; color: var(--ink); font: 700 20px/26px var(--font-sans); }
+.fam-rows { display: flex; flex-direction: column; margin: 0 calc(var(--s-3) * -1); }
+.fam-rows .person-row { min-height: 56px; }
+.fam-rel { flex: none; color: var(--ink-soft); font: 600 14px/20px var(--font-sans); text-align: right; }
+@media (max-width: 759.98px) {
+  /* A long word moves under the name as a second meta line. */
+  .fam-rows .person-row:has(.fam-rel.is-long) { flex-wrap: wrap; row-gap: 0; padding-block: var(--s-2); }
+  .fam-rel.is-long { order: 3; flex-basis: 100%; padding-left: 36px; text-align: left; }
+}
+.fam-missing { display: flex; align-items: center; min-height: 48px; margin: 0; color: var(--muted); font: 400 16px/24px var(--font-sans); }
+.fam-adds { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s-2) var(--s-4); }
+.fam-marriage { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3) var(--s-4) var(--s-2); }
+.fam-marriage .fam-rows { margin: 0 calc(var(--s-3) * -1); }
+.fam-marriage-head { display: flex; align-items: center; gap: var(--s-2); margin: 0; color: var(--muted); font: 600 14px/20px var(--font-sans); }
+.fam-order { display: inline-grid; flex: none; place-items: center; width: 24px; height: 24px; box-sizing: border-box; border: 1.5px solid var(--border-control);
+  border-radius: var(--r-pill); color: var(--ink-soft); font: 600 14px/1 var(--font-sans); font-variant-numeric: lining-nums tabular-nums; }
+.fam-line { margin: 0; color: var(--ink-soft); font: 400 14px/20px var(--font-sans); }
+.fam-label { margin: 0; color: var(--muted); font: 600 14px/20px var(--font-sans); }
+.fam-note { font-weight: 400; }
+.fam-label + .fam-chips { margin-top: calc(var(--s-1) - var(--s-2)); }
+.fam-block { display: flex; flex-direction: column; gap: var(--s-1); }
+.fam-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); }
+.fam-chips a.chip-hit { max-width: 100%; text-decoration: none; }
+.fam-chip { max-width: 100%; overflow: hidden; }
+.fam-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fam-chip-year { flex: none; color: var(--muted); font-weight: 400; font-variant-numeric: lining-nums tabular-nums; }
+.fam-chip .tag { flex: none; }
+.fam-inlaws { padding: 0 var(--s-4); }
+.fam-inlaws > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 48px; color: var(--ink);
+  font: 600 16px/24px var(--font-sans); list-style: none; cursor: pointer; }
+.fam-inlaws > summary::-webkit-details-marker { display: none; }
+.fam-chevron { flex: none; transition: transform var(--dur-state) var(--ease-standard); }
+.fam-inlaws[open] .fam-chevron { transform: rotate(180deg); }
+.fam-inlaws[open] { padding-bottom: var(--s-2); }
+.fam-skel { display: flex; flex-direction: column; gap: var(--s-7); }
+.fam-skel .fam-section { gap: var(--s-3); }
+@media (prefers-reduced-motion: reduce) { .fam-chevron { transition: none; } }
 .prof-compare:empty { display: none; }
 .prof-compare { display: flex; flex-direction: column; gap: var(--s-2); }
 /* Lini masa (07 Task 25; Profil frame 3): 40 px circles joined by a 1 px line. */
