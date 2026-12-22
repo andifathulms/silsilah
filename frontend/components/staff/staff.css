@@ -124,8 +124,10 @@
 .bo-a { min-width: 48px; }
 .bo-table td > div { min-width: 0; }
 .bo-strong { font-weight: 600; }
+.bo p.card { max-width: none; }
 .bo-stack { min-width: 0; display: grid; gap: 2px; justify-items: start; }
 .bo-label { font: 600 var(--t-label)/var(--lh-label) var(--font-sans); color: var(--ink-soft); }
+.bo-revenue { display: grid; gap: 2px; }
 .bo-stat { font: 700 var(--t-stat)/var(--lh-stat) var(--font-sans); font-variant-numeric: lining-nums tabular-nums; }
 .bo-panel > h2 { display: flex; align-items: center; gap: var(--s-2); }
 .bo-panel > h2 > svg { flex: none; color: var(--ink-soft); }
