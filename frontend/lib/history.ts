@@ -188,10 +188,10 @@ const atOf = (cr: ChangeRequest) => cr.reverted_at ?? cr.reviewed_at ?? cr.creat
 
 const statusOf = (cr: ChangeRequest): FeedStatus => (cr.status === "approved" && cr.auto_applied ? "auto" : cr.status);
 
-/** The title a proposal sentence quotes: `proposalTitle`, or "ubah {f}" for a single field change. */
+/** The title a sentence quotes: `proposalTitle`; a waiting proposal of a single field change reads "ubah {f}". */
 function titleOf(cr: ChangeRequest, t: T, people?: Person[], only?: ChangeOp[]): string {
   const ops = only ?? cr.ops;
-  if (ops.length === 1 && ops[0].action === "update_person") {
+  if (cr.status === "pending" && ops.length === 1 && ops[0].action === "update_person") {
     const changes = opChanges(ops[0]);
     if (changes.length === 1) return t("hist.changeTitle", { f: lowerFirst(label(changes[0].field, t)) });
   }

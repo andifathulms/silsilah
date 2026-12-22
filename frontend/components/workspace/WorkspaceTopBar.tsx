@@ -49,8 +49,13 @@ import type { WorkspaceState } from "./Workspace";
  *  5 "Bagikan" → ⋯; 6 no count; 7 the mark alone; 8 search as an icon; 9 "Usulan" → ⋯ and the name may shorten. */
 const LAST_STEP = 9;
 
+/** What the bar reads of the workspace; the Usulan page passes the same from what it loaded (07 Task 15). */
+export type TopBarState = Pick<WorkspaceState, "tree" | "treeId" | "people" | "archived" | "status" | "canEdit" | "isOwner" | "openDialog">;
+
 export interface WorkspaceTopBarProps {
-  ws: WorkspaceState;
+  ws: TopBarState;
+  /** "usulan": on the Usulan page, "Usulan" is the current page and "Tambah orang" is outline (BOARDS §12 G2). */
+  page?: "tree" | "usulan";
   user: User | null;
   occasions: Occasion[] | null;
   /** The generations the tree has (the plan chip at the last allowed one). */
@@ -73,7 +78,8 @@ export interface WorkspaceTopBarProps {
 
 /** The workspace top bar (DECISIONS §9.2): 64 px from 1024, 56 below. Nothing named falls off: it moves into ⋯. */
 export default function WorkspaceTopBar(props: WorkspaceTopBarProps) {
-  const { ws, user, occasions, inboxCount, inboxAnchor } = props;
+  const { ws, user, occasions, inboxCount, inboxAnchor, page = "tree" } = props;
+  const onUsulan = page === "usulan";
   const { t, locale } = useI18n();
   const signOut = useSignOut();
   const desktop = useBreakpoint() === "desktop";
@@ -297,17 +303,25 @@ export default function WorkspaceTopBar(props: WorkspaceTopBarProps) {
       )}
       {showUsulan && !moved.usulan && (
         <span ref={inboxAnchor} style={{ display: "inline-flex" }}>
-          <Button
-            size={40}
-            icon={Inbox}
-            count={inboxCount > 0 ? inboxCount : undefined}
-            onClick={props.onInbox}
-            data-testid="inbox-button"
-            aria-label={t("workspace.usulanAria", { n: inboxCount })}
-          >
-            {/* The space keeps "Usulan 2" one phrase for the accessible-name match. */}
-            {inboxCount > 0 ? `${usulanLabel} ` : usulanLabel}
-          </Button>
+          {onUsulan ? (
+            <span className="btn btn-dense wk-current" aria-current="page" data-testid="inbox-button">
+              <Inbox className="icon" aria-hidden />
+              {inboxCount > 0 ? `${usulanLabel} ` : usulanLabel}
+              {inboxCount > 0 && <span className="count">{inboxCount}</span>}
+            </span>
+          ) : (
+            <Button
+              size={40}
+              icon={Inbox}
+              count={inboxCount > 0 ? inboxCount : undefined}
+              onClick={props.onInbox}
+              data-testid="inbox-button"
+              aria-label={t("workspace.usulanAria", { n: inboxCount })}
+            >
+              {/* The space keeps "Usulan 2" one phrase for the accessible-name match. */}
+              {inboxCount > 0 ? `${usulanLabel} ` : usulanLabel}
+            </Button>
+          )}
         </span>
       )}
       {!moved.occasions && <OnThisDay treeId={treeId} occasions={occasions} />}
@@ -318,7 +332,7 @@ export default function WorkspaceTopBar(props: WorkspaceTopBarProps) {
         <Button size={40} icon={Share2} onClick={props.onShare}>{t("tree.share")}</Button>
       )}
       {writes && ws.status === "ready" && (
-        <Button size={40} variant={props.addOutline ? "outline" : "filled"} icon={props.addLocked ? Lock : Plus} onClick={props.onAdd}>
+        <Button size={40} variant={props.addOutline || onUsulan ? "outline" : "filled"} icon={props.addLocked ? Lock : Plus} onClick={props.onAdd}>
           {addLabel}
         </Button>
       )}

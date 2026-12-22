@@ -451,6 +451,22 @@ export default function Workspace({ treeId }: { treeId: number }) {
     dirtyRef.current = dirty;
   }, []);
 
+  // ?tambah=1 (CONTRACTS §8.2, from the Usulan page's "Tambah orang"): the composer with no anchor, once; the
+  // parameter leaves the URL. Before the first selection, which rewrites the query.
+  const tambahDone = useRef(false);
+  useEffect(() => {
+    if (status !== "ready" || !tree || tambahDone.current) return;
+    tambahDone.current = true;
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("tambah") !== "1") return;
+    q.delete("tambah");
+    const rest = q.toString();
+    window.history.replaceState({ silsilahDepth: window.history.state?.silsilahDepth ?? 0 }, "", rest ? `?${rest}` : window.location.pathname);
+    // After this commit: the composer opens with flushSync, which a running effect may not call.
+    if (tree.my_write_mode != null) window.setTimeout(() => openComposer(null), 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, tree]);
+
   // First selection, once: ?usulan=, else ?p=, else the viewer's own person; then ?panel=.
   const firstDone = useRef(false);
   useEffect(() => {
