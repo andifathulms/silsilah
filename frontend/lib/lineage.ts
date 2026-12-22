@@ -30,6 +30,8 @@ export interface FamilyGraph {
   byId: Map<number, Person>;
   /** Parent edges that are not biological (adoptive, raised): "parent>child". */
   nonBio: Set<string>;
+  /** Parent links that say "diasuh" (asuh), "{parent}>{child}"; they are in `nonBio` too. */
+  raised: Set<string>;
   /** Per married pair ("low:high"): the first wedding date and the pair's lowest spouse-row id. */
   marriages: Map<string, { start: string | null; id: number }>;
   /** Parent edges a pending proposal would add (`Relationship._pending`): "parent>child". */
@@ -50,6 +52,7 @@ export function familyGraph(people: Person[], relationships: Relationship[]): Fa
   const children = new Map<number, number[]>();
   const spouses = new Map<number, number[]>();
   const nonBio = new Set<string>();
+  const raised = new Set<string>();
   const marriages = new Map<string, { start: string | null; id: number }>();
   const pendingEdges = new Set<string>();
   for (const r of relationships) {
@@ -58,6 +61,7 @@ export function familyGraph(people: Person[], relationships: Relationship[]): Fa
       push(children, r.person_a, r.person_b);
       push(parents, r.person_b, r.person_a);
       if (r.is_biological === false) nonBio.add(`${r.person_a}>${r.person_b}`);
+      if (r.is_biological === false && r.nonbio_kind === "raised") raised.add(`${r.person_a}>${r.person_b}`);
       if (r._pending != null) pendingEdges.add(`${r.person_a}>${r.person_b}`);
     } else {
       push(spouses, r.person_a, r.person_b);
@@ -71,7 +75,7 @@ export function familyGraph(people: Person[], relationships: Relationship[]): Fa
       }
     }
   }
-  return { parents, children, spouses, byId, nonBio, marriages, pendingEdges };
+  return { parents, children, spouses, byId, nonBio, raised, marriages, pendingEdges };
 }
 
 function walk(start: number[], next: (id: number) => number[]): Set<number> {
@@ -101,7 +105,10 @@ const drawnAncestorsOf = (g: FamilyGraph, ids: number[]) => walk(ids, (x) => dra
  * woman. Any other parent is a secondary parent: a chip, never a line.
  */
 export function drawnParents(g: FamilyGraph, child: number): number[] {
-  const ps = [...(g.parents.get(child) ?? [])].sort((a, b) => a - b);
+  const all = [...(g.parents.get(child) ?? [])].sort((a, b) => a - b);
+  // Raising parents (asuh) count only when nobody else is recorded (L10 item 3).
+  const near = all.filter((p) => !g.raised.has(`${p}>${child}`));
+  const ps = near.length ? near : all;
   const adoptive = ps.filter((p) => g.nonBio.has(`${p}>${child}`));
   const bio = ps.filter((p) => !g.nonBio.has(`${p}>${child}`));
   const cand = adoptive.length ? [...adoptive, ...bio.filter((b) => adoptive.some((a) => g.marriages.has(pairKey(a, b))))] : bio;

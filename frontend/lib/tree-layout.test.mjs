@@ -1013,3 +1013,28 @@ test("Rahman (BOARDS §1): rule M, divorce, widowed, adoption and the married-in
     assert.equal(crossings(L), 0);
   }
 });
+
+test("L10 item 3 (phase 08): a raising parent never wins over the birth parents; twin_group twins stand together", () => {
+  for (const [pname, geometry] of Object.entries(PRESETS)) {
+    const f = new Fam();
+    const h = f.p("Rahmat", "male", { born: "1960-01-01" });
+    const w = f.p("Nur", "female", { born: "1962-01-01" });
+    f.marry(h, w);
+    const dewi = f.p("Bu Dewi", "female", { born: "1958-01-01" });
+    const rudi = f.kid([h, w], "Rudi", "male", { born: "1990-01-01" });
+    f.link(dewi, rudi, false);
+    f.rels[f.rels.length - 1].nonbio_kind = "raised";
+    const wati = f.kid([dewi], "Wati", "female", { born: "1985-01-01", bio: false });
+    f.rels[f.rels.length - 1].nonbio_kind = "raised";
+    const [satu, , tiga] = ["Satu", "Dua", "Tiga"].map((n) => f.kid([h, w], n, "male"));
+    for (const id of [satu, tiga]) f.people.find((p) => p.id === id).twin_group = 1;
+    const people = byName(f.people);
+    const L = computeTreeLayout(people, f.rels, { geometry });
+    assert.deepEqual(invariants(L, people, f.rels), [], pname);
+    const under = (id) => L.families.find((x) => x.children.includes(id))?.parents.join();
+    assert.equal(under(rudi), [h, w].join(), `${pname}: Rudi hangs from his birth parents`);
+    assert.equal(under(wati), String(dewi), `${pname}: raised alone, Wati hangs from Bu Dewi`);
+    const kids = L.nodes.filter((n) => under(n.id) === [h, w].join()).sort((a, b) => a.x - b.x).map((n) => n.id);
+    assert.equal(Math.abs(kids.indexOf(satu) - kids.indexOf(tiga)), 1, `${pname}: the twins stand side by side`);
+  }
+});

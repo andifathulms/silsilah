@@ -38,6 +38,10 @@ export interface SegmentOptions {
   ghostIds?: Set<number>;
   /** Pending relationships: "s:{low}:{high}" for a spouse pair, "p:{parent}>{child}" for a parent link. */
   pendingPairs?: Set<string>;
+  /** Links that say "diasuh" (lib/family-rules.ts raisedLinks): a dotted drop, members only. None while GATES.asuh is off. */
+  raised?: Set<string>;
+  /** Twin sets (lib/family-rules.ts twinSets): one fork each. None while GATES.kembar is off. */
+  twins?: number[][];
 }
 
 const R = 8; // outer drops turn off the bar with this radius
@@ -61,6 +65,8 @@ export function layoutSegments(layout: TreeLayout, opts: SegmentOptions): { segm
   const byId = new Map<number, LayoutNode>(layout.nodes.map((n) => [n.id, n]));
   const ghosts = opts.ghostIds ?? new Set<number>();
   const pend = opts.pendingPairs ?? new Set<string>();
+  const raised = opts.privateMarks ? opts.raised ?? new Set<string>() : new Set<string>();
+  const twinOf = new Map((opts.twins ?? []).flatMap((set, i) => set.map((id): [number, number] => [id, i])));
   const segments: LineSegment[] = [];
   const pre: string[] = [];
   const couplesCount = new Map<number, number>();
@@ -118,19 +124,36 @@ export function layoutSegments(layout: TreeLayout, opts: SegmentOptions): { segm
     const group = `family:${f.key}`;
     const allGhost = f.children.length > 0 && f.children.every((c) => ghosts.has(c) || f.parents.every((p) => pend.has(`p:${p}>${c}`)));
     const famKind: LineKind = f.dashed ? "placeholderLink" : allGhost ? "pending" : "descent";
-    const lo = f.barLo;
-    const hi = f.barHi;
+    const isRaised = (c: number) => f.parents.some((p) => raised.has(`${p}>${c}`));
+    const isPending = (c: number) => ghosts.has(c) || f.parents.some((p) => pend.has(`p:${p}>${c}`));
+    // Twins: their drops leave the bar from one point, the middle of their cards (§8.3).
+    const forkX = new Map<number, number>();
+    if (!f.dashed) {
+      const sets = new Map<number, LayoutNode[]>();
+      for (const c of f.children) {
+        const n = byId.get(c);
+        const set = twinOf.get(c);
+        if (n && set != null && !f.adopted.includes(c) && !isPending(c)) sets.set(set, [...(sets.get(set) ?? []), n]);
+      }
+      for (const set of sets.values())
+        if (set.length > 1) for (const n of set) forkX.set(n.id, set.reduce((x, m) => x + m.x + W / 2, 0) / set.length);
+    }
+    const stops = [f.stemX, ...f.children.flatMap((c) => forkX.get(c) ?? (byId.has(c) ? byId.get(c)!.x + W / 2 : [])), ...(f.refs ?? []).map((q) => q.x)];
+    const lo = forkX.size ? Math.min(...stops) : f.barLo;
+    const hi = forkX.size ? Math.max(...stops) : f.barHi;
     const wide = hi - lo > 2 * R;
     const outer = (x: number) => (wide && Math.abs(x - lo) < 0.5 ? -1 : wide && Math.abs(x - hi) < 0.5 ? 1 : 0);
     const barStart = !wide || Math.abs(f.stemX - lo) < 0.5 ? lo : lo + R;
     const barEnd = !wide || Math.abs(f.stemX - hi) < 0.5 ? hi : hi - R;
-    if (f.barY > f.stemY) segments.push({ id: `stem:${f.key}`, kind: famKind, group, people: [...f.parents], x1: f.stemX, y1: f.stemY, x2: f.stemX, y2: f.barY });
-    const drops: { id: number; x: number; y: number; ref: boolean }[] = [];
+    const allRaised = famKind === "descent" && f.children.length > 0 && !(f.refs ?? []).length && f.children.every(isRaised);
+    if (f.barY > f.stemY) segments.push({ id: `stem:${f.key}`, kind: allRaised ? "raisedDrop" : famKind, group, people: [...f.parents], x1: f.stemX, y1: f.stemY, x2: f.stemX, y2: f.barY });
+    // `x`: where the drop leaves the bar; `to`: where it meets the card.
+    const drops: { id: number; x: number; to: number; y: number; ref: boolean }[] = [];
     for (const c of f.children) {
       const n = byId.get(c);
-      if (n) drops.push({ id: c, x: n.x + W / 2, y: n.y, ref: false });
+      if (n) drops.push({ id: c, x: forkX.get(c) ?? n.x + W / 2, to: n.x + W / 2, y: n.y, ref: false });
     }
-    for (const q of f.refs ?? []) drops.push({ id: q.id, x: q.x, y: q.y, ref: true });
+    for (const q of f.refs ?? []) drops.push({ id: q.id, x: q.x, to: q.x, y: q.y, ref: true });
     // the bar, split at the stem and every inner drop so the Jalur can take only its own stretch (§11.5)
     if (barEnd - barStart > 0.5) {
       const cuts = [barStart, barEnd, f.stemX, ...drops.map((d) => d.x)].filter((x) => x >= barStart - 0.5 && x <= barEnd + 0.5);
@@ -139,15 +162,16 @@ export function layoutSegments(layout: TreeLayout, opts: SegmentOptions): { segm
         segments.push({ id: `bar:${f.key}:${i - 1}`, kind: famKind, group, people: [...f.parents], x1: xs[i - 1], y1: f.barY, x2: xs[i], y2: f.barY });
     }
     for (const d of drops) {
-      const side = Math.abs(d.x - f.stemX) < 0.5 ? 0 : outer(d.x);
-      const pendingDrop = famKind === "placeholderLink" ? false : ghosts.has(d.id) || f.parents.some((p) => pend.has(`p:${p}>${d.id}`));
+      const fork = !d.ref && forkX.has(d.id);
+      const side = fork || Math.abs(d.x - f.stemX) < 0.5 ? 0 : outer(d.x);
+      const pendingDrop = famKind === "placeholderLink" ? false : isPending(d.id);
       const adopted = !d.ref && opts.privateMarks && f.adopted.includes(d.id);
-      const kind: LineKind = famKind === "placeholderLink" ? "placeholderLink" : pendingDrop ? "pending" : adopted ? "adoptedDrop" : "descent";
+      const kind: LineKind = famKind === "placeholderLink" ? "placeholderLink" : pendingDrop ? "pending" : !d.ref && isRaised(d.id) ? "raisedDrop" : adopted ? "adoptedDrop" : fork ? "twinFork" : "descent";
       const seg: LineSegment = { id: d.ref ? `ref:${f.key}:${d.id}` : `drop:${f.key}:${d.id}`, kind, group, people: [...f.parents, d.id] };
       if (side) {
         seg.points = [[d.x - side * R, f.barY], [d.x, f.barY], [d.x, d.y]];
         seg.r = R;
-      } else Object.assign(seg, { x1: d.x, y1: f.barY, x2: d.x, y2: d.y });
+      } else Object.assign(seg, { x1: d.x, y1: f.barY, x2: d.to, y2: d.y });
       if (kind === "adoptedDrop") seg.ring = [d.x, f.barY + 6];
       segments.push(seg);
     }
@@ -432,7 +456,8 @@ export function markPath(segments: LineSegment[], layout: TreeLayout, ids: numbe
     const child = f.parents.includes(u) && (f.children.includes(v) || (f.refs ?? []).some((q) => q.id === v)) ? v : u;
     const isRef = !f.children.includes(child);
     const n = byId.get(child);
-    const dropX = isRef ? (f.refs ?? []).find((q) => q.id === child)!.x : n ? n.x + W / 2 : f.stemX;
+    const fork = segments.find((s) => s.kind === "twinFork" && s.id === `drop:${f.key}:${child}`);
+    const dropX = isRef ? (f.refs ?? []).find((q) => q.id === child)!.x : fork ? fork.x1! : n ? n.x + W / 2 : f.stemX;
     on.add(`stem:${f.key}`);
     on.add(isRef ? `ref:${f.key}:${child}` : `drop:${f.key}:${child}`);
     const lo = Math.min(f.stemX, dropX) - 0.5;
@@ -580,10 +605,23 @@ export function lineChips(layout: TreeLayout, segments: LineSegment[], ctx: Chip
         if (!n || ghosts.has(c)) continue;
         const drop = n.x + W / 2;
         const beside = f.barY + 14 + CHIP_H > n.y - 2;
-        const chip: ChipSpec = { key: `chip:adopted:${f.key}:${c}`, text: w.chip.adopted, tone: "line", x: beside ? drop + 12 : drop, y: f.barY + (beside ? 8 : 14), anchor: beside ? "left" : "centre", w: chipWidth(w.chip.adopted, measure), group: `family:${f.key}`, people: [...f.parents, c] };
+        // "angkat", or "asuh" for a child who is only raised here.
+        const asuh = segById.get(`drop:${f.key}:${c}`)?.kind === "raisedDrop";
+        const text = asuh ? w.chip.raised : w.chip.adopted;
+        const chip: ChipSpec = { key: `chip:${asuh ? "raised" : "adopted"}:${f.key}:${c}`, text, tone: "line", x: beside ? drop + 12 : drop, y: f.barY + (beside ? 8 : 14), anchor: beside ? "left" : "centre", w: chipWidth(text, measure), group: `family:${f.key}`, people: [...f.parents, c] };
         out.push(chip);
         limits.set(chip, chip.y);
       }
+  // One "kembar" per fork, under the point it leaves the bar; 6 px below the bar when the row gap is short.
+  const forks = new Map<string, LineSegment[]>();
+  for (const s of segments) if (s.kind === "twinFork") forks.set(`${s.group}:${s.x1}`, [...(forks.get(`${s.group}:${s.x1}`) ?? []), s]);
+  for (const set of forks.values()) {
+    const { x1, y1, y2, group } = set[0];
+    const people = [...new Set(set.flatMap((s) => s.people))];
+    const chip: ChipSpec = { key: `chip:twins:${set[0].id}`, text: w.chip.twins, tone: "line", x: x1!, y: y1! + (y1! + 14 + CHIP_H > y2! - 2 ? 6 : 14), anchor: "centre", w: chipWidth(w.chip.twins, measure), group, people };
+    out.push(chip);
+    limits.set(chip, chip.y);
+  }
   for (const s of segments) {
     if (s.kind !== "pending" || !s.id.startsWith("drop:")) continue;
     const pieces = segmentPieces(s);

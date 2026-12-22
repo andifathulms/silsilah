@@ -315,6 +315,7 @@ function readGraph(people: Person[], relationships: Relationship[], opts: Layout
   const parents = new Map<number, number[]>();
   const children = new Map<number, number[]>();
   const nonBio = new Set<string>();
+  const raised = new Set<string>();
   const marriage = new Map<string, Marriage>();
   const spouseRows = new Map<string, Relationship[]>();
   const rels = [...relationships].sort((x, y) => x.id - y.id);
@@ -324,6 +325,7 @@ function readGraph(people: Person[], relationships: Relationship[], opts: Layout
     if (a === b || !byId.has(a) || !byId.has(b)) continue;
     if (r.type === "parent_child") {
       if (r.is_biological === false) nonBio.add(`${a}>${b}`);
+      if (r.is_biological === false && r.nonbio_kind === "raised") raised.add(`${a}>${b}`);
       push(parents, b, a);
       push(children, a, b);
     } else if (r.type === "spouse") {
@@ -367,7 +369,9 @@ function readGraph(people: Person[], relationships: Relationship[], opts: Layout
   const primary = new Map<number, number[]>();
   const secondary = new Map<number, number[]>();
   for (const [c, ps] of parents) {
-    const pri = choosePrimary(c, ps, override.get(c), byId, nonBio, marriage, children);
+    // Raising parents (asuh) count only when nobody else is recorded (L10 item 3).
+    const near = ps.filter((p) => !raised.has(`${p}>${c}`));
+    const pri = choosePrimary(c, near.length ? near : ps, override.get(c), byId, nonBio, marriage, children);
     primary.set(c, pri);
     const rest = ps.filter((p) => !pri.includes(p));
     if (rest.length) secondary.set(c, rest);
@@ -493,7 +497,7 @@ function twinGroups(kids: Person[], into: Map<number, number>) {
   const byId = new Map(kids.map((k) => [k.id, k]));
   const first = new Map<string, number>();
   for (const k of kids)
-    for (const key of [k.birth_order != null ? `o${k.birth_order}` : "", exactDate(k) ? `d${k.birth_date}` : ""]) {
+    for (const key of [k.birth_order != null ? `o${k.birth_order}` : "", exactDate(k) ? `d${k.birth_date}` : "", k.twin_group != null ? `t${k.twin_group}` : ""]) {
       if (!key) continue;
       const f = first.get(key);
       if (f == null) first.set(key, k.id);

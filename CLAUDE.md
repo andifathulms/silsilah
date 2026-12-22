@@ -251,7 +251,9 @@ above — don't scatter role checks inline in each view.
   children. Leluhur uses `computePedigreeLayout`: father left, mother
   right, dashed "belum diisi" boxes for missing parents, nothing folds.
 - One place per person. A child hangs from one set of parents (adoptive
-  before birth); other parents are panel text (`extraParents`), never a line.
+  before birth; raising parents only when no other parent is recorded);
+  other parents are panel text (`extraParents`), never a line. Twins (marked
+  as twins, or the same exact birth date) stand side by side.
   Someone met a second time is a reference card, "sudah tampil".
 - Spouse order: a couple stands husband left, wife right. A person with
   several partners stands in the middle, partners in marriage order, the
