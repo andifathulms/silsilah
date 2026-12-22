@@ -351,6 +351,15 @@ class MediaItemViewSet(TreeScopedMixin, viewsets.ModelViewSet):
         entitlements.check_storage(person.tree, size)
         serializer.save(person=person, size_bytes=size)
 
+    def perform_update(self, serializer):
+        # Filling in empty details is adding; changing written ones follows the usual rule. The file itself never
+        # changes here: a new image would pass by the storage limit.
+        item = serializer.instance
+        if item.caption or item.event_date:
+            self.check_can_change(item)
+        serializer.validated_data.pop("image", None)
+        serializer.save()
+
 
 class PersonFactViewSet(TreeScopedMixin, viewsets.ModelViewSet):
     """Sources and alternative versions of a person's facts.

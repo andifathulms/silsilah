@@ -36,7 +36,7 @@ rel_detail = RelationshipViewSet.as_view(
 )
 
 media_list = MediaItemViewSet.as_view({"get": "list", "post": "create"})
-media_detail = MediaItemViewSet.as_view({"delete": "destroy"})
+media_detail = MediaItemViewSet.as_view({"patch": "partial_update", "delete": "destroy"})
 
 event_list = LifeEventViewSet.as_view({"get": "list", "post": "create"})
 event_detail = LifeEventViewSet.as_view(

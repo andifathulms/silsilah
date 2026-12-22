@@ -185,6 +185,27 @@ async function request<T>(path: string, options: RequestInit = {}, opts?: Reques
   return read<T>(await send(path, options), opts);
 }
 
+/** A POST of form data that reports how much of the body went up (fetch cannot): the same headers as `send`, the same
+ *  ApiError as `request`. */
+function sendWithProgress<T>(path: string, form: FormData, onProgress: (fraction: number) => void): Promise<T> {
+  return new Promise<Response>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${API_BASE}${path}`);
+    const token = getToken();
+    if (token) xhr.setRequestHeader("Authorization", `Token ${token}`);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total > 0) onProgress(e.loaded / e.total);
+    };
+    xhr.onload = () => {
+      const body = xhr.status === 204 || xhr.status === 304 ? null : xhr.responseText;
+      resolve(new Response(body, { status: xhr.status, statusText: xhr.statusText }));
+    };
+    xhr.onerror = () => reject(new TypeError("Failed to fetch"));
+    xhr.onabort = () => reject(new DOMException("Aborted", "AbortError"));
+    xhr.send(form);
+  }).then((res) => read<T>(res));
+}
+
 /** Every item of a list endpoint: follows `next` to the last page. */
 async function listAll<T>(path: string): Promise<T[]> {
   const items: T[] = [];
@@ -245,6 +266,10 @@ export const api = {
     }),
 
   me: (opts?: RequestOptions) => request<User>("/auth/me/", {}, opts),
+
+  /** The account's own name; nothing else can be changed there. */
+  updateMe: (body: { first_name: string; last_name: string }) =>
+    request<User>("/auth/me/", { method: "PATCH", body: JSON.stringify(body) }),
 
   logout: () => request<void>("/auth/logout/", { method: "POST" }),
 
@@ -577,17 +602,29 @@ export const api = {
     personId: number,
     file: File,
     caption: string,
-    eventDate: string
+    eventDate: string,
+    onProgress?: (fraction: number) => void
   ) => {
     const form = new FormData();
     form.append("image", file);
     if (caption) form.append("caption", caption);
     if (eventDate) form.append("event_date", eventDate);
-    return request<MediaItem>(`/trees/${treeId}/people/${personId}/media/`, {
-      method: "POST",
-      body: form,
-    });
+    const path = `/trees/${treeId}/people/${personId}/media/`;
+    if (onProgress) return sendWithProgress<MediaItem>(path, form, onProgress);
+    return request<MediaItem>(path, { method: "POST", body: form });
   },
+
+  /** A photo's caption and date, after the upload; the file itself never changes. */
+  updateMedia: (
+    treeId: number,
+    personId: number,
+    mediaId: number,
+    body: { caption: string; event_date: string | null }
+  ) =>
+    request<MediaItem>(`/trees/${treeId}/people/${personId}/media/${mediaId}/`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
 
   deleteMedia: (treeId: number, personId: number, mediaId: number) =>
     request<void>(`/trees/${treeId}/people/${personId}/media/${mediaId}/`, {
@@ -687,7 +724,7 @@ export const api = {
   cancelPatungan: (token: string) =>
     request<Patungan>(`/patungan/${token}/cancel/`, { method: "POST" }),
 
-  contribute: (token: string, body: { name: string; email?: string; amount: number }) =>
+  contribute: (token: string, body: { name?: string; email?: string; amount: number; anonymous?: boolean }) =>
     request<{ order_id: string; redirect_url: string }>(`/patungan/${token}/contribute/`, {
       method: "POST",
       body: JSON.stringify(body),

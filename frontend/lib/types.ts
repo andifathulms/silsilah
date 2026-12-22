@@ -1,5 +1,12 @@
 export type Role = "owner" | "editor" | "viewer" | null;
 
+/** An account as a tree shows it: its own name, else the person it claimed there, else the username; the gender of
+ *  that person gives its initial the round or square shape (DECISIONS §3.6). Members only, never public. */
+export interface UserRef {
+  name: string;
+  gender: string;
+}
+
 export interface User {
   id: number;
   username: string;
@@ -8,6 +15,8 @@ export interface User {
   last_name?: string;
   /** The name other people see: first and last name, else a tidy form of the email (never the username). */
   display_name: string;
+  /** The gender of the first person this account claimed in any tree; "" when none. */
+  gender?: string;
   /** Silsilah staff: writes the blog at /staf/blog. */
   is_staff?: boolean;
   is_superuser?: boolean;
@@ -41,6 +50,7 @@ export interface Tree {
   /** Backup admin (Admin cadangan). */
   backup_owner?: number | null;
   backup_owner_username?: string | null;
+  backup_owner_ref?: UserRef | null;
   /** Can the requester approve proposals (owner, or backup while owner is away)? */
   my_can_review?: boolean;
   /** Days since the owner opened the tree (owner and backup only). */
@@ -54,6 +64,10 @@ export interface Tree {
   my_person?: number | null;
   /** Person the requester's pending claim is for. */
   my_claim_pending?: number | null;
+  /** That person's name with titles ("Dewi Rahman, S.Pd."). */
+  my_person_name?: string | null;
+  /** The newest of the tree's creation and its latest change request. */
+  last_activity_at?: string;
 }
 
 export type ApprovalMode = "off" | "contributors";
@@ -76,6 +90,7 @@ export interface Person {
   claimed_by?: number | null;
   claimed_by_username?: string | null;
   claimed_by_name?: string | null;
+  claimed_by_ref?: UserRef | null;
   nickname?: string;
   title_prefix?: string;
   title_suffix?: string;
@@ -200,6 +215,7 @@ export interface ChangeLogEntry {
   person: number;
   changed_by: number | null;
   changed_by_username: string | null;
+  changed_by_ref?: UserRef | null;
   changed_at: string;
   diff: Record<string, [unknown, unknown]>;
 }
@@ -214,6 +230,10 @@ export interface Membership {
   /** The invite code they joined with, e.g. "DARMO-7K4PQ9". */
   joined_via_code?: string | null;
   joined_at?: string | null;
+  user_ref?: UserRef | null;
+  /** The person this member claimed in the tree, and its name with titles. */
+  person: number | null;
+  person_name: string | null;
 }
 
 export interface JoinRequest {
@@ -242,6 +262,9 @@ export interface JoinRequest {
   message: string;
   /** Who made the share link this came through; null for requests made with a code. */
   via_share_link_by: string | null;
+  user_ref?: UserRef | null;
+  /** Who the chosen person is: "anak Ahmad & Siti", "istri Budi", or "". */
+  person_hint: string;
 }
 
 export interface JoinResult {
@@ -272,6 +295,7 @@ export interface Invitation {
   role: "editor" | "viewer";
   token: string;
   invited_by_username: string | null;
+  invited_by_ref?: UserRef | null;
   accepted_by: number | null;
   accepted_at: string | null;
   created_at: string;
@@ -322,6 +346,7 @@ export interface Comment {
   person: number;
   author: number | null;
   author_username: string | null;
+  author_ref?: UserRef | null;
   body: string;
   created_at: string;
 }
@@ -360,6 +385,7 @@ export interface ShareLink {
   allow_join_requests: boolean;
   scope: "branch" | "whole_tree";
   can_revoke: boolean;
+  created_by_ref?: UserRef | null;
   created_at: string;
 }
 
@@ -444,6 +470,8 @@ export interface Catalog {
   warisan_cap: number;
   warisan_left: number;
   min_contribution: number;
+  /** Digits only, 62…: where to ask about a manual payment. */
+  contact_whatsapp?: string;
 }
 
 export interface PaymentRecord {
@@ -464,6 +492,8 @@ export interface PaymentStatus extends PaymentRecord {
   return_path: string;
   can_simulate: boolean;
   bank_transfer: string;
+  /** Where to send a manual transfer; empty strings when unset or for other providers. */
+  manual: { bank: string; account_number: string; holder: string; qris_url: string; whatsapp: string };
 }
 
 export interface Patungan {
@@ -479,6 +509,8 @@ export interface Patungan {
   contributors: { name: string; amount: number; paid_at: string | null }[];
   created_at: string;
   funded_at: string | null;
+  /** The owner's first name; "" without one. */
+  created_by_name: string;
 }
 
 export interface TreeBilling {
@@ -489,6 +521,8 @@ export interface TreeBilling {
   is_owner: boolean;
   payments?: PaymentRecord[];
   patungan?: Patungan[];
+  /** The token of the newest open patungan, for every member; null when none. */
+  open_patungan: string | null;
 }
 
 export interface PrintOrder {
@@ -504,6 +538,13 @@ export interface PrintOrder {
   address: string;
   city: string;
   postal_code: string;
+  province: string;
+  /** Kecamatan. */
+  district: string;
+  /** Kelurahan / desa. */
+  village: string;
+  /** The poster studio's choices (PosterQuery keys). */
+  options: Record<string, string>;
   notes: string;
   status: "awaiting_payment" | "paid" | "in_production" | "shipped" | "cancelled";
   tracking_number: string;
@@ -604,6 +645,7 @@ export interface PersonFact {
   attachment: string | null;
   created_by: number | null;
   created_by_username: string | null;
+  created_by_ref?: UserRef | null;
   created_at: string;
 }
 
@@ -611,6 +653,7 @@ export interface ChangeRequestComment {
   id: number;
   author: number | null;
   author_username: string | null;
+  author_ref?: UserRef | null;
   body: string;
   created_at: string;
 }
@@ -622,6 +665,7 @@ export interface ChangeRequest {
   author_username: string | null;
   /** First name, else the username (phase 03). */
   author_name: string | null;
+  author_ref?: UserRef | null;
   author_role: Role;
   kind: "proposal" | "suggestion";
   status: ChangeStatus;
@@ -630,9 +674,11 @@ export interface ChangeRequest {
   created_at: string;
   updated_at: string;
   reviewed_by_username: string | null;
+  reviewed_by_ref?: UserRef | null;
   reviewed_at: string | null;
   review_note: string;
   reverted_by_username: string | null;
+  reverted_by_ref?: UserRef | null;
   reverted_at: string | null;
   ops: ChangeOp[];
   comments: ChangeRequestComment[];
@@ -656,6 +702,7 @@ export interface HeritageItem {
   date: string | null;
   created_by: number | null;
   created_by_username: string | null;
+  created_by_ref?: UserRef | null;
   created_at: string;
 }
 

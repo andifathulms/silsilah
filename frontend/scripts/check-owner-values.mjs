@@ -17,7 +17,7 @@ for (const dir of ["app", "components", "lib"]) {
 }
 for (const [name, files] of found) console.log(`${name}  ${[...files].join(", ")}`);
 if (found.size && process.env.REQUIRE_OWNER_VALUES === "1") {
-  console.error(`\n${found.size} owner values are missing. Fill them in frontend/lib/legal-copy.ts (docs/redesign/OWNER-INPUTS.md Part B).`);
+  console.error(`\n${found.size} owner values are missing. Fill them in frontend/lib/legal-copy.ts and frontend/lib/owner-values.ts (docs/redesign/OWNER-INPUTS.md Part B).`);
   process.exit(1);
 }
 console.log(found.size ? `\n${found.size} owner values still open (allowed here).` : "No owner values missing.");
