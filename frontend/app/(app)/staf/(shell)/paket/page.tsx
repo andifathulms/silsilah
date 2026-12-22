@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ApiError, staff, type StaffPlans, type StaffTreeRow } from "@/lib/api";
-import { ErrorNote, Head, PlanPill, ago, date, n } from "@/components/staff/ui";
+import { ErrorNote, Head, PlanPill } from "@/components/staff/ui";
+import { ago, date, n } from "@/lib/staff-format";
 
 /** /staf/paket: paid trees, what ends soon (with a reminder email), what
  * lapsed, and giving a plan (superadmin). */
@@ -18,7 +19,7 @@ export default function PlansPage() {
   if (!data) return <div className="st-page"><ErrorNote error={error} />{!error && <p className="muted">Memuat…</p>}</div>;
   return (
     <div className="st-page">
-      <Head title="Paket & langganan" sub="Yang berjalan, yang hampir habis, dan hadiah paket" />
+      <Head title="Paket & langganan" subtitle="Yang berjalan, yang hampir habis, dan hadiah paket" />
       <ErrorNote error={error} />
       <dl className="bo-kpis">
         <div className="bo-kpi"><dt>Pohon berbayar</dt><dd className="num">{n(data.paid_trees)}</dd><span className="bo-delta">paket aktif sekarang</span></div>

@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { ApiError, staff, type Paged, type StaffPayment } from "@/lib/api";
-import { ErrorNote, Filters, Head, Pager, ago, dateTime, n, rupiah } from "@/components/staff/ui";
+import { ErrorNote, Filters, Head, Pager } from "@/components/staff/ui";
+import { ago, dateTime, n, rupiah } from "@/lib/staff-format";
 
 type S = "pending" | "paid" | "failed";
 type Data = Paged<StaffPayment> & { counts: Record<string, number>; revenue: { days: number; total: number; by_product: [string, number][] } };
@@ -31,14 +32,14 @@ export default function PaymentsPage() {
   const c = data?.counts ?? {};
   return (
     <div className="st-page">
-      <Head title="Pembayaran" sub="Transfer manual dikonfirmasi di sini">
+      <Head title="Pembayaran" subtitle="Transfer manual dikonfirmasi di sini" actions={<>
         {data && (
           <div className="bo-revenue">
             <span className="muted text-xs">Pendapatan {data.revenue.days} hari</span>
             <strong className="num">{rupiah(data.revenue.total)}</strong>
           </div>
         )}
-      </Head>
+      </>} />
       <ErrorNote error={error} />
       <div className="st-toolbar">
         <Filters label="Status" value={st} onChange={(s) => { setSt(s); setPage(1); }} items={[

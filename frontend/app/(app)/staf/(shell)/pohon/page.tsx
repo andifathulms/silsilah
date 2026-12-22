@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
 import { staff, type Paged, type StaffTreeRow } from "@/lib/api";
-import { ErrorNote, Filters, Head, Pager, PlanPill, ago, n } from "@/components/staff/ui";
+import { ErrorNote, Filters, Head, Pager, PlanPill } from "@/components/staff/ui";
+import { ago, n } from "@/lib/staff-format";
 
 type F = "" | "paid" | "full" | "approval" | "away";
 
@@ -34,12 +35,12 @@ function Trees() {
   const c = data?.counts ?? {};
   return (
     <div className="st-page">
-      <Head title="Pohon" sub="Ukuran dan aktivitas, tanpa isi">
+      <Head title="Pohon" subtitle="Ukuran dan aktivitas, tanpa isi" actions={<>
         <div className="st-seg" role="group" aria-label="Urutkan">
           <button className="sm" aria-pressed={sort === "new"} onClick={() => setSort("new")}>Terbaru</button>
           <button className="sm" aria-pressed={sort === "people"} onClick={() => setSort("people")}>Terbesar</button>
         </div>
-      </Head>
+      </>} />
       <ErrorNote error={error} />
       <div className="st-toolbar">
         <Filters label="Saring" value={filter} onChange={(f) => { setFilter(f); setPage(1); }} items={[

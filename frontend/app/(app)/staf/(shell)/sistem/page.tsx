@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { staff, type Paged, type StaffAction, type StaffSystem } from "@/lib/api";
-import { ErrorNote, Filters, Head, Pager, ago, bytes, dateTime, n } from "@/components/staff/ui";
+import { ErrorNote, Filters, Head, Pager } from "@/components/staff/ui";
+import { ago, bytes, dateTime, n } from "@/lib/staff-format";
 
 type A = "" | "payment" | "print" | "plan" | "tree" | "user" | "blog";
 
@@ -29,7 +30,7 @@ export default function SystemPage() {
 
   return (
     <div className="st-page">
-      <Head title="Sistem & log" sub="Server bersama dengan dearguest" />
+      <Head title="Sistem & log" subtitle="Server bersama dengan dearguest" />
       <ErrorNote error={error} />
       {sys && (
         <>

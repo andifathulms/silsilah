@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ApiError, staff, type Paged, type StaffPrint } from "@/lib/api";
-import { ErrorNote, Filters, Head, Pager, date, dateTime, rupiah } from "@/components/staff/ui";
+import { ErrorNote, Filters, Head, Pager } from "@/components/staff/ui";
+import { date, dateTime, rupiah } from "@/lib/staff-format";
 
 type S = StaffPrint["status"];
 const LABEL: Record<S, string> = {
@@ -26,7 +27,7 @@ export default function PrintsPage() {
   const c = data?.counts ?? {};
   return (
     <div className="st-page">
-      <Head title="Pesanan cetak" sub="Dari bayar sampai terkirim" />
+      <Head title="Pesanan cetak" subtitle="Dari bayar sampai terkirim" />
       <ErrorNote error={error} />
       <Filters label="Status" value={st} onChange={(s) => { setSt(s); setPage(1); }}
         items={(Object.keys(LABEL) as S[]).map((k) => [k, LABEL[k], c[k]])} />

@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { staff, type StaffOverview } from "@/lib/api";
-import { ErrorNote, Filters, Head, KpiTile, ago, n, rupiahShort } from "@/components/staff/ui";
+import { ErrorNote, Filters, Head, Kpi } from "@/components/staff/ui";
+import { ago, n, rupiahShort } from "@/lib/staff-format";
 
 const WHEN = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long", year: "numeric" });
 const SHORT = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -20,19 +21,19 @@ export default function OverviewPage() {
 
   return (
     <div className="st-page">
-      <Head title="Ringkasan" sub={WHEN.format(new Date())}>
+      <Head title="Ringkasan" subtitle={WHEN.format(new Date())} actions={
         <Filters label="Rentang" value={days} onChange={setDays} items={[["7", "7 hari", undefined], ["30", "30 hari", undefined], ["90", "90 hari", undefined]]} />
-      </Head>
+      } />
       <ErrorNote error={error} />
       {!data ? (
         <p className="muted">Memuat…</p>
       ) : (
         <>
           <dl className="bo-kpis">
-            <KpiTile label="Pengguna baru" kpi={data.kpis.new_users} />
-            <KpiTile label="Pohon aktif" kpi={data.kpis.active_trees} />
-            <KpiTile label="Orang ditambahkan" kpi={data.kpis.people_added} />
-            <KpiTile label="Pendapatan" kpi={data.kpis.revenue} format={rupiahShort} />
+            <Kpi label="Pengguna baru" kpi={data.kpis.new_users} />
+            <Kpi label="Pohon aktif" kpi={data.kpis.active_trees} />
+            <Kpi label="Orang ditambahkan" kpi={data.kpis.people_added} />
+            <Kpi label="Pendapatan" kpi={data.kpis.revenue} format={rupiahShort} />
           </dl>
 
           <div className="bo-grid2">

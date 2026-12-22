@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Eye, Lock } from "lucide-react";
 import { ApiError, staff, type StaffTreeDetail } from "@/lib/api";
-import { ErrorNote, Head, PlanPill, ago, bytes, date, dateTime, n, rupiah , PAY_STATUS, PRINT_STATUS, StatusPill } from "@/components/staff/ui";
+import { ErrorNote, Head, PlanPill, PAY_STATUS, PRINT_STATUS, StatusPill } from "@/components/staff/ui";
+import { ago, bytes, date, dateTime, n, rupiah } from "@/lib/staff-format";
 
 const KINSHIP: Record<string, string> = { umum: "Umum", jawa: "Jawa", sunda: "Sunda", batak: "Batak", minang: "Minang", bugis: "Bugis" };
 
@@ -41,9 +42,9 @@ export default function TreeDetailPage({ params }: { params: Promise<{ id: strin
   return (
     <div className="st-page">
       <Link href="/staf/pohon" className="st-crumb bo-crumb"><ArrowLeft size={14} /> Semua pohon</Link>
-      <Head title={t.name} sub={<>milik <Link href={`/staf/pengguna/${t.owner.id}`}>{t.owner.name || t.owner.username}</Link> · dibuat {date(t.created_at)}</>}>
+      <Head title={t.name} subtitle={`milik ${t.owner.name || t.owner.username} · dibuat ${date(t.created_at)}`} actions={<>
         <PlanPill code={t.plan} name={t.plan_name} />
-      </Head>
+      </>} />
       <ErrorNote error={error} />
 
       <dl className="bo-kpis">

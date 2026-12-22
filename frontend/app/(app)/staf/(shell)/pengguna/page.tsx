@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { staff, type Paged, type StaffUserRow } from "@/lib/api";
-import { ErrorNote, Filters, Head, Pager, PlanPill, ago, n } from "@/components/staff/ui";
+import { ErrorNote, Filters, Head, Pager, PlanPill } from "@/components/staff/ui";
+import { ago, n } from "@/lib/staff-format";
 
 type F = "" | "owners" | "paying" | "inactive" | "staff";
 
@@ -26,7 +27,7 @@ export default function UsersPage() {
   const c = data?.counts ?? {};
   return (
     <div className="st-page">
-      <Head title="Pengguna" sub="Akun, cara masuk, pohon yang dimiliki dan diikuti" />
+      <Head title="Pengguna" subtitle="Akun, cara masuk, pohon yang dimiliki dan diikuti" />
       <ErrorNote error={error} />
       <div className="st-toolbar">
         <Filters label="Saring" value={filter} onChange={(f) => { setFilter(f); setPage(1); }} items={[

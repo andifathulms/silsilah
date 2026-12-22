@@ -4,7 +4,8 @@ import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { ApiError, staff, type StaffUserDetail } from "@/lib/api";
-import { ErrorNote, Head, PlanPill, ago, date, dateTime, n, rupiah, useStaffUser , PAY_STATUS, PRINT_STATUS, StatusPill } from "@/components/staff/ui";
+import { ErrorNote, Head, PlanPill, useStaffUser, PAY_STATUS, PRINT_STATUS, StatusPill } from "@/components/staff/ui";
+import { ago, date, dateTime, n, rupiah } from "@/lib/staff-format";
 
 const ROLE: Record<string, string> = { owner: "Pemilik", editor: "Editor", viewer: "Viewer" };
 
@@ -45,11 +46,11 @@ export default function UserDetailPage({ params }: { params: Promise<{ id: strin
   return (
     <div className="st-page">
       <Link href="/staf/pengguna" className="st-crumb bo-crumb"><ArrowLeft size={14} /> Semua pengguna</Link>
-      <Head title={u.name || u.username} sub={<>{u.username} · {u.email || "tanpa email"} · masuk lewat {u.login === "google" ? "Google" : "kata sandi"}</>}>
+      <Head title={u.name || u.username} subtitle={`${u.username} · ${u.email || "tanpa email"} · masuk lewat ${u.login === "google" ? "Google" : "kata sandi"}`} actions={<>
         {!u.is_active && <span className="bo-pill bad">Nonaktif</span>}
         {u.is_superuser ? <span className="bo-pill gold">Superadmin</span> : u.is_staff ? <span className="bo-pill">Staf</span> : null}
         <PlanPill code={u.plan.code} name={u.plan.name} />
-      </Head>
+      </>} />
       <ErrorNote error={error} />
 
       <div className="bo-grid2">

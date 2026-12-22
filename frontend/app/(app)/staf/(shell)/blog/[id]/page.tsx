@@ -10,7 +10,6 @@ import { ApiError, staffBlog, type ArticleFields, type StaffArticle } from "@/li
 import { num } from "@/lib/format";
 import { STATE_LABEL, toWibInput, wibLabel } from "@/components/staff/useStaff";
 import { useStaffUser } from "@/components/staff/ui";
-import "@/components/blog/blog.css";
 
 type Form = Required<Pick<StaffArticle, "title" | "slug" | "excerpt" | "body" | "category" | "cover_alt" | "author_name" | "seo_title">>;
 const FIELDS: (keyof Form)[] = ["title", "slug", "excerpt", "body", "category", "cover_alt", "author_name", "seo_title"];
