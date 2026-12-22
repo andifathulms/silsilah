@@ -427,7 +427,14 @@ function PersonShell() {
 
             <TabPanel id="lini-masa" active={tab} idPrefix="profile">
               <div className="prof-column">
-                <LifeTimeline treeId={treeId} person={person} canEdit={canEdit} redacted={person._private_redacted} />
+                <LifeTimeline
+                  treeId={treeId}
+                  person={person}
+                  people={graph?.people ?? [person]}
+                  relationships={graph?.relationships ?? []}
+                  canEdit={canEdit}
+                  redacted={person._private_redacted}
+                />
               </div>
             </TabPanel>
 

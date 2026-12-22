@@ -717,3 +717,16 @@ aside.prof-hero { padding: var(--s-6); }
 .prof-rows { display: flex; flex-direction: column; }
 .prof-compare:empty { display: none; }
 .prof-compare { display: flex; flex-direction: column; gap: var(--s-2); }
+/* Lini masa (07 Task 25; Profil frame 3): 40 px circles joined by a 1 px line. */
+.prof-timeline { display: flex; flex-direction: column; gap: var(--s-4); }
+.prof-lock-row { display: flex; align-items: flex-start; gap: var(--s-2); margin: 0; padding: var(--s-3) var(--s-4); border: 1px solid var(--info-edge);
+  border-radius: var(--r-md); background: var(--info-tint); color: var(--ink-soft); font: 400 var(--t-small)/var(--lh-small) var(--font-sans); }
+.prof-lock-row > svg { flex: none; margin-top: 2px; color: var(--info); }
+.prof-line { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.prof-step { position: relative; display: flex; align-items: flex-start; gap: var(--s-4); }
+.prof-step:not(:last-child)::before { content: ""; position: absolute; left: 20px; top: 40px; bottom: 0; width: 1px; background: var(--border); }
+.prof-step-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; box-sizing: border-box; border: 1.5px solid var(--border-control);
+  border-radius: 50%; background: var(--surface); color: var(--ink-soft); }
+.prof-step-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; padding: var(--s-2) 0 var(--s-5); }
+.prof-step-title { margin: 0; color: var(--ink); font: 600 var(--t-body)/var(--lh-body) var(--font-sans); }
+.prof-step-when { margin: 0; color: var(--muted); font: 400 var(--t-small)/var(--lh-small) var(--font-sans); }
