@@ -607,17 +607,17 @@ class PlacesView(APIView):
             })
 
         for e in events:
-            add(e.place, e.person, e.get_type_display(), e.date)
+            add(e.place, e.person, e.type, e.date)
 
         # Places recorded on the people themselves. A living person's
         # birthplace and domicile are private, like their birth date.
         for p in tree.people.filter(is_archived=False):
             private_ok = is_editor or not p.is_living
             if private_ok:
-                add(p.birth_place, p, "Birth", p.birth_date)
-            add(p.origin_place, p, "Home village", None)
-            add(p.death_place, p, "Death", p.death_date)
-            add(p.burial_place, p, "Grave", None)
+                add(p.birth_place, p, "birth", p.birth_date)
+            add(p.origin_place, p, "origin", None)
+            add(p.death_place, p, "death", p.death_date)
+            add(p.burial_place, p, "burial", None)
 
         result = sorted(places.values(), key=lambda p: -p["count"])
         return Response({"places": result})

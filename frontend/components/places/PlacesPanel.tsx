@@ -38,7 +38,7 @@ export default function PlacesPanel({ treeId }: { treeId: number }) {
             {p.entries.slice(0, 8).map((e, i) => (
               <Link key={i} href={`/trees/${treeId}/person/${e.person}`} className="place-chip">
                 {e.name}
-                <span className="muted"> · {e.kind}</span>
+                <span className="muted"> · {t("places.kind." + e.kind)}</span>
               </Link>
             ))}
           </div>

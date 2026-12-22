@@ -242,6 +242,8 @@ class TreeSerializer(serializers.ModelSerializer):
     )
     backup_owner_ref = UserRefField("backup_owner", tree="id")
     my_person_name = serializers.SerializerMethodField()
+    # The newest of the tree's creation and its latest change request (the dashboard's "last activity").
+    last_activity_at = serializers.SerializerMethodField()
     my_can_review = serializers.SerializerMethodField()
     owner_inactive_days = serializers.SerializerMethodField()
     takeover_state = serializers.SerializerMethodField()
@@ -283,6 +285,7 @@ class TreeSerializer(serializers.ModelSerializer):
             "my_person_name",
             "my_claim_pending",
             "join_request_count",
+            "last_activity_at",
         ]
         read_only_fields = ["id", "owner", "created_at", "plan_expires_at"]
 
@@ -306,6 +309,11 @@ class TreeSerializer(serializers.ModelSerializer):
         if tree.role_for(value) != TreeMembership.ROLE_EDITOR:
             raise serializers.ValidationError("The backup admin must be one of the tree's editors.")
         return value
+
+    def get_last_activity_at(self, obj):
+        # Create and takeover responses carry no annotation.
+        value = getattr(obj, "last_activity_at", None) or obj.created_at
+        return serializers.DateTimeField().to_representation(value)
 
     def get_my_can_review(self, obj):
         user = self._user()

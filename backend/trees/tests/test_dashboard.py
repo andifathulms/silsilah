@@ -81,3 +81,49 @@ class DisplayRefTests(APITestCase):
             return len(ctx.captured_queries)
 
         self.assertEqual(count(3), count(10))
+
+
+class TreeActivityTests(APITestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user("owner", "o@example.com", "pass12345")
+        self.client.force_authenticate(self.owner)
+
+    def make_tree(self, name):
+        tree = Tree.objects.create(name=name, owner=self.owner)
+        TreeMembership.objects.create(tree=tree, user=self.owner, role="owner")
+        return tree
+
+    def activity(self, tree):
+        res = self.client.get("/api/trees/")
+        rows = res.data["results"] if isinstance(res.data, dict) else res.data
+        return next(t["last_activity_at"] for t in rows if t["id"] == tree.id)
+
+    def test_activity_is_creation_then_latest_request(self):
+        from datetime import timedelta
+
+        from rest_framework.fields import DateTimeField
+
+        from proposals.models import ChangeRequest
+
+        tree = self.make_tree("Pohon A")
+        self.assertEqual(self.activity(tree), DateTimeField().to_representation(tree.created_at))
+        req = ChangeRequest.objects.create(tree=tree, author=self.owner)
+        later = tree.created_at + timedelta(days=3)
+        ChangeRequest.objects.filter(pk=req.pk).update(created_at=later)
+        self.assertEqual(self.activity(tree), DateTimeField().to_representation(later))
+
+    def test_queryset_is_one_query(self):
+        from trees.views import TreeViewSet
+
+        def evaluate():
+            view = TreeViewSet()
+            view.request = type("R", (), {"user": self.owner})()
+            with self.assertNumQueries(1):
+                list(view.get_queryset())
+
+        for i in range(3):
+            self.make_tree(f"Pohon {i}")
+        evaluate()
+        for i in range(5):
+            self.make_tree(f"Pohon lagi {i}")
+        evaluate()

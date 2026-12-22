@@ -34,10 +34,17 @@ class TreeViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated, IsTreeOwner]
 
     def get_queryset(self):
+        from django.db.models import OuterRef, Subquery
+        from django.db.models.functions import Coalesce, Greatest
+
+        from proposals.models import ChangeRequest
+
         user = self.request.user
+        latest = ChangeRequest.objects.filter(tree=OuterRef("pk")).order_by("-created_at").values("created_at")[:1]
         return (
             Tree.objects.filter(memberships__user=user)
             .distinct()
+            .annotate(last_activity_at=Greatest("created_at", Coalesce(Subquery(latest), "created_at")))
             .order_by("-created_at")
         )
 

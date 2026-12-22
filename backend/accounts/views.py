@@ -4,7 +4,7 @@ from django.contrib.auth.tokens import default_token_generator
 from django.db import transaction
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -72,11 +72,27 @@ class LogoutView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class ProfileNameSerializer(serializers.Serializer):
+    """The only things an account changes about itself here: its own name."""
+
+    first_name = serializers.CharField(max_length=150)
+    last_name = serializers.CharField(max_length=150, allow_blank=True, required=False)
+
+
 class MeView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
         return Response(UserSerializer(request.user).data)
+
+    def patch(self, request):
+        ser = ProfileNameSerializer(data=request.data, partial=False)
+        ser.is_valid(raise_exception=True)
+        user = request.user
+        for field, value in ser.validated_data.items():
+            setattr(user, field, value)
+        user.save(update_fields=list(ser.validated_data))
+        return Response(UserSerializer(user).data)
 
 
 class GoogleLoginView(APIView):
