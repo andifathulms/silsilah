@@ -1,6 +1,6 @@
-import { RELATIONSHIP_DATA_DEFAULTS, RELATIONSHIP_DATA_FIELDS } from "./types";
-import { fullName } from "./people";
-import type { ChangeOp, ChangeRequest, Person, Relationship, RelationshipDataField } from "./types";
+import { RELATIONSHIP_DATA_DEFAULTS, RELATIONSHIP_DATA_FIELDS } from "./types.ts";
+import { fullName } from "./people.ts";
+import type { ChangeOp, ChangeRequest, Person, Relationship, RelationshipDataField } from "./types.ts";
 
 /**
  * Pending proposals drawn on the tree: people they would add become "ghost"

@@ -40,6 +40,25 @@ export const PERSON_FIELDS = [
   "ethnicity",
 ] as const;
 export type PersonField = (typeof PERSON_FIELDS)[number];
+
+/** The words of every field a change or a change-log row can name (07 Task 13): `PERSON_FIELDS`, the server's
+ *  `TRACKED_FIELDS` (`is_archived`, `photo`), the contact fields and `Relationship.DATA_FIELDS`. */
+export const FIELD_LABELS: Record<string, string> = Object.fromEntries(
+  [
+    ...PERSON_FIELDS,
+    "is_archived",
+    "photo",
+    "phone",
+    "contact_email",
+    "contact_visibility",
+    ...RELATIONSHIP_DATA_FIELDS,
+  ].map((f) => [f, `cr.field.${f}`])
+);
+
+/** The label key of a field; "Data lain" for one this list does not know. */
+export function fieldLabelKey(name: string): string {
+  return FIELD_LABELS[name] ?? "cr.field.other";
+}
 export type PersonValues = Partial<Record<PersonField, unknown>>;
 
 function clean(values: PersonValues): PersonValues {

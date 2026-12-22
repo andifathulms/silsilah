@@ -48,7 +48,7 @@ export function useOpFormat(): OpFormat {
   return useCallback(
     (field, value, precision = "exact") => {
       if (value === null || value === undefined || value === "") return t("cr.empty");
-      if (field === "is_living") return value ? t("cr.yes") : t("cr.no");
+      if (field === "is_living") return value ? t("hist.valueAlive") : t("hist.valueDead");
       if (field === "gender") return t(`gender.${value}`);
       if (field.endsWith("_precision")) return t(`pf.precision.${value}`);
       if (field === "end_reason") return t(`marriage.reason.${value}`);
