@@ -11,7 +11,7 @@
 // before   async ({ context, call }) => {}: before the page opens (cookies, data)
 // steps    async (page, { viewport }) => {}: after it has loaded; ends in the state to check
 import { createHash } from "node:crypto";
-import { SHARE } from "./fixture.mjs";
+import { SHARE, openSupport } from "./fixture.mjs";
 import { WEB } from "./stack.mjs";
 
 export const ROUTES = [
@@ -140,4 +140,16 @@ export const ROUTES = [
   { id: "pay", path: "/pay/patungan-rahman", as: null, themes: ["L"], from: 7 },
   { id: "checkout", path: "/checkout/SIL-8F2KQ7", as: "demo", themes: ["L"], from: 7 },
   { id: "akun", path: "/akun", as: "demo", themes: ["L", "D"], from: 7 },
+  { id: "blog", path: "/blog", as: null, themes: ["L"], from: 9 },
+  { id: "blog-kategori", path: "/blog?kategori=tradisi", as: null, themes: ["L"], from: 9 },
+  { id: "blog-article", path: "/blog/mencatat-pernikahan-kedua", as: null, themes: ["L"], from: 9 },
+  { id: "staf", path: "/staf", as: "staf", themes: ["L"], from: 9 },
+  { id: "staf-pohon", path: "/staf/pohon", as: "staf", themes: ["L"], from: 9 },
+  { id: "staf-cetak", path: "/staf/cetak", as: "staf", themes: ["L"], from: 9 },
+  { id: "staf-blog", path: "/staf/blog", as: "staf", themes: ["L"], from: 9 },
+  /** The support view needs an open session: the fixture opens one, once per run (09 Task 1). */
+  { id: "staf-bantuan", path: "/staf/bantuan/{tree}", as: "staf", themes: ["L"], from: 9, before: () => openSupport() },
+  /** The locked state: Keluarga Besar Rahman is not on Paguyuban. */
+  { id: "reunions", path: "/trees/{tree}/reunions", as: "demo", themes: ["L"], from: 9 },
+  { id: "reunions-bani", path: "/trees/{tree:Bani Darmo}/reunions", as: "demo", themes: ["L"], from: 9 },
 ];

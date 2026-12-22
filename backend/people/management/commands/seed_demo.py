@@ -7,6 +7,7 @@ Creates (docs/redesign/CONTRACTS.md §9.4, BOARDS.md §1):
     no parents in the tree, an uncertain date, two pending proposals, invite codes, a join request, a share link, a
     patungan and an open order;
   - "Bani Darmo" (595 people, 8 generations), "Trah Wiryo" (38, 4) and "Keluarga besar (contoh)" (601), generated;
+  - the blog's seven articles (blog/demo.py) and two reunions in Bani Darmo (reunions/demo.py);
   - the accounts demo, budi, citra, gita, surya and staf, all with the password "demopass123".
 
 Runs only with DEBUG on. --fresh deletes the seeded trees first; trees of any other account are never touched.
@@ -22,10 +23,12 @@ from django.utils import timezone
 
 from billing.models import Patungan, Payment
 from billing.services import activate_plan, mark_paid
+from blog.demo import seed_articles
 from people.demo_families import big_family
 from people.models import HeritageItem, Person, PersonChangeLog, Relationship, ShareLink
 from proposals import services as proposals
 from proposals.models import ChangeRequest
+from reunions.demo import seed_reunions
 from trees.models import Invitation, JoinRequest, Tree, TreeMembership
 
 RAHMAN = "Keluarga Besar Rahman"
@@ -66,6 +69,8 @@ class Command(BaseCommand):
             return
         rahman = self.rahman()
         darmo, wiryo, wide = self.generated()
+        seed_articles(self.users["staf"])
+        seed_reunions(darmo, darmo.owner, self.users["demo"])
         for tree in (rahman, darmo, wiryo, wide):
             self.stdout.write(self.style.SUCCESS(f"{tree.name} (id={tree.id}): {tree.people.count()} people"))
         self.stdout.write(

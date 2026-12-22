@@ -81,6 +81,14 @@ async function placeholderTree() {
   return id;
 }
 
+/** A support session for `staf` on a tree (Keluarga Besar Rahman by default), opened once per run: the database is new
+ *  in every run, and `/staf/bantuan/{tree}` shows the tree only while a session is open. */
+export function openSupport(name = RAHMAN) {
+  return cached(`support:${name}`, async () => {
+    await call("staf", `/staff/trees/${await treeId(name)}/support/`, { method: "POST", body: { reason: "Pemeriksaan QA" } });
+  });
+}
+
 /** A person by full name, in the tree a path names (Keluarga Besar Rahman when it names none). */
 function personId(name, tree = RAHMAN) {
   return cached(`person:${tree}:${name}`, async () => {

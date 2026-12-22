@@ -332,13 +332,35 @@ class RevertTests(ProposalTestBase):
 class SeedDemoTests(APITestCase):
     """The QA seed (docs/redesign/CONTRACTS.md §9.4). The QA kit and every screenshot rely on these values."""
 
+    @classmethod
+    def setUpClass(cls):
+        import tempfile
+
+        super().setUpClass()
+        cls.media = tempfile.mkdtemp()  # the seeded blog covers; never the developer's media folder
+
+    @classmethod
+    def tearDownClass(cls):
+        import shutil
+
+        shutil.rmtree(cls.media, ignore_errors=True)
+        super().tearDownClass()
+
     def seed(self, **options):
         from io import StringIO
 
         from django.core.management import call_command
 
-        with self.settings(DEBUG=True):
+        with self.settings(DEBUG=True, MEDIA_ROOT=self.media):
             call_command("seed_demo", stdout=StringIO(), **options)
+
+    def assert_blog_and_reunions(self):
+        from blog.models import Article
+        from reunions.models import Reunion
+
+        self.assertEqual(Article.objects.count(), 7)
+        self.assertEqual(Article.objects.exclude(cover=None).count(), 2)
+        self.assertEqual(Reunion.objects.filter(tree__name="Bani Darmo").count(), 2)
 
     def test_seed_creates_the_board_fixtures(self):
         from billing.models import Payment
@@ -371,6 +393,7 @@ class SeedDemoTests(APITestCase):
         darmo = Tree.objects.get(name="Bani Darmo")
         self.assertEqual(darmo.role_for(tree.owner), "editor")
         self.assertEqual(darmo.people.get(claimed_by=tree.owner).name, "Dewi Rahman")
+        self.assert_blog_and_reunions()
 
     def test_fresh_rebuilds_and_leaves_other_trees_alone(self):
         self.seed()
@@ -378,6 +401,8 @@ class SeedDemoTests(APITestCase):
         self.seed(fresh=True)
         self.assertEqual(Tree.objects.filter(name="Keluarga Besar Rahman").count(), 1)
         self.assertTrue(Tree.objects.filter(pk=other.pk).exists())
+        self.seed(fresh=True)
+        self.assert_blog_and_reunions()
 
     def test_refuses_a_real_database(self):
         from django.core.management import CommandError, call_command
