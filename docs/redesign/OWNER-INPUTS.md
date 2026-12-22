@@ -72,6 +72,10 @@ Rulings during the build: 2026-12-21 (02 C2): a tree card's aria-label puts the 
 
 2026-12-21 (after 04 F): a reviewer (`Tree.can_review`) can release another member's "Ini saya" claim from the person panel's ⋯ menu, "Lepaskan klaim {name}", after a confirmation; it calls `DELETE /people/{id}/claim/`, and the member stays in the tree and can claim again.
 
+2026-12-22 (06 B): the landing says call terms like the app. "Biasa dipanggil" is left out when `kinCallTerms` returns nothing because the relation word already says it: in the hero H. Bapak Rahman, Hj. Ibu Siti and Nadia have no second line, and the kinship table's "Biasa dipanggil" cell stays empty for kakek, nenek and cucu perempuan. Dewi keeps "Biasa dipanggil: Tante, Bibi". `kinCallTerms` stays as phase 05 made it; `lib/landing-fixture.test.mjs` expects the engine's output.
+
+2026-12-22 (legal): 06 D is built and committed locally like any part; the final push waits for the owner's confirmation of review C2.
+
 ---
 
 ## Part B: Values only you can supply
