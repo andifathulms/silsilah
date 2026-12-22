@@ -2,10 +2,12 @@
 metadata, never the people inside a tree; looking inside takes a support
 session (reason, Viewer-level, 30 minutes). Every change is audited, and
 only superusers give plans, change accounts or read everyone's log."""
+import logging
 from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404
@@ -25,12 +27,27 @@ from people.models import Person, Relationship, ShareLink
 from people.serializers import PublicPersonSerializer
 from people.views import tree_links, with_sibling_ranks
 from proposals.models import ChangeRequest
-from proposals.notify import _send
 from trees.models import Invitation, JoinRequest, Tree, TreeMembership
 
 from . import stats
 from .audit import record
 from .models import StaffAction, SupportSession
+
+log = logging.getLogger(__name__)
+
+
+def _send(to, subject, body):
+    """Plain-text staff e-mails (shipping, plan reminder) until phase 09 moves them onto silsilah.emails.
+    Delivery problems are logged, never raised."""
+    to = [address for address in to if address]
+    if not to:
+        return False
+    try:
+        send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, to)
+        return True
+    except Exception:  # noqa: BLE001 — any transport error is non-fatal
+        log.exception("Could not send email %r", subject)
+        return False
 
 SUPPORT_MINUTES = 30
 PAGE = 25

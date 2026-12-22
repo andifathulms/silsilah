@@ -11,6 +11,7 @@ from rest_framework import status
 from rest_framework.exceptions import APIException, NotFound
 
 from billing import entitlements
+from proposals import notify
 
 from .models import Invitation, TreeMembership, normalize_code
 
@@ -208,12 +209,14 @@ def join(inv, user, person_id=None, new_person=None):
     # Asking for a higher role always goes to the admin.
     if inv.needs_approval or role is not None:
         inv = consume(inv)
-        req, _ = JoinRequest.objects.update_or_create(
+        req, created = JoinRequest.objects.update_or_create(
             tree=tree,
             user=user,
             status=JoinRequest.STATUS_PENDING,
             defaults={"invitation": inv, "role": inv.role, "person": person, "new_person": new_person},
         )
+        if created:  # a repeated request updates the row and sends nothing
+            transaction.on_commit(lambda: notify.join_requested(req))
         return {"status": "pending", "tree": tree.id, "role": role, "request": req.id, "warning": warning}
 
     inv = consume(inv)
@@ -269,7 +272,7 @@ def request_from_share(share, user, person_id=None, new_person=None, message="")
     new_person = None if person else clean_new_person(tree, new_person)
     if new_person:
         new_person["parents"] = [pid for pid in new_person["parents"] if pid in allowed]
-    req, _ = JoinRequest.objects.update_or_create(
+    req, created = JoinRequest.objects.update_or_create(
         tree=tree,
         user=user,
         status=JoinRequest.STATUS_PENDING,
@@ -282,6 +285,8 @@ def request_from_share(share, user, person_id=None, new_person=None, message="")
             "message": str(message or "").strip()[:300],
         },
     )
+    if created:
+        transaction.on_commit(lambda: notify.join_requested(req))
     try:
         cache.incr(key)
     except ValueError:  # the hour ended in between

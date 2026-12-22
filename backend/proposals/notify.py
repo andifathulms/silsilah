@@ -1,99 +1,118 @@
-"""Plain-text emails about proposals and the backup admin. Delivery problems
-are logged, never raised: a failed email must not fail a request."""
-import logging
-
+"""E-mails about proposals, joining and the backup admin, on the one template (silsilah.emails.send_email,
+DECISIONS §11.22). Delivery problems are logged, never raised: a failed e-mail must not fail a request."""
 from django.conf import settings
-from django.core.mail import send_mail
+from django.utils import timezone
 
-log = logging.getLogger(__name__)
+from accounts.display import display_name
+from silsilah.emails import send_email
+
+MONTHS = (
+    "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+    "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+)
 
 
-def tree_url(tree):
-    return f"{settings.FRONTEND_URL}/trees/{tree.id}"
+def tree_url(tree, page=""):
+    return f"{settings.FRONTEND_URL}/trees/{tree.id}{page}"
 
 
-def _send(to, subject, body):
-    to = [addr for addr in to if addr]
-    if not to:
-        return False
-    try:
-        send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, to)
-        return True
-    except Exception:  # noqa: BLE001 — any transport error is non-fatal
-        log.exception("Could not send email %r", subject)
-        return False
+def _date(value):
+    """'5 Maret 2026'."""
+    if hasattr(value, "hour") and timezone.is_aware(value):
+        value = timezone.localtime(value)
+    return f"{value.day} {MONTHS[value.month - 1]} {value.year}"
+
+
+def _role(role):
+    """The role words of DECISIONS §11.16."""
+    return "Kontributor" if role == "editor" else "Pembaca"
 
 
 def digest(tree, recipient, pending_count, oldest):
-    subject = f"{pending_count} usulan menunggu di {tree.name}"
-    body = (
-        f"Halo {recipient.username},\n\n"
-        f"Ada {pending_count} usulan perubahan di pohon \"{tree.name}\" yang menunggu "
-        f"persetujuan Anda (terlama sejak {oldest:%d %b %Y}).\n\n"
-        f"Tinjau di: {tree_url(tree)}\n\n"
-        "— Silsilah"
+    return send_email(
+        [recipient.email],
+        f"{pending_count} usulan menunggu di {tree.name}",
+        [
+            f"Halo {display_name(recipient)},",
+            f"Ada {pending_count} usulan perubahan di pohon \"{tree.name}\" yang menunggu persetujuan Anda, "
+            f"yang terlama sejak {_date(oldest)}.",
+        ],
+        ("Tinjau usulan", tree_url(tree, "/usulan")),
     )
-    return _send([recipient.email], subject, body)
+
+
+def join_requested(join_request):
+    """Tell the owner that someone asked to join and waits for them."""
+    tree = join_request.tree
+    name = display_name(join_request.user)
+    asked = f"{name} ingin bergabung ke pohon \"{tree.name}\" sebagai {_role(join_request.role)}."
+    if join_request.person_id:
+        asked += f" Dia mengaku sebagai {join_request.person.name}."
+    return send_email(
+        [tree.owner.email],
+        f"{name} ingin bergabung ke {tree.name}",
+        [f"Halo {display_name(tree.owner)},", asked, "Permintaan ini menunggu persetujuan Anda."],
+        ("Tinjau permintaan", tree_url(tree, "/anggota")),
+    )
 
 
 def takeover_requested(tree):
     owner = tree.owner
-    backup = tree.backup_owner
-    subject = f"{backup.username} meminta menjadi admin {tree.name}"
-    body = (
-        f"Halo {owner.username},\n\n"
-        f"Anda belum membuka pohon \"{tree.name}\" selama {tree.owner_inactive_days()} hari. "
-        f"Admin cadangan, {backup.username}, meminta untuk mengambil alih sebagai admin.\n\n"
-        f"Jika Anda masih ingin mengelola pohon ini, cukup buka {tree_url(tree)} dalam "
-        f"{tree.TAKEOVER_NOTICE_DAYS} hari dan permintaan ini otomatis batal.\n\n"
-        "— Silsilah"
+    backup = display_name(tree.backup_owner)
+    return send_email(
+        [owner.email],
+        f"{backup} meminta menjadi admin {tree.name}",
+        [
+            f"Halo {display_name(owner)},",
+            f"Anda belum membuka pohon \"{tree.name}\" selama {tree.owner_inactive_days()} hari. "
+            f"Admin cadangan, {backup}, meminta untuk mengambil alih sebagai admin.",
+            "Jika Anda masih ingin mengelola pohon ini, cukup buka pohonnya dalam "
+            f"{tree.TAKEOVER_NOTICE_DAYS} hari dan permintaan ini otomatis batal.",
+        ],
+        ("Buka pohon", tree_url(tree)),
     )
-    return _send([owner.email], subject, body)
 
 
 def takeover_done(tree, previous_owner):
-    subject = f"{tree.owner.username} sekarang admin {tree.name}"
-    body = (
-        f"Halo {previous_owner.username},\n\n"
-        f"{tree.owner.username} sekarang menjadi admin pohon \"{tree.name}\". "
-        "Anda tetap anggota pohon ini dan tidak ada data yang dihapus.\n\n"
-        f"{tree_url(tree)}\n\n"
-        "— Silsilah"
+    owner = display_name(tree.owner)
+    return send_email(
+        [previous_owner.email],
+        f"{owner} sekarang admin {tree.name}",
+        [
+            f"Halo {display_name(previous_owner)},",
+            f"{owner} sekarang menjadi admin pohon \"{tree.name}\". "
+            "Anda tetap anggota pohon ini dan tidak ada data yang dihapus.",
+        ],
+        ("Buka pohon", tree_url(tree)),
     )
-    return _send([previous_owner.email], subject, body)
-
-
-def _join_url(code):
-    return f"{settings.FRONTEND_URL}/join/{code}"
 
 
 def invite_code(inv, inviter):
-    """Email an invite code to someone who doesn't have an account yet."""
+    """E-mail an invite code to someone who doesn't have an account yet."""
     from trees.models import display_code
 
-    role = "kontributor" if inv.role == "editor" else "penonton"
-    subject = f"{inviter.username} mengundang Anda ke pohon keluarga {inv.tree.name}"
-    body = (
-        f"Halo,\n\n"
-        f"{inviter.username} mengundang Anda bergabung ke pohon keluarga \"{inv.tree.name}\" "
-        f"di Silsilah sebagai {role}.\n\n"
-        f"Kode undangan: {display_code(inv.code)}\n"
-        f"Atau buka: {_join_url(inv.code)}\n\n"
-        "Daftar dengan email ini, lalu masukkan kode di \"Punya kode undangan?\". "
-        "Kode ini hanya bisa dipakai sekali.\n\n"
-        "— Silsilah"
+    name = display_name(inviter)
+    return send_email(
+        [inv.email],
+        f"{name} mengundang Anda ke pohon keluarga {inv.tree.name}",
+        [
+            "Halo,",
+            f"{name} mengundang Anda bergabung ke pohon keluarga \"{inv.tree.name}\" di Jejak Silsilah "
+            f"sebagai {_role(inv.role)}.",
+            f"Kode undangan: {display_code(inv.code)}. Kode ini hanya bisa dipakai sekali.",
+        ],
+        ("Buka undangan", f"{settings.FRONTEND_URL}/join/{inv.code}"),
     )
-    return _send([inv.email], subject, body)
 
 
 def added_to_tree(tree, user, inviter, role):
     """Tell someone with an account that they were added to a tree."""
-    role_name = "kontributor" if role == "editor" else "penonton"
-    subject = f"Anda ditambahkan ke pohon keluarga {tree.name}"
-    body = (
-        f"Halo {user.username},\n\n"
-        f"{inviter.username} menambahkan Anda ke pohon keluarga \"{tree.name}\" sebagai {role_name}.\n\n"
-        f"Buka: {tree_url(tree)}\n\n"
-        "— Silsilah"
+    return send_email(
+        [user.email],
+        f"Anda ditambahkan ke pohon keluarga {tree.name}",
+        [
+            f"Halo {display_name(user)},",
+            f"{display_name(inviter)} menambahkan Anda ke pohon keluarga \"{tree.name}\" sebagai {_role(role)}.",
+        ],
+        ("Buka pohon", tree_url(tree)),
     )
-    return _send([user.email], subject, body)
