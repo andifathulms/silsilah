@@ -115,4 +115,25 @@ export const ROUTES = [
   { id: "legal-en-refunds", path: "/en/refunds", as: null, themes: ["L"], from: 6 },
   { id: "legal-en-contact", path: "/en/contact", as: null, themes: ["L"], from: 6 },
   { id: "not-found", path: "/tidak-ada", as: null, themes: ["L"], from: 6, status: 404 },
+  {
+    id: "trees",
+    path: "/trees",
+    as: "demo",
+    themes: ["L", "D"],
+    from: 7,
+    /** The three trees of the board first; `demo` also owns Uji 1-9 and Pohon QA kosong. */
+    async before({ context, treeId }) {
+      const ids = await Promise.all(["Keluarga Besar Rahman", "Bani Darmo", "Trah Wiryo"].map(treeId));
+      await context.addInitScript((v) => localStorage.setItem("silsilah_last_trees", v), JSON.stringify(ids));
+    },
+  },
+  { id: "person", path: "/trees/{tree}/person/{person:Ahmad Rahman}", as: "demo", themes: ["L", "D"], from: 7 },
+  { id: "person-citra", path: "/trees/{tree}/person/{person:Ahmad Rahman}", as: "citra", themes: ["L"], from: 7 },
+  { id: "anggota", path: "/trees/{tree}/anggota", as: "demo", themes: ["L"], from: 7 },
+  { id: "usulan", path: "/trees/{tree}/usulan", as: "demo", themes: ["L"], from: 7 },
+  { id: "billing", path: "/trees/{tree}/billing", as: "demo", themes: ["L"], from: 7 },
+  { id: "print", path: "/trees/{tree}/print", as: "demo", themes: ["L"], from: 7 },
+  { id: "pay", path: "/pay/patungan-rahman", as: null, themes: ["L"], from: 7 },
+  { id: "checkout", path: "/checkout/SIL-8F2KQ7", as: "demo", themes: ["L"], from: 7 },
+  { id: "akun", path: "/akun", as: "demo", themes: ["L", "D"], from: 7 },
 ];
