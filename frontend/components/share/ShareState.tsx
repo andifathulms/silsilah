@@ -342,15 +342,6 @@ export default function ShareState({ token, summary, support, person = null, lis
     }
   }, [ready, codeHere, cover, opening, finishLeave]);
 
-  // The cookie replaced this key (CONTRACTS §8): forget it once.
-  useEffect(() => {
-    try {
-      window.localStorage.removeItem(`silsilah_share_seen_${token}`);
-    } catch {
-      /* storage blocked */
-    }
-  }, [token]);
-
   // ---- the theme follows the device, never the stored choice (DECISIONS §3.1) ----
   useEffect(() => {
     const wrapper = document.querySelector<HTMLElement>(".share");
