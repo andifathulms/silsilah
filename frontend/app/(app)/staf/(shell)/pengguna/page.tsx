@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import Tag from "@/components/ui/Tag";
+import Skeleton from "@/components/ui/states/Skeleton";
+import { Cell, Empty, ErrorNote, Filters, Head, Pager, PlanPill, Row, SearchBox, Table } from "@/components/staff/ui";
 import { staff, type Paged, type StaffUserRow } from "@/lib/api";
-import { ErrorNote, Filters, Head, Pager, PlanPill } from "@/components/staff/ui";
 import { ago, n } from "@/lib/staff-format";
 
 type F = "" | "owners" | "paying" | "inactive" | "staff";
@@ -15,57 +16,59 @@ export default function UsersPage() {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [data, setData] = useState<(Paged<StaffUserRow> & { counts: Record<string, number> }) | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<unknown>(null);
 
-  useEffect(() => {
-    const t = setTimeout(() => {
-      staff.users({ q, filter, page }).then(setData).catch((e) => setError(e.message));
-    }, q ? 250 : 0);
-    return () => clearTimeout(t);
+  const load = useCallback(() => {
+    setError(null);
+    staff.users({ q, filter, page }).then(setData).catch(setError);
   }, [q, filter, page]);
+  useEffect(() => {
+    const t = setTimeout(load, q ? 250 : 0);
+    return () => clearTimeout(t);
+  }, [load, q]);
 
   const c = data?.counts ?? {};
   return (
-    <div className="st-page">
+    <>
       <Head title="Pengguna" subtitle="Akun, cara masuk, pohon yang dimiliki dan diikuti" />
-      <ErrorNote error={error} />
-      <div className="st-toolbar">
+      <div className="bo-tools">
         <Filters label="Saring" value={filter} onChange={(f) => { setFilter(f); setPage(1); }} items={[
           ["", "Semua", c.all], ["owners", "Pemilik pohon", c.owners], ["paying", "Membayar", c.paying],
           ["inactive", "Tidak aktif 90 hari", undefined], ["staff", "Staf", c.staff],
         ]} />
-        <label className="st-search">
-          <Search size={15} aria-hidden="true" />
-          <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Nama, username atau email" aria-label="Cari pengguna" />
-        </label>
+        <SearchBox value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Cari nama atau email" label="Cari pengguna" />
       </div>
-      {!data ? <p className="muted">Memuat…</p> : data.results.length === 0 ? (
-        <p className="bo-empty">Tidak ada pengguna yang cocok.</p>
+      {error ? (
+        <ErrorNote error={error} onRetry={load} />
+      ) : !data ? (
+        <Skeleton height={320} radius="md" />
+      ) : data.results.length === 0 ? (
+        <Empty>Tidak ada pengguna yang cocok.</Empty>
       ) : (
-        <div className="bo-table">
-          <table>
-            <thead><tr><th>Pengguna</th><th>Masuk lewat</th><th>Pohon</th><th>Terakhir aktif</th><th>Bergabung</th><th>Paket</th></tr></thead>
-            <tbody>
-              {data.results.map((u) => (
-                <tr key={u.id}>
-                  <td>
-                    <Link href={`/staf/pengguna/${u.id}`} className="bo-strong">{u.name || u.username}</Link>
-                    {!u.is_active && <span className="bo-pill bad">nonaktif</span>}
-                    {u.is_staff && <span className="bo-pill">staf</span>}
-                    <small>{u.username !== (u.name || u.username) ? `${u.username} · ` : ""}{u.email || "tanpa email"}</small>
-                  </td>
-                  <td>{u.login === "google" ? "Google" : "Kata sandi"}</td>
-                  <td className="num">{n(u.trees_owned)} milik{u.trees_joined ? ` · ${n(u.trees_joined)} ikut` : ""}</td>
-                  <td>{ago(u.last_seen_at)}</td>
-                  <td>{ago(u.date_joined)}</td>
-                  <td><PlanPill code={u.plan.code} name={u.plan.name} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table columns={[
+          { label: "Pengguna" }, { label: "Masuk lewat" }, { label: "Pohon" }, { label: "Terakhir aktif" }, { label: "Bergabung" },
+          { label: "Paket" },
+        ]}>
+          {data.results.map((u) => (
+            <Row key={u.id}>
+              <Cell>
+                <span className="bo-row">
+                  <Link href={`/staf/pengguna/${u.id}`} className="bo-a is-strong">{u.name || u.username}</Link>
+                  {!u.is_active && <Tag>Nonaktif</Tag>}
+                  {u.is_staff && <Tag>Staf</Tag>}
+                </span>
+                <small>{u.username} · {u.email || "tanpa email"}</small>
+              </Cell>
+              <Cell label="Masuk lewat">{u.login === "google" ? "Google" : "Kata sandi"}</Cell>
+              <Cell label="Pohon">{n(u.trees_owned)} milik{u.trees_joined ? ` · ${n(u.trees_joined)} ikut` : ""}</Cell>
+              <Cell label="Terakhir aktif">{ago(u.last_seen_at)}</Cell>
+              <Cell label="Bergabung">{ago(u.date_joined)}</Cell>
+              <Cell label="Paket"><PlanPill name={u.plan.name} /></Cell>
+            </Row>
+          ))}
+        </Table>
       )}
       {data && <Pager page={data.page} pages={data.pages} onPage={setPage} />}
-    </div>
+    </>
   );
 }

@@ -1,82 +1,110 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Search } from "lucide-react";
+import { Clock, Lock } from "lucide-react";
+import SegmentedControl from "@/components/ui/SegmentedControl";
+import Skeleton from "@/components/ui/states/Skeleton";
+import { Cell, Empty, ErrorNote, Filters, Head, Pager, PlanPill, Row, SearchBox, Table } from "@/components/staff/ui";
 import { staff, type Paged, type StaffTreeRow } from "@/lib/api";
-import { ErrorNote, Filters, Head, Pager, PlanPill } from "@/components/staff/ui";
 import { ago, n } from "@/lib/staff-format";
 
 type F = "" | "paid" | "full" | "approval" | "away";
+type Sort = "new" | "people";
 
 export default function TreesPage() {
   return <Suspense><Trees /></Suspense>;
 }
 
-/** /staf/pohon: every tree by size and activity. Names of the people inside
- * never appear here. */
+/** /staf/pohon: every tree by size and activity. Names of the people inside never appear here. */
 function Trees() {
   const params = useSearchParams();
   const [filter, setFilter] = useState<F>((params.get("filter") as F) || "");
-  const [sort, setSort] = useState<"new" | "people">("new");
+  const [sort, setSort] = useState<Sort>("new");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [data, setData] = useState<(Paged<StaffTreeRow> & { counts: Record<string, number> }) | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<unknown>(null);
 
-  useEffect(() => {
-    const t = setTimeout(() => {
-      staff.trees({ q, filter, sort, page }).then(setData).catch((e) => setError(e.message));
-    }, q ? 250 : 0);
-    return () => clearTimeout(t);
+  const load = useCallback(() => {
+    setError(null);
+    staff.trees({ q, filter, sort, page }).then(setData).catch(setError);
   }, [q, filter, sort, page]);
+  useEffect(() => {
+    const t = setTimeout(load, q ? 250 : 0);
+    return () => clearTimeout(t);
+  }, [load, q]);
 
   const c = data?.counts ?? {};
   return (
-    <div className="st-page">
-      <Head title="Pohon" subtitle="Ukuran dan aktivitas, tanpa isi" actions={<>
-        <div className="st-seg" role="group" aria-label="Urutkan">
-          <button className="sm" aria-pressed={sort === "new"} onClick={() => setSort("new")}>Terbaru</button>
-          <button className="sm" aria-pressed={sort === "people"} onClick={() => setSort("people")}>Terbesar</button>
-        </div>
-      </>} />
-      <ErrorNote error={error} />
-      <div className="st-toolbar">
+    <>
+      <Head
+        title="Pohon"
+        subtitle="Ukuran dan aktivitas, tanpa isi"
+        actions={
+          <SegmentedControl<Sort>
+            label="Urutkan"
+            options={[{ value: "new", label: "Terbaru" }, { value: "people", label: "Terbesar" }]}
+            value={sort}
+            onChange={(s) => { setSort(s); setPage(1); }}
+          />
+        }
+      />
+      <div className="bo-tools">
         <Filters label="Saring" value={filter} onChange={(f) => { setFilter(f); setPage(1); }} items={[
           ["", "Semua", c.all], ["paid", "Berbayar", c.paid], ["full", "Hampir batas Gratis", undefined],
           ["approval", "Mode persetujuan", c.approval], ["away", "Pemilik menghilang 60+ hari", c.away],
         ]} />
-        <label className="st-search">
-          <Search size={15} aria-hidden="true" />
-          <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Nama pohon atau pemilik" aria-label="Cari pohon" />
-        </label>
+        <SearchBox value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Cari nama pohon atau pemilik" label="Cari pohon" />
       </div>
-      {!data ? <p className="muted">Memuat…</p> : data.results.length === 0 ? (
-        <p className="bo-empty">Tidak ada pohon yang cocok.</p>
+      {error ? (
+        <ErrorNote error={error} onRetry={load} />
+      ) : !data ? (
+        <Skeleton height={320} radius="md" />
+      ) : data.results.length === 0 ? (
+        <Empty>Tidak ada pohon yang cocok.</Empty>
       ) : (
-        <div className="bo-table">
-          <table>
-            <thead><tr><th>Pohon</th><th>Pemilik</th><th className="r">Orang</th><th className="r">Anggota</th><th>Diubah</th><th>Paket</th></tr></thead>
-            <tbody>
-              {data.results.map((t) => {
-                const full = t.max_people != null && (t.people ?? 0) >= t.max_people * 0.8;
-                return (
-                  <tr key={t.id}>
-                    <td><Link href={`/staf/pohon/${t.id}`} className="bo-strong">{t.name}</Link><small>dibuat {ago(t.created_at)}</small></td>
-                    <td><Link href={`/staf/pengguna/${t.owner.id}`}>{t.owner.name || t.owner.username}</Link></td>
-                    <td className={`r num${full ? " bo-warn" : ""}`}>{n(t.people)}{t.max_people != null && <small>dari {n(t.max_people)}</small>}</td>
-                    <td className="r num">{n(t.members)}</td>
-                    <td>{ago(t.last_changed)}</td>
-                    <td><PlanPill code={t.plan} name={t.plan_name} /></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <Table columns={[
+          { label: "Pohon" }, { label: "Pemilik" }, { label: "Orang", align: "right" }, { label: "Anggota", align: "right" },
+          { label: "Diubah" }, { label: "Paket" },
+        ]}>
+          {data.results.map((t) => (
+            <Row key={t.id}>
+              <Cell>
+                <Link href={`/staf/pohon/${t.id}`} className="bo-a is-strong">{t.name}</Link>
+                <small>dibuat {ago(t.created_at)}</small>
+              </Cell>
+              <Cell label="Pemilik"><Link href={`/staf/pengguna/${t.owner.id}`} className="bo-a">{t.owner.name || t.owner.username}</Link></Cell>
+              <Cell label="Orang" align="right"><People t={t} /></Cell>
+              <Cell label="Anggota" align="right">{n(t.members)}</Cell>
+              <Cell label="Diubah">{ago(t.last_changed)}</Cell>
+              <Cell label="Paket"><PlanPill name={t.plan_name} /></Cell>
+            </Row>
+          ))}
+        </Table>
       )}
       {data && <Pager page={data.page} pages={data.pages} onPage={setPage} />}
-    </div>
+    </>
+  );
+}
+
+/** "12" with "dari 50" under it; near or at the limit in words with an icon, never red (DECISIONS §11.10). */
+function People({ t }: { t: StaffTreeRow }) {
+  const people = t.people ?? 0;
+  const max = t.max_people;
+  const full = max != null && people >= max;
+  const near = max != null && !full && people >= max * 0.8;
+  return (
+    <>
+      {n(t.people)}
+      {max != null && <small>dari {n(max)}</small>}
+      {(near || full) && (
+        <small className="bo-limit">
+          {full ? <Lock size={16} aria-hidden /> : <Clock size={16} aria-hidden />}
+          {full ? "Penuh" : "Hampir penuh"}
+        </small>
+      )}
+    </>
   );
 }

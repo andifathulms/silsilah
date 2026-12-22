@@ -174,7 +174,7 @@ export function Row({ children }: { children: React.ReactNode }) {
 export function Cell({ label, align, children }: { label?: string; align?: "right"; children: React.ReactNode }) {
   return (
     <td role="cell" data-label={label} className={align === "right" ? "is-right" : undefined}>
-      {children}
+      <div>{children}</div>
     </td>
   );
 }
