@@ -456,7 +456,12 @@ button.hist-sentence { align-items: center; justify-content: flex-start; justify
 @media (min-width: 1024px) { .plans { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .plans-card { display: grid; grid-row: span 13; grid-template-rows: subgrid; row-gap: 0; padding: var(--s-5);
   border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
-@media (max-width: 759.98px) { .plans-card.is-current { order: -1; } }
+.plans-card { grid-template-columns: minmax(0, 1fr); }
+.plans-size, .plans-size select { width: 100%; min-width: 0; }
+@media (max-width: 759.98px) {
+  .plans-card.is-current { order: -1; }
+  .plans-slot:empty { display: none; }
+}
 .plans-slot { min-height: 28px; margin-bottom: var(--s-2); }
 .plans-name { font: 700 var(--t-h3)/var(--lh-h3) var(--font-sans); }
 .plans-price { margin-top: var(--s-2); font: 600 24px/30px var(--font-literata); color: var(--ink); }
@@ -472,3 +477,74 @@ button.hist-sentence { align-items: center; justify-content: flex-start; justify
 .plans-rows .is-off dd, .plans-rows .is-off dd .icon { color: var(--muted); }
 .plans-actions { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-2); margin-top: var(--s-4); }
 .plans-actions:empty { display: none; }
+
+/* The page: loading, "Pilih paket", the non-owner's notice, the free note. */
+.billing-skeleton { display: grid; gap: var(--s-6); }
+.billing-choose { display: flex; flex-direction: column; gap: var(--s-5); }
+.billing-choose-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-4); }
+.billing-notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); padding: var(--s-4);
+  border: 1px solid var(--info-edge); border-radius: var(--r-md); background: var(--info-tint); color: var(--ink-soft); }
+.billing-notice > .icon { color: var(--info); }
+.billing-notice p { flex: 1 1 280px; min-width: 0; }
+.billing-notice-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.billing-free { display: flex; align-items: flex-start; gap: var(--s-2); max-width: 68ch; color: var(--ink-soft); }
+.billing-free > .icon { margin-top: 2px; color: var(--success); }
+
+/* "Patungan yang berjalan". */
+.patungan-card { display: flex; flex-direction: column; gap: var(--s-4); padding: var(--s-6); }
+.patungan-items { margin: 0; padding: 0; list-style: none; }
+.patungan-item { display: flex; flex-direction: column; gap: var(--s-2); }
+.patungan-item + .patungan-item { margin-top: var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--border); }
+.patungan-name { font-weight: 600; color: var(--ink); }
+.patungan-meta { font: 400 var(--t-small)/var(--lh-small) var(--font-sans); color: var(--ink-soft); }
+.patungan-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-top: var(--s-2); }
+
+/* "Patungan {produk}" dialog. */
+.patungan-dialog { display: flex; flex-direction: column; gap: var(--s-4); }
+.patungan-dialog p { margin: 0; }
+.patungan-kicker { font: 400 var(--t-small)/var(--lh-small) var(--font-sans); color: var(--ink-soft); }
+.patungan-amount { font: 600 28px/34px var(--font-literata); color: var(--ink); }
+.patungan-note { font: 400 var(--t-small)/var(--lh-small) var(--font-sans); color: var(--ink-soft); }
+.patungan-ready { display: grid; gap: var(--s-1); }
+.patungan-ready-title { font-weight: 600; color: var(--ink); }
+.patungan-link { color: var(--ink-soft); overflow-wrap: anywhere; }
+
+/* "Riwayat pembayaran": a table from 760, one block per payment below. */
+.billing-history { display: flex; flex-direction: column; gap: var(--s-4); }
+.billing-empty { color: var(--ink-soft); }
+.history-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.history-table th { padding: var(--s-3) var(--s-4); text-align: left; font: 600 var(--t-label)/var(--lh-label) var(--font-sans); color: var(--muted);
+  border-bottom: 1px solid var(--border); }
+.history-table td { padding: var(--s-2) var(--s-4); vertical-align: middle; color: var(--ink); }
+.history-table tbody tr + tr td { border-top: 1px solid var(--border); }
+.history-table th:nth-child(1) { width: 22%; }
+.history-table th:nth-child(2) { width: 40%; }
+.history-table th:nth-child(3) { width: 18%; }
+.history-table th:nth-child(4) { width: 20%; }
+.history-table .is-amount { text-align: right; }
+.history-what { display: block; overflow-wrap: anywhere; }
+.history-id { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); font: 400 var(--t-small)/var(--lh-small) var(--font-sans);
+  color: var(--muted); }
+.history-pay { display: inline-flex; align-items: center; min-height: 48px; text-decoration: none; }
+@media (pointer: fine) { .history-pay { min-height: 40px; } }
+@media (max-width: 759.98px) {
+  .history-table, .history-table tbody { display: block; }
+  .history-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .history-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-1) var(--s-3); padding: var(--s-3) 0; }
+  .history-table tbody tr + tr { border-top: 1px solid var(--border); }
+  .history-table td, .history-table tbody tr + tr td { display: block; padding: 0; border: 0; }
+  .history-table .is-date { grid-column: 1; grid-row: 1; align-self: center; }
+  .history-table .is-status { grid-column: 2; grid-row: 1; }
+  .history-table .is-what { grid-column: 1 / -1; }
+  .history-table td.is-amount { grid-column: 1 / -1; }
+}
+
+/* LockedFeature: a 48 px outline row. */
+.locked-row { appearance: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); width: 100%; min-height: 48px;
+  padding: var(--s-2) var(--s-4); border: 1.5px solid var(--border-control); border-radius: var(--r-md); background: var(--surface);
+  color: var(--ink-soft); text-align: left; font: 400 var(--t-body)/var(--lh-body) var(--font-sans); cursor: pointer;
+  transition: background-color var(--dur-state) var(--ease-standard); }
+.locked-row:hover { background: var(--surface-2); }
+.locked-row > .icon { color: var(--ink-soft); }
+.locked-row-words { flex: 1 1 200px; min-width: 0; }
+.locked-row-cta { color: var(--link); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }

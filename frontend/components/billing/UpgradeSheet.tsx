@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Lock, MessageCircle } from "lucide-react";
 import { PLAN_LIMIT_EVENT, api } from "@/lib/api";
+import { humanizeError } from "@/lib/errors";
 import type { PlanLimitDetail, Tree, TreeBilling } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
 import Button from "@/components/ui/Button";
@@ -14,6 +15,19 @@ import PlanMeter from "./PlanMeter";
  * (e.g. tapping a locked "+" handle). */
 export function openUpgradeSheet(detail: Pick<PlanLimitDetail, "limit" | "allowed"> & Partial<PlanLimitDetail>) {
   window.dispatchEvent(new CustomEvent(PLAN_LIMIT_EVENT, { detail: { code: "plan_limit", plan: "", detail: "", ...detail } }));
+}
+
+/** "Kabari pemilik lewat WhatsApp": the message a member sends the owner. `limited`: a limit of the plan is (nearly)
+ *  reached, so the message names it; otherwise it simply proposes Keluarga. */
+export function tellOwnerHref(
+  t: (k: string, v?: Record<string, string | number>) => string,
+  tree: { id: number; name: string },
+  plan: string,
+  limited: boolean
+): string {
+  const url = typeof window === "undefined" ? "" : `${window.location.origin}/trees/${tree.id}/billing`;
+  const text = limited ? t("billing.waLimit", { tree: tree.name, plan, url }) : t("billing.waPropose", { tree: tree.name, url });
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
 /**
@@ -37,13 +51,15 @@ export default function UpgradeSheet() {
     return () => window.removeEventListener(PLAN_LIMIT_EVENT, onLimit);
   }, []);
 
-  // Who is asking decides the footer: read when the sheet opens.
+  // Who is asking decides the footer: read when the sheet opens. The body shows at once; the buttons wait, disabled.
+  const [failed, setFailed] = useState<unknown>(null);
   useEffect(() => {
     if (!detail || !treeId) return;
     setBilling(null);
+    setFailed(null);
     let alive = true;
-    api.treeBilling(treeId).then((b) => alive && setBilling(b)).catch(() => {});
-    api.getTree(treeId).then((tr) => alive && setTree(tr)).catch(() => {});
+    api.treeBilling(treeId).then((b) => alive && setBilling(b), (err) => alive && setFailed(err));
+    api.getTree(treeId).then((tr) => alive && setTree(tr), () => {});
     return () => {
       alive = false;
     };
@@ -56,28 +72,28 @@ export default function UpgradeSheet() {
   const close = () => setDetail(null);
   const ent = billing?.entitlements;
   const owner = billing?.is_owner;
-  const open = billing?.patungan?.find((p) => p.status === "open");
-  const billingUrl = typeof window !== "undefined" && treeId ? `${window.location.origin}/trees/${treeId}/billing` : "";
-  const wa = `https://wa.me/?text=${encodeURIComponent(t("upgrade.waText", { tree: tree?.name ?? "", url: billingUrl }))}`;
+  const waiting = billing == null;
 
   const later = (
     <Button variant="text" onClick={close}>
       {t("upgrade.later")}
     </Button>
   );
-  const footer = !treeId || billing == null ? (
+  const footer = !treeId ? (
     later
-  ) : owner ? (
+  ) : waiting || owner ? (
     <>
       {later}
-      <Button href={`/trees/${treeId}/billing?split=1`} onClick={close}>{t("upgrade.patungan")}</Button>
-      <Button variant="filled" href={`/trees/${treeId}/billing`} onClick={close}>{t("upgrade.cta")}</Button>
+      <Button disabled={waiting} href={`/trees/${treeId}/billing?split=1`} onClick={close}>{t("upgrade.patungan")}</Button>
+      <Button variant="filled" disabled={waiting} href={`/trees/${treeId}/billing`} onClick={close}>{t("upgrade.cta")}</Button>
     </>
   ) : (
     <>
       {later}
-      <Button icon={MessageCircle} href={wa} onClick={close}>{t("upgrade.tellOwner")}</Button>
-      {open && <Button href={`/pay/${open.token}`} onClick={close}>{t("upgrade.join")}</Button>}
+      <Button icon={MessageCircle} href={tellOwnerHref(t, { id: treeId, name: tree?.name ?? "" }, billing.plan.name, true)} onClick={close}>
+        {t("upgrade.tellOwner")}
+      </Button>
+      {billing.open_patungan && <Button href={`/pay/${billing.open_patungan}`} onClick={close}>{t("upgrade.join")}</Button>}
     </>
   );
 
@@ -97,6 +113,7 @@ export default function UpgradeSheet() {
             <PlanMeter kind="generations" used={tree.generation_count} max={detail.allowed ?? ent?.max_generations ?? null} />
           )}
           {billing && !owner && <p className="upgrade-safe">{t("upgrade.ownerOnly")}</p>}
+          {failed != null && <p className="upgrade-safe">{humanizeError(failed, t)}</p>}
         </div>
       )}
     </Dialog>

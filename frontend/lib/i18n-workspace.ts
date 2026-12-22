@@ -142,9 +142,9 @@ export const workspaceEn: Dict = {
   "upgrade.ownerOnly": "Only the tree's owner can change the plan. Every member benefits.",
   "upgrade.tellOwner": "Tell the owner on WhatsApp",
   "upgrade.join": "Chip in",
-  "upgrade.waText": "Hello, the tree “{tree}” on Jejak Silsilah has reached its plan's limit. Could we look at the plans? {url}",
   "members.ownerOnlyTitle": "Only the Owner manages members",
   "members.ownerOnlyBody": "To invite relatives, send the tree's link with Share, or ask the Owner to make an invitation.",
+  "upgrade.tellOwnerShort": "Tell the owner",
 };
 
 export const workspaceId: Dict = {
@@ -286,7 +286,7 @@ export const workspaceId: Dict = {
   "upgrade.ownerOnly": "Hanya pemilik pohon yang bisa mengganti paket. Semua anggota ikut menikmatinya.",
   "upgrade.tellOwner": "Kabari pemilik lewat WhatsApp",
   "upgrade.join": "Ikut patungan",
-  "upgrade.waText": "Assalamualaikum, pohon “{tree}” di Jejak Silsilah sudah mencapai batas paketnya. Boleh kita lihat pilihan paketnya? {url}",
   "members.ownerOnlyTitle": "Hanya Pemilik yang mengatur anggota",
   "members.ownerOnlyBody": "Untuk mengundang kerabat, kirim tautan pohon lewat Bagikan, atau minta Pemilik membuat undangan.",
+  "upgrade.tellOwnerShort": "Kabari pemilik",
 };
