@@ -130,6 +130,8 @@
 .pv-group > h3 { margin: 0 var(--s-3) var(--s-1); color: var(--muted); font: 600 14px/20px var(--font-sans); }
 .pv-sub { margin: var(--s-2) var(--s-3) 0; color: var(--muted); font: 400 14px/20px var(--font-sans); }
 .pv-empty { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 48px; margin: 0; padding: 0 var(--s-3); color: var(--muted); font: 400 16px/22px var(--font-sans); }
+.pv-empty.is-note { font: 400 14px/20px var(--font-sans); }
+.pv-skel { display: flex; flex-direction: column; gap: var(--s-2); }
 .pv-more { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-3); min-height: 48px; margin: 0; padding: 0 var(--s-3); color: var(--ink-soft); font: 400 14px/20px var(--font-sans); }
 .pv-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); margin: 0 var(--s-3); }
 .pv-photos a { display: block; aspect-ratio: 1; border-radius: var(--r-md); overflow: hidden; background: var(--surface-2); }
@@ -229,6 +231,10 @@ a.wk-chip { min-height: 48px; text-decoration: none; }
 .pv-suggest-row { display: flex; align-items: center; gap: var(--s-2); color: var(--ink-soft); font: 400 14px/20px var(--font-sans); }
 .pv-suggest-row > span { flex: 1 1 auto; min-width: 0; }
 .pv-suggest-row > svg { flex: none; }
+/* "Saran hubungan" from /family/ (08 Task 10): the question, then its three answers in a wrapping row. */
+.pv-coparent { display: flex; flex-direction: column; gap: var(--s-2); }
+.pv-coparent > p { margin: 0; color: var(--ink); font: 400 16px/24px var(--font-sans); }
+.pv-coparent-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .pv-link { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .pv-link > .person-row { flex: 1 1 200px; min-width: 0; }
 .pv-link-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }

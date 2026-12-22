@@ -13,7 +13,7 @@ import { familyTitle } from "@/lib/family-title";
 import { day, lifeLine } from "@/lib/format";
 import { I18nExtend, useI18n, type DictSet } from "@/lib/i18n";
 import { peopleEn, peopleId } from "@/lib/i18n-people";
-import { panelFamily, type FamilyGroup, type FamilySection } from "@/lib/panel-family";
+import { sharePanelFamily, type FamilyGroup, type FamilySection } from "@/lib/share-panel";
 import { fullName } from "@/lib/people";
 import { birthPosition, lifeMoments, shareGraph } from "@/lib/share-family";
 import type { Person, PublicPerson, PublicShare } from "@/lib/types";
@@ -68,8 +68,8 @@ function Profile({ payload, personId, peek = false, onSeePath, onClose, words }:
 
   if (!person) return null;
   const name = fullName(person);
-  const f = panelFamily({
-    person, centredId: null, people: payload.people, relationships: payload.relationships, coparents: payload.coparents ?? [],
+  const f = sharePanelFamily({
+    person, people: payload.people, relationships: payload.relationships, coparents: payload.coparents ?? [],
     editor: full, canReview: false, nameOf: fullName, t, locale,
   });
   const pos = birthPosition(graph, person.id);
@@ -276,7 +276,7 @@ function Profile({ payload, personId, peek = false, onSeePath, onClose, words }:
   );
 }
 
-/** Siblings by the parents they share, as panel-family's siblingWord decides "seayah": two known parents on both sides. */
+/** Siblings by the parents they share, as share-panel's siblingWord decides "seayah": two known parents on both sides. */
 function sideOf(graph: ReturnType<typeof shareGraph>, me: number, other: number): "full" | "paternal" | "maternal" | "one" {
   const mine = graph.parents.get(me) ?? [];
   const theirs = graph.parents.get(other) ?? [];

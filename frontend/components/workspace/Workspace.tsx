@@ -113,6 +113,8 @@ export interface WorkspaceState {
   relationships: Relationship[];
   coparents: Coparent[];
   archived: Person[];
+  /** The object api.getGraph gave: a new one only when the tree changed (useFamily asks /family/ again then). */
+  graph: TreeGraph | null;
   pending: ChangeRequest[];
   /** The viewer's own approved or rejected proposals not seen yet. */
   decisions: ChangeRequest[];
@@ -174,8 +176,6 @@ export interface WorkspaceState {
   markLiving: () => void;
   archivePerson: () => void;
   pinMainLine: () => void;
-  linkParent: (parentId: number) => void;
-  coParentSuggestions: Person[];
   duplicateSuggestions: Person[];
   /** A selected in-law's own family that the open view leaves out ("Keluarga Nadia: 6 orang tidak ditampilkan"). */
   hiddenFamily: { n: number; show: () => void } | null;
@@ -453,19 +453,25 @@ export default function Workspace({ treeId }: { treeId: number }) {
     dirtyRef.current = dirty;
   }, []);
 
-  // ?tambah=1 (CONTRACTS §8.2, from the Usulan page's "Tambah orang"): the composer with no anchor, once; the
-  // parameter leaves the URL. Before the first selection, which rewrites the query.
+  // ?tambah=1 (CONTRACTS §8.2, from the Usulan page's "Tambah orang"): the composer with no anchor, once. With ?p= and
+  // tambah=parent|spouse|child|sibling (the person page's Keluarga tab, 08): the composer for that person and kind.
+  // The parameter leaves the URL, ?p= stays. Before the first selection, which rewrites the query.
   const tambahDone = useRef(false);
   useEffect(() => {
     if (status !== "ready" || !tree || tambahDone.current) return;
     tambahDone.current = true;
     const q = new URLSearchParams(window.location.search);
-    if (q.get("tambah") !== "1") return;
+    const tambah = q.get("tambah");
+    const kind = (["parent", "spouse", "child", "sibling"] as const).find((k) => k === tambah);
+    if (tambah !== "1" && !kind) return;
     q.delete("tambah");
     const rest = q.toString();
     window.history.replaceState({ silsilahDepth: window.history.state?.silsilahDepth ?? 0 }, "", rest ? `?${rest}` : window.location.pathname);
+    if (tree.my_write_mode == null) return;
+    const p = Number(q.get("p"));
+    if (kind && !(p && g.byId.has(p))) return;
     // After this commit: the composer opens with flushSync, which a running effect may not call.
-    if (tree.my_write_mode != null) window.setTimeout(() => openComposer(null), 0);
+    window.setTimeout(() => (kind ? openComposer(p, kind) : openComposer(null)), 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, tree]);
 
@@ -534,21 +540,6 @@ export default function Workspace({ treeId }: { treeId: number }) {
   const selectedGhostRequest =
     selectedId != null && selectedId < 0 ? pending.find((cr) => cr.id === ghosts.ghostRequest.get(selectedId)) ?? null : null;
 
-  // A parent's spouse who isn't ALSO a parent of the selected person is a likely missing co-parent.
-  const coParentSuggestions: Person[] = useMemo(() => {
-    if (!selected) return [];
-    const parentIds = relationships.filter((r) => r.type === "parent_child" && r.person_b === selected.id).map((r) => r.person_a);
-    const parentSet = new Set(parentIds);
-    const found = new Set<number>();
-    for (const pid of parentIds) {
-      for (const r of relationships) {
-        if (r.type !== "spouse") continue;
-        const other = r.person_a === pid ? r.person_b : r.person_b === pid ? r.person_a : null;
-        if (other != null && other !== selected.id && !parentSet.has(other)) found.add(other);
-      }
-    }
-    return [...found].map((id) => people.find((p) => p.id === id)).filter(Boolean) as Person[];
-  }, [selected, relationships, people]);
   const duplicateSuggestions: Person[] = useMemo(
     () => (selected ? likelyDuplicates(selected, people, relationships) : []),
     [selected, people, relationships]
@@ -790,15 +781,6 @@ export default function Workspace({ treeId }: { treeId: number }) {
     return true;
   }
 
-  async function linkParent(parentId: number) {
-    if (!selected) return;
-    await attempt(async () => {
-      const result = await commit(treeId, new ChangeSet().link("parent_child", parentId, selected.id));
-      await refresh();
-      announceProposal(result);
-    });
-  }
-
   // Run an action; surface failures as an error toast instead of throwing.
   async function attempt(fn: () => Promise<void>) {
     try {
@@ -1015,6 +997,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
     relationships,
     coparents,
     archived,
+    graph,
     pending,
     decisions,
     ghosts,
@@ -1064,8 +1047,6 @@ export default function Workspace({ treeId }: { treeId: number }) {
     markLiving,
     archivePerson,
     pinMainLine: () => pinMainLine(selected),
-    linkParent,
-    coParentSuggestions,
     duplicateSuggestions,
     hiddenFamily,
   };

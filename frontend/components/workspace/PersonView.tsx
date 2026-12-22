@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Archive,
   ArrowUpDown,
+  CircleHelp,
   Clock,
   Combine,
   Crown,
@@ -26,8 +27,10 @@ import {
 import { api, mediaUrl } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { fullName } from "@/lib/people";
+import { kinGraph, kinPath } from "@/lib/kin-path";
 import { panelFamily, type FamilyGroup } from "@/lib/panel-family";
 import { touchesPerson } from "@/lib/proposals";
+import { useFamily } from "@/lib/useFamily";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import type { MediaItem, Person } from "@/lib/types";
 import Avatar from "@/components/ui/Avatar";
@@ -35,8 +38,11 @@ import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Menu, { MenuItem, MenuSeparator } from "@/components/ui/Menu";
 import PersonRow from "@/components/ui/PersonRow";
+import ErrorState from "@/components/ui/states/ErrorState";
+import Skeleton from "@/components/ui/states/Skeleton";
 import type { Detent } from "@/components/ui/BottomSheet";
 import ClaimStrip, { useClaim } from "@/components/proposals/ClaimStrip";
+import CoParentQuestion, { useCoParentSuggestion } from "./CoParentQuestion";
 import type { WorkspaceState } from "./Workspace";
 
 /** The person view of panel and sheet (DECISIONS §9.2, BOARDS §5.1): who this is, what you can do, the family in four groups. */
@@ -55,6 +61,11 @@ function RealView({ ws, person, detent }: { ws: WorkspaceState; person: Person; 
   const writes = tree?.my_write_mode != null;
   const mine = tree?.my_person === id;
 
+  // Who is family comes from /family/ (asked again when /graph/ changed); the first line's words from kinPath over the
+  // saved people and links only, never the ghosts.
+  const { family, error: familyError, retry } = useFamily(treeId, id, ws.graph);
+  const kinG = useMemo(() => kinGraph(ws.people, ws.relationships), [ws.people, ws.relationships]);
+  const kin = useMemo(() => (ws.centredId == null ? null : kinPath(kinG, ws.centredId, id)), [kinG, ws.centredId, id]);
   const f = useMemo(
     () =>
       panelFamily({
@@ -63,14 +74,17 @@ function RealView({ ws, person, detent }: { ws: WorkspaceState; person: Person; 
         people: [...ws.people, ...ws.ghosts.people],
         relationships: [...ws.relationships, ...ws.ghosts.relationships],
         coparents: ws.coparents,
+        family,
+        kin,
         editor: canEdit,
         canReview,
         nameOf: fullName,
         t,
         locale,
       }),
-    [person, ws.centredId, ws.people, ws.ghosts, ws.relationships, ws.coparents, canEdit, canReview, t, locale]
+    [person, ws.centredId, ws.people, ws.ghosts, ws.relationships, ws.coparents, family, kin, canEdit, canReview, t, locale]
   );
+  const coParent = useCoParentSuggestion(ws, person, family);
 
   // Photos: the first six, nothing while loading or when there are none.
   const [photos, setPhotos] = useState<MediaItem[]>([]);
@@ -114,13 +128,13 @@ function RealView({ ws, person, detent }: { ws: WorkspaceState; person: Person; 
 
   const pendingN = ws.pending.filter((cr) => touchesPerson(cr, id)).length;
   const firstName = fullName(person);
-  const suggestions = canEdit && (ws.duplicateSuggestions.length > 0 || ws.coParentSuggestions.length > 0);
+  const suggestions = canEdit && (ws.duplicateSuggestions.length > 0 || !!coParent);
 
   return (
     <div className="pv wk-swap" key={id}>
       {head}
 
-      {(person._private_redacted || person.claimed_by_name || f.adopted) && (
+      {(person._private_redacted || person.claimed_by_name || f.notes.length > 0) && (
         <div className="pv-head">
           {person._private_redacted && (
             <p className="pv-line"><Lock size={16} aria-hidden /> {t("privacy.lockNote")}</p>
@@ -128,7 +142,11 @@ function RealView({ ws, person, detent }: { ws: WorkspaceState; person: Person; 
           {person.claimed_by_name && (
             <p className="pv-line"><UserCheck size={16} aria-hidden /> {t("panel.claimed", { name: person.claimed_by_name })}</p>
           )}
-          {f.adopted && <p className="pv-line"><Users size={16} aria-hidden /> {f.adopted}</p>}
+          {f.notes.map((n) => (
+            <p key={n.kind} className="pv-line">
+              {n.kind === "placeholder" ? <CircleHelp size={16} aria-hidden /> : <Users size={16} aria-hidden />} {n.text}
+            </p>
+          ))}
         </div>
       )}
 
@@ -156,17 +174,21 @@ function RealView({ ws, person, detent }: { ws: WorkspaceState; person: Person; 
               <Button size={40} onClick={() => ws.openMerge(s.id)}>{t("merge.suggestCta")}</Button>
             </div>
           ))}
-          {ws.coParentSuggestions.map((s) => (
-            <div key={`cp-${s.id}`} className="pv-suggest-row">
-              <Link2 size={16} aria-hidden />
-              <span><b>{fullName(s)}</b> {t("panel.marriedNote")}</span>
-              <Button size={40} onClick={() => ws.linkParent(s.id)}>{`${t("panel.addWord")} ${t("panel.asParent")}`}</Button>
-            </div>
-          ))}
+          {coParent && <CoParentQuestion ws={ws} child={person} suggested={coParent.suggested} dismiss={coParent.dismiss} />}
         </Card>
       )}
 
-      <Groups ws={ws} person={person} groups={f.groups} writes={writes} folded={folded} />
+      {family ? (
+        <Groups ws={ws} person={person} groups={f.groups} writes={writes} folded={folded} />
+      ) : familyError ? (
+        <ErrorState level="section" error={familyError} title={t("family.loadError")} onRetry={retry} />
+      ) : (
+        <div className="pv-skel" aria-busy="true">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} height={56} />
+          ))}
+        </div>
+      )}
 
       {photos.length > 0 && (
         <section className="pv-group">
@@ -296,7 +318,7 @@ function Groups({
   );
 
   const drawn = groups.filter((g) => {
-    if (g.count > 0 || g.missing.length > 0) return true;
+    if (g.count > 0 || g.missing.length > 0 || g.step.length > 0) return true;
     if (!writes || g.kind === "parent") return false;
     return g.kind !== "sibling" || hasParent;
   });
@@ -362,7 +384,10 @@ function Groups({
                   {i === 0 && writes && add("parent", line === t("panel.noFather") ? "father" : line === t("panel.noMother") ? "mother" : undefined)}
                 </p>
               ))}
-              {g.count === 0 && g.missing.length === 0 && (
+              {g.step.map((line) => (
+                <p key={line} className="pv-empty is-note">{line}</p>
+              ))}
+              {g.count === 0 && g.missing.length === 0 && g.step.length === 0 && (
                 <p className="pv-empty">
                   <span>{t("common.none")}</span>
                   {add(g.kind)}
