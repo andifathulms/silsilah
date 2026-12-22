@@ -12,7 +12,7 @@ import TreeState from "@/components/ui/states/TreeState";
 import { api } from "@/lib/api";
 import { isAuthenticated } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
-import type { ShareLink, Tree, TreeGraph } from "@/lib/types";
+import type { PrintOrder, ShareLink, Tree, TreeGraph } from "@/lib/types";
 
 /** Poster pohon keluarga (07 Task 30, Paket frame 8): choose what is on the poster and how big, see the exact paper,
  *  and save a PDF to print yourself (DECISIONS §12.19: prints are not sold). */
@@ -23,6 +23,8 @@ export default function PrintPage() {
   const { t } = useI18n();
   const [data, setData] = useState<{ tree: Tree; graph: TreeGraph; links: ShareLink[] } | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [orders, setOrders] = useState<PrintOrder[] | null>(null);
+  const [ordersError, setOrdersError] = useState<unknown>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -37,13 +39,24 @@ export default function PrintPage() {
     }
   }, [treeId]);
 
+  // Old print orders: their own section, so a failure never blanks the studio.
+  const loadOrders = useCallback(async () => {
+    setOrdersError(null);
+    try {
+      setOrders(await api.listPrintOrders(treeId));
+    } catch (err) {
+      setOrdersError(err);
+    }
+  }, [treeId]);
+
   useEffect(() => {
     if (!isAuthenticated()) {
       router.replace(`/login?next=/trees/${treeId}/print`);
       return;
     }
     void load();
-  }, [load, router, treeId]);
+    void loadOrders();
+  }, [load, loadOrders, router, treeId]);
 
   const tree = data?.tree ?? null;
   const back = tree ? { label: tree.name, href: `/trees/${treeId}` } : { label: t("nav.myTrees"), href: "/trees" };
@@ -73,7 +86,8 @@ export default function PrintPage() {
   else
     body = (
       <PosterStudio tree={data.tree} people={data.graph.people} relationships={data.graph.relationships}
-        coparents={data.graph.coparents} links={data.links} />
+        coparents={data.graph.coparents} links={data.links} orders={orders} ordersError={ordersError}
+        onRetryOrders={() => void loadOrders()} />
     );
 
   return (

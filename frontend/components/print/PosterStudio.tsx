@@ -15,9 +15,10 @@ import {
 } from "@/lib/poster";
 import { layoutRanks } from "@/lib/ranks";
 import { computePedigreeLayout, computeTreeLayout, GEOMETRY_FULL } from "@/lib/tree-layout";
-import type { Coparent, Person, Relationship, ShareLink, Tree } from "@/lib/types";
+import type { Coparent, Person, PrintOrder, Relationship, ShareLink, Tree } from "@/lib/types";
 import PosterOptions from "./PosterOptions";
 import PosterSheet, { RAIL_PX } from "./PosterSheet";
+import PrintOrders from "./PrintOrders";
 
 /** Over this many drawn people the preview is drawn after the controls (a deferred value). */
 const BIG = 300;
@@ -28,10 +29,14 @@ export interface PosterStudioProps {
   relationships: Relationship[];
   coparents: Coparent[];
   links: ShareLink[];
+  /** The tree's print orders (null while loading), and their load error. */
+  orders: PrintOrder[] | null;
+  ordersError: unknown;
+  onRetryOrders: () => void;
 }
 
 /** The poster studio (07 Task 30, Paket frame 8; DECISIONS §12.19: no ordering, "Unduh PDF" is the one action). */
-export default function PosterStudio({ tree, people: allPeople, relationships: allRels, coparents, links }: PosterStudioProps) {
+export default function PosterStudio({ tree, people: allPeople, relationships: allRels, coparents, links, orders, ordersError, onRetryOrders }: PosterStudioProps) {
   const { t, locale } = useI18n();
   const { toast } = useFeedback();
   const { people, relationships } = useMemo(() => settled(allPeople, allRels), [allPeople, allRels]);
@@ -202,6 +207,7 @@ export default function PosterStudio({ tree, people: allPeople, relationships: a
           <Button icon={SlidersHorizontal} fullWidth onClick={() => setAdjust(true)}>{t("poster.adjust")}</Button>
         </div>
       </div>
+      <PrintOrders orders={orders} error={ordersError} onRetry={onRetryOrders} />
       <div className="poster-bar">{downloadButton(true)}</div>
       <Dialog open={adjust} onClose={() => setAdjust(false)} title={t("poster.adjust")} width={560}
         footer={<Button variant="filled" onClick={() => setAdjust(false)}>{t("poster.done")}</Button>}>

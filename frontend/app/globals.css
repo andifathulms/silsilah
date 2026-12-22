@@ -701,32 +701,6 @@ kbd {
 .modal-body { padding: 1.25rem; }
 .form-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.25rem; }
 
-/* Language toggle */
-.lang-toggle {
-  display: inline-flex;
-  padding: 0.15rem;
-  gap: 0.1rem;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--r-full);
-}
-.lang-toggle button {
-  border: none;
-  background: transparent;
-  box-shadow: none;
-  padding: 0.25rem 0.55rem;
-  font-size: 0.75rem;
-  font-weight: 650;
-  letter-spacing: 0.03em;
-  color: var(--muted);
-  border-radius: var(--r-full);
-}
-.lang-toggle button:hover { background: transparent; transform: none; box-shadow: none; color: var(--ink-soft); }
-.lang-toggle button.active {
-  background: var(--surface);
-  color: var(--forest-700);
-  box-shadow: var(--shadow-sm);
-}
 .segmented {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -775,12 +749,6 @@ kbd {
   background: var(--forest-tint);
 }
 
-/* ---------- Billing ---------- */
-.status-pill { display: inline-block; padding: 0.1rem 0.55rem; border-radius: var(--r-full); font-size: var(--t-xs); font-weight: 600; background: var(--surface-2); color: var(--ink-soft); white-space: nowrap; }
-.status-pill.paid { background: var(--forest-tint); color: var(--forest-700); }
-.status-pill.pending { background: var(--gold-100); color: var(--gold-600); }
-.status-pill.failed, .status-pill.expired { background: var(--danger-soft); color: var(--danger); }
-
 /* ---------- Reunions ---------- */
 .reunions { display: grid; gap: 1.25rem; max-width: 860px; }
 .upsell { display: flex; gap: 1rem; align-items: flex-start; }
@@ -820,10 +788,6 @@ kbd {
 
 /* Detail panel */
 
-/* Proposal list of the person page (until 07 Task 27) */
-.cr-panel { display: grid; gap: 0.75rem; }
-.cr-skeleton { height: 120px; }
-
 /* "Ini saya" claim strip */
 .claim-offer { cursor: pointer; border-style: dashed; min-height: 0; justify-content: flex-start; }
 .claim-offer:hover { border-color: var(--forest-500); color: var(--forest-700); background: var(--forest-tint); }
@@ -846,11 +810,6 @@ kbd {
 /* Heritage and kinship terms */
 
 /* Plan limits */
-.plan-meter { display: inline-flex; flex-direction: column; gap: 2px; text-decoration: none; padding: 0.15rem 0.5rem; border-radius: var(--r-sm); background: var(--gold-100); color: var(--gold-600); font-size: var(--t-2xs); font-weight: 600; }
-.plan-meter-row { display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
-.plan-meter-bar { width: 48px; height: 5px; border-radius: 999px; background: color-mix(in srgb, var(--gold-500) 25%, transparent); overflow: hidden; }
-.plan-meter-fill { display: block; height: 100%; background: var(--gold-500); }
-.plan-meter-fill.full { background: var(--danger); }
 .upgrade-sheet { display: grid; gap: 0.6rem; }
 .upgrade-reason { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0; }
 .upgrade-reason .lucide { flex-shrink: 0; margin-top: 3px; color: var(--gold-600); }

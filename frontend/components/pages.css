@@ -901,3 +901,14 @@ aside.prof-hero { padding: var(--s-6); }
 .poster-print-foot { flex: none; display: flex; align-items: flex-end; justify-content: space-between; gap: 4mm; }
 .poster-print-foot p { margin: 0; color: var(--paper-ink-muted); font: 400 4mm/1.3 var(--font-sans); }
 .poster-print-foot img { display: block; }
+
+/* ------------------------------------- Pesanan cetak Anda (07 Task 32, Paket frame 12) -- */
+.print-list { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-5); }
+.print-list ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.print-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); min-height: 56px; padding: var(--s-2) 0; }
+.print-row + .print-row { border-top: 1px solid var(--border); }
+.print-row-what { flex: 1 1 auto; min-width: 0; color: var(--ink); font: 600 var(--t-body)/var(--lh-body) var(--font-sans);
+  font-variant-numeric: lining-nums tabular-nums; overflow-wrap: anywhere; }
+a.print-row-what { display: inline-flex; align-items: center; min-height: 48px; color: var(--link); }
+@media (pointer: fine) { a.print-row-what { min-height: 40px; } }
+.print-row-status { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
