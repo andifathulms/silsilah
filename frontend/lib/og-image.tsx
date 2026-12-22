@@ -25,8 +25,8 @@ export interface OgCardInput {
 }
 
 // Two files per face: "… Ext" answers for letters the latin file lacks (Satori walks the family list per glyph).
-export const SERIF = "Literata, Literata Ext";
-export const SANS = "Atkinson, Atkinson Ext";
+const SERIF = "Literata, Literata Ext";
+const SANS = "Atkinson, Atkinson Ext";
 const COLUMN = 570; // x 315-885
 
 type FontSpec = { name: string; file: string; weight: 500 | 600 };
@@ -46,8 +46,8 @@ function isFont(data: Buffer): boolean {
   return tag === 0x00010000 || tag === 0x4f54544f || tag === 0x74727565;
 }
 
-/** For the legacy blog card (phase 09 moves it to ogCard). */
-export const OG_FONTS = Promise.all(
+/** The bundled faces, read once. */
+const OG_FONTS = Promise.all(
   FONTS.map(async ({ name, file, weight }) => {
     const data = await readFile(join(process.cwd(), file));
     if (!isFont(data)) throw new Error(`${file} is not a font`);

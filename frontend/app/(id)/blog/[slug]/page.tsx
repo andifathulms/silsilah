@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       modifiedTime: a.updated_at ?? undefined,
       section: a.category_label,
       authors: [a.author_name],
-      // The image is opengraph-image.tsx: the title on the brand card, with the cover.
+      // The image is opengraph-image.tsx: the title on the flat brand card, no cover (BOARDS §12 G11).
     },
     twitter: { card: "summary_large_image", title: a.seo_title, description: a.excerpt },
   };

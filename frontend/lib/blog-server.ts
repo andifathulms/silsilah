@@ -37,18 +37,3 @@ export async function fetchArticleIndex(): Promise<ArticleIndexRow[]> {
   const res = await get<ArticleIndexRow[]>("/blog/index/", 900);
   return res.ok ? res.data : [];
 }
-
-/** Bytes of a blog image fetched server-side (for the share card), or null. */
-export async function fetchImageDataUrl(path: string | null): Promise<string | null> {
-  if (!path || !path.startsWith("/api/blog/images/")) return null;
-  const origin = serverApiBase().replace(/\/api$/, "");
-  try {
-    const res = await fetch(`${origin}${path}`, { signal: AbortSignal.timeout(4000), redirect: "follow" });
-    const type = res.headers.get("content-type") || "";
-    if (!res.ok || !/^image\/(png|jpeg)/.test(type)) return null;
-    const buf = Buffer.from(await res.arrayBuffer());
-    return `data:${type};base64,${buf.toString("base64")}`;
-  } catch {
-    return null;
-  }
-}
