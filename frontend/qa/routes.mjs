@@ -130,6 +130,7 @@ export const ROUTES = [
   { id: "person", path: "/trees/{tree}/person/{person:Ahmad Rahman}", as: "demo", themes: ["L", "D"], from: 7 },
   { id: "person-citra", path: "/trees/{tree}/person/{person:Ahmad Rahman}", as: "citra", themes: ["L"], from: 7 },
   { id: "person-family", path: "/trees/{tree}/person/{person:Ahmad Rahman}#keluarga", as: "demo", themes: ["L"], from: 8 },
+  { id: "cue-asuh", path: "/qa/tree?tree=uji4&audience=member&preset=full&view=all&folds=none&selected=Rudi", as: "demo", themes: ["L"], from: 8 },
   { id: "anggota", path: "/trees/{tree}/anggota", as: "demo", themes: ["L"], from: 7 },
   { id: "usulan", path: "/trees/{tree}/usulan", as: "demo", themes: ["L"], from: 7 },
   { id: "billing", path: "/trees/{tree}/billing", as: "demo", themes: ["L"], from: 7 },

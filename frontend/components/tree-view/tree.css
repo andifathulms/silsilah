@@ -35,6 +35,7 @@
 .tree-svg .line-casing.is-path { stroke-width: 7; }
 .tree-svg .line-casing.is-thin { stroke-width: 5.5; }
 .tree-svg .line-descent.is-path, .tree-svg .line-path { stroke: var(--path); stroke-width: 3; }
+.line-foster.is-path { stroke: var(--path); stroke-width: 2.5; }
 /* a path patch half: `--patch-half` screen px, never past its piece's end (`--patch-to` world px), from the crossing */
 .tree-svg .tree-patch { transform: scale(min(var(--inv-k), calc(var(--patch-to) / var(--patch-half)))); }
 

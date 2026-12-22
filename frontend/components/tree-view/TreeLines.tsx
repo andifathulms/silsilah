@@ -16,7 +16,7 @@ function segAttrs(s: LineSegment, reveal?: LineReveal): SegAttrs {
   return { "data-seg": s.id, cls: r.axis === "x" ? " reveal-x" : " reveal-y", style };
 }
 
-/** The elements of one line (DECISIONS §8.3): gated kinds (asuh, kembar) draw nothing until phase 08. */
+/** The elements of one line (DECISIONS §8.3). The data-gated kinds come only while their gate is on (lib/gates.ts). */
 function line(key: string, s: LineSegment, a: SegAttrs): ReactNode {
   const p = segmentPath(s);
   const at = { "data-seg": a["data-seg"], style: a.style };
@@ -40,12 +40,14 @@ function line(key: string, s: LineSegment, a: SegAttrs): ReactNode {
         <path key={key} className={"line-descent" + pathCls(s) + a.cls} d={p.d} {...at} />,
         p.ring ? <circle key={key + ":ring"} className={"line-ring" + a.cls} cx={p.ring.cx} cy={p.ring.cy} r={5} {...at} /> : null,
       ];
+    case "raisedDrop":
+      return <path key={key} className={"line-foster" + pathCls(s) + a.cls} d={p.d} {...at} />;
     case "pending":
       return <path key={key} className={"line-pending" + a.cls} d={p.d} {...at} />;
     case "placeholderLink":
       return <path key={key} className={"line-placeholder" + a.cls} d={p.d} {...at} />;
     default:
-      return null; // raisedDrop, twinFork: GATES.asuh, GATES.kembar (phase 08)
+      return null; // twinFork: GATES.kembar (phase 08)
   }
 }
 
@@ -61,6 +63,7 @@ function patchClasses(item: Extract<DrawItem, { role: "patch-casing" | "patch" }
   if (isCouple(s)) return ["line-couple" + pathCls(s), "line-couple-gap"];
   if (s.kind === "pending") return ["line-pending"];
   if (s.kind === "placeholderLink") return ["line-placeholder"];
+  if (s.kind === "raisedDrop") return ["line-foster" + pathCls(s)];
   return ["line-descent" + pathCls(s)];
 }
 

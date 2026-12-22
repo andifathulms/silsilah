@@ -6,6 +6,8 @@ import type { FoldFamily, FoldStem } from "@/lib/lineage";
 import type { Locale } from "@/lib/locale";
 import { fullName } from "@/lib/people";
 import type { Ghosts } from "@/lib/proposals";
+import { raisedLinks } from "@/lib/family-rules";
+import { GATES } from "@/lib/gates";
 import { computeTreeLayout, type TreeLayout } from "@/lib/tree-layout";
 import {
   chipBox, chipWidth, drawRuns, findCrossings, foldPills, layoutSegments, lineChips, markPath, pillBox, pillStems, segmentPieces,
@@ -91,7 +93,10 @@ export function sceneMarks({ layout, people, relationships, folds, privateMarks,
     if (!r._pending) continue;
     pendingPairs.add(r.type === "spouse" ? pairKey(r.person_a, r.person_b) : `p:${r.person_a}>${r.person_b}`);
   }
-  const { segments, groups } = layoutSegments(layout, { privateMarks, ghostIds, pendingPairs });
+  const { segments, groups } = layoutSegments(layout, {
+    privateMarks, ghostIds, pendingPairs,
+    raised: GATES.asuh ? raisedLinks(relationships) : undefined,
+  });
   const chips = lineChips(layout, segments, { relationships, people, words, privateMarks, ghostIds, measure });
   const pills = folds ? foldPills(layout, folds.families, folds.stems, chips, words, measure) : [];
   return { ghostIds, segments, groups, chips, pills };
