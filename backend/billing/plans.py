@@ -92,23 +92,23 @@ PRODUCTS = {
     p.code: p
     for p in [
         # Plans — bought per tree.
-        Product("keluarga_year", "Keluarga · 1 year", "plan", 249_000, plan="keluarga", days=365),
-        Product("keluarga_month", "Keluarga · 1 month", "plan", 29_000, plan="keluarga", days=30),
-        Product("warisan", "Warisan · lifetime", "plan", 1_490_000, plan="warisan", days=None),
-        Product("paguyuban_500_year", "Paguyuban 500 · 1 year", "plan", 2_500_000,
+        Product("keluarga_year", "Keluarga · 1 tahun", "plan", 249_000, plan="keluarga", days=365),
+        Product("keluarga_month", "Keluarga · 1 bulan", "plan", 29_000, plan="keluarga", days=30),
+        Product("warisan", "Warisan · seumur hidup", "plan", 1_490_000, plan="warisan", days=None),
+        Product("paguyuban_500_year", "Paguyuban 500 · 1 tahun", "plan", 2_500_000,
                 plan="paguyuban_500", days=365),
-        Product("paguyuban_2000_year", "Paguyuban 2000 · 1 year", "plan", 3_500_000,
+        Product("paguyuban_2000_year", "Paguyuban 2000 · 1 tahun", "plan", 3_500_000,
                 plan="paguyuban_2000", days=365),
-        Product("paguyuban_plus_year", "Paguyuban Plus · 1 year", "plan", 5_000_000,
+        Product("paguyuban_plus_year", "Paguyuban Plus · 1 tahun", "plan", 5_000_000,
                 plan="paguyuban_plus", days=365),
         # Printed keepsakes — fulfilled by a print partner.
-        Product("poster_a2", "Family tree poster · A2", "print", 149_000, available=PRINTS_AVAILABLE),
-        Product("poster_a1", "Family tree poster · A1", "print", 249_000, available=PRINTS_AVAILABLE),
-        Product("poster_a1_framed", "Family tree poster · A1, framed", "print", 349_000,
+        Product("poster_a2", "Poster pohon keluarga · A2", "print", 149_000, available=PRINTS_AVAILABLE),
+        Product("poster_a1", "Poster pohon keluarga · A1", "print", 249_000, available=PRINTS_AVAILABLE),
+        Product("poster_a1_framed", "Poster pohon keluarga · A1 berbingkai", "print", 349_000,
                 available=PRINTS_AVAILABLE),
-        Product("book", "Family book · hardcover", "print", 175_000, bulk_min=25,
+        Product("book", "Buku silsilah · sampul keras", "print", 175_000, bulk_min=25,
                 bulk_discount_pct=10, available=PRINTS_AVAILABLE,
-                note="We prepare the layout and send a proof first."),
+                note="Kami menyusun tata letak dan mengirim contoh untuk disetujui dulu."),
     ]
 }
 

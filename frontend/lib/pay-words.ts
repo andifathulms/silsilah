@@ -1,18 +1,13 @@
 // The words of a patungan link's WhatsApp preview (phase 05 Task 25; spec-share §3.4). Pure: no React, no i18n runtime,
-// always Indonesian like the people sharing it. Tested by pay-words.test.mjs. Phase 07 replaces PLAN with productLabel.
+// always Indonesian like the people sharing it. Tested by pay-words.test.mjs.
 import { familyTitle } from "./family-title.ts";
 import { formatIDR } from "./money.ts";
+import { productLabel } from "./products.ts";
 import type { Patungan } from "./types.ts";
-
-/** Plan products by code (backend/billing/plans.py), named the Indonesian way. */
-const PLAN: Record<string, string> = {
-  keluarga_year: "Keluarga · 1 tahun", keluarga_month: "Keluarga · 1 bulan", warisan: "Warisan · seumur hidup",
-  paguyuban_500_year: "Paguyuban 500 · 1 tahun", paguyuban_2000_year: "Paguyuban 2000 · 1 tahun", paguyuban_plus_year: "Paguyuban Plus · 1 tahun",
-};
 
 /** "Keluarga · 1 tahun"; an unknown code keeps the product's own name. */
 export function planLabel(p: Pick<Patungan, "product" | "product_name">): string {
-  return PLAN[p.product] ?? p.product_name;
+  return productLabel(p.product, "id", p.product_name);
 }
 
 /** Whole percent raised, at most 100. */

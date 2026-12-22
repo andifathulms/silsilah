@@ -101,7 +101,7 @@
       "code": "keluarga_year",
       "days": 365,
       "kind": "plan",
-      "name": "Keluarga · 1 year",
+      "name": "Keluarga · 1 tahun",
       "note": "",
       "plan": "keluarga",
       "price": 249000
@@ -113,7 +113,7 @@
       "code": "keluarga_month",
       "days": 30,
       "kind": "plan",
-      "name": "Keluarga · 1 month",
+      "name": "Keluarga · 1 bulan",
       "note": "",
       "plan": "keluarga",
       "price": 29000
@@ -125,7 +125,7 @@
       "code": "warisan",
       "days": null,
       "kind": "plan",
-      "name": "Warisan · lifetime",
+      "name": "Warisan · seumur hidup",
       "note": "",
       "plan": "warisan",
       "price": 1490000
@@ -137,7 +137,7 @@
       "code": "paguyuban_500_year",
       "days": 365,
       "kind": "plan",
-      "name": "Paguyuban 500 · 1 year",
+      "name": "Paguyuban 500 · 1 tahun",
       "note": "",
       "plan": "paguyuban_500",
       "price": 2500000
@@ -149,7 +149,7 @@
       "code": "paguyuban_2000_year",
       "days": 365,
       "kind": "plan",
-      "name": "Paguyuban 2000 · 1 year",
+      "name": "Paguyuban 2000 · 1 tahun",
       "note": "",
       "plan": "paguyuban_2000",
       "price": 3500000
@@ -161,7 +161,7 @@
       "code": "paguyuban_plus_year",
       "days": 365,
       "kind": "plan",
-      "name": "Paguyuban Plus · 1 year",
+      "name": "Paguyuban Plus · 1 tahun",
       "note": "",
       "plan": "paguyuban_plus",
       "price": 5000000
@@ -173,7 +173,7 @@
       "code": "poster_a2",
       "days": null,
       "kind": "print",
-      "name": "Family tree poster · A2",
+      "name": "Poster pohon keluarga · A2",
       "note": "",
       "plan": null,
       "price": 149000
@@ -185,7 +185,7 @@
       "code": "poster_a1",
       "days": null,
       "kind": "print",
-      "name": "Family tree poster · A1",
+      "name": "Poster pohon keluarga · A1",
       "note": "",
       "plan": null,
       "price": 249000
@@ -197,7 +197,7 @@
       "code": "poster_a1_framed",
       "days": null,
       "kind": "print",
-      "name": "Family tree poster · A1, framed",
+      "name": "Poster pohon keluarga · A1 berbingkai",
       "note": "",
       "plan": null,
       "price": 349000
@@ -209,8 +209,8 @@
       "code": "book",
       "days": null,
       "kind": "print",
-      "name": "Family book · hardcover",
-      "note": "We prepare the layout and send a proof first.",
+      "name": "Buku silsilah · sampul keras",
+      "note": "Kami menyusun tata letak dan mengirim contoh untuk disetujui dulu.",
       "plan": null,
       "price": 175000
     }
