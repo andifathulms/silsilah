@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from accounts.display import UserRefField, user_ref
+
 from . import rules
 from .genders import normalize_gender
 
@@ -40,6 +42,7 @@ class PersonSerializer(serializers.ModelSerializer):
     )
     # The name to show for the linked account ("Akun Dewi terhubung"): first name, else username.
     claimed_by_name = serializers.SerializerMethodField()
+    claimed_by_ref = serializers.SerializerMethodField()
 
     def validate_gender(self, value):
         return normalize_gender(value)
@@ -67,6 +70,7 @@ class PersonSerializer(serializers.ModelSerializer):
             "claimed_by",
             "claimed_by_username",
             "claimed_by_name",
+            "claimed_by_ref",
             "nickname",
             "title_prefix",
             "title_suffix",
@@ -111,6 +115,7 @@ class PersonSerializer(serializers.ModelSerializer):
             data.pop("claimed_by", None)
             data.pop("claimed_by_username", None)
             data.pop("claimed_by_name", None)
+            data.pop("claimed_by_ref", None)
         if not is_editor and not is_self:
             for field in PRIVATE_ALWAYS_FIELDS:
                 data[field] = None
@@ -125,6 +130,9 @@ class PersonSerializer(serializers.ModelSerializer):
         if user is None:
             return None
         return user.first_name or user.username
+
+    def get_claimed_by_ref(self, instance):
+        return user_ref(instance.claimed_by, instance)
 
     def _contact_visible(self, instance, role):
         """Contact details follow the claimant's choice: members, admin only,
@@ -198,10 +206,11 @@ class PersonChangeLogSerializer(serializers.ModelSerializer):
     changed_by_username = serializers.CharField(
         source="changed_by.username", read_only=True, default=None
     )
+    changed_by_ref = UserRefField("changed_by", tree="person.tree_id")
 
     class Meta:
         model = PersonChangeLog
-        fields = ["id", "person", "changed_by", "changed_by_username", "changed_at", "diff"]
+        fields = ["id", "person", "changed_by", "changed_by_username", "changed_by_ref", "changed_at", "diff"]
 
 
 class MediaItemSerializer(serializers.ModelSerializer):
@@ -215,10 +224,11 @@ class CommentSerializer(serializers.ModelSerializer):
     author_username = serializers.CharField(
         source="author.username", read_only=True, default=None
     )
+    author_ref = UserRefField("author", tree="person.tree_id")
 
     class Meta:
         model = Comment
-        fields = ["id", "person", "author", "author_username", "body", "created_at"]
+        fields = ["id", "person", "author", "author_username", "author_ref", "body", "created_at"]
         read_only_fields = ["id", "person", "author", "created_at"]
 
 
@@ -247,6 +257,7 @@ class ShareLinkSerializer(serializers.ModelSerializer):
     )
     scope = serializers.SerializerMethodField()
     can_revoke = serializers.SerializerMethodField()
+    created_by_ref = UserRefField("created_by")
 
     class Meta:
         model = ShareLink
@@ -259,6 +270,7 @@ class ShareLinkSerializer(serializers.ModelSerializer):
             "allow_join_requests",
             "scope",
             "can_revoke",
+            "created_by_ref",
             "created_at",
         ]
         read_only_fields = ["id", "token", "created_at"]
@@ -343,6 +355,7 @@ class PersonFactSerializer(serializers.ModelSerializer):
     created_by_username = serializers.CharField(
         source="created_by.username", read_only=True, default=None
     )
+    created_by_ref = UserRefField("created_by", tree="person.tree_id")
 
     class Meta:
         model = PersonFact
@@ -357,6 +370,7 @@ class PersonFactSerializer(serializers.ModelSerializer):
             "attachment",
             "created_by",
             "created_by_username",
+            "created_by_ref",
             "created_at",
         ]
         read_only_fields = ["id", "person", "created_by", "created_at"]
@@ -379,6 +393,7 @@ class HeritageItemSerializer(serializers.ModelSerializer):
     created_by_username = serializers.CharField(
         source="created_by.username", read_only=True, default=None
     )
+    created_by_ref = UserRefField("created_by", tree="person.tree_id")
     file_kind = serializers.SerializerMethodField()
 
     class Meta:
@@ -394,6 +409,7 @@ class HeritageItemSerializer(serializers.ModelSerializer):
             "date",
             "created_by",
             "created_by_username",
+            "created_by_ref",
             "created_at",
         ]
         read_only_fields = ["id", "person", "created_by", "created_at"]

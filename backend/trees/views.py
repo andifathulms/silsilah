@@ -74,7 +74,7 @@ class TreeViewSet(viewsets.ModelViewSet):
     def members(self, request, pk=None):
         tree = self.get_object()
         if request.method == "GET":
-            memberships = tree.memberships.select_related("user").all()
+            memberships = tree.memberships.select_related("user", "joined_via").all()
             return Response(TreeMembershipSerializer(memberships, many=True).data)
         # POST = invite (owner only, already gated by IsTreeOwner)
         return self.invite(request, pk)

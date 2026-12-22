@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from accounts.display import UserRefField
 from people.models import Person
 from trees.models import TreeMembership
 
@@ -35,10 +36,11 @@ class ChangeOpSerializer(serializers.ModelSerializer):
 
 class ChangeRequestCommentSerializer(serializers.ModelSerializer):
     author_username = serializers.CharField(source="author.username", read_only=True, default=None)
+    author_ref = UserRefField("author", tree="request.tree_id")
 
     class Meta:
         model = ChangeRequestComment
-        fields = ["id", "author", "author_username", "body", "created_at"]
+        fields = ["id", "author", "author_username", "author_ref", "body", "created_at"]
         read_only_fields = ["id", "author", "created_at"]
 
 
@@ -52,6 +54,9 @@ class ChangeRequestSerializer(serializers.ModelSerializer):
     reverted_by_username = serializers.CharField(
         source="reverted_by.username", read_only=True, default=None
     )
+    author_ref = UserRefField("author")
+    reviewed_by_ref = UserRefField("reviewed_by")
+    reverted_by_ref = UserRefField("reverted_by")
     ops = ChangeOpSerializer(many=True, read_only=True)
     comments = ChangeRequestCommentSerializer(many=True, read_only=True)
     # Names of every existing person the ops mention, so the client can
@@ -67,6 +72,7 @@ class ChangeRequestSerializer(serializers.ModelSerializer):
             "author",
             "author_username",
             "author_name",
+            "author_ref",
             "author_role",
             "kind",
             "status",
@@ -75,9 +81,11 @@ class ChangeRequestSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "reviewed_by_username",
+            "reviewed_by_ref",
             "reviewed_at",
             "review_note",
             "reverted_by_username",
+            "reverted_by_ref",
             "reverted_at",
             "ops",
             "comments",

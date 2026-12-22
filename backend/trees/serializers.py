@@ -1,7 +1,8 @@
 from django.contrib.auth.models import User
+from django.db import models
 from rest_framework import serializers
 
-from accounts.display import display_name
+from accounts.display import UserRefField, claimed_people, display_name
 
 from .models import Invitation, JoinRequest, Tree, TreeMembership, display_code
 
@@ -18,6 +19,7 @@ class InvitationSerializer(serializers.ModelSerializer):
     invited_by_username = serializers.CharField(
         source="invited_by.username", read_only=True, default=None
     )
+    invited_by_ref = UserRefField("invited_by")
     tree_name = serializers.CharField(source="tree.name", read_only=True)
     display_code = serializers.SerializerMethodField()
     person_name = serializers.CharField(source="person.name", read_only=True, default=None)
@@ -37,6 +39,7 @@ class InvitationSerializer(serializers.ModelSerializer):
             "code",
             "display_code",
             "invited_by_username",
+            "invited_by_ref",
             "accepted_by",
             "accepted_at",
             "created_at",
@@ -86,15 +89,43 @@ class InvitationSerializer(serializers.ModelSerializer):
         return super().create(validated_data)
 
 
+def person_label(person):
+    """'Dewi Rahman, S.Pd.': the name with its titles, or None without a person."""
+    if person is None:
+        return None
+    label = f"{person.title_prefix} {person.name}".strip()
+    return f"{label}, {person.title_suffix}" if person.title_suffix else label
+
+
 class TreeMembershipSerializer(serializers.ModelSerializer):
     username = serializers.CharField(source="user.username", read_only=True)
     email = serializers.EmailField(source="user.email", read_only=True)
     joined_via_code = serializers.SerializerMethodField()
+    user_ref = UserRefField("user")
+    person = serializers.SerializerMethodField()
+    person_name = serializers.SerializerMethodField()
 
     class Meta:
         model = TreeMembership
-        fields = ["id", "user", "username", "email", "role", "is_trusted", "joined_via_code", "joined_at"]
+        fields = [
+            "id", "user", "username", "email", "role", "is_trusted", "joined_via_code", "joined_at",
+            "user_ref", "person", "person_name",
+        ]
         read_only_fields = ["id", "user", "joined_at"]
+
+    def _claimed(self, obj):
+        """The person this member claimed in the tree; the tree's claims are read once per response."""
+        claims = self.context.setdefault("_claims", {})
+        if obj.tree_id not in claims:
+            claims[obj.tree_id] = claimed_people(obj.tree_id)
+        return claims[obj.tree_id].get(obj.user_id)
+
+    def get_person(self, obj):
+        person = self._claimed(obj)
+        return person.id if person else None
+
+    def get_person_name(self, obj):
+        return person_label(self._claimed(obj))
 
     def get_joined_via_code(self, obj):
         return display_code(obj.joined_via.code) if obj.joined_via_id else None
@@ -110,6 +141,8 @@ class JoinRequestSerializer(serializers.ModelSerializer):
     new_person_label = serializers.SerializerMethodField()
     code = serializers.SerializerMethodField()
     current_role = serializers.SerializerMethodField()
+    user_ref = UserRefField("user")
+    person_hint = serializers.SerializerMethodField()
 
     class Meta:
         model = JoinRequest
@@ -117,7 +150,42 @@ class JoinRequestSerializer(serializers.ModelSerializer):
             "id", "tree", "tree_name", "user", "username", "role", "current_role", "person", "person_name",
             "person_claimed_by_other", "new_person", "new_person_label", "code", "status",
             "created_at", "decided_at", "note", "user_name", "message", "via_share_link_by",
+            "user_ref", "person_hint",
         ]
+
+    def get_person_hint(self, obj):
+        """Who the chosen person is, for the owner: "anak Ahmad & Siti", "istri Budi", or ""."""
+        if not obj.person_id:
+            return ""
+        from people.models import Person, Relationship
+
+        live = Person.objects.filter(tree_id=obj.tree_id, is_archived=False)
+        parents = list(
+            live.filter(
+                pk__in=Relationship.objects.filter(
+                    type=Relationship.TYPE_PARENT_CHILD, person_b_id=obj.person_id
+                ).values("person_a_id")
+            )
+            .order_by("id")
+            .values_list("name", flat=True)[:2]
+        )
+        if parents:
+            return "anak " + " & ".join(parents)
+        live_ids = live.values("id")
+        spouse = (
+            Relationship.objects.filter(type=Relationship.TYPE_SPOUSE)
+            .filter(
+                models.Q(person_a_id=obj.person_id, person_b_id__in=live_ids)
+                | models.Q(person_b_id=obj.person_id, person_a_id__in=live_ids)
+            )
+            .order_by("id")
+            .first()
+        )
+        if spouse is None:
+            return ""
+        other = spouse.person_b if spouse.person_a_id == obj.person_id else spouse.person_a
+        word = {"female": "istri", "male": "suami"}.get(obj.person.gender, "pasangan")
+        return f"{word} {other.name}"
 
     def get_user_name(self, obj):
         return display_name(obj.user)
@@ -172,6 +240,8 @@ class TreeSerializer(serializers.ModelSerializer):
     backup_owner_username = serializers.CharField(
         source="backup_owner.username", read_only=True, default=None
     )
+    backup_owner_ref = UserRefField("backup_owner", tree="id")
+    my_person_name = serializers.SerializerMethodField()
     my_can_review = serializers.SerializerMethodField()
     owner_inactive_days = serializers.SerializerMethodField()
     takeover_state = serializers.SerializerMethodField()
@@ -204,11 +274,13 @@ class TreeSerializer(serializers.ModelSerializer):
             "pending_count",
             "backup_owner",
             "backup_owner_username",
+            "backup_owner_ref",
             "my_can_review",
             "owner_inactive_days",
             "takeover_state",
             "takeover_requested_at",
             "my_person",
+            "my_person_name",
             "my_claim_pending",
             "join_request_count",
         ]
@@ -256,13 +328,28 @@ class TreeSerializer(serializers.ModelSerializer):
             return 0
         return obj.join_requests.filter(status=JoinRequest.STATUS_PENDING).count()
 
-    def get_my_person(self, obj):
-        user = self._user()
-        if not user or not user.is_authenticated:
-            return None
-        from people.models import Person
+    def _my_person(self, obj):
+        """The requester's claimed person in this tree (id and names), read once per tree."""
+        if not hasattr(obj, "_my_person"):
+            user = self._user()
+            if not user or not user.is_authenticated:
+                obj._my_person = None
+            else:
+                from people.models import Person
 
-        return Person.objects.filter(tree=obj, claimed_by=user).values_list("id", flat=True).first()
+                obj._my_person = (
+                    Person.objects.filter(tree=obj, claimed_by=user)
+                    .only("id", "name", "title_prefix", "title_suffix")
+                    .first()
+                )
+        return obj._my_person
+
+    def get_my_person(self, obj):
+        person = self._my_person(obj)
+        return person.id if person else None
+
+    def get_my_person_name(self, obj):
+        return person_label(self._my_person(obj))
 
     def get_my_claim_pending(self, obj):
         user = self._user()

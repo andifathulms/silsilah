@@ -10,14 +10,23 @@ from .usernames import username_from
 
 class UserSerializer(serializers.ModelSerializer):
     display_name = serializers.SerializerMethodField()
+    gender = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ["id", "username", "email", "first_name", "last_name", "display_name", "is_staff", "is_superuser"]
+        fields = [
+            "id", "username", "email", "first_name", "last_name", "display_name", "gender", "is_staff", "is_superuser",
+        ]
         read_only_fields = ["is_staff", "is_superuser"]
 
     def get_display_name(self, user):
         return display_name(user)
+
+    def get_gender(self, user):
+        """The gender of the first person this account claimed in any tree (the shape of its initial); "" if none."""
+        from people.models import Person
+
+        return Person.objects.filter(claimed_by=user).order_by("id").values_list("gender", flat=True).first() or ""
 
 
 def password_codes(password, user=None):
