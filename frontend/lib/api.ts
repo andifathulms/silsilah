@@ -33,7 +33,6 @@ import type {
   TreeBilling,
   PublicShare,
   Relationship,
-  Relatives,
   ShareLink,
   ShareJoinResult,
   NewPersonInput,
@@ -445,24 +444,10 @@ export const api = {
   getFamily: (treeId: number, personId: number) =>
     request<PersonFamily>(`/trees/${treeId}/people/${personId}/family/`),
 
-  getRelatives: (treeId: number, personId: number) =>
-    request<Relatives>(`/trees/${treeId}/people/${personId}/relatives/`),
-
   getChangelog: (treeId: number, personId: number) =>
     request<ChangeLogEntry[]>(
       `/trees/${treeId}/people/${personId}/changelog/`
     ),
-
-  getRelationship: (treeId: number, personId: number, otherId: number) =>
-    request<{
-      label: string;
-      sentence: string;
-      other_name: string;
-      kind: string;
-      up: number;
-      down: number;
-      gender: string;
-    }>(`/trees/${treeId}/people/${personId}/relationship-to/${otherId}/`),
 
   // --- Relationships ------------------------------------------------------
   listRelationships: (treeId: number) =>

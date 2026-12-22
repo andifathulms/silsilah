@@ -205,15 +205,6 @@ export interface TreeGraph {
   counts: { people: number; relationships: number; archived: number };
 }
 
-export interface Relatives {
-  parents: Person[];
-  children: Person[];
-  spouses: Person[];
-  siblings_full: Person[];
-  siblings_half: Person[];
-  grandparents: Person[];
-}
-
 export interface ChangeLogEntry {
   id: number;
   person: number;
