@@ -197,6 +197,16 @@ class PlacesContactMemoryTests(APITestCase):
         res = self.client.post(f"/api/trees/{self.tree.id}/people/{self.rina.id}/comments/", {"body": "x"})
         self.assertEqual(res.status_code, 403)
 
+    def test_viewers_delete_their_own_memories_only(self):
+        self.client.force_authenticate(self.viewer)
+        base = f"/api/trees/{self.tree.id}/people/{self.darmo.id}/comments/"
+        mine = self.client.post(base, {"body": "Mbah suka cerita"}).data["id"]
+        self.client.force_authenticate(self.owner)
+        theirs = self.client.post(base, {"body": "Cerita pemilik"}).data["id"]
+        self.client.force_authenticate(self.viewer)
+        self.assertEqual(self.client.delete(f"{base}{theirs}/").status_code, 403)
+        self.assertEqual(self.client.delete(f"{base}{mine}/").status_code, 204)
+
     def test_places_include_people_fields(self):
         self.darmo.burial_place = "TPU Ngagel"
         self.darmo.save()

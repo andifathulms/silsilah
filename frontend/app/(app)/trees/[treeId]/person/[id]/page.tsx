@@ -4,13 +4,11 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Archive, ArrowLeft, Camera, GitCompareArrows, History, Info } from "lucide-react";
 import SiteHeader from "@/components/chrome/SiteHeader";
-import HeritagePanel from "@/components/heritage/HeritagePanel";
-import MediaGallery from "@/components/media/MediaGallery";
-import Comments from "@/components/comments/Comments";
 import ProfilePhotoButton, { useProfilePhoto } from "@/components/person-detail/ProfilePhotoButton";
 import PersonForm from "@/components/person-form/PersonForm";
 import { factRows } from "@/components/person-page/FactsList";
 import CompareCard from "@/components/person-page/CompareCard";
+import MemoriesTab from "@/components/person-page/MemoriesTab";
 import OverviewTab, { RelationCard } from "@/components/person-page/OverviewTab";
 import RelativesTab from "@/components/person-page/RelativesTab";
 import PersonHero, { type HeroAction } from "@/components/person-page/PersonHero";
@@ -439,20 +437,7 @@ function PersonShell() {
             </TabPanel>
 
             <TabPanel id="kenangan" active={tab} idPrefix="profile">
-              <div className="prof-column">
-                <section id="foto">
-                  <h2 className="h2">{t("person.photos")}</h2>
-                  <MediaGallery treeId={treeId} personId={personId} canEdit={canEdit} redacted={person._private_redacted} locked={tree.entitlements?.gallery === false} />
-                </section>
-                <section id="warisan">
-                  <h2 className="h2">{t("heritage.title.section")}</h2>
-                  <HeritagePanel treeId={treeId} personId={personId} canAdd={canEdit} redacted={person._private_redacted} filesLocked={tree.entitlements?.gallery === false} />
-                </section>
-                <section id="kisah">
-                  <h2 className="h2">{t("person.stories")}</h2>
-                  <Comments treeId={treeId} personId={personId} personName={person.name} canPost={canEdit || (!person.is_living && !!tree.my_role)} />
-                </section>
-              </div>
+              <MemoriesTab tree={tree} person={person} canEdit={canEdit} />
             </TabPanel>
 
             {showHistory && (

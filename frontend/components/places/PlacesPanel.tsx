@@ -1,49 +1,77 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { api } from "@/lib/api";
-import type { PlaceGroup } from "@/lib/types";
 import { MapPin } from "lucide-react";
+import Button from "@/components/ui/Button";
+import ErrorState from "@/components/ui/states/ErrorState";
+import Skeleton, { SkeletonScreen } from "@/components/ui/states/Skeleton";
+import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import type { PlaceGroup } from "@/lib/types";
 
-/** Roots & places — where the family has lived, married, and migrated,
- *  aggregated from life-event locations. */
+const FIRST = 8;
+
+/** Tempat & asal (07 Task 26.4; spec-pages §1.10): where the family was born, lived, married and moved, from the
+ *  people's places and their life events. */
 export default function PlacesPanel({ treeId }: { treeId: number }) {
   const { t } = useI18n();
   const [places, setPlaces] = useState<PlaceGroup[] | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [all, setAll] = useState<string[]>([]);
 
-  useEffect(() => {
-    api.places(treeId).then((r) => setPlaces(r.places)).catch(() => setPlaces([]));
+  const load = useCallback(() => {
+    setError(null);
+    api.places(treeId).then((r) => setPlaces(r.places), setError);
   }, [treeId]);
+  useEffect(load, [load]);
 
-  if (!places) return <p className="muted">{t("places.loading")}</p>;
+  if (error) return <ErrorState level="section" error={error} onRetry={load} />;
+  if (!places)
+    return (
+      <SkeletonScreen>
+        <Skeleton height={72} />
+        <Skeleton height={72} />
+      </SkeletonScreen>
+    );
   if (places.length === 0)
-    return <p className="muted mb-0">{t("places.empty")}</p>;
+    return (
+      <div className="prof-group">
+        <p className="prof-answer">{t("places.emptyTitle")}</p>
+        <p className="prof-text">{t("places.emptyBody")}</p>
+      </div>
+    );
 
   const max = Math.max(...places.map((p) => p.count));
-
   return (
-    <div className="places-list">
-      {places.map((p) => (
-        <div key={p.place} className="place-row">
-          <div className="row spread gap-sm">
-            <strong className="row gap-xs"><MapPin size={15} className="muted" /> {p.place}</strong>
-            <span className="badge forest">{p.count}</span>
-          </div>
-          <div className="place-bar">
-            <div className="place-bar-fill" style={{ width: `${(p.count / max) * 100}%` }} />
-          </div>
-          <div className="place-people">
-            {p.entries.slice(0, 8).map((e, i) => (
-              <Link key={i} href={`/trees/${treeId}/person/${e.person}`} className="place-chip">
-                {e.name}
-                <span className="muted"> · {t("places.kind." + e.kind)}</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
+    <ul className="prof-places">
+      {places.map((p) => {
+        const open = all.includes(p.place);
+        const shown = open ? p.entries : p.entries.slice(0, FIRST);
+        return (
+          <li key={p.place} className="prof-place">
+            <p className="prof-place-head">
+              <span className="prof-place-name"><MapPin size={16} aria-hidden /> {p.place}</span>
+              <span className="prof-note num">{t("places.count", { n: p.count })}</span>
+            </p>
+            <span className="prof-place-bar" aria-hidden>
+              <span style={{ width: `${(p.count / max) * 100}%` }} />
+            </span>
+            <div className="prof-chips">
+              {shown.map((e, i) => (
+                <Link key={i} href={`/trees/${treeId}/person/${e.person}`} className="chip-hit">
+                  <span className="chip">{e.name} · {t(`places.kind.${e.kind}`)}</span>
+                </Link>
+              ))}
+              {!open && p.entries.length > FIRST && (
+                <Button variant="text" size={40} onClick={() => setAll((list) => [...list, p.place])}>
+                  {t("places.more", { n: p.entries.length - FIRST })}
+                </Button>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

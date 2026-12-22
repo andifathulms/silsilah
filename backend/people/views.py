@@ -426,8 +426,9 @@ class CommentViewSet(TreeScopedMixin, viewsets.ModelViewSet):
 
     def get_permissions(self):
         # Kenangan: any member may share a memory of a relative who has died;
-        # comments on living people stay with editors.
-        if self.action == "create":
+        # comments on living people stay with editors. Any member may delete
+        # their own story (destroy refuses anyone else but the owner).
+        if self.action in ("create", "destroy"):
             return [IsAuthenticated(), IsTreeMemberAnyRole()]
         return super().get_permissions()
 

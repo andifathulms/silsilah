@@ -730,3 +730,54 @@ aside.prof-hero { padding: var(--s-6); }
 .prof-step-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; padding: var(--s-2) 0 var(--s-5); }
 .prof-step-title { margin: 0; color: var(--ink); font: 600 var(--t-body)/var(--lh-body) var(--font-sans); }
 .prof-step-when { margin: 0; color: var(--muted); font: 400 var(--t-small)/var(--lh-small) var(--font-sans); }
+.lightbox .lightbox-close { display: flex; gap: var(--s-1); }
+/* Kenangan (07 Task 26; Profil frame 4): Foto, Warisan keluarga, Kisah dari keluarga. */
+.prof-memories { gap: var(--s-7); }
+.prof-section { display: flex; flex-direction: column; gap: var(--s-4); scroll-margin-top: calc(var(--h-topbar) + 64px); }
+.prof-section > .h2 { margin: 0; }
+.prof-photos, .prof-heritage, .prof-stories { display: flex; flex-direction: column; gap: var(--s-4); }
+.prof-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: var(--s-2); }
+@media (min-width: 760px) { .prof-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); } }
+.prof-tile { appearance: none; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-2);
+  aspect-ratio: 1; padding: var(--s-2); overflow: hidden; border: 0; border-radius: var(--r-md); background: var(--surface-2); color: var(--ink);
+  text-align: center; font: 600 var(--t-small)/var(--lh-small) var(--font-sans); cursor: pointer; }
+.prof-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.prof-tile:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.prof-tile.is-add, .prof-tile.is-locked { border: 1.5px solid var(--border-control); background: var(--surface); }
+.prof-tile.is-add:hover, .prof-tile.is-locked:hover { background: var(--surface-2); }
+.prof-tile.is-locked { color: var(--ink-soft); font-weight: 400; }
+.prof-tile.is-uploading, .prof-tile.is-failed { cursor: default; }
+.prof-tile.is-failed { color: var(--ink-soft); }
+.prof-tile-bar { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--accent); }
+.prof-empty { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); padding: var(--s-4); }
+.prof-empty > .prof-answer { flex: 1 1 160px; }
+.prof-empty-icon { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--r-md); background: var(--surface-2); color: var(--ink-soft); }
+.prof-details-img { width: 100%; max-height: 240px; object-fit: contain; border-radius: var(--r-md); background: var(--surface-2); }
+.prof-item { gap: var(--s-2); }
+.prof-item-img { width: 100%; border-radius: var(--r-md); }
+.prof-item-body { white-space: pre-wrap; }
+.prof-item-body.is-clamped { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.prof-audio { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
+.prof-audio-play { appearance: none; flex: none; display: grid; place-items: center; width: 48px; height: 48px; border: 1.5px solid var(--border-control);
+  border-radius: 50%; background: var(--surface); color: var(--ink); cursor: pointer; }
+.prof-audio-play:hover { background: var(--surface-2); }
+.prof-audio-play:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.prof-audio-seek { flex: 1 1 auto; min-width: 80px; height: 48px; margin: 0; accent-color: var(--accent); }
+.prof-audio-time { flex: none; color: var(--ink-soft); font: 400 var(--t-small)/var(--lh-small) var(--font-sans); }
+.prof-rec { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
+.prof-rec > .prof-audio { flex: 1 1 240px; }
+.prof-rec-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--danger); }
+.prof-story-list { display: flex; flex-direction: column; gap: var(--s-4); margin: 0; padding: 0; list-style: none; }
+.prof-story { display: flex; align-items: flex-start; gap: var(--s-3); }
+.prof-story-words { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+.prof-story-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-2); margin: 0; }
+.prof-story-head b { color: var(--ink); font: 600 var(--t-body)/var(--lh-body) var(--font-sans); }
+.prof-composer { display: flex; flex-direction: column; gap: var(--s-3); padding-top: var(--s-4); border-top: 1px solid var(--border); }
+/* Tempat (07 Task 26.4), in the workspace dialog. */
+.prof-places { display: flex; flex-direction: column; gap: var(--s-5); margin: 0; padding: 0; list-style: none; }
+.prof-place { display: flex; flex-direction: column; gap: var(--s-2); }
+.prof-place-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-2); margin: 0; }
+.prof-place-name { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--ink); font: 600 18px/26px var(--font-sans); }
+.prof-place-bar { display: block; height: 6px; border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
+.prof-place-bar > span { display: block; height: 100%; background: var(--accent); }
+.prof-places .chip-hit { text-decoration: none; }

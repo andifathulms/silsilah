@@ -16,13 +16,15 @@ export interface LightboxProps {
   index: number;
   onIndexChange: (i: number) => void;
   onClose: () => void;
+  /** Beside the close button: the app's ⋯ with "Hapus foto" (07 Task 26). */
+  actions?: React.ReactNode;
 }
 
 const SWIPE = 48;
 
 /** Row 35 (DECISIONS §9, §12.7): photos full screen on the toast's dark backdrop, no blur. Arrows, buttons from 760 and
  *  a swipe move between them; the ends do not wrap. Pinch zoom is the browser's own. Focus returns to the opener. */
-export default function Lightbox({ images, index, onIndexChange, onClose }: LightboxProps) {
+export default function Lightbox({ images, index, onIndexChange, onClose, actions }: LightboxProps) {
   const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
@@ -77,6 +79,7 @@ export default function Lightbox({ images, index, onIndexChange, onClose }: Ligh
       }}
     >
       <span className="lightbox-close">
+        {actions}
         <IconButton kind="close" label={t("common.close")} onClick={onClose} />
       </span>
       <figure
