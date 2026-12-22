@@ -6,9 +6,9 @@ import { api } from "@/lib/api";
 import { ChangeSet, commit } from "@/lib/changes";
 import { useI18n } from "@/lib/i18n";
 import { genderClass, initials } from "@/lib/people";
-import Modal from "@/components/Modal";
 import Button from "@/components/ui/Button";
 import Dialog from "@/components/ui/Dialog";
+import Field, { Input } from "@/components/ui/Field";
 import PersonRow from "@/components/ui/PersonRow";
 import { fullName } from "@/lib/people";
 import PersonForm from "@/components/person-form/PersonForm";
@@ -23,7 +23,7 @@ import ArchivedDialog from "./ArchivedDialog";
 import type { WorkspaceState } from "./Workspace";
 import type { Person } from "@/lib/types";
 
-/** Every form of the workspace, in today's Modal until phase 04 replaces them view by view. */
+/** The workspace's dialogs that are not views of the panel. */
 export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
   const { t } = useI18n();
   const { treeId, tree, people, relationships, archived, selected, dialog, closeDialog, refresh, announceProposal, proposing } = ws;
@@ -49,29 +49,32 @@ export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
   const wasConnectOpen = useRef(false);
   if (dialog === "connect" && !wasConnectOpen.current) connectFor.current = { key: ++opened.current, anchor: ws.selectedId };
   wasConnectOpen.current = dialog === "connect";
+  const renameFor = useRef(0);
+  const wasRenameOpen = useRef(false);
+  if (dialog === "rename" && !wasRenameOpen.current) renameFor.current = ++opened.current;
+  wasRenameOpen.current = dialog === "rename";
 
   return (
     <>
-      {dialog === "addPerson" && (
-        <Modal title={t("tree.addPerson")} subtitle={t("tree.addPersonSub")} onClose={closeDialog}>
-          <PersonForm
-            treeId={treeId}
-            submitLabel={t("tree.addPerson")}
-            proposing={proposing}
-            onCancel={closeDialog}
-            onSubmit={async (values, note) => {
-              const changes = new ChangeSet();
-              const ref = changes.createPerson({ ...values });
-              const result = await commit(treeId, changes, note);
-              closeDialog();
-              await refresh();
-              if (announceProposal(result)) return;
-              const id = result?.refs[ref];
-              if (id) ws.select(id);
-            }}
-          />
-        </Modal>
-      )}
+      <Dialog open={dialog === "addPerson"} onClose={closeDialog} title={t("tree.addPerson")}>
+        <p>{t("tree.addPersonSub")}</p>
+        <PersonForm
+          treeId={treeId}
+          submitLabel={t("tree.addPerson")}
+          proposing={proposing}
+          onCancel={closeDialog}
+          onSubmit={async (values, note) => {
+            const changes = new ChangeSet();
+            const ref = changes.createPerson({ ...values });
+            const result = await commit(treeId, changes, note);
+            closeDialog();
+            await refresh();
+            if (announceProposal(result)) return;
+            const id = result?.refs[ref];
+            if (id) ws.select(id);
+          }}
+        />
+      </Dialog>
 
       {orderFor.current && (
         <BirthOrderForm key={orderFor.current.key} ws={ws} parents={orderFor.current.parents} open={ws.orderParentIds != null} onClose={() => ws.setOrderParentIds(null)} />
@@ -91,31 +94,29 @@ export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
 
       <ArchivedDialog ws={ws} open={dialog === "archived"} onClose={closeDialog} />
 
-      {dialog === "rename" && tree && (
-        <Modal title={t("tree.rename")} onClose={closeDialog}>
-          <RenameForm
-            initial={tree.name}
-            onCancel={closeDialog}
-            onSave={async (name) => {
-              await api.updateTree(treeId, { name });
-              closeDialog();
-              await refresh();
-            }}
-          />
-        </Modal>
+      {tree && renameFor.current > 0 && (
+        <RenameDialog
+          key={renameFor.current}
+          open={dialog === "rename"}
+          initial={tree.name}
+          onClose={closeDialog}
+          onSave={async (name) => {
+            await api.updateTree(treeId, { name });
+            closeDialog();
+            await refresh();
+          }}
+        />
       )}
 
-      {dialog === "share" && tree && (
-        <Modal title={t("tree.share")} subtitle={t("tree.shareSub")} onClose={closeDialog} size="lg">
-          <ShareLinksPanel treeId={treeId} people={people} relationships={relationships} />
-        </Modal>
-      )}
+      <Dialog open={dialog === "share" && !!tree} onClose={closeDialog} title={t("tree.share")}>
+        <p>{t("tree.shareSub")}</p>
+        <ShareLinksPanel treeId={treeId} people={people} relationships={relationships} />
+      </Dialog>
 
-      {dialog === "places" && tree && (
-        <Modal title={t("tree.placesTitle")} subtitle={t("tree.placesSub")} onClose={closeDialog} size="lg">
-          <PlacesPanel treeId={treeId} />
-        </Modal>
-      )}
+      <Dialog open={dialog === "places" && !!tree} onClose={closeDialog} title={t("tree.placesTitle")}>
+        <p>{t("tree.placesSub")}</p>
+        <PlacesPanel treeId={treeId} />
+      </Dialog>
 
       {tree && (
         <DataPanel
@@ -130,39 +131,53 @@ export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
   );
 }
 
-function RenameForm({
+function RenameDialog({
+  open,
   initial,
   onSave,
-  onCancel,
+  onClose,
 }: {
+  open: boolean;
   initial: string;
   onSave: (name: string) => Promise<void>;
-  onCancel: () => void;
+  onClose: () => void;
 }) {
   const { t } = useI18n();
   const [name, setName] = useState(initial);
   const [busy, setBusy] = useState(false);
+  async function save() {
+    if (!name.trim() || busy) return;
+    setBusy(true);
+    try {
+      await onSave(name.trim());
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
-    <form
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (!name.trim()) return;
-        setBusy(true);
-        try {
-          await onSave(name.trim());
-        } finally {
-          setBusy(false);
-        }
-      }}
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={t("tree.rename")}
+      footer={
+        <>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
+          <Button variant="filled" loading={busy} disabled={busy || !name.trim()} onClick={() => void save()}>
+            {busy ? t("common.saving") : t("common.save")}
+          </Button>
+        </>
+      }
     >
-      <label htmlFor="tree-name">{t("tree.nameLabel")}</label>
-      <input id="tree-name" value={name} onChange={(e) => setName(e.target.value)} required />
-      <div className="form-actions">
-        <button type="button" onClick={onCancel}>{t("common.cancel")}</button>
-        <button className="primary" type="submit" disabled={busy || !name.trim()}>
-          {busy ? t("common.saving") : t("common.save")}
-        </button>
-      </div>
-    </form>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <Field label={t("tree.nameLabel")}>
+          <Input value={name} onChange={(e) => setName(e.target.value)} required />
+        </Field>
+      </form>
+    </Dialog>
   );
 }

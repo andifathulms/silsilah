@@ -17,7 +17,7 @@
   .app-back-words { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 }
 .site-header-row .menu-root { flex: none; }
-.app-account { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 48px; min-width: 48px; position: relative;
+.app-account { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 48px; min-width: 48px; position: relative;
   padding: 0 4px; border: 0; border-radius: var(--r-md); background: transparent; color: var(--ink); cursor: pointer;
   font: 600 var(--t-button)/var(--lh-button) var(--font-sans); }
 .app-account:hover { background: var(--surface-2); }
@@ -264,6 +264,7 @@ a.crumb { color: var(--link); text-decoration: underline; text-underline-offset:
 .code-card-label { font: 600 var(--t-body)/var(--lh-body) var(--font-sans); color: var(--ink); overflow-wrap: anywhere; }
 .code-card-meta { font: 400 var(--t-small)/var(--lh-small) var(--font-sans); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .nowrap { white-space: nowrap; }
+.prewrap { white-space: pre-wrap; }
 .code-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .code-card.is-old .code-card-head .tag { align-self: center; }
 .codes-old { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3); }

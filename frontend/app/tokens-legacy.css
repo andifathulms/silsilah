@@ -1,4 +1,4 @@
-/* Legacy aliases (CONTRACTS §2.4). Old names used by globals.css, landing.css, blog.css and staff.css, mapped
+/* Legacy aliases (CONTRACTS §2.4). Old names once used by the legacy stylesheet, landing.css, blog.css and staff.css, mapped
    to Buku Terang tokens so every legacy page renders. New code never uses these names. Deleted in phase 10. */
 :root,
 [data-theme] {

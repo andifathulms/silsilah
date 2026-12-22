@@ -44,7 +44,7 @@ export default function AddButton({ kind, onAdd, reason, locked }: AddButtonProp
       aria-describedby={line ? id : undefined}
       onClick={reason ? undefined : () => onAdd(kind)}
     >
-      {locked ? <Lock size={20} aria-hidden /> : <Icon size={20} aria-hidden />}
+      {locked ? <Lock className="icon" size={20} aria-hidden /> : <Icon className="icon" size={20} aria-hidden />}
       <span className="words">
         {word}
         {line && <span className="reason" id={id} aria-hidden="true">{line}</span>}

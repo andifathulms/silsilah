@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
-import "../globals.css";
 import "../tokens.css";
 import "../tokens-legacy.css";
 import "../ui.css";

@@ -187,6 +187,7 @@
 .share.bo-support { flex: none; min-height: 0; height: calc(100dvh - var(--h-topbar)); }
 .bo-support .share-frame { height: 100%; }
 .bo-support-bar { min-width: 0; }
+.bo-support-bar strong { font-weight: 600; }
 .bo-support-meta { box-sizing: border-box; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: 0 var(--page-pad); background: var(--surface); border-bottom: 1px solid var(--border); font-size: var(--t-small); line-height: var(--lh-small); color: var(--ink-soft); }
 .bo-support-meta p { margin: 0; }
 .bo-support-meta .reason { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

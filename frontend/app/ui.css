@@ -3,6 +3,7 @@
 
 /* ---------------------------------------------------------- everywhere -- */
 .lucide { stroke-width: 1.75; }
+.mb-0 { margin-bottom: 0; }
 /* Disabled is a lighter edge and --muted text; opacity is never the only cue (DECISIONS §9). */
 button:disabled, input:disabled, select:disabled, textarea:disabled { opacity: 1; cursor: not-allowed; }
 .sr-only {
@@ -43,6 +44,7 @@ a.btn-filled:hover { color: var(--on-accent); }
 .btn-off:hover, .btn-off:active { border-color: transparent; background: transparent; transform: none; }
 
 /* ---------------------------------------------------- 2. IconButton -- */
+.icon-btn { font: 600 var(--t-button)/var(--lh-button) var(--font-sans); }
 .icon-btn.is-48 { width: 48px; height: 48px; }
 .icon-btn[aria-pressed="true"] { background: var(--accent-tint); color: var(--link); }
 .icon-btn:disabled, .icon-btn:disabled:hover { background: transparent; color: var(--muted); }
@@ -123,7 +125,7 @@ textarea.input { display: block; min-height: 96px; padding: var(--s-3) var(--s-4
 .tabbar-tab:focus-visible { outline-offset: -3px; }
 
 /* ----------------------------------------------------------- 7. Chip -- */
-.chip-hit { appearance: none; display: inline-flex; align-items: center; min-height: 48px; padding: 4px 0; border: 0; border-radius: var(--r-sm); background: transparent; cursor: pointer; }
+.chip-hit { appearance: none; display: inline-flex; align-items: center; min-height: 48px; padding: 4px 0; border: 0; border-radius: var(--r-sm); background: transparent; font: 600 var(--t-button)/var(--lh-button) var(--font-sans); cursor: pointer; }
 .chip-hit:hover { background: transparent; }
 .chip { border-radius: var(--r-sm); white-space: nowrap; transition: background-color var(--dur-state) var(--ease-standard), border-color var(--dur-state) var(--ease-standard); }
 .chip .icon { width: 16px; height: 16px; }
@@ -237,6 +239,7 @@ html:has(.dialog[open]) { overflow: hidden; }
 .detent-key:not(:focus-visible) { width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 
 /* ------------------------------------------------ 15. Menu, Popover -- */
+.menu-root { position: relative; display: inline-flex; }
 .menu {
   position: absolute; right: 0; top: calc(100% + var(--s-2)); z-index: var(--z-popover);
   width: 320px; max-width: calc(100vw - 2 * var(--page-pad)); max-height: min(70dvh, 560px); overflow-y: auto;
