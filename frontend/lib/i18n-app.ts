@@ -16,6 +16,12 @@ export const appEn: Dict = {
   "nav.home": "Jejak Silsilah, My trees",
   "nav.crumbs": "Page location",
 
+  "state.noAccess.title": "You don't have access to this tree yet",
+  "state.noAccess.body": "Ask the tree's owner for an invitation code.",
+  "state.noTree.title": "Tree not found",
+  "state.noTree.body": "The owner may have deleted this tree.",
+  "state.haveCode": "Have a code? Join",
+
   "home.greetMorning": "Good morning",
   "home.greetAfternoon": "Good afternoon",
   "home.greetEvening": "Good evening",
@@ -459,6 +465,12 @@ export const appId: Dict = {
   "nav.myAccount": "Akun saya",
   "nav.home": "Jejak Silsilah, Pohon saya",
   "nav.crumbs": "Lokasi halaman",
+
+  "state.noAccess.title": "Anda belum punya akses ke pohon ini",
+  "state.noAccess.body": "Minta kode undangan kepada pemilik pohon.",
+  "state.noTree.title": "Pohon tidak ditemukan",
+  "state.noTree.body": "Mungkin pohon ini sudah dihapus oleh pemiliknya.",
+  "state.haveCode": "Punya kode? Gabung",
 
   "home.greetMorning": "Selamat pagi",
   "home.greetAfternoon": "Selamat siang",

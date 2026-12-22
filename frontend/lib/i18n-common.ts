@@ -29,6 +29,11 @@ export const commonEn: Dict = {
   "state.sectionFailed": "This section could not be loaded",
   "state.offline": "No internet connection",
   "state.offlineBody": "Check your signal or Wi-Fi, then try again.",
+  "state.error.title": "Sorry, this page could not be loaded",
+  "state.error.body": "We have recorded the problem. Your family's data is safe.",
+  "state.stale.title": "Loading the latest version…",
+  "state.stale.body": "Jejak Silsilah was just updated.",
+  "state.toTrees": "To My trees",
 
   // Actions, the panel frame, languages, search and errors (CONTRACTS §6.4; lib/errors.ts)
   "tree.share": "Share",
@@ -173,6 +178,11 @@ export const commonId: Dict = {
   "state.sectionFailed": "Bagian ini belum bisa dimuat",
   "state.offline": "Tidak ada koneksi internet",
   "state.offlineBody": "Periksa sinyal atau Wi-Fi Anda, lalu coba lagi.",
+  "state.error.title": "Maaf, halaman ini gagal dimuat",
+  "state.error.body": "Kami sudah mencatat masalahnya. Data keluarga Anda aman.",
+  "state.stale.title": "Memuat versi terbaru…",
+  "state.stale.body": "Jejak Silsilah baru saja diperbarui.",
+  "state.toTrees": "Ke Pohon saya",
 
   // Actions, the panel frame, languages, search and errors (CONTRACTS §6.4; lib/errors.ts)
   "tree.share": "Bagikan",

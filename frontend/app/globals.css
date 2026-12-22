@@ -1556,11 +1556,6 @@ select {
 .pf-date-selects.one { grid-template-columns: minmax(0, 10rem); }
 .pf-date-selects select { width: 100%; min-width: 0; }
 
-/* ---- Error page (app/error.tsx) ---- */
-.app-error { min-height: 70vh; display: grid; place-items: center; padding: 1.5rem 1rem; }
-.app-error-card { max-width: 380px; text-align: center; }
-.app-error-card h1 { font-size: var(--t-xl, 1.4rem); margin-bottom: 0.4rem; }
-.app-error-actions { display: flex; gap: 0.5rem; justify-content: center; margin-top: 1rem; flex-wrap: wrap; }
 .bo-log details summary { cursor: pointer; overflow-wrap: anywhere; }
 .bo-log details pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0.3rem 0 0.5rem; padding: 0.5rem; background: var(--surface-2); border-radius: 8px; max-height: 14rem; overflow: auto; }
 

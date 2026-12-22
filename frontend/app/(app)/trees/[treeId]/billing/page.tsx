@@ -13,6 +13,7 @@ import { formatBytes, formatIDR } from "@/lib/money";
 import { formatDate } from "@/lib/people";
 import type { Catalog, Patungan, Product, Tree, TreeBilling } from "@/lib/types";
 import TopBar from "@/components/TopBar";
+import TreeState from "@/components/ui/states/TreeState";
 import Modal from "@/components/Modal";
 import { useFeedback } from "@/components/ui/Feedback";
 
@@ -32,7 +33,7 @@ export default function BillingPage() {
   const [pagSize, setPagSize] = useState("paguyuban_500_year");
   const [busy, setBusy] = useState<string | null>(null);
   const [splitFor, setSplitFor] = useState<Product | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const load = useCallback(async () => {
     try {
@@ -41,7 +42,7 @@ export default function BillingPage() {
       setBilling(b);
       setCatalog(c);
     } catch (err) {
-      setError(humanizeError(err, t));
+      setError(err);
     }
   }, [treeId]);
 
@@ -87,7 +88,15 @@ export default function BillingPage() {
     return (
       <>
         <TopBar />
-        <div className="container"><div className="error">{error}</div></div>
+        <main className="page-narrow">
+          <TreeState
+            error={error}
+            onRetry={() => {
+              setError(null);
+              load();
+            }}
+          />
+        </main>
       </>
     );
 

@@ -66,3 +66,11 @@ a.crumb { color: var(--link); text-decoration: underline; text-underline-offset:
 @media (max-width: 759.98px) {
   .app-page { gap: var(--s-6); padding-block: var(--s-6) calc(var(--s-10) + env(safe-area-inset-bottom)); }
 }
+
+/* ------------------------------------------- States: error screen, icon square (07 Task 9) -- */
+.app-error-page { display: block; }
+.state-spinner { color: var(--ink-soft); }
+.state-square { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid; border-radius: var(--r-md); }
+.state-square.is-info { background: var(--info-tint); border-color: var(--info-edge); color: var(--info); }
+.state-square.is-pending { background: var(--pending-tint); border-color: var(--pending-edge); color: var(--pending); }
+.state-square.is-danger { background: var(--danger-tint); border-color: var(--danger-edge); color: var(--danger); }
