@@ -128,8 +128,6 @@
 .share-tools .field { margin: 0; }
 .share-tools .field > .label { display: none; } /* the segmented control carries the name */
 .share-cta { white-space: nowrap; }
-.share-support-bar { height: auto; min-height: 56px; padding-block: 8px; }
-.share-support-bar .share-names { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .share-body { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
 .share-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
 .share-main { position: relative; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }

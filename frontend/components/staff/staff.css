@@ -182,3 +182,14 @@
 .st-write textarea.st-body { min-height: 60vh; }
 /* The "Tulis · Pratinjau" switch only matters while one pane shows. */
 @media (min-width: 1024px) { .st-pane-switch { display: none; } }
+
+/* ---- the support view (Staf frame 3): the bar and the tree fill the column under the shell's bar ---- */
+.share.bo-support { flex: none; min-height: 0; height: calc(100dvh - var(--h-topbar)); }
+.bo-support .share-frame { height: 100%; }
+.bo-support-bar { min-width: 0; }
+.bo-support-meta { box-sizing: border-box; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: 0 var(--page-pad); background: var(--surface); border-bottom: 1px solid var(--border); font-size: var(--t-small); line-height: var(--lh-small); color: var(--ink-soft); }
+.bo-support-meta p { margin: 0; }
+.bo-support-meta .reason { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bo-support-meta .facts { flex: none; display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+@media (min-width: 760px) { .bo-support-meta .reason { white-space: normal; } }
+@media (min-width: 1024px) { .share.bo-support { height: 100dvh; } }
