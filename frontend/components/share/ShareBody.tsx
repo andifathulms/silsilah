@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Kin } from "@/lib/kin-path";
 import dynamic from "next/dynamic";
-import { LocateFixed, UserRound } from "lucide-react";
+import { LocateFixed } from "lucide-react";
 import Legend from "@/components/tree-view/Legend";
 import ZoomBar from "@/components/tree-view/ZoomBar";
 import BottomSheet, { type Detent } from "@/components/ui/BottomSheet";
@@ -146,7 +146,6 @@ export default function ShareBody({ payload }: { payload: PublicShare }) {
             </button>
           ) : (
             <button type="button" className="btn" onClick={() => s.open("picker")}>
-              <UserRound className="icon" aria-hidden />
               {t("cover.whoAmI")}
             </button>
           ))}

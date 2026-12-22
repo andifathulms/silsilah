@@ -77,9 +77,13 @@ export function buildGhosts(requests: ChangeRequest[], treeId: number): Ghosts {
           ) as Pick<Relationship, RelationshipDataField>),
           _pending: cr.id,
         });
-        // Linking two existing people is a pending change to both.
-        if (a > 0) touched.add(a);
-        if (b > 0) touched.add(b);
+        // Linking two existing people is a pending change to both; a link to a new (ghost) person is drawn by the
+        // ghost and its dashed line, not as a pending edit of the existing one (BOARDS §5.1 S0: Citra keeps her
+        // claimed icon while Kirana waits).
+        if (a > 0 && b > 0) {
+          touched.add(a);
+          touched.add(b);
+        }
       } else if (op.target_person) {
         touched.add(op.target_person);
         if (typeof op.payload.into === "number") touched.add(op.payload.into);
