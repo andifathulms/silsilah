@@ -40,20 +40,19 @@ function useCurrentSection(ids: string[]) {
   return current;
 }
 
-/** "Isi artikel": the article's sections, following the reader. */
-export default function ArticleToc({ toc, children }: { toc: TocEntry[]; children?: React.ReactNode }) {
+/** "Daftar isi": the article's sections beside the text from 1024, the one being read marked. */
+export default function ArticleToc({ toc }: { toc: TocEntry[] }) {
   const current = useCurrentSection(toc.map((h) => h.id));
   return (
-    <nav className="bl-toc" aria-label="Isi artikel">
-      <span className="eyebrow">Isi artikel</span>
+    <nav className="bl-toc" aria-labelledby="bl-toc-title">
+      <p id="bl-toc-title">Daftar isi</p>
       <ol>
         {toc.map((h, i) => (
-          <li key={h.id} className={i === current ? "current" : i < current ? "read" : ""}>
+          <li key={h.id}>
             <a href={`#${h.id}`} aria-current={i === current ? "location" : undefined}>{h.text}</a>
           </li>
         ))}
       </ol>
-      {children}
     </nav>
   );
 }

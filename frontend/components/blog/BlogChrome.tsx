@@ -6,7 +6,7 @@ import { CATALOG } from "@/lib/catalog-data";
 import { fill, priceVars } from "@/lib/prices";
 
 /** Every blog page: the landing's public header (with "Blog" current) and footer. The page brings its own
- * `<main id="isi">`, the header's skip target. Never SiteHeader: it brings the i18n runtime. */
+ * `<main id="isi">`, the header's skip target. Never the app's site header: it brings the i18n runtime. */
 export function BlogShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="bl">

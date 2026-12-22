@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import ArticleCard from "@/components/blog/ArticleCard";
+import ArticleCard, { Byline } from "@/components/blog/ArticleCard";
 import ArticleToc from "@/components/blog/ArticleToc";
 import { BlogCta, BlogShell } from "@/components/blog/BlogChrome";
 import ReadTracker from "@/components/blog/ReadTracker";
 import ShareButtons from "@/components/blog/ShareButtons";
-import { absoluteImage, articleDate, articleUrl, readers, type ArticleData } from "@/lib/blog";
+import ShareMenu from "@/components/blog/ShareMenu";
+import Tag from "@/components/ui/Tag";
+import { absoluteImage, articleUrl, updatedDate, type ArticleData } from "@/lib/blog";
 import { fetchArticle } from "@/lib/blog-server";
+import { COPY } from "@/lib/landing-copy";
+import { buildKinRows } from "@/lib/landing-fixture";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 type Params = Promise<{ slug: string }>;
@@ -72,6 +76,29 @@ function jsonLd(a: ArticleData) {
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
 
+/** Articles on "Adat & kekerabatan" end with the landing's kinship table: static, so the page carries none of the
+ * tree's code (KinDemo no longer exists). Markup and classes of components/landing/KinshipSection.tsx. */
+function KinshipBlock() {
+  const s = COPY.id.kinship;
+  return (
+    <section className="card bl-kin" aria-labelledby="bl-kin-title">
+      <Tag variant="contoh">Contoh</Tag>
+      <h2 id="bl-kin-title" className="bl-h2">Coba: apa panggilan Anda untuk mereka?</h2>
+      <p>Dilihat dari Citra, di Keluarga Besar Rahman.</p>
+      {/* Explicit roles: below 760 the rows are grids, which would otherwise drop the table's semantics. */}
+      <table className="ld-table ld-kin" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{s.colPair}</th><th scope="col" role="columnheader">{s.colTerm}</th><th scope="col" role="columnheader">{s.colCall}</th></tr></thead>
+        <tbody role="rowgroup">
+          {buildKinRows("id", s.pair).map((r) => (
+            <tr key={r.pair} role="row"><th scope="row" role="rowheader">{r.pair}</th><td role="cell">{r.term}</td><td role="cell" lang="id" className="ld-call">{r.call}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      <a href="/" className="btn btn-text">Coba di pohon contoh</a>
+    </section>
+  );
+}
+
 /** /blog/<slug>: the whole article in the server HTML, so search engines and
  * link previews read what people read. */
 export default async function ArticlePage({ params }: { params: Params }) {
@@ -81,66 +108,67 @@ export default async function ArticlePage({ params }: { params: Params }) {
   if (!a) {
     return (
       <BlogShell>
-        <main id="isi" className="lp-wrap bl-missing">
-          <h1 className="lp-h2">Artikel belum bisa dimuat</h1>
-          <p className="lp-lede">Coba muat ulang halaman sebentar lagi.</p>
-          <Link href="/blog" className="btn">Ke semua artikel</Link>
+        <main id="isi" className="bl-main">
+          <div className="bl-head">
+            <h1 className="bl-h1">Artikel belum bisa dimuat</h1>
+            <p className="bl-lede">Coba muat ulang halaman sebentar lagi.</p>
+            <div><Link href="/blog" className="btn">Ke semua artikel</Link></div>
+          </div>
         </main>
       </BlogShell>
     );
   }
   const sections = a.toc.filter((h) => h.level === 2);
+  const updated = updatedDate(a);
 
   return (
     <BlogShell>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(a) }} />
       <ReadTracker slug={a.slug} />
-      <article className="bl-article">
-        <header className="lp-wrap bl-article-head">
-          <nav className="bl-crumbs" aria-label="Lokasi">
-            <Link href="/blog">Blog</Link> / <Link href={`/blog?kategori=${a.category}`}>{a.category_label}</Link>
-          </nav>
-          <h1 className="bl-title">{a.title}</h1>
-          {a.excerpt && <p className="lp-lede bl-standfirst">{a.excerpt}</p>}
-          <p className="bl-meta">
-            {a.author_name} · <time dateTime={a.published_at ?? undefined}>{articleDate(a.published_at)}</time> ·{" "}
-            {a.reading_minutes} menit baca
-            {a.views != null && <> · {readers(a.views)}</>}
-          </p>
-          <ShareButtons slug={a.slug} title={a.title} excerpt={a.excerpt} />
-        </header>
-        {a.cover && (
-          <figure className="lp-wrap bl-cover">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={a.cover} alt={a.cover_alt || ""} />
-          </figure>
-        )}
-        <div className={`lp-wrap bl-body-wrap${sections.length >= 3 ? " with-toc" : ""}`}>
-          {sections.length >= 3 && (
-            <ArticleToc toc={sections}>
-              <ShareButtons slug={a.slug} title={a.title} excerpt={a.excerpt} />
-            </ArticleToc>
+      <main id="isi" className="bl-main">
+        <article className="bl-article" aria-labelledby="bl-article-title">
+          <header className="bl-article-head">
+            <nav className="bl-crumbs" aria-label="Lokasi halaman">
+              <ol>
+                <li><Link href="/blog">Blog</Link><span aria-hidden="true">/</span></li>
+                <li><Link href={`/blog?kategori=${a.category}`}>{a.category_label}</Link></li>
+              </ol>
+            </nav>
+            <h1 id="bl-article-title" className="bl-h1">{a.title}</h1>
+            {a.excerpt && <p className="bl-lede">{a.excerpt}</p>}
+            <div className="bl-byrow">
+              <Byline a={a} extra={updated ? <span>· Diperbarui {updated}</span> : null} />
+              <ShareMenu slug={a.slug} title={a.title} />
+            </div>
+          </header>
+          {a.cover && (
+            <figure className="bl-cover">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={a.cover} alt={a.cover_alt || ""} />
+            </figure>
           )}
-          <div className="bl-prose-wrap">
-            {/* Safe: rendered and escaped by the server (backend blog/markdown.py), never raw input. */}
-            <div className="bl-prose" dangerouslySetInnerHTML={{ __html: a.html }} />
-            <div className="bl-share-end">
-              <p>Bermanfaat? Bagikan ke grup keluarga, siapa tahu ada yang sedang menelusuri leluhur juga.</p>
-              <ShareButtons slug={a.slug} title={a.title} excerpt={a.excerpt} variant="block" />
+          <div className="bl-columns">
+            {sections.length >= 2 && <ArticleToc toc={sections} />}
+            <div className="bl-body">
+              {/* Safe: rendered and escaped by the server (backend blog/markdown.py), never raw input. */}
+              <div className="bl-prose" dangerouslySetInnerHTML={{ __html: a.html }} />
+              <ShareButtons slug={a.slug} title={a.title} excerpt={a.excerpt} />
             </div>
           </div>
-        </div>
-      </article>
+        </article>
 
-      {a.related.length > 0 && (
-        <section className="lp-wrap bl-related" aria-labelledby="bl-related">
-          <h2 id="bl-related" className="lp-h2">Baca juga</h2>
-          <div className="bl-grid">
-            {a.related.map((r) => <ArticleCard key={r.slug} a={r} as="h3" />)}
-          </div>
-        </section>
-      )}
-      <BlogCta />
+        {a.category === "tradisi" && <KinshipBlock />}
+
+        {a.related.length > 0 && (
+          <section className="bl-related" aria-labelledby="bl-related-title">
+            <h2 id="bl-related-title" className="bl-h2">Baca juga</h2>
+            <div className="bl-grid">
+              {a.related.slice(0, 3).map((r) => <ArticleCard key={r.slug} a={r} as="h3" />)}
+            </div>
+          </section>
+        )}
+        <BlogCta />
+      </main>
     </BlogShell>
   );
 }
