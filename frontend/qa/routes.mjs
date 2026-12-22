@@ -132,6 +132,7 @@ export const ROUTES = [
   { id: "person-family", path: "/trees/{tree}/person/{person:Ahmad Rahman}#keluarga", as: "demo", themes: ["L"], from: 8 },
   { id: "cue-asuh", path: "/qa/tree?tree=uji4&audience=member&preset=full&view=all&folds=none&selected=Rudi", as: "demo", themes: ["L"], from: 8 },
   { id: "cue-kembar", path: "/qa/tree?tree=uji5&audience=member&preset=full&view=all&folds=none&selected=Aqil", as: "demo", themes: ["L"], from: 8 },
+  { id: "cue-placeholder", path: "/trees/{tree:Pohon QA belum diketahui}?p={person:Ayah Rizal}", as: "demo", themes: ["L"], from: 8 },
   { id: "anggota", path: "/trees/{tree}/anggota", as: "demo", themes: ["L"], from: 7 },
   { id: "usulan", path: "/trees/{tree}/usulan", as: "demo", themes: ["L"], from: 7 },
   { id: "billing", path: "/trees/{tree}/billing", as: "demo", themes: ["L"], from: 7 },

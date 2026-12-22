@@ -165,6 +165,7 @@ export function sceneData(props: TreeSceneProps) {
     if (n.id === centredId) states.push("centred");
     if (p.claimed_by != null) states.push("claimed");
     if (p.is_archived) states.push("archived");
+    if (GATES.placeholderPerson && p.is_placeholder) states.push("placeholderPerson");
     if (n.id === selectedId) states.push("selected");
     if (n.id === youId) states.push("anda");
     const yearsMuted = p.is_living ? !p.birth_date : !p.birth_date && !p.death_date;

@@ -33,12 +33,14 @@ function Search() {
       requestAnimationFrame(() => document.querySelector(`.sl [data-row="${id}"]`)?.scrollIntoView({ block: "center" }));
   };
   const none = (q: string) => t("spub.none", { q });
+  // People not yet identified ("Ayah Rizal") are nobody to look for.
+  const known = payload.people.filter((p) => !p.is_placeholder);
   if (wide)
     return (
       <CommandPalette
         open
         onClose={s.close}
-        people={payload.people}
+        people={known}
         relationships={payload.relationships}
         onPickPerson={pick}
         title={t("spub.search")}
@@ -56,7 +58,7 @@ function Search() {
         autoFocus
         label={t("spub.search")}
         placeholder={t("spub.searchPlaceholder")}
-        people={payload.people}
+        people={known}
         relationships={payload.relationships}
         youId={s.me}
         value={null}

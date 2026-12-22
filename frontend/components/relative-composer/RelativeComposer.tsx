@@ -135,9 +135,11 @@ export default function RelativeComposer(props: RelativeComposerProps) {
   const rootRef = useRef<HTMLFormElement>(null);
   const alertRef = useRef<HTMLDivElement>(null);
   const family = useMemo(() => familyOf(anchorId, people, relationships), [anchorId, people, relationships]);
+  // Saudara for someone without parents: both parents start as "Belum diketahui" (stored as "Ayah {anchor}").
+  const start = useMemo(() => ({ ...context, unknownParents: GATES.placeholderPerson }), [context]);
 
   const [state, setState] = useState<ComposerState | null>(() =>
-    initial && family ? initial : startKind && family ? initialState(startKind, family, context) : null
+    initial && family ? initial : startKind && family ? initialState(startKind, family, start) : null
   );
   const [choice, setChoice] = useState<RelativeKind | null>(() => {
     if (!preselect || !family) return null;
@@ -151,8 +153,8 @@ export default function RelativeComposer(props: RelativeComposerProps) {
     return kind && !kindReasons(family, t)[kind] ? kind : null;
   });
   useEffect(() => {
-    if (!state && startKind && family) setState(initialState(startKind, family, context));
-  }, [state, startKind, family, context]);
+    if (!state && startKind && family) setState(initialState(startKind, family, start));
+  }, [state, startKind, family, start]);
   useEffect(() => {
     if (state?.kind) writeKind(state.kind);
   }, [state?.kind]);
@@ -161,7 +163,7 @@ export default function RelativeComposer(props: RelativeComposerProps) {
   const changeKind = (kind: RelativeKind) =>
     setState((s) => {
       if (!s || !family) return s;
-      const fresh = initialState(kind, family, context);
+      const fresh = initialState(kind, family, start);
       return { ...s, kind, linkKind: fresh.linkKind, coParent: fresh.coParent, position: fresh.position };
     });
 
@@ -321,7 +323,7 @@ export default function RelativeComposer(props: RelativeComposerProps) {
     );
     const go = () => {
       if (!choice) return;
-      setState(initialState(choice, family, context));
+      setState(initialState(choice, family, start));
     };
     const foot = (
       <div className={`rc-foot${phone ? " is-phone" : ""}`}>
@@ -573,8 +575,8 @@ interface CommonProps {
 
 /** One parent place: the name or a person already in the tree, "Ayah sudah wafat" and the date of death. */
 function SideField({
-  side, label, slot, onSlot, common, next, id, autoFocus,
-}: { side: "father" | "mother"; label: string; slot: PersonSlot; onSlot: (s: PersonSlot) => void; common: CommonProps; next?: string; id: string; autoFocus?: boolean }) {
+  side, label, slot, onSlot, common, next, id, autoFocus, unknown = false,
+}: { side: "father" | "mother"; label: string; slot: PersonSlot; onSlot: (s: PersonSlot) => void; common: CommonProps; next?: string; id: string; autoFocus?: boolean; unknown?: boolean }) {
   const { t } = useI18n();
   return (
     <div className="rc-side">
@@ -589,6 +591,7 @@ function SideField({
         next={next}
         enterKeyHint={next ? "next" : "done"}
         autoFocus={autoFocus}
+        unknownToggle={unknown}
       />
       {slot.personId == null && (
         <div className="rc-toggles">
@@ -919,9 +922,9 @@ function SiblingParents(common: CommonProps) {
         <Info size={20} aria-hidden />
         <p>{t("composer.sib.noParents", { anchor })}</p>
       </div>
-      <SideField side="father" id={`${uid}-father`} label={t("composer.father")} slot={state.father} onSlot={(father) => update({ father })} common={common} next={`${uid}-mother`} />
-      <SideField side="mother" id={`${uid}-mother`} label={t("composer.mother")} slot={state.mother} onSlot={(mother) => update({ mother })} common={common} />
-      {added.length === 2 && <Married common={common} dead={added.some((x) => x.deceased)} />}
+      <SideField side="father" id={`${uid}-father`} label={t("composer.father")} slot={state.father} onSlot={(father) => update({ father })} common={common} next={`${uid}-mother`} unknown={GATES.placeholderPerson} />
+      <SideField side="mother" id={`${uid}-mother`} label={t("composer.mother")} slot={state.mother} onSlot={(mother) => update({ mother })} common={common} unknown={GATES.placeholderPerson} />
+      {added.length === 2 && !added.some((x) => x.unknown) && <Married common={common} dead={added.some((x) => x.deceased)} />}
     </>
   );
 }

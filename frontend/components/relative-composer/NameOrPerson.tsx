@@ -10,6 +10,7 @@ import { normalizeName, searchPeople, type PersonIndex } from "@/lib/person-sear
 import { parseQuickName } from "@/lib/quick-names";
 import type { PersonSlot } from "@/lib/composer";
 import Button from "@/components/ui/Button";
+import Chip from "@/components/ui/Chip";
 import Field, { Input } from "@/components/ui/Field";
 import GenderGlyph from "@/components/ui/GenderGlyph";
 import IconButton from "@/components/ui/IconButton";
@@ -29,6 +30,8 @@ export interface NameOrPersonProps {
   next?: string;
   id?: string;
   autoFocus?: boolean;
+  /** "Belum diketahui" beside the label: pressed while `slot.unknown` and the field is empty (spec-editor §4.4). */
+  unknownToggle?: boolean;
 }
 
 const ROWS = 5;
@@ -38,7 +41,7 @@ const ROWS = 5;
  * list "Sudah ada di pohon?" opens with at most five people and, last and highlighted, "Tambah ‘…’ sebagai orang
  * baru", so Enter never links somebody by accident. Choosing a person turns the field into their chip.
  */
-export default function NameOrPerson({ label, slot, onChange, index, anchorId, exclude, inputRef, enterKeyHint, next, id, autoFocus }: NameOrPersonProps) {
+export default function NameOrPerson({ label, slot, onChange, index, anchorId, exclude, inputRef, enterKeyHint, next, id, autoFocus, unknownToggle = false }: NameOrPersonProps) {
   const { t, locale } = useI18n();
   const uid = useId();
   const fieldId = id ?? `${uid}-name`;
@@ -70,14 +73,15 @@ export default function NameOrPerson({ label, slot, onChange, index, anchorId, e
   function type(name: string) {
     const had = !!parseQuickName(slot.name).prefix;
     const has = !!parseQuickName(name).prefix;
-    onChange({ ...slot, name, deceased: has && !had ? true : slot.deceased });
+    // Typing a name turns "Belum diketahui" off; clearing the field leaves it off.
+    onChange({ ...slot, name, deceased: has && !had ? true : slot.deceased, ...(slot.unknown ? { unknown: false } : {}) });
     setOpen(true);
   }
 
   function pick(i: number) {
     const p = hits[i];
     if (!p || exclude.has(p.id)) return;
-    onChange({ ...slot, personId: p.id, name: p.name, gender: (p.gender === "male" || p.gender === "female" ? p.gender : "") as PersonSlot["gender"] });
+    onChange({ ...slot, personId: p.id, name: p.name, gender: (p.gender === "male" || p.gender === "female" ? p.gender : "") as PersonSlot["gender"], ...(slot.unknown ? { unknown: false } : {}) });
     setOpen(false);
     requestAnimationFrame(() => document.getElementById(`${uid}-chip`)?.focus({ preventScroll: true }));
   }
@@ -123,9 +127,19 @@ export default function NameOrPerson({ label, slot, onChange, index, anchorId, e
     );
   }
 
+  const unknown = !!slot.unknown && !slot.name.trim();
+  const aside = unknownToggle ? (
+    <Chip
+      selected={unknown}
+      onClick={() => onChange(unknown ? { ...slot, unknown: false } : { ...slot, name: "", personId: null, unknown: true })}
+    >
+      {t("composer.sib.unknown")}
+    </Chip>
+  ) : undefined;
+
   return (
     <div className="rc-nop">
-      <Field label={label} id={fieldId}>
+      <Field label={label} id={fieldId} aside={aside}>
         <div className="picker-box">
           <Input
             ref={inputRef}

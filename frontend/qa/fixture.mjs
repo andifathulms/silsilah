@@ -60,23 +60,43 @@ export function treeId(name) {
       if (hit) return hit.id;
     }
     if (name === "Pohon QA kosong") return (await call("demo", "/trees/", { method: "POST", body: { name } })).id;
+    if (name === PLACEHOLDER) return placeholderTree();
     throw new Error(`no tree named "${name}" in the QA seed`);
   });
 }
-function personId(name) {
-  return cached(`person:${name}`, async () => {
-    const people = await listAll("demo", `/trees/${await treeId(RAHMAN)}/people/`);
+/** BOARDS §1.7 `placeholder`: Rizal, his mother Wati and "Ayah Rizal", a father nobody has identified. Made once per
+ *  run as `demo`, with one change request. */
+export const PLACEHOLDER = "Pohon QA belum diketahui";
+async function placeholderTree() {
+  const id = (await call("demo", "/trees/", { method: "POST", body: { name: PLACEHOLDER } })).id;
+  const year = (y) => ({ birth_date: `${y}-01-01`, birth_date_precision: "year" });
+  const ops = [
+    { action: "create_person", temp_ref: "new:1", payload: { name: "Wati", gender: "female", ...year(1960) } },
+    { action: "create_person", temp_ref: "new:2", payload: { name: "Ayah Rizal", gender: "male", is_placeholder: true } },
+    { action: "create_person", temp_ref: "new:3", payload: { name: "Rizal", gender: "male", ...year(1985) } },
+    { action: "create_relationship", payload: { type: "parent_child", person_a: "new:2", person_b: "new:3", is_biological: true } },
+    { action: "create_relationship", payload: { type: "parent_child", person_a: "new:1", person_b: "new:3", is_biological: true } },
+  ];
+  await call("demo", `/trees/${id}/change-requests/`, { method: "POST", body: { ops, note: "" } });
+  return id;
+}
+
+/** A person by full name, in the tree a path names (Keluarga Besar Rahman when it names none). */
+function personId(name, tree = RAHMAN) {
+  return cached(`person:${tree}:${name}`, async () => {
+    const people = await listAll("demo", `/trees/${await treeId(tree)}/people/`);
     const hit = people.find((p) => fullName(p) === name);
-    if (!hit) throw new Error(`nobody named "${name}" in ${RAHMAN}`);
+    if (!hit) throw new Error(`nobody named "${name}" in ${tree}`);
     return hit.id;
   });
 }
 
-/** "/trees/{tree}?p={person:Ahmad Rahman}" → "/trees/1?p=3". */
+/** "/trees/{tree}?p={person:Ahmad Rahman}" → "/trees/1?p=3". A `{person:…}` is looked up in the tree the path names. */
 export async function resolvePath(path) {
   let out = path;
+  const tree = /\{tree:([^}]+)\}/.exec(path)?.[1] ?? RAHMAN;
   for (const [all, kind, arg] of path.matchAll(/\{(tree|share|person)(?::([^}]+))?\}/g)) {
-    const value = kind === "share" ? SHARE : kind === "tree" ? await treeId(arg ?? RAHMAN) : await personId(arg);
+    const value = kind === "share" ? SHARE : kind === "tree" ? await treeId(arg ?? RAHMAN) : await personId(arg, tree);
     out = out.replace(all, String(value));
   }
   return out;

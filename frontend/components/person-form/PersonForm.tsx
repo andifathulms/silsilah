@@ -48,6 +48,8 @@ export interface PersonFormValues {
   // Culture (private)
   religion: string;
   ethnicity: string;
+  /** Only for a person not yet identified ("Ayah Rizal"): absent otherwise, so nobody else sends it. */
+  is_placeholder?: boolean;
 }
 
 export type PersonFormMode = "edit" | "suggest" | "wafat";
@@ -126,6 +128,7 @@ function valuesOf(p?: Partial<Person>): PersonFormValues {
     burial_lng: p?.burial_lng != null ? Number(p.burial_lng) : null,
     religion: p?.religion ?? "",
     ethnicity: p?.ethnicity ?? "",
+    ...(p?.is_placeholder ? { is_placeholder: true } : {}),
   };
 }
 
@@ -369,10 +372,20 @@ export default function PersonForm({
           data-autofocus=""
           onChange={(e) => {
             set("name", e.target.value);
+            // Writing the real name turns "Belum diketahui siapa" off; the reader can turn it on again.
+            if (values.is_placeholder !== undefined) set("is_placeholder", false);
             if (e.target.value.trim()) setNameError(false);
           }}
         />
       </Field>
+      {mode === "edit" && values.is_placeholder !== undefined && (
+        <Switch
+          checked={values.is_placeholder}
+          onChange={(on) => set("is_placeholder", on)}
+          label={t("edit.unknownPerson")}
+          help={t("edit.unknownPersonHelp")}
+        />
+      )}
       {alm && (
         <div>
           <Button size={phone ? 48 : 40} onClick={() => {

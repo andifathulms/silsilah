@@ -53,6 +53,9 @@ a.btn-filled:hover { color: var(--on-accent); }
 .field.is-flush { margin: 0; } /* legacy forms keep their own 1rem under a .field */
 .field > label { margin: 0; }
 .field .help, .field .error { margin: 0; padding: 0; border: 0; background: none; }
+/* a label with a control at its end (Field `aside`) */
+.field-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-2); }
+.field-head > label { margin: 0; font: 600 var(--t-label)/var(--lh-label) var(--font-sans); color: var(--ink-soft); }
 .field .error .icon { width: 16px; height: 16px; }
 @media (prefers-reduced-motion: no-preference) { .field .error { animation: fade-in var(--dur-state) var(--ease-enter) both; } }
 textarea.input { display: block; min-height: 96px; padding: var(--s-3) var(--s-4); resize: vertical; }

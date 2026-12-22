@@ -44,7 +44,7 @@ function Picker() {
           autoFocus
           label={t("kin.nameLabel")}
           placeholder={t("kin.typeName")}
-          people={payload.people}
+          people={payload.people.filter((p) => !p.is_placeholder) /* nobody is "Ayah Rizal" */}
           relationships={payload.relationships}
           value={null}
           onChange={(id) => id != null && choose(id)}

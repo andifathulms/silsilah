@@ -159,7 +159,7 @@ export function lookalikes(index: PersonIndex, name: string, anchorId: number): 
   for (const p of index.parents.get(anchorId) ?? []) for (const s of index.children.get(p) ?? []) near.add(s);
   const same = (o: string) => o === q || (q.length >= 6 && o.length >= 6 && withinOneEdit(o, q));
   return index.entries
-    .filter((e) => !near.has(e.person.id) && [e.name, e.full, ...e.others].some(same))
+    .filter((e) => !near.has(e.person.id) && !e.person.is_placeholder && [e.name, e.full, ...e.others].some(same))
     .map((e) => ({ person: e.person, rank: 0 as const }))
     .slice(0, 3);
 }

@@ -30,9 +30,10 @@ function linkedTo(id: number, relationships: Relationship[]) {
 export function likelyDuplicates(person: Person, people: Person[], relationships: Relationship[]): Person[] {
   const name = normName(person.name);
   if (name.length < 3 || person.id < 0) return [];
+  if (person.is_placeholder) return [];
   const mine = linkedTo(person.id, relationships);
   return people.filter((p) => {
-    if (p.id === person.id || p.id < 0 || p.is_archived || normName(p.name) !== name) return false;
+    if (p.id === person.id || p.id < 0 || p.is_archived || p.is_placeholder || normName(p.name) !== name) return false;
     const theirs = linkedTo(p.id, relationships);
     if (mine.has(p.id)) return false; // parent/child/spouse of each other: not one person
     for (const id of theirs) if (mine.has(id)) return true;

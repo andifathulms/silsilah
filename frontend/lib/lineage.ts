@@ -756,7 +756,8 @@ const bornLineOf = (g: FamilyGraph, id: number) => walk([id], (x) => (g.children
  */
 export function defaultRoot(g: FamilyGraph): number | null {
   const tops = [...g.byId.keys()].filter((id) => id > 0 && !(g.parents.get(id)?.length));
-  const best = pickRoot(g, tops);
+  const named = tops.filter((id) => !g.byId.get(id)?.is_placeholder);
+  const best = pickRoot(g, named.length ? named : tops);
   if (best == null) return best;
   const bornIn = (x: number) => !!g.parents.get(x)?.length;
   const founders = new Set<number>();
