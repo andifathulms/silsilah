@@ -39,6 +39,7 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python manage.py makemigrations --check --dry-run
       - run: python manage.py test
+      - run: python manage.py export_kin_cases --check
 
   frontend:
     runs-on: ubuntu-latest
