@@ -328,7 +328,6 @@ export const appEn: Dict = {
   "panel.fullSiblings": "Full siblings",
   "panel.photos": "Photos",
   "panel.seeAll": "See all",
-  "panel.halfSiblings": "Half siblings",
   "panel.grandparents": "Grandparents",
   "panel.add": "Add",
   "panel.suggested": "Suggested connection",
@@ -453,10 +452,6 @@ export const appEn: Dict = {
   "comments.posting": "Posting…",
   "comments.deleteConfirm": "Delete this memory?",
 
-  "relcalc.desc": "See how anyone in the tree is related to {name}.",
-  "relcalc.choose": "Choose a person…",
-  "relcalc.working": "Working it out…",
-  "relcalc.error": "Couldn't work that out.",
 
   "occasion.comingUp": "Coming up",
   "occasion.birthday": "Birthday",
@@ -896,7 +891,6 @@ export const appId: Dict = {
   "panel.fullSiblings": "Saudara kandung",
   "panel.photos": "Foto",
   "panel.seeAll": "Lihat semua",
-  "panel.halfSiblings": "Saudara tiri",
   "panel.grandparents": "Kakek-nenek",
   "panel.add": "Tambah",
   "panel.suggested": "Saran hubungan",
@@ -1021,10 +1015,6 @@ export const appId: Dict = {
   "comments.posting": "Mengirim…",
   "comments.deleteConfirm": "Hapus kenangan ini?",
 
-  "relcalc.desc": "Lihat bagaimana siapa pun di pohon berhubungan dengan {name}.",
-  "relcalc.choose": "Pilih seseorang…",
-  "relcalc.working": "Sedang menghitung…",
-  "relcalc.error": "Tidak bisa menghitung itu.",
 
   "occasion.comingUp": "Akan datang",
   "occasion.birthday": "Ulang tahun",

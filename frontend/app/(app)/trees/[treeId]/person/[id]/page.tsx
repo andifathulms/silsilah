@@ -10,10 +10,11 @@ import Comments from "@/components/comments/Comments";
 import ProfilePhotoButton, { useProfilePhoto } from "@/components/person-detail/ProfilePhotoButton";
 import PersonForm from "@/components/person-form/PersonForm";
 import { factRows } from "@/components/person-page/FactsList";
-import OverviewTab from "@/components/person-page/OverviewTab";
+import CompareCard from "@/components/person-page/CompareCard";
+import OverviewTab, { RelationCard } from "@/components/person-page/OverviewTab";
+import RelativesTab from "@/components/person-page/RelativesTab";
 import PersonHero, { type HeroAction } from "@/components/person-page/PersonHero";
 import ProposalsPanel from "@/components/proposals/ProposalsPanel";
-import RelationshipCalculator from "@/components/relationship-calculator/RelationshipCalculator";
 import LifeTimeline from "@/components/timeline/LifeTimeline";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import Button from "@/components/ui/Button";
@@ -208,10 +209,12 @@ function PersonShell() {
   }, [tab, desktop, person]);
 
   const g = useMemo(() => (graph ? shareGraph(graph.people, graph.relationships) : null), [graph]);
+  const kg = useMemo(() => (graph ? kinGraph(graph.people, graph.relationships) : null), [graph]);
   const kin = useMemo(() => {
-    if (!graph || !tree?.my_person || !person) return null;
-    return kinPath(kinGraph(graph.people, graph.relationships), tree.my_person, person.id);
-  }, [graph, tree?.my_person, person]);
+    if (!kg || !tree?.my_person || !person) return null;
+    return kinPath(kg, tree.my_person, person.id);
+  }, [kg, tree?.my_person, person]);
+  const [compareFocus, setCompareFocus] = useState(0);
 
   const kinPeople = useMemo(
     () => new Map((graph?.people ?? []).map((p) => [p.id, { name: fullName(p), gender: p.gender }])),
@@ -325,7 +328,10 @@ function PersonShell() {
           {photoUrl ? t("photo.change") : t("photo.add")}
         </MenuItem>
       )}
-      <MenuItem icon={<GitCompareArrows size={20} aria-hidden />} onSelect={() => setTab("keluarga", "kalkulator")}>
+      <MenuItem icon={<GitCompareArrows size={20} aria-hidden />} onSelect={() => {
+          setTab("keluarga", "kalkulator");
+          setCompareFocus((n) => n + 1);
+        }}>
         {t("person.relCalc")}
       </MenuItem>
       {showHistory && (
@@ -399,12 +405,24 @@ function PersonShell() {
             </TabPanel>
 
             <TabPanel id="keluarga" active={tab} idPrefix="profile">
-              <div className="prof-column">
-                <section className="card" id="kalkulator">
-                  <h2 className="card-title">{t("person.relCalc")}</h2>
-                  <RelationshipCalculator treeId={treeId} person={person} kinshipStyle={tree.kinship_style} />
-                </section>
-              </div>
+              <RelativesTab
+                tree={tree}
+                person={person}
+                relatives={relatives}
+                writes={canEdit}
+                before={<RelationCard treeId={treeId} tree={tree} person={person} kin={kin} people={kinPeople} />}
+                after={
+                  <CompareCard
+                    tree={tree}
+                    person={person}
+                    people={graph?.people ?? []}
+                    relationships={graph?.relationships ?? []}
+                    graph={kg}
+                    names={kinPeople}
+                    focusKey={compareFocus}
+                  />
+                }
+              />
             </TabPanel>
 
             <TabPanel id="lini-masa" active={tab} idPrefix="profile">

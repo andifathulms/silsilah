@@ -711,3 +711,9 @@ aside.prof-hero { padding: var(--s-6); }
 .prof-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); }
 .prof-chips .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .prof-chips a.chip-hit { text-decoration: none; }
+/* Keluarga until phase 08 (07 Task 24): groups of rows, then the comparison. */
+.prof-family { gap: var(--s-7); }
+.prof-group { display: flex; flex-direction: column; gap: var(--s-2); }
+.prof-rows { display: flex; flex-direction: column; }
+.prof-compare:empty { display: none; }
+.prof-compare { display: flex; flex-direction: column; gap: var(--s-2); }
