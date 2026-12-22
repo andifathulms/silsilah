@@ -29,3 +29,13 @@ class MeTests(APITestCase):
     def test_anonymous_is_refused(self):
         res = self.client.patch("/api/auth/me/", {"first_name": "Dewi"}, format="json")
         self.assertEqual(res.status_code, 401)
+
+    def test_google_linked(self):
+        from accounts.models import GoogleIdentity
+
+        self.client.force_authenticate(self.user)
+        self.assertIs(self.client.get("/api/auth/me/").data["google_linked"], False)
+        GoogleIdentity.objects.create(user=self.user, sub="google-sub-1")
+        self.user.refresh_from_db()
+        self.client.force_authenticate(self.user)
+        self.assertIs(self.client.get("/api/auth/me/").data["google_linked"], True)

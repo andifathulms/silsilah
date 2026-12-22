@@ -11,16 +11,22 @@ from .usernames import username_from
 class UserSerializer(serializers.ModelSerializer):
     display_name = serializers.SerializerMethodField()
     gender = serializers.SerializerMethodField()
+    google_linked = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = [
-            "id", "username", "email", "first_name", "last_name", "display_name", "gender", "is_staff", "is_superuser",
+            "id", "username", "email", "first_name", "last_name", "display_name", "gender", "google_linked", "is_staff",
+            "is_superuser",
         ]
         read_only_fields = ["is_staff", "is_superuser"]
 
     def get_display_name(self, user):
         return display_name(user)
+
+    def get_google_linked(self, user):
+        """Signs in with Google (the identity the backoffice also reads)."""
+        return hasattr(user, "google_identity")
 
     def get_gender(self, user):
         """The gender of the first person this account claimed in any tree (the shape of its initial); "" if none."""

@@ -11,6 +11,8 @@ export interface MeValue {
   loading: boolean;
   /** Ask the server again (after the name was changed on /akun). */
   refresh(): Promise<void>;
+  /** Why the last load failed (null when it did not): Akun saya shows it. */
+  error?: unknown;
 }
 
 interface Store extends MeValue {
@@ -25,6 +27,7 @@ const MeContext = createContext<Store | null>(null);
 export function MeProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
   const inflight = useRef<Promise<void> | null>(null);
   const loaded = useRef(false);
   const users = useRef(0);
@@ -40,8 +43,14 @@ export function MeProvider({ children }: { children: React.ReactNode }) {
     const p = api
       .me()
       .then(
-        (u) => setMe(u),
-        () => setMe(null)
+        (u) => {
+          setMe(u);
+          setError(null);
+        },
+        (err) => {
+          setMe(null);
+          setError(err);
+        }
       )
       .finally(() => {
         loaded.current = true;
@@ -72,7 +81,7 @@ export function MeProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener(AUTH_EVENT, onAuth);
   }, [load]);
 
-  const value = useMemo<Store>(() => ({ me, loading, refresh: load, claim }), [me, loading, load, claim]);
+  const value = useMemo<Store>(() => ({ me, loading, error, refresh: load, claim }), [me, loading, error, load, claim]);
   return <MeContext.Provider value={value}>{children}</MeContext.Provider>;
 }
 
@@ -84,7 +93,7 @@ export function useMe(): MeValue {
   const claim = store?.claim;
   useEffect(() => claim?.(), [claim]);
   if (!store) return NONE;
-  return { me: store.me, loading: store.loading, refresh: store.refresh };
+  return { me: store.me, loading: store.loading, refresh: store.refresh, error: store.error };
 }
 
 /** Sign out wherever it is offered: the server forgets the token, the browser too. */

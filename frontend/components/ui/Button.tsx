@@ -18,6 +18,8 @@ export interface ButtonProps {
   disabled?: boolean;
   /** Why it is disabled: shown as a second line; the button keeps focus and does nothing (DECISIONS §12.12). */
   reason?: string;
+  /** Disabled without a reason line, yet still focusable (`aria-disabled`): "Simpan" before anything changed. */
+  keepFocus?: boolean;
   fullWidth?: boolean;
   type?: "button" | "submit";
   onClick?: (e: React.MouseEvent<HTMLElement>) => void;
@@ -40,11 +42,13 @@ export function useSpinner(loading: boolean): boolean {
 /** Row 1. One `filled` per screen (DECISIONS §3.8 rule 1). */
 export default function Button({
   variant = "outline", size = 48, href, icon: Icon, iconEnd: IconEnd, count, loading = false, disabled = false, reason,
-  fullWidth, type = "button", onClick, children, ...rest
+  keepFocus = false, fullWidth, type = "button", onClick, children, ...rest
 }: ButtonProps & Omit<React.AriaAttributes, "aria-disabled" | "aria-busy"> & { id?: string; "data-testid"?: string; "data-autofocus"?: boolean }) {
   const reasonId = useId();
   const spin = useSpinner(loading);
   const explained = disabled && !!reason;
+  /** Disabled but still a Tab stop: with a reason line, or `keepFocus`. */
+  const soft = explained || (disabled && keepFocus && href === undefined);
   const className = [
     "btn", VARIANT[variant], size === 40 ? "btn-dense" : size === 56 ? "btn-lg" : "",
     explained ? "has-reason" : "", fullWidth ? "btn-block" : "",
@@ -75,11 +79,11 @@ export default function Button({
     <button
       {...shared}
       type={type}
-      disabled={disabled && !explained}
-      aria-disabled={explained || undefined}
+      disabled={disabled && !soft}
+      aria-disabled={soft || undefined}
       aria-busy={loading || undefined}
       onClick={(e) => {
-        if (explained || loading) {
+        if (soft || loading) {
           e.preventDefault(); // also stops a submit
           return;
         }

@@ -17,6 +17,8 @@ export interface User {
   display_name: string;
   /** The gender of the first person this account claimed in any tree; "" when none. */
   gender?: string;
+  /** Signs in with Google too. */
+  google_linked?: boolean;
   /** Silsilah staff: writes the blog at /staf/blog. */
   is_staff?: boolean;
   is_superuser?: boolean;
