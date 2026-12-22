@@ -1,27 +1,45 @@
 import Link from "next/link";
+import Tag from "@/components/ui/Tag";
 import { articleDate, readers, type ArticleCardData } from "@/lib/blog";
+import BlogCoverFallback from "./BlogCoverFallback";
 
-/** One article as a card: cover, category, title, excerpt, date, reading time. */
-export default function ArticleCard({ a, big = false }: { a: ArticleCardData; big?: boolean }) {
+/** Author, day, reading time and (above the public threshold) readers; each part keeps its own " ·" and never breaks
+ * inside. `extra` adds parts at the end ("· Diperbarui …"). */
+export function Byline({ a, extra }: { a: ArticleCardData; extra?: React.ReactNode }) {
+  const count = readers(a.views);
   return (
-    <article className={`bl-card${big ? " big" : ""}`}>
-      <Link href={`/blog/${a.slug}`} className="bl-card-cover" tabIndex={-1} aria-hidden="true">
-        {a.cover ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={a.cover} alt="" loading="lazy" />
-        ) : (
-          <span className="bl-card-blank" />
-        )}
+    <p className="bl-byline">
+      <span>{a.author_name} ·</span>
+      <span><time dateTime={a.published_at ?? undefined}>{articleDate(a.published_at)}</time> ·</span>
+      <span>{a.reading_minutes} menit baca</span>
+      {count && <span>· {count}</span>}
+      {extra}
+    </p>
+  );
+}
+
+/** One article as a card: the whole card is one link (one tab stop). Its name is its whole text, category first: a name
+ * of the title alone would not start with the card's visible text (owner ruling 21 Dec, WCAG 2.5.3). `lead`: the newest
+ * article on the first page of the index; `as`: h2 on the index, h3 under "Baca juga". */
+export default function ArticleCard({ a, lead = false, as: Title = "h2" }: { a: ArticleCardData; lead?: boolean; as?: "h2" | "h3" }) {
+  return (
+    <article>
+      <Link href={`/blog/${a.slug}`} className={`bl-card${lead ? " is-lead" : ""}`}>
+        <div className="bl-card-cover">
+          {a.cover ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={a.cover} alt="" loading={lead ? undefined : "lazy"} />
+          ) : (
+            <BlogCoverFallback label={a.category_label} />
+          )}
+        </div>
+        <div className="bl-card-text">
+          <Tag>{a.category_label}</Tag>
+          <Title className="bl-card-title">{a.title}</Title>
+          {a.excerpt && <p className="bl-card-excerpt">{a.excerpt}</p>}
+          <Byline a={a} />
+        </div>
       </Link>
-      <div className="bl-card-text">
-        <span className="eyebrow">{a.category_label}</span>
-        <h3><Link href={`/blog/${a.slug}`}>{a.title}</Link></h3>
-        <p className="bl-card-excerpt">{a.excerpt}</p>
-        <p className="bl-meta">
-          {articleDate(a.published_at)} · {a.reading_minutes} menit baca
-          {a.views != null && ` · ${readers(a.views)}`}
-        </p>
-      </div>
     </article>
   );
 }

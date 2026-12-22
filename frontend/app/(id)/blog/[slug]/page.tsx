@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ArticleCard from "@/components/blog/ArticleCard";
 import ArticleToc from "@/components/blog/ArticleToc";
-import { BlogCta, BlogFooter, BlogNav } from "@/components/blog/BlogChrome";
+import { BlogCta, BlogShell } from "@/components/blog/BlogChrome";
 import ReadTracker from "@/components/blog/ReadTracker";
 import ShareButtons from "@/components/blog/ShareButtons";
 import { absoluteImage, articleDate, articleUrl, readers, type ArticleData } from "@/lib/blog";
@@ -80,24 +80,21 @@ export default async function ArticlePage({ params }: { params: Params }) {
   if (a === "missing") notFound();
   if (!a) {
     return (
-      <div className="lp bl-page" lang="id">
-        <BlogNav />
+      <BlogShell>
         <main id="isi" className="lp-wrap bl-missing">
           <h1 className="lp-h2">Artikel belum bisa dimuat</h1>
           <p className="lp-lede">Coba muat ulang halaman sebentar lagi.</p>
           <Link href="/blog" className="btn">Ke semua artikel</Link>
         </main>
-        <BlogFooter />
-      </div>
+      </BlogShell>
     );
   }
   const sections = a.toc.filter((h) => h.level === 2);
 
   return (
-    <div className="lp bl-page" lang="id">
+    <BlogShell>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(a) }} />
       <ReadTracker slug={a.slug} />
-      <BlogNav />
       <article className="bl-article">
         <header className="lp-wrap bl-article-head">
           <nav className="bl-crumbs" aria-label="Lokasi">
@@ -139,12 +136,11 @@ export default async function ArticlePage({ params }: { params: Params }) {
         <section className="lp-wrap bl-related" aria-labelledby="bl-related">
           <h2 id="bl-related" className="lp-h2">Baca juga</h2>
           <div className="bl-grid">
-            {a.related.map((r) => <ArticleCard key={r.slug} a={r} />)}
+            {a.related.map((r) => <ArticleCard key={r.slug} a={r} as="h3" />)}
           </div>
         </section>
       )}
       <BlogCta />
-      <BlogFooter />
-    </div>
+    </BlogShell>
   );
 }
