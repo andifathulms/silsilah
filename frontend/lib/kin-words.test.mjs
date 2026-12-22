@@ -65,7 +65,7 @@ test("kin-words: the share sheet's sentences (BOARDS §7.3)", () => {
 test("kin-words: card words", () => {
   const w = (to, audience) => { const { kin, other } = look("rahman", "Citra", to, audience); return kinCardWord(kin, other, "id"); };
   assert.deepEqual(["Ahmad Rahman", "Nadia", "Dewi Rahman", "Budi", "Eka", "Hana", "Gita", "Rina", "Citra"].map((n) => w(n)),
-    ["Ayah Anda", "Ibu Anda", "Bibi Anda", "Kakak Anda", "Adik Anda", "Keponakan Anda", "", "", ""]);
+    ["Ayah Anda", "Ibu Anda", "Bibi Anda", "Kakak Anda", "Adik Anda", "Keponakan Anda", "Kakak ipar Anda", "Ibu tiri Anda", ""]);
   assert.equal(w("Budi", "public"), "Saudara Anda"); // living dates are hidden, so nobody may say who is older
 });
 
@@ -75,13 +75,13 @@ test("kin-words: call terms only where they add something, and only umum", () =>
   assert.equal(c("Dewi Rahman", "jawa"), "");
 });
 
-test("kin-words: in-law, step and asuh words stay off while GATES.kinAffinal is false", () => {
-  for (const [tree, me, to] of [["rahman", "Citra", "Gita"], ["rahman", "Citra", "Rina"], ["uji4", "Rudi", "Nur Fadilah"]]) {
-    const { kin, people, other } = look(tree, me, to);
-    assert.equal(kinShown(kin), false);
-    assert.equal(kinTerm(kin, other, "id"), "");
-    assert.equal(kinDetailLine(kin, people, "id"), null);
-    assert.equal(kinAnswer(kin, "Gita", "id"), "Gita belum terhubung dengan Anda di pohon ini. Mungkin ada hubungan yang belum dicatat.");
+test("kin-words: in-law, step and asuh words are on", () => {
+  const cases = [["rahman", "Citra", "Gita", "kakak ipar"], ["rahman", "Citra", "Rina", "ibu tiri"], ["uji4", "Rudi", "Nur Fadilah", "ibu asuh"]];
+  for (const [tree, me, to, word] of cases) {
+    const { kin, other } = look(tree, me, to);
+    assert.equal(kinShown(kin), true);
+    assert.equal(kinTerm(kin, other, "id"), word);
+    assert.equal(kinAnswer(kin, "Gita", "id", { affinal: false }), "Gita belum terhubung dengan Anda di pohon ini. Mungkin ada hubungan yang belum dicatat.");
   }
 });
 

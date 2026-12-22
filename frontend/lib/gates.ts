@@ -5,5 +5,5 @@ export const GATES = {
   asuh: false,
   kembar: false,
   placeholderPerson: false,
-  kinAffinal: false, // in-law, step and asuh words on share and landing (phase 08, K16)
+  kinAffinal: true, // in-law, step and asuh words on share and landing (phase 08, K16)
 };

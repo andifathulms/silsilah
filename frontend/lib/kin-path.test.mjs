@@ -2,6 +2,7 @@
 // the same file also compares kinPath with every case of backend/people/kinship/cases.json.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { kinGraph, kinPath } from "./kin-path.ts";
 import { build } from "./test-fixtures/kin-build.mjs";
 
@@ -143,3 +144,24 @@ test("kin-path: 600 people answer fast enough for every card", () => {
   for (const p of people) kinPath(g, 600, p.id);
   console.log(`kin-path: 600 relations in ${Math.round(performance.now() - t0)} ms`);
 });
+
+const golden = JSON.parse(
+  readFileSync(new URL("../../backend/people/kinship/cases.json", import.meta.url), "utf8")
+);
+const whole = (kin) => ({ ...golden.blank, ...kin, also: kin.also ? whole(kin.also) : null });
+
+for (const { name, audience, graph, kin: rows } of golden.cases)
+  test(`the backend agrees: ${name}, ${audience}`, () => {
+    const g = kinGraph(graph.people, graph.relationships);
+    const called = new Map(graph.people.map((p) => [p.id, p.name]));
+    const wrong = [];
+    for (const { me, other, kin } of rows) {
+      const got = kinPath(g, me, other);
+      try {
+        assert.deepEqual(got, whole(kin));
+      } catch {
+        wrong.push({ pair: `${called.get(me)} -> ${called.get(other)}`, got, want: whole(kin) });
+      }
+    }
+    assert.deepEqual(wrong.slice(0, 3), [], `${wrong.length} of ${rows.length} pairs differ`);
+  });
