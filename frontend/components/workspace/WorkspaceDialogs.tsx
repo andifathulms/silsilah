@@ -117,15 +117,14 @@ export default function WorkspaceDialogs({ ws }: { ws: WorkspaceState }) {
         </Modal>
       )}
 
-      {dialog === "data" && tree && (
-        <Modal title={t("tree.dataTitle")} subtitle={t("tree.dataSub")} onClose={closeDialog}>
-          <DataPanel
-            treeId={treeId}
-            treeName={tree.name}
-            onImported={() => refresh()}
-            canImport={ws.isOwner || tree.approval_mode === "off"}
-          />
-        </Modal>
+      {tree && (
+        <DataPanel
+          open={dialog === "data"}
+          onClose={closeDialog}
+          tree={tree}
+          onImported={() => void refresh()}
+          canImport={ws.isOwner || tree.approval_mode === "off"}
+        />
       )}
     </>
   );

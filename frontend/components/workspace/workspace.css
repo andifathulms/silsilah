@@ -537,3 +537,23 @@ a.wk-chip { min-height: 48px; text-decoration: none; }
 .gs-nth { width: 96px; }
 .gs-fragment { position: absolute; top: 24px; right: 24px; pointer-events: none; }
 .gs-fragment[hidden] { display: none; }
+
+/* "Impor & ekspor" (08 Task 5, spec-editor §4.19): two sections 32 px apart, 12 px between their parts. */
+.gd { display: flex; flex-direction: column; gap: var(--s-7); }
+.gd-section { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3); }
+.gd-section > h3 { margin: 0; font-size: var(--t-h3); line-height: var(--lh-h3); }
+.gd-section > .radio-group, .gd-section > .state-block, .gd-notes { align-self: stretch; }
+.gd-section p { margin: 0; }
+.gd-help { font-size: var(--t-small); line-height: var(--lh-small); color: var(--muted); }
+.gd-admin { color: var(--ink-soft); }
+.gd-error { color: var(--danger); font-size: var(--t-small); line-height: var(--lh-small); }
+.gd-file { display: flex; align-items: center; gap: var(--s-2); align-self: stretch; min-height: 48px; }
+.gd-file > svg { flex: none; color: var(--ink-soft); }
+.gd-file-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.gd-counts { font-size: var(--t-body); line-height: var(--lh-body); font-weight: 600; }
+.gd-plan { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); }
+.gd-plan-line { display: flex; gap: var(--s-2); color: var(--danger); }
+.gd-plan-line > svg { flex: none; margin-top: 2px; }
+.gd-busy { display: flex; align-items: center; gap: var(--s-2); }
+.gd-notes summary { display: flex; align-items: center; min-height: 48px; font-weight: 600; cursor: pointer; }
+.gd-notes ul { margin: 0; padding-left: var(--s-5); display: flex; flex-direction: column; gap: var(--s-1); font-size: var(--t-small); line-height: var(--lh-small); }

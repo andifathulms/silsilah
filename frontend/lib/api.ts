@@ -120,6 +120,16 @@ function endSession(hadToken: boolean) {
   window.location.assign(`/login?next=${next}${hadToken ? "&sesi=berakhir" : ""}`);
 }
 
+/** What a GEDCOM import did, or would do (`dry_run`). */
+export interface GedcomResult {
+  people_imported: number;
+  relationships_imported: number;
+  skipped: number;
+  warnings: { code: string; params: Record<string, unknown>; people: string[] }[];
+  warnings_truncated?: true;
+  dry_run: boolean;
+}
+
 /** Fired on window whenever the server rejects a write for plan reasons, so
  * one listener can offer an upgrade anywhere in the app. */
 export const PLAN_LIMIT_EVENT = "silsilah:plan-limit";
@@ -156,6 +166,8 @@ function send(path: string, options: RequestInit = {}): Promise<Response> {
 /** `redirect: false`: a 401 is only an error, the visitor stays on the page (the share page asks who is signed in). */
 export interface RequestOptions {
   redirect?: boolean;
+  /** A 402 still throws, but fires no PLAN_LIMIT_EVENT: the caller shows the limit itself (the GEDCOM preview). */
+  quietPlanLimit?: boolean;
 }
 
 /** The JSON body of a response, or an ApiError. */
@@ -173,7 +185,7 @@ async function read<T>(res: Response, opts: RequestOptions = {}): Promise<T> {
   if (!res.ok) {
     const err = new ApiError(errorText(data) || `Request failed: ${res.status}`, res.status, data);
     if (res.status === 401 && opts.redirect !== false) endSession(!!getToken());
-    if (isPlanLimit(err) && typeof window !== "undefined") {
+    if (isPlanLimit(err) && !opts.quietPlanLimit && typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent(PLAN_LIMIT_EVENT, { detail: data }));
     }
     throw err;
@@ -666,14 +678,21 @@ export const api = {
     }),
 
   // --- GEDCOM import ------------------------------------------------------
+  /** The whole import, counted and taken back (`dry_run=1`); `new` tries it in a new Gratis tree instead. A plan limit
+   *  is the preview's to show, so it fires no upgrade sheet. */
+  previewGedcom: (treeId: number, file: File, target: "this" | "new") => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<GedcomResult>(
+      `/trees/${treeId}/gedcom/?dry_run=1${target === "new" ? "&target=new" : ""}`,
+      { method: "POST", body: form },
+      { quietPlanLimit: true }
+    );
+  },
   importGedcom: (treeId: number, file: File) => {
     const form = new FormData();
     form.append("file", file);
-    return request<{
-      people_imported: number;
-      relationships_imported: number;
-      skipped: number;
-    }>(`/trees/${treeId}/gedcom/`, { method: "POST", body: form });
+    return request<GedcomResult>(`/trees/${treeId}/gedcom/`, { method: "POST", body: form });
   },
 
   // --- Share links --------------------------------------------------------
