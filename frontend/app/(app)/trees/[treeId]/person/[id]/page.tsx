@@ -2,16 +2,15 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Archive, ArrowLeft, ArrowRight, Camera, GitCompareArrows, History, Info } from "lucide-react";
+import { Archive, ArrowLeft, Camera, GitCompareArrows, History, Info } from "lucide-react";
 import SiteHeader from "@/components/chrome/SiteHeader";
-import FactsPanel from "@/components/facts/FactsPanel";
 import HeritagePanel from "@/components/heritage/HeritagePanel";
 import MediaGallery from "@/components/media/MediaGallery";
 import Comments from "@/components/comments/Comments";
-import { ContactCard, GraveCard, RemembranceCard } from "@/components/person-detail/ProfileCards";
 import ProfilePhotoButton, { useProfilePhoto } from "@/components/person-detail/ProfilePhotoButton";
 import PersonForm from "@/components/person-form/PersonForm";
 import { factRows } from "@/components/person-page/FactsList";
+import OverviewTab from "@/components/person-page/OverviewTab";
 import PersonHero, { type HeroAction } from "@/components/person-page/PersonHero";
 import ProposalsPanel from "@/components/proposals/ProposalsPanel";
 import RelationshipCalculator from "@/components/relationship-calculator/RelationshipCalculator";
@@ -214,6 +213,19 @@ function PersonShell() {
     return kinPath(kinGraph(graph.people, graph.relationships), tree.my_person, person.id);
   }, [graph, tree?.my_person, person]);
 
+  const kinPeople = useMemo(
+    () => new Map((graph?.people ?? []).map((p) => [p.id, { name: fullName(p), gender: p.gender }])),
+    [graph]
+  );
+  // "Tambah catatan" opens the form with the notes field focused.
+  const focusNotes = useRef(false);
+  useEffect(() => {
+    if (!editing || !focusNotes.current) return;
+    focusNotes.current = false;
+    const id = window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('dialog[open] textarea[id$="-notes"]')?.focus(), 60);
+    return () => window.clearTimeout(id);
+  }, [editing]);
+
   const photo = useProfilePhoto(treeId, personId, () => void load());
 
   /** A change that went to the admin instead of the tree: say so. */
@@ -367,32 +379,23 @@ function PersonShell() {
             </div>
 
             <TabPanel id="ringkasan" active={tab} idPrefix="profile">
-              <div className="prof-column">
-                <section className="card">
-                  <h2 className="card-title">{t("person.notes")}</h2>
-                  {person.notes ? <p className="prewrap mb-0">{person.notes}</p> : <p className="muted mb-0">{t("person.noNotes")}</p>}
-                </section>
-                <ContactCard treeId={treeId} person={person} isSelf={isSelf} onChanged={() => void load()} />
-                <GraveCard person={person} />
-                <RemembranceCard person={person} />
-                {(facts.length > 0 || canEdit) && (
-                  <section className="card">
-                    <h2 className="card-title">{t("facts.title")}</h2>
-                    <FactsPanel
-                      treeId={treeId}
-                      personId={personId}
-                      facts={facts}
-                      canAdd={canEdit}
-                      attachLocked={tree.entitlements?.gallery === false}
-                      onChanged={loadFacts}
-                    />
-                  </section>
-                )}
-                <section className="card">
-                  <h2 className="card-title">{t("person.family")}</h2>
-                  <Button variant="text" iconEnd={ArrowRight} onClick={() => setTab("keluarga")}>{t("person.seeAll")}</Button>
-                </section>
-              </div>
+              <OverviewTab
+                tree={tree}
+                person={person}
+                facts={facts}
+                kin={kin}
+                people={kinPeople}
+                relatives={relatives}
+                isSelf={isSelf}
+                canEdit={canEdit}
+                onAddNotes={() => {
+                  focusNotes.current = true;
+                  setEditing(true);
+                }}
+                onChanged={() => void load()}
+                onFacts={loadFacts}
+                onSeeFamily={() => setTab("keluarga")}
+              />
             </TabPanel>
 
             <TabPanel id="keluarga" active={tab} idPrefix="profile">

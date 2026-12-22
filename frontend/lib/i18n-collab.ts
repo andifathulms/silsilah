@@ -595,6 +595,17 @@ export const collabEn: Dict = {
   "pp.notFoundBody": "They may have been archived or merged with other details.",
   "pp.backToTree": "Back to the tree",
   "pp.seeArchived": "See archived people",
+  "pp.relTitle": "How you're related",
+  "pp.waSend": "Send a WhatsApp message",
+  "pp.passed": "passed",
+  "pp.next": "Next",
+  "pp.haulLine": "{hijri} · estimated {date}",
+  "pp.factLine": "{label}: {value}",
+  "pp.sourceIs": "Source: {source}",
+  "pp.otherIs": "Other version: {value}",
+  "pp.seeDoc": "See the document",
+  "pp.factMenu": "Options for this source",
+  "pp.familyEmpty": "No family recorded yet.",
 };
 
 export const collabId: Dict = {
@@ -1171,4 +1182,15 @@ export const collabId: Dict = {
   "pp.notFoundBody": "Mungkin sudah diarsipkan atau digabungkan dengan data lain.",
   "pp.backToTree": "Kembali ke pohon",
   "pp.seeArchived": "Lihat yang diarsipkan",
+  "pp.relTitle": "Hubungan dengan Anda",
+  "pp.waSend": "Kirim pesan WhatsApp",
+  "pp.passed": "sudah lewat",
+  "pp.next": "Berikutnya",
+  "pp.haulLine": "{hijri} · perkiraan {date}",
+  "pp.factLine": "{label}: {value}",
+  "pp.sourceIs": "Sumber: {source}",
+  "pp.otherIs": "Versi lain: {value}",
+  "pp.seeDoc": "Lihat dokumen",
+  "pp.factMenu": "Pilihan untuk sumber ini",
+  "pp.familyEmpty": "Belum ada keluarga yang tercatat.",
 };

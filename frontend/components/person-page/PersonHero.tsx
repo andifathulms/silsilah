@@ -83,8 +83,8 @@ export default function PersonHero({ tree, person, photoUrl, chip, rows, primary
       <p className="prof-life num">
         {life.map((part, i) => (
           <span key={i}>
-            {i > 0 && " · "}
-            <span className="prof-nb">{part}</span>
+            {i > 0 && " "}
+            <span className="prof-nb">{i < life.length - 1 ? `${part} ·` : part}</span>
           </span>
         ))}
       </p>
