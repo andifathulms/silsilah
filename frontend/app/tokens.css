@@ -304,14 +304,17 @@ kbd { font-family: var(--font-sans); font-size: 14px; line-height: 20px; padding
   cursor: pointer;
   transition: background-color var(--dur-state) var(--ease-standard), border-color var(--dur-state) var(--ease-standard), color var(--dur-state) var(--ease-standard), transform var(--dur-press) var(--ease-standard);
 }
-.btn:hover { border-color: var(--ink-soft); background: var(--surface-2); }
 .btn:active { transform: scale(0.98); }
 .btn-filled { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.btn-filled:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
 .btn-text { border-color: transparent; background: transparent; color: var(--link); text-decoration: underline; text-underline-offset: 3px; padding: 0 var(--s-2); }
-.btn-text:hover { background: transparent; border-color: transparent; color: var(--ink); }
 .btn-danger { color: var(--danger); border-color: var(--danger-edge); }
-.btn-danger:hover { background: var(--danger-tint); border-color: var(--danger); }
+/* Hover is a mouse's: a tap leaves no hovered button behind, also not under the next layer (as .node below). */
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover { border-color: var(--ink-soft); background: var(--surface-2); }
+  .btn-filled:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
+  .btn-text:hover { background: transparent; border-color: transparent; color: var(--ink); }
+  .btn-danger:hover { background: var(--danger-tint); border-color: var(--danger); }
+}
 .btn-lg { min-height: var(--h-primary); padding: 0 var(--s-6); }
 @media (pointer: fine) { .btn-dense { min-height: var(--h-dense); padding: 0 var(--s-4); } }
 .btn[disabled], .btn[aria-disabled="true"] { cursor: not-allowed; background: var(--surface); border-color: var(--border); color: var(--muted); transform: none; }
