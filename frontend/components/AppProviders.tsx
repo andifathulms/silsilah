@@ -11,6 +11,7 @@ import { shareEn, shareId } from "@/lib/i18n-share";
 import { workspaceEn, workspaceId } from "@/lib/i18n-workspace";
 import { KIN_WORDS } from "@/lib/kin-words";
 import ThemeSync from "@/components/chrome/ThemeSync";
+import { MeProvider } from "@/components/chrome/useMe";
 import UpgradeSheet from "@/components/billing/UpgradeSheet";
 
 /** Every dictionary but the common one (components/Providers.tsx), in the order they were always merged. */
@@ -19,13 +20,14 @@ const DICTS: DictSet = {
   id: { ...appId, ...KIN_WORDS.id, ...collabId, ...authId, ...shareId, ...workspaceId, ...editorId, ...peopleId, ...joinId },
 };
 
-/** The app's own providers (every page but the public share page): all its words, the theme and the plan sheet. */
+/** The app's own providers (every page but the public share page): all its words, the signed-in account (`useMe`),
+ *  the theme and the plan sheet. */
 export default function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <I18nExtend dicts={DICTS}>
       <ThemeSync />
       <UpgradeSheet />
-      {children}
+      <MeProvider>{children}</MeProvider>
     </I18nExtend>
   );
 }

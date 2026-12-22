@@ -72,7 +72,7 @@ export default function ReunionsPage() {
 
   return (
     <>
-      <TopBar context={context} />
+      <TopBar context={context} back={{ label: tree?.name ?? t("workspace.backToTree"), href: `/trees/${treeId}` }} />
       <div className="container reunions">
         <header className="home-head">
           <div>

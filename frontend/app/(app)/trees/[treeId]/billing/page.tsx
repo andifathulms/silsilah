@@ -104,7 +104,7 @@ export default function BillingPage() {
   if (!billing || !catalog)
     return (
       <>
-        <TopBar context={context} />
+        <TopBar context={context} back={{ label: tree?.name ?? t("workspace.backToTree"), href: `/trees/${treeId}` }} />
         <div className="container billing" aria-busy="true">
           <div className="card skeleton-card" />
         </div>
@@ -122,7 +122,7 @@ export default function BillingPage() {
 
   return (
     <>
-      <TopBar context={context} />
+      <TopBar context={context} back={{ label: tree?.name ?? t("workspace.backToTree"), href: `/trees/${treeId}` }} />
       <div className="container billing">
         {/* Current plan + usage */}
         <section className="card billing-current">

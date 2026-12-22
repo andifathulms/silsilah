@@ -61,7 +61,7 @@ export default function AnggotaPage() {
 
   return (
     <>
-      <TopBar context={back} />
+      <TopBar context={back} back={{ label: tree?.name ?? t("workspace.backToTree"), href: `/trees/${treeId}` }} />
       <main className="page-content">
         {error ? (
           <ErrorState

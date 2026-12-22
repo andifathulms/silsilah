@@ -2,10 +2,8 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Gauge, Home, LogOut } from "lucide-react";
-import { api } from "@/lib/api";
-import { clearToken } from "@/lib/auth";
+import { useSignOut } from "@/components/chrome/useMe";
 import { useI18n } from "@/lib/i18n";
 import type { User } from "@/lib/types";
 import Avatar from "@/components/ui/Avatar";
@@ -13,19 +11,7 @@ import Popover from "@/components/ui/Popover";
 import ThemeChoice from "@/components/chrome/ThemeChoice";
 import LanguageChoice from "@/components/chrome/LanguageChoice";
 
-/** Sign out wherever it is offered: the server forgets the token, the browser too. */
-export function useSignOut() {
-  const router = useRouter();
-  return async () => {
-    try {
-      await api.logout();
-    } catch {
-      /* clear locally regardless */
-    }
-    clearToken();
-    router.push("/login");
-  };
-}
+export { useSignOut };
 
 /** The account button of the top bar (DECISIONS §9.2): a Popover "Akun" with the name, "Tema", the language, "Pohon
  *  saya", "Backoffice" (staff) and "Keluar". A Popover, not a Menu: segmented controls are not menu items. */

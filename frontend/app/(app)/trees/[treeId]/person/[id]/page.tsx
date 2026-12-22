@@ -254,7 +254,7 @@ export default function PersonDetailPage() {
 
   return (
     <>
-      <TopBar context={context} />
+      <TopBar context={context} back={{ label: tree?.name ?? t("workspace.backToTree"), href: `/trees/${treeId}` }} />
       <div className="container profile-layout">
         {/* Identity column — stays in view while the story scrolls */}
         <aside className="profile-id card">

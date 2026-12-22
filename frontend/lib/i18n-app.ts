@@ -11,6 +11,10 @@ export const appEn: Dict = {
   "nav.staff": "Backoffice",
   "nav.logout": "Log out",
   "nav.account": "Account",
+  "nav.accountOf": "{name}, Account",
+  "nav.myAccount": "My account",
+  "nav.home": "Jejak Silsilah, My trees",
+  "nav.crumbs": "Page location",
 
   "home.greetMorning": "Good morning",
   "home.greetAfternoon": "Good afternoon",
@@ -451,6 +455,10 @@ export const appId: Dict = {
   "nav.staff": "Backoffice",
   "nav.logout": "Keluar",
   "nav.account": "Akun",
+  "nav.accountOf": "{name}, Akun",
+  "nav.myAccount": "Akun saya",
+  "nav.home": "Jejak Silsilah, Pohon saya",
+  "nav.crumbs": "Lokasi halaman",
 
   "home.greetMorning": "Selamat pagi",
   "home.greetAfternoon": "Selamat siang",

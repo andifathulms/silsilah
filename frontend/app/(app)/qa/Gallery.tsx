@@ -8,6 +8,7 @@ import Wordmark from "@/components/brand/Wordmark";
 import Avatar from "@/components/ui/Avatar";
 import BottomSheet, { type Detent } from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
+import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import Card from "@/components/ui/Card";
 import Checkbox from "@/components/ui/Checkbox";
 import Chip, { ChipGroup } from "@/components/ui/Chip";
@@ -458,6 +459,9 @@ export default function Gallery({ theme }: { theme?: "light" | "dark" }) {
 
       <Row id="site-header" title="SiteHeader">
         <SiteHeader variant="focused" />
+        <SiteHeader variant="app" />
+        <SiteHeader variant="app" back={{ label: "Keluarga Besar Rahman", href: "/trees" }} />
+        <Breadcrumbs items={[{ label: "Pohon saya", href: "/trees" }, { label: "Keluarga Besar Rahman", href: "/trees" }, { label: "Anggota" }]} />
         <div className="outcome" style={{ maxWidth: 480 }}>
           <Info size={20} aria-hidden />
           <div><p>Email/nama pengguna atau kata sandi tidak cocok. Periksa lagi, atau atur ulang kata sandi.</p></div>
