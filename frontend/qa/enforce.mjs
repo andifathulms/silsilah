@@ -15,27 +15,10 @@ export const RUNS_FROM = { "budget-share": 2, "budget-landing": 0, perf: 0, "sho
 /** og: share, join and pay cards fail from 05; every other card from 06. */
 export const OG_FROM = { share: 5, join: 5, pay: 5, other: 6 };
 
-/** Legacy files (path suffix; route-group segments such as "(id)/" are ignored) → the first phase in which their
- *  ui-rules and tokens violations fail. An object limits the entry to the checks it names. */
-export const LEGACY_FILES = {
-  "app/globals.css": 10,
-  "components/landing/landing.css": 6,
-  "components/blog/blog.css": 9,
-  "components/staff/staff.css": 9,
-  "lib/og-image.tsx": 5,
-  "app/share/[token]/opengraph-image.tsx": 5,
-  "app/opengraph-image.tsx": 6,
-  "app/twitter-image.tsx": 6,
-  "app/en/opengraph-image.tsx": 6,
-  "app/en/twitter-image.tsx": 6,
-  "app/blog/[slug]/opengraph-image.tsx": 9,
-  "lib/landing-copy.ts": { register: 6 },
-};
-/** Component-local custom properties of legacy CSS: accepted before the phase given, failing from it. */
-export const LEGACY_LOCAL = {
-  "--lp-deep": 6, "--lp-deep-2": 6, "--lp-on-deep": 6, "--lp-on-deep-soft": 6, "--lp-on-deep-line": 6,
-  "--bo-side": 9, "--c": 10,
-};
+/** Legacy files: none since phase 10. Every rule fails in every file outside EXEMPT. */
+export const LEGACY_FILES = {};
+/** Component-local custom properties outside app/tokens.css: none since phase 10. */
+export const LEGACY_LOCAL = {};
 /** Permanent exemptions from ui-rules and tokens (CONTRACTS §9.6). */
 export const EXEMPT = [
   "app/tokens.css", "lib/og-tokens.ts", "app/global-error.tsx", "components/brand/**",

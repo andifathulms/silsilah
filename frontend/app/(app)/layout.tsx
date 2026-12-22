@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import "../tokens.css";
-import "../tokens-legacy.css";
 import "../ui.css";
 import "@/components/tree-view/tree.css";
 import "@/components/workspace/workspace.css";
