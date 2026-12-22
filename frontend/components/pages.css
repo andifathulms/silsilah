@@ -548,3 +548,46 @@ button.hist-sentence { align-items: center; justify-content: flex-start; justify
 .locked-row > .icon { color: var(--ink-soft); }
 .locked-row-words { flex: 1 1 200px; min-width: 0; }
 .locked-row-cta { color: var(--link); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* --------------------------------------------------- Patungan page (07 Task 19, Paket frame 6) -- */
+.state-square.is-success { background: var(--success-tint); border-color: var(--success-edge); color: var(--success); }
+.pay-shell { min-height: 100vh; background: var(--bg); }
+.pay-page { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--s-6); padding-block: var(--s-6) var(--s-10); }
+@media (max-width: 759.98px) { .pay-page { padding: var(--s-6) 20px var(--s-10); } }
+.pay-page p, .pay-page h2, .pay-page ul, .pay-page figure, .pay-page blockquote { margin: 0; }
+.pay-head { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); }
+.pay-square { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: var(--s-2); border-radius: var(--r-md);
+  background: var(--accent-tint); color: var(--link); }
+.pay-kicker { font: 600 var(--t-label)/var(--lh-label) var(--font-sans); color: var(--muted); }
+.pay-head h1 { overflow-wrap: anywhere; }
+.pay-for { color: var(--ink-soft); }
+.pay-quote blockquote { font: 400 18px/28px var(--font-sans); color: var(--ink); }
+.pay-quote figcaption { margin-top: var(--s-1); font: 400 var(--t-small)/var(--lh-small) var(--font-sans); color: var(--ink-soft); }
+.pay-progress { display: flex; flex-direction: column; gap: var(--s-2); }
+.pay-raised { font: 400 18px/24px var(--font-sans); color: var(--ink); }
+.pay-raised b { font-family: var(--font-literata); font-weight: 600; }
+.pay-track { display: block; height: 12px; overflow: hidden; border-radius: var(--r-pill); background: var(--surface-2); }
+.pay-fill { display: block; height: 100%; background: var(--accent); transform-origin: left center; }
+.pay-count { font: 400 var(--t-small)/var(--lh-small) var(--font-sans); color: var(--ink-soft); }
+.pay-gets { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-5); }
+.pay-gets-title { font: 700 var(--t-body)/var(--lh-body) var(--font-sans); }
+.pay-gets ul { display: flex; flex-direction: column; gap: var(--s-2); padding: 0; list-style: none; }
+.pay-gets li { display: flex; align-items: flex-start; gap: var(--s-2); color: var(--ink); }
+.pay-gets li .icon { margin-top: 2px; color: var(--success); }
+.pay-form { display: flex; flex-direction: column; gap: var(--s-5); }
+.pay-amount { display: flex; flex-direction: column; gap: var(--s-3); margin: 0; padding: 0; border: 0; min-width: 0; }
+.pay-amount legend { padding: 0; margin-bottom: var(--s-2); font: 600 var(--t-label)/var(--lh-label) var(--font-sans); color: var(--ink-soft); }
+.pay-rp { position: relative; display: block; }
+.pay-rp > span[aria-hidden] { position: absolute; left: var(--s-4); top: 50%; transform: translateY(-50%); color: var(--ink-soft); pointer-events: none; }
+.pay-rp .input { padding-left: 48px; font-variant-numeric: tabular-nums; }
+.pay-failed { display: flex; align-items: flex-start; gap: var(--s-2); color: var(--danger); }
+.pay-failed .icon { margin-top: 2px; }
+.pay-privacy { display: flex; align-items: center; gap: var(--s-2); font: 400 var(--t-small)/var(--lh-small) var(--font-sans); color: var(--ink-soft); }
+.pay-ended { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3); }
+.pay-ended p { color: var(--ink-soft); }
+.pay-who { display: flex; flex-direction: column; gap: var(--s-2); }
+.pay-who ul { padding: 0; list-style: none; }
+.pay-who li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-1) var(--s-4); padding: var(--s-2) 0; }
+.pay-who li + li { border-top: 1px solid var(--border); }
+.pay-who li b { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.pay-who li span { color: var(--ink-soft); }
