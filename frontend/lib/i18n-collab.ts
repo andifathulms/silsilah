@@ -76,9 +76,7 @@ export const collabEn: Dict = {
   // Queue, banner, tree
   "proposals.title": "Proposals",
   "proposals.sub": "Changes from relatives waiting for approval, and everything already applied.",
-  "proposals.tabPending": "Waiting",
   "proposals.tabHistory": "History",
-  "proposals.emptyPending": "Nothing is waiting. Editors' changes will appear here.",
   "proposals.emptyHistory": "No changes recorded yet.",
   "proposals.bannerOwner": "{n} proposals are waiting for your approval",
   "proposals.bannerOwnerOne": "1 proposal is waiting for your approval",
@@ -91,7 +89,6 @@ export const collabEn: Dict = {
   "proposals.notePlaceholder": "Where is this from? e.g. family card, Grandma's story",
   "proposals.modeHint": "Your changes go to the tree's admin for approval before they appear for everyone.",
   "proposals.ghostTitle": "Proposed person",
-  "proposals.personHistory": "Proposals",
 
   // Settings
   "approval.title": "Approving changes",
@@ -116,8 +113,6 @@ export const collabEn: Dict = {
 
   // Suggestions (viewers)
   "suggest.button": "Suggest a correction",
-  "suggest.title": "Suggest a correction",
-  "suggest.hint": "The admin reviews your suggestion before anything changes.",
 
   // WhatsApp nudge
   "cr.whatsapp": "Remind the admin on WhatsApp",
@@ -213,8 +208,6 @@ export const collabEn: Dict = {
   "facts.field.other": "Other",
   // Places, grave, remembrance, contact
   "pf.placesSection": "Places and grave",
-  "pf.birthPlace": "Birth place",
-  "pf.deathPlace": "Place of death",
   "pf.originPlace": "Home village (kampung asal)",
   "pf.originHint": "Where the family comes from",
   "pf.domicile": "Lives in",
@@ -674,6 +667,9 @@ export const collabEn: Dict = {
   "places.emptyTitle": "No places yet.",
   "places.emptyBody": "Fill in birthplaces, home villages or moves, and the places will gather here.",
   "mem.deleteStoryBody": "This story will be gone for every member of the tree.",
+  "pp.histEmptyTitle": "No changes yet.",
+  "pp.histEmptyBody": "Every change to {name} will be recorded here.",
+  "pp.seeProposal": "See the proposal",
 };
 
 export const collabId: Dict = {
@@ -747,9 +743,7 @@ export const collabId: Dict = {
 
   "proposals.title": "Usulan",
   "proposals.sub": "Perubahan dari kerabat yang menunggu persetujuan, dan semua yang sudah diterapkan.",
-  "proposals.tabPending": "Menunggu",
   "proposals.tabHistory": "Riwayat",
-  "proposals.emptyPending": "Tidak ada yang menunggu. Usulan dari kontributor akan muncul di sini.",
   "proposals.emptyHistory": "Belum ada perubahan yang tercatat.",
   "proposals.bannerOwner": "{n} usulan menunggu persetujuan Anda",
   "proposals.bannerOwnerOne": "1 usulan menunggu persetujuan Anda",
@@ -762,7 +756,6 @@ export const collabId: Dict = {
   "proposals.notePlaceholder": "Sumbernya? mis. Kartu Keluarga, cerita Nenek",
   "proposals.modeHint": "Perubahan Anda dikirim ke admin pohon untuk disetujui sebelum tampil untuk semua.",
   "proposals.ghostTitle": "Orang yang diusulkan",
-  "proposals.personHistory": "Usulan",
 
   "approval.title": "Persetujuan perubahan",
   "approval.on": "Perubahan Kontributor perlu persetujuan saya",
@@ -784,8 +777,6 @@ export const collabId: Dict = {
   "claim.hint": "Hubungkan orang ini ke akun Anda supaya Anda bisa memperbarui data Anda sendiri.",
 
   "suggest.button": "Sarankan koreksi",
-  "suggest.title": "Sarankan koreksi",
-  "suggest.hint": "Admin akan meninjau saran Anda sebelum ada yang berubah.",
 
   "cr.whatsapp": "Ingatkan admin lewat WhatsApp",
   "cr.whatsappText": "Halo, saya mengirim usulan di pohon keluarga \"{tree}\" di Jejak Silsilah: {title}. Mohon ditinjau ya. {link}",
@@ -876,8 +867,6 @@ export const collabId: Dict = {
   "facts.field.parents": "Orang tua",
   "facts.field.other": "Lainnya",
   "pf.placesSection": "Tempat dan makam",
-  "pf.birthPlace": "Tempat lahir",
-  "pf.deathPlace": "Tempat wafat",
   "pf.originPlace": "Kampung asal",
   "pf.originHint": "Asal-usul keluarga",
   "pf.domicile": "Domisili",
@@ -1329,4 +1318,7 @@ export const collabId: Dict = {
   "places.emptyTitle": "Belum ada tempat.",
   "places.emptyBody": "Isi tempat lahir, kampung asal, atau peristiwa merantau, dan tempat-tempat itu akan berkumpul di sini.",
   "mem.deleteStoryBody": "Kisah ini akan hilang untuk semua anggota pohon.",
+  "pp.histEmptyTitle": "Belum ada perubahan.",
+  "pp.histEmptyBody": "Setiap perubahan pada {name} akan tercatat di sini.",
+  "pp.seeProposal": "Lihat usulan",
 };

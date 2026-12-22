@@ -8,14 +8,15 @@ import ProfilePhotoButton, { useProfilePhoto } from "@/components/person-detail/
 import PersonForm from "@/components/person-form/PersonForm";
 import { factRows } from "@/components/person-page/FactsList";
 import CompareCard from "@/components/person-page/CompareCard";
+import HistoryFeed from "@/components/person-page/HistoryFeed";
 import MemoriesTab from "@/components/person-page/MemoriesTab";
 import OverviewTab, { RelationCard } from "@/components/person-page/OverviewTab";
 import RelativesTab from "@/components/person-page/RelativesTab";
 import PersonHero, { type HeroAction } from "@/components/person-page/PersonHero";
-import ProposalsPanel from "@/components/proposals/ProposalsPanel";
 import LifeTimeline from "@/components/timeline/LifeTimeline";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import Button from "@/components/ui/Button";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import Dialog from "@/components/ui/Dialog";
 import { useFeedback } from "@/components/ui/Feedback";
 import { MenuItem, MenuSeparator } from "@/components/ui/Menu";
@@ -31,6 +32,7 @@ import { humanizeError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { kinGraph, kinPath } from "@/lib/kin-path";
 import { kinTerm } from "@/lib/kin-words";
+import { personFeed } from "@/lib/history";
 import { fullName } from "@/lib/people";
 import { birthScope, shareGraph } from "@/lib/share-family";
 import type { ChangeLogEntry, ChangeRequest, Person, PersonFact, Relationship, Relatives, Tree } from "@/lib/types";
@@ -119,8 +121,10 @@ function PersonShell() {
   const loadFacts = useCallback(() => {
     api.listFacts(treeId, personId).then(setFacts, () => setFacts([]));
   }, [treeId, personId]);
+  const [historyError, setHistoryError] = useState<unknown>(null);
   const loadRequests = useCallback(() => {
-    api.listChangeRequests(treeId, { person: personId, limit: 100 }).then(setRequests, () => setRequests([]));
+    setHistoryError(null);
+    api.listChangeRequests(treeId, { person: personId, limit: 100 }).then(setRequests, setHistoryError);
   }, [treeId, personId]);
 
   /** First paint needs the tree and the person; the rest loads beside them and never holds the page. */
@@ -144,7 +148,7 @@ function PersonShell() {
     loadFacts();
     loadRequests();
     if (tr.value.my_role === "owner" || tr.value.my_role === "editor") {
-      api.getChangelog(treeId, personId).then(setChangelog, () => setChangelog([]));
+      api.getChangelog(treeId, personId).then(setChangelog, setHistoryError);
     }
   }, [treeId, personId, loadFacts, loadRequests]);
 
@@ -202,9 +206,11 @@ function PersonShell() {
     const el = document.getElementById(`profile-tab-${tab}`);
     const row = el?.parentElement;
     if (!el || !row) return;
-    const left = el.offsetLeft - row.offsetLeft;
-    if (left < row.scrollLeft || left + el.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, left - 16);
-  }, [tab, desktop, person]);
+    const left = el.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft;
+    const right = left + el.offsetWidth;
+    if (left < row.scrollLeft) row.scrollLeft = Math.max(0, left - 16);
+    else if (right > row.scrollLeft + row.clientWidth) row.scrollLeft = right - row.clientWidth + 16;
+  }, [tab, desktop, person, relatives]);
 
   const g = useMemo(() => (graph ? shareGraph(graph.people, graph.relationships) : null), [graph]);
   const kg = useMemo(() => (graph ? kinGraph(graph.people, graph.relationships) : null), [graph]);
@@ -213,6 +219,27 @@ function PersonShell() {
     return kinPath(kg, tree.my_person, person.id);
   }, [kg, tree?.my_person, person]);
   const [compareFocus, setCompareFocus] = useState(0);
+
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => setNow(new Date()), [requests]);
+  const writer = tree?.my_role === "owner" || tree?.my_role === "editor";
+  const feed = useMemo(() => {
+    if (!requests || !person || (writer && !changelog)) return null;
+    return personFeed(requests, changelog ?? [], person.id, t, locale, fullName(person));
+  }, [requests, changelog, person, writer, t, locale]);
+  const [reverting, setReverting] = useState<ChangeRequest | null>(null);
+  async function revert() {
+    const cr = reverting;
+    if (!cr) return;
+    setReverting(null);
+    try {
+      const next = await api.revertChangeRequest(treeId, cr.id);
+      toast({ message: next.skipped_ops?.length ? t("cr.revertedPartly") : t("cr.reverted") });
+      void load();
+    } catch (err) {
+      toast({ tone: "error", message: humanizeError(err, t) });
+    }
+  }
 
   const kinPeople = useMemo(
     () => new Map((graph?.people ?? []).map((p) => [p.id, { name: fullName(p), gender: p.gender }])),
@@ -443,15 +470,18 @@ function PersonShell() {
             {showHistory && (
               <TabPanel id="riwayat" active={tab} idPrefix="profile">
                 <div className="prof-column">
-                  <ProposalsPanel
+                  <HistoryFeed
                     treeId={treeId}
-                    people={[person]}
-                    canReview={!!tree.my_can_review}
                     treeName={tree.name}
-                    personId={personId}
-                    onChanged={() => {
-                      void load();
-                    }}
+                    personName={name}
+                    items={feed}
+                    error={historyError}
+                    onRetry={loadRequests}
+                    now={now}
+                    people={graph?.people ?? [person]}
+                    canReview={!!tree.my_can_review}
+                    onRevert={setReverting}
+                    onChanged={() => void load()}
                   />
                 </div>
               </TabPanel>
@@ -460,6 +490,15 @@ function PersonShell() {
         </div>
       </main>
 
+      <ConfirmDialog
+        open={!!reverting}
+        title={t("cr.revertTitle")}
+        body={t("cr.revertBody")}
+        confirmLabel={t("cr.revert")}
+        danger
+        onConfirm={() => void revert()}
+        onCancel={() => setReverting(null)}
+      />
       <Dialog open={editing} onClose={() => setEditing(false)} title={dialogTitle} width={560} isDirty={() => dirty.current}>
         <PersonForm
           treeId={treeId}

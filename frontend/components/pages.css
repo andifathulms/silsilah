@@ -781,3 +781,19 @@ aside.prof-hero { padding: var(--s-6); }
 .prof-place-bar { display: block; height: 6px; border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
 .prof-place-bar > span { display: block; height: 100%; background: var(--accent); }
 .prof-places .chip-hit { text-decoration: none; }
+/* Riwayat (07 Task 27; Profil frame 6): one feed by day. */
+.prof-history { display: flex; flex-direction: column; gap: var(--s-6); }
+.prof-day { display: flex; flex-direction: column; gap: var(--s-3); }
+.prof-day-label { margin: 0; color: var(--muted); font: 600 var(--t-label)/var(--lh-label) var(--font-sans); }
+.prof-feed { display: flex; flex-direction: column; gap: var(--s-4); margin: 0; padding: 0; list-style: none; }
+.prof-entry { display: flex; align-items: flex-start; gap: var(--s-3); }
+.prof-entry .portrait { flex: none; }
+.prof-entry-pending { flex: none; display: grid; place-items: center; width: 32px; height: 32px; box-sizing: border-box; border: 1px solid var(--pending-edge);
+  border-radius: 50%; background: var(--pending-tint); color: var(--pending); }
+.prof-entry-pending.is-plain { border-color: var(--border); background: var(--surface-2); color: var(--ink-soft); }
+.prof-entry-words { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--s-1); min-width: 0; }
+.prof-entry-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); margin: 0; }
+.prof-entry-sentence { color: var(--ink); font: 400 var(--t-body)/var(--lh-body) var(--font-sans); overflow-wrap: anywhere; }
+.prof-entry-head time { flex: none; }
+.prof-entry-line { margin: 0; color: var(--ink-soft); font: 400 var(--t-small)/var(--lh-small) var(--font-sans); overflow-wrap: anywhere; }
+.prof-entry-cr { margin-top: var(--s-2); }
