@@ -72,6 +72,8 @@ function Order({ o, onDone }: { o: StaffPrint; onDone: () => void }) {
       <address>
         <strong>{o.recipient_name}</strong> · {o.phone}<br />
         {o.address}, {o.city} {o.postal_code}
+        <br />{[o.village, o.district, o.province].filter(Boolean).join(", ")}
+        {Object.keys(o.options ?? {}).length > 0 && <><br />{Object.entries(o.options).map(([k, v]) => `${k}: ${v}`).join(" · ")}</>}
         {o.notes && <><br /><em>Catatan: {o.notes}</em></>}
       </address>
       {o.status === "shipped" && <p className="text-sm">Resi <strong className="num">{o.tracking_number}</strong> · dikirim {dateTime(o.shipped_at)}</p>}

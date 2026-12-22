@@ -522,42 +522,6 @@ kbd {
 
 .segmented.segmented-tight { margin: 0 0 1rem; }
 
-/* ---------- Print / poster ---------- */
-.print-page { min-height: 100vh; background: var(--bg); }
-.print-toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.8rem var(--gutter);
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-}
-.print-sheet {
-  max-width: 1100px;
-  margin: 1.5rem auto;
-  background: #fff;
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow);
-  padding: 2rem;
-}
-.print-title { margin: 0.2rem 0; }
-.print-head { text-align: center; border-bottom: 2px solid var(--gold-400); padding-bottom: 1rem; margin-bottom: 1rem; }
-.print-canvas { height: 70vh; }
-.print-foot { justify-content: center; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
-
-@media print {
-  .no-print { display: none !important; }
-  body { background: #fff; }
-  .print-sheet { box-shadow: none; border: none; margin: 0; max-width: none; }
-  .print-canvas { height: 90vh; }
-  @page { size: landscape; margin: 1cm; }
-}
-
 /* ---------- Places ---------- */
 
 /* ---------- Tree workspace (app shell) ----------
@@ -816,42 +780,6 @@ kbd {
 .status-pill.paid { background: var(--forest-tint); color: var(--forest-700); }
 .status-pill.pending { background: var(--gold-100); color: var(--gold-600); }
 .status-pill.failed, .status-pill.expired { background: var(--danger-soft); color: var(--danger); }
-
-/* ---------- Print orders + watermark ---------- */
-.print-notes { max-width: 1100px; margin: 1rem auto 0; padding: 0 var(--gutter); display: grid; gap: 0.75rem; }
-.print-notes .legacy-note { align-items: center; }
-.print-orders ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
-.print-orders li { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; font-size: var(--t-md); }
-.print-sheet { position: relative; overflow: hidden; }
-.print-sheet.watermarked::after {
-  content: attr(data-watermark) "\A\A" attr(data-watermark) "\A\A" attr(data-watermark);
-  white-space: pre;
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  text-align: center;
-  transform: rotate(-24deg);
-  font: 600 clamp(2rem, 6vw, 4.5rem)/1.1 var(--font-serif);
-  color: color-mix(in srgb, var(--ink) 7%, transparent);
-  pointer-events: none;
-  z-index: 3;
-  -webkit-print-color-adjust: exact;
-  print-color-adjust: exact;
-}
-.print-products { border: 0; margin: 0 0 0.5rem; padding: 0; display: grid; gap: 0.4rem; }
-.print-option {
-  display: flex; align-items: center; gap: 0.75rem;
-  margin: 0; padding: 0.7rem 0.85rem;
-  border: 1px solid var(--border-strong); border-radius: var(--r);
-  font-size: var(--t-md); font-weight: 450; color: var(--ink); cursor: pointer;
-}
-.print-option.on { border-color: var(--forest-500); background: var(--forest-tint); }
-.print-option input { width: auto; accent-color: var(--forest-600); }
-.print-option .grow { display: grid; }
-.print-total { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; align-self: end; min-height: 42px; }
-.print-total-amount { font-size: var(--t-xl); font-weight: 650; }
-.print-ship-title { display: flex; align-items: center; gap: 0.4rem; margin: 0.5rem 0 0.75rem; }
 
 /* ---------- Reunions ---------- */
 .reunions { display: grid; gap: 1.25rem; max-width: 860px; }

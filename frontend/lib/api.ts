@@ -928,6 +928,11 @@ export interface StaffPrint {
   address: string;
   city: string;
   postal_code: string;
+  province: string;
+  district: string;
+  village: string;
+  /** The poster studio's choices (lib/poster.ts query keys). */
+  options: Record<string, string>;
   notes: string;
   tracking_number: string;
   created_at: string;

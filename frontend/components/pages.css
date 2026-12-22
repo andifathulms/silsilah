@@ -807,3 +807,97 @@ aside.prof-hero { padding: var(--s-6); }
 .tree-world .node.no-years .glyph { grid-row: 1; align-self: center; }
 /* TreeScene `photos`: a 24 px photo in the glyph's shape and frame (.glyph: square, circle, square for no gender). */
 .node .glyph-photo { display: block; box-sizing: border-box; object-fit: cover; }
+
+/* ----------------------------------------------- Poster studio (07 Task 30, Paket frame 8) -- */
+.poster-page { padding-bottom: calc(var(--s-9) + 56px); }
+@media (min-width: 1024px) { .poster-page { padding-bottom: var(--s-9); } }
+.poster-actions { display: none; flex-direction: column; align-items: flex-end; gap: var(--s-2); max-width: 360px; }
+.poster-notes { display: flex; flex-direction: column; gap: var(--s-2); }
+.poster-actions .poster-notes { align-items: flex-end; text-align: right; }
+.poster-hint { margin: 0; color: var(--muted); font: 400 var(--t-small)/var(--lh-small) var(--font-sans); }
+.poster-hint .btn { vertical-align: middle; }
+.poster-inapp { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--info-edge); border-radius: var(--r-md); background: var(--info-tint); color: var(--ink); text-align: left; }
+.poster-inapp .icon { flex: none; color: var(--info); }
+.poster-inapp p { flex: 1 1 200px; margin: 0; }
+.poster-studio { display: flex; flex-direction: column; gap: var(--s-5); }
+@media (min-width: 1024px) {
+  .poster-studio { display: grid; grid-template-columns: 340px minmax(0, 1fr); align-items: start; gap: var(--s-6); }
+  .poster-side { position: sticky; top: calc(64px + var(--s-4)); display: flex; flex-direction: column; gap: var(--s-5); }
+}
+.poster-card { padding: 20px; }
+.poster-options { display: flex; flex-direction: column; gap: var(--s-5); }
+.poster-group { margin: 0; padding: 0; border: 0; min-width: 0; }
+.poster-group > legend, .poster-legend { margin: 0 0 var(--s-2); padding: 0; color: var(--ink); font: 600 var(--t-small)/var(--lh-small) var(--font-sans); }
+.poster-choice { display: flex; flex-direction: column; }
+.poster-pick { margin: 0 0 var(--s-2) calc(20px + var(--s-3)); padding: 0; border: 0; min-width: 0; }
+.poster-pick .picker-chip { min-width: 0; }
+.poster-pick .picker-chip > .icon-btn { flex: none; }
+.poster-pick .picker-chip > .picker-years { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.poster-pick:disabled { opacity: 1; }
+.poster-pick:disabled input, .poster-pick:disabled button { cursor: not-allowed; }
+.poster-stepper { display: flex; align-items: center; gap: var(--s-2); }
+.poster-step-value { flex: 1 1 auto; text-align: center; color: var(--ink); font: 600 var(--t-body)/var(--lh-body) var(--font-sans);
+  font-variant-numeric: tabular-nums; }
+.poster-texts { display: flex; flex-direction: column; gap: var(--s-4); }
+.poster-checks { display: flex; flex-direction: column; }
+.poster-preview { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); min-width: 0; }
+.poster-stage { box-sizing: border-box; display: flex; justify-content: center; width: 100%; padding: var(--s-7);
+  border-radius: var(--r-lg); background: var(--surface-2); }
+@media (max-width: 759.98px) { .poster-stage { padding: var(--s-4); } }
+.poster-paper { box-sizing: border-box; container-type: inline-size; overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow-float); }
+@media (prefers-reduced-motion: no-preference) { .poster-paper { animation: fade-in var(--dur-state) var(--ease-standard) both; } }
+.poster-in { display: flex; flex-direction: column; height: 100%; }
+.poster-head { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
+.poster-head p { margin: 0; }
+.poster-title { color: var(--paper-ink); font: 600 clamp(16px, 2.2cqw, 24px)/1.25 var(--font-serif); }
+.poster-sub { color: var(--paper-ink-muted); font: 400 14px/18px var(--font-sans); }
+.poster-area { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.poster-cam { position: absolute; width: 0; height: 0; transform-origin: 0 0; }
+.poster-labels { position: absolute; width: 0; height: 0; }
+.poster-labels .ov-label { position: absolute; left: 0; top: 0; }
+.poster-foot { flex: none; display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-2); }
+.poster-foot p { margin: 0; color: var(--paper-ink-muted); font: 400 14px/18px var(--font-sans); }
+.poster-qr { flex: none; display: block; width: 48px; height: 48px; }
+.poster-wm { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-around;
+  overflow: hidden; pointer-events: none; }
+.poster-wm span { transform: rotate(-24deg); white-space: nowrap; color: color-mix(in srgb, var(--paper-ink) 7%, transparent);
+  font: 700 clamp(16px, 6cqw, 96px)/1.2 var(--font-sans); }
+.poster-paper-line { margin: var(--s-2) 0 0; color: var(--ink-soft); font: 400 var(--t-small)/var(--lh-small) var(--font-sans); text-align: center; }
+.poster-legible { display: flex; align-items: center; justify-content: center; gap: var(--s-2); margin: 0; text-align: center;
+  font: 600 var(--t-small)/var(--lh-small) var(--font-sans); color: var(--ink); }
+.poster-legible .icon { flex: none; }
+.poster-legible.is-good .icon { color: var(--success); }
+.poster-legible.is-small .icon, .poster-legible.is-tooSmall .icon { color: var(--pending); }
+.poster-narrow { display: flex; flex-direction: column; gap: var(--s-4); }
+.poster-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-sticky); box-sizing: border-box; display: flex;
+  padding: 8px 20px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface); }
+.poster-bar .btn { flex: 1 1 auto; }
+@media (min-width: 1024px) { .poster-actions { display: flex; } .poster-narrow, .poster-bar { display: none; } }
+.poster-skeleton { display: flex; flex-direction: column; gap: var(--s-6); }
+.poster-skeleton-row { display: flex; flex-direction: column; gap: var(--s-6); }
+.poster-skeleton-side { display: none; }
+.poster-skeleton-paper { aspect-ratio: 594 / 420; }
+@media (min-width: 1024px) {
+  .poster-skeleton-row { display: grid; grid-template-columns: 340px minmax(0, 1fr); }
+  .poster-skeleton-side { display: block; }
+}
+
+/* The print drawing (07 Task 30.6): in a portal on <body>, mounted only while printing; hidden on screen. */
+.poster-print { display: none; }
+@media print {
+  body:has(.poster-print) > *:not(.poster-print) { display: none; }
+  .poster-print { display: block; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+.poster-print-paper { box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; break-inside: avoid; }
+.poster-print-head { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.poster-print-head p { margin: 0; }
+.poster-print-title { color: var(--paper-ink); font: 600 11mm/1.2 var(--font-serif); }
+.poster-print-sub { color: var(--paper-ink-muted); font: 400 5mm/1.3 var(--font-serif); }
+.poster-print-area { position: relative; flex: none; overflow: hidden; }
+.poster-print-cam { position: absolute; width: 0; height: 0; transform-origin: 0 0; }
+.poster-print-cam .tree-rail { left: calc(-1 * var(--rail-w)); --rail-w: 64px; }
+.poster-print-area .poster-wm span { font-size: 18mm; }
+.poster-print-foot { flex: none; display: flex; align-items: flex-end; justify-content: space-between; gap: 4mm; }
+.poster-print-foot p { margin: 0; color: var(--paper-ink-muted); font: 400 4mm/1.3 var(--font-sans); }
+.poster-print-foot img { display: block; }
