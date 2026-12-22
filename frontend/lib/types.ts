@@ -102,6 +102,7 @@ export interface Person {
   death_date_precision?: DatePrecision;
   birth_order?: number | null;
   twin_group?: number | null;
+  is_placeholder?: boolean;
   birth_place?: string | null;
   death_place?: string;
   origin_place?: string;

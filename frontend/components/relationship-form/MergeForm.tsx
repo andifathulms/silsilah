@@ -100,7 +100,11 @@ export default function MergeForm({ ws, person, initialOther, open, onClose }: {
   const other = otherId == null ? null : index.byId.get(otherId) ?? null;
 
   const linkCount = (id: number) => live.filter((r) => r.person_a === id || r.person_b === id).length;
+  /** When exactly one of the two is not identified yet, the known one is kept: no choice. */
+  const knownOf = (o: Person) => (!!o.is_placeholder === !!person.is_placeholder ? null : o.is_placeholder ? person.id : o.id);
   const defaultKeep = (o: Person) => {
+    const known = knownOf(o);
+    if (known != null) return known;
     if (person.claimed_by && !o.claimed_by) return person.id;
     if (o.claimed_by && !person.claimed_by) return o.id;
     return linkCount(o.id) > linkCount(person.id) ? o.id : person.id;
@@ -123,6 +127,7 @@ export default function MergeForm({ ws, person, initialOther, open, onClose }: {
     save.setAlert(null);
   }
 
+  const knownId = other ? knownOf(other) : null;
   const keep = other && keepId != null ? (keepId === person.id ? person : other) : null;
   const drop = keep && other ? (keep.id === person.id ? other : person) : null;
 
@@ -201,6 +206,8 @@ export default function MergeForm({ ws, person, initialOther, open, onClose }: {
       .map((r) => index.byId.get(r.person_a)?.name)
       .filter(Boolean);
     const on = keepId === p.id;
+    // The person not identified yet can't be the one kept (the reason line says why).
+    const locked = knownId != null && knownId !== p.id;
     const account = p.claimed_by_name || p.claimed_by_username;
     return (
       <section className="merge-side" key={p.id}>
@@ -213,7 +220,17 @@ export default function MergeForm({ ws, person, initialOther, open, onClose }: {
         <p>{t("merge.links", { n: linkCount(p.id) })}</p>
         <p>{p.claimed_by ? t("merge.account", { name: account ?? "" }) : t("merge.noAccount")}</p>
         <label className="radio-card">
-          <input type="radio" name={`${uid}-keep`} value={p.id} checked={on} onChange={() => setKeepId(p.id)} />
+          <input
+            type="radio"
+            name={`${uid}-keep`}
+            value={p.id}
+            checked={on}
+            aria-disabled={locked || undefined}
+            aria-describedby={locked ? `${uid}-known` : undefined}
+            onChange={() => {
+              if (!locked) setKeepId(p.id);
+            }}
+          />
           <span className="words"><span className="title">{t("merge.keep")}</span></span>
           {on && <span className="picked" aria-hidden><Check className="icon" />{t("status.selected")}</span>}
         </label>
@@ -253,6 +270,7 @@ export default function MergeForm({ ws, person, initialOther, open, onClose }: {
               {card(person, t("merge.this"))}
               {card(other, t("merge.copy"))}
             </div>
+            {knownId != null && <p id={`${uid}-known`} className="rc-muted">{t("error.merge_keep_placeholder")}</p>}
 
             {differs && (
               <div className="merge-diffs">

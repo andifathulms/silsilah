@@ -31,6 +31,7 @@ TRACKED_FIELDS = [
     "death_date_precision",
     "birth_order",
     "twin_group",
+    "is_placeholder",
     "birth_place",
     "death_place",
     "origin_place",

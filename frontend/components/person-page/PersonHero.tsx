@@ -123,7 +123,8 @@ export default function PersonHero({ tree, person, photoUrl, chip, rows, primary
       <Button variant="text" size={40} onClick={onSeePending}>{t("pp.see")}</Button>
     </div>
   );
-  const claim = <ClaimLine treeId={tree.id} tree={tree} person={person} onChanged={onChanged} />;
+  // Someone not identified yet can't be claimed: no "Ini saya?".
+  const claim = person.is_placeholder ? null : <ClaimLine treeId={tree.id} tree={tree} person={person} onChanged={onChanged} />;
 
   if (desktop) {
     return (

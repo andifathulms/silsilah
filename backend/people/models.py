@@ -47,6 +47,10 @@ class Person(models.Model):
     twin_group = models.PositiveSmallIntegerField(
         null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(99)]
     )
+    # A real person whose identity isn't known yet ("Ayah Rizal", "Istri ke-2").
+    # Lets two children share an unknown father, or a child hang from the right
+    # unknown wife. The name holds a label the family can edit.
+    is_placeholder = models.BooleanField(default=False)
     is_living = models.BooleanField(default=True)
     photo = models.ImageField(upload_to="people/", null=True, blank=True)
     notes = models.TextField(blank=True)

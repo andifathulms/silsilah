@@ -15,6 +15,7 @@ from rest_framework.exceptions import APIException, PermissionDenied
 
 from billing import entitlements
 from people import rules
+from people.rules import Refused, RuleError, error_payload
 from people.models import Person, PersonFact, Relationship
 from trees.models import Tree, TreeMembership
 
@@ -97,6 +98,7 @@ PERSON_FIELDS = [
     "death_date_precision",
     "birth_order",
     "twin_group",
+    "is_placeholder",
     # Places and the grave
     "birth_place",
     "death_place",
@@ -214,7 +216,16 @@ def classify(tree, user, ops):
     return True, ChangeRequest.KIND_PROPOSAL
 
 
+def _refuse_placeholder_claim(person):
+    """Someone nobody has identified yet can't be "me"."""
+    if person.is_placeholder:
+        raise Refused(error_payload(RuleError(
+            "placeholder_claim", 'Profil "belum diketahui" tidak bisa diakui. Isi dulu siapa orangnya.'
+        )))
+
+
 def _validate_claim(tree, user, person):
+    _refuse_placeholder_claim(person)
     if person.claimed_by_id and person.claimed_by_id != user.id:
         raise serializers.ValidationError({"detail": "Someone has already claimed this profile."})
     if person.claimed_by_id == user.id:
@@ -498,6 +509,7 @@ def apply_ops(tree, ops, actor, *, check_limits=True):
 
             elif op.action == ChangeOp.CLAIM_PERSON:
                 person = _live_target(op)
+                _refuse_placeholder_claim(person)
                 if person.claimed_by_id and person.claimed_by_id != actor.id:
                     raise serializers.ValidationError("Someone has already claimed this profile.")
                 if Person.objects.filter(tree=tree, claimed_by=actor).exclude(pk=person.pk).exists():

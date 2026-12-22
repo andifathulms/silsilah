@@ -15,7 +15,7 @@ from django.db.models import Q
 from rest_framework import serializers
 
 from people.models import Comment, HeritageItem, LifeEvent, MediaItem, Person, PersonFact, Relationship, ShareLink
-from people.rules import pair_q
+from people.rules import Refused, RuleError, error_payload, pair_q
 from trees.models import Invitation, JoinRequest, Tree
 
 # (label in op.base, model, field pointing at the person)
@@ -36,6 +36,11 @@ def check(tree, drop, keep):
     """Refuse merges that can't be right, before anything is written."""
     if keep is None or keep.tree_id != tree.id:
         raise serializers.ValidationError("The person to keep isn't in this tree.")
+    if keep.is_placeholder and not drop.is_placeholder:
+        raise Refused(error_payload(RuleError(
+            "merge_keep_placeholder",
+            'Pertahankan orang yang sudah dikenal, lalu gabungkan "belum diketahui" ke dalamnya.',
+        )))
     if keep.pk == drop.pk:
         raise serializers.ValidationError("Pick two different people to merge.")
     if drop.is_archived or keep.is_archived:

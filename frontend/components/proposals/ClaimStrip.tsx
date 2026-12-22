@@ -99,7 +99,8 @@ export function useClaim(treeId: number, onChanged: () => void | Promise<void>) 
 export default function ClaimStrip({ treeId, tree, person, onChanged }: { treeId: number; tree: Tree; person: Person; onChanged: () => void | Promise<void> }) {
   const { t } = useI18n();
   const { claim } = useClaim(treeId, onChanged);
-  if (person.id < 0) return null;
+  // Nobody can be someone not identified yet.
+  if (person.id < 0 || person.is_placeholder) return null;
   if (tree.my_person === person.id) return <div className="claim-line"><Tag icon={UserCheck}>{t("claim.you")}</Tag></div>;
   if (tree.my_claim_pending === person.id)
     return (

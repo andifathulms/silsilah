@@ -121,6 +121,7 @@ export function formatValue(field: string, value: unknown, precision: DatePrecis
   if (field === "is_biological") return value === false ? t("cr.adopted") : t("cr.biological");
   // The twin number is never shown: only whether the person is a twin.
   if (field === "twin_group") return isEmpty(value) ? t("cr.no") : t("cr.yes");
+  if (field === "is_placeholder") return value === true ? t("cr.yes") : t("cr.no");
   if (isEmpty(value)) return t("cr.empty");
   if (DATES.includes(field)) {
     const p = precision ?? "exact";

@@ -141,7 +141,7 @@ def _usable_person(tree, user, person_id):
 
     if not person_id:
         return None, None
-    person = Person.objects.filter(pk=person_id, tree=tree, is_archived=False).first()
+    person = Person.objects.filter(pk=person_id, tree=tree, is_archived=False, is_placeholder=False).first()
     if person is None:
         return None, None
     if person.claimed_by_id and person.claimed_by_id != user.id:
@@ -390,7 +390,10 @@ def people_matching(inv, query):
     q = (query or "").strip()
     if len(q) < 3:
         return []
-    found = list(Person.objects.filter(tree=inv.tree, is_archived=False, name__icontains=q).order_by("name")[:6])
+    found = list(
+        Person.objects.filter(tree=inv.tree, is_archived=False, is_placeholder=False, name__icontains=q)
+        .order_by("name")[:6]
+    )
     hints = person_hints(inv.tree, [p.id for p in found])
     return [
         {

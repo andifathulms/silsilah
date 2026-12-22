@@ -301,6 +301,8 @@ export default function Workspace({ treeId }: { treeId: number }) {
   const relationships = useMemo(() => graph?.relationships ?? [], [graph]);
   const coparents = useMemo(() => graph?.coparents ?? [], [graph]);
   const archived = useMemo(() => graph?.archived ?? [], [graph]);
+  // "Yang mana Anda?" never offers someone not identified yet.
+  const claimable = useMemo(() => people.filter((p) => !p.is_placeholder), [people]);
   const ghosts = useMemo(() => buildGhosts(pending, treeId), [pending, treeId]);
 
   // Decisions on the viewer's own proposals that they have not seen yet.
@@ -1389,7 +1391,7 @@ export default function Workspace({ treeId }: { treeId: number }) {
 
       <WorkspaceDialogs ws={ws} />
       <InboxPopover open={inboxOpen} onClose={closeInbox} anchorRef={inboxAt} ws={ws} />
-      <ClaimPicker open={claimOpen} onClose={() => setClaimOpen(false)} treeId={treeId} people={people} relationships={relationships} onChanged={refresh} />
+      <ClaimPicker open={claimOpen} onClose={() => setClaimOpen(false)} treeId={treeId} people={claimable} relationships={relationships} onChanged={refresh} />
       <Dialog open={whyOpen} onClose={() => setWhyOpen(false)} title={t("notice.suggestOnly")} width={440}>
         <p>{t("workspace.overLimit")}</p>
       </Dialog>
