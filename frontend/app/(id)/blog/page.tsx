@@ -59,7 +59,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Search 
         </div>
       </header>
 
-      <main className="lp-wrap bl-main">
+      <main id="isi" className="lp-wrap bl-main">
         {data && total > 0 && (
           <nav className="bl-filter" aria-label="Kategori">
             <Link href="/blog" className="bl-chip" aria-current={!category ? "page" : undefined}>

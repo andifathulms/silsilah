@@ -1,7 +1,7 @@
-import { LANDING } from "@/lib/landing-copy";
+import { COPY } from "@/lib/landing-copy";
 import { OG_SIZE, renderOgImage } from "@/lib/og-image";
 
-export const alt = LANDING.en.meta.ogTitle;
+export const alt = COPY.en.meta.ogTitle;
 export const size = OG_SIZE;
 export const contentType = "image/png";
 

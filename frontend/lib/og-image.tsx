@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { DEEP, LEAF_ON_DEEP, MOTIF_ON_DEEP, ON_DEEP, ON_DEEP_SOFT, TRACK_OPACITY } from "./og-tokens";
-import { LANDING, type LandingLocale } from "./landing-copy";
+import { COPY, type LandingLocale } from "./landing-copy";
 import { SITE_URL } from "./site";
 
 /** The one renderer of every 1200 x 630 preview card (DECISIONS §9.1, §11.21): flat --deep, everything that matters
@@ -167,5 +167,5 @@ export async function ogCard(input: OgCardInput): Promise<ImageResponse> {
 
 /** The landing card in one language, and the card of a dead invitation or patungan; phase 06 gives it its own layout. */
 export function renderOgImage(locale: LandingLocale) {
-  return ogCard({ title: LANDING[locale].meta.ogTitle, titleLines: 3 });
+  return ogCard({ title: COPY[locale].meta.ogTitle, titleLines: 3 });
 }

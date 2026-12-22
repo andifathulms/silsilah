@@ -1,9 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { fontVariables } from "../fonts";
-// Order as CONTRACTS §2.1. globals.css and tokens-legacy.css serve the old landing only; Task 8 removes both lines.
-import "../globals.css";
 import "../tokens.css";
-import "../tokens-legacy.css";
 import "../ui.css";
 import "@/components/tree-view/tree.css";
 import "@/components/landing/landing.css";

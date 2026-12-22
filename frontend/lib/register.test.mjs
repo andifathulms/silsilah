@@ -30,10 +30,12 @@ test("register: every Indonesian dictionary string", () => {
 
 test("register: the Indonesian half of lib/landing-copy.ts", () => {
   const lines = readFileSync(new URL("./landing-copy.ts", import.meta.url), "utf8").split("\n");
-  const start = lines.findIndex((l) => /^ {2}id:|const id\b/.test(l));
+  const start = lines.findIndex((l) => /^ {2}id:|const (id|copyId)\b/.test(l));
   assert.ok(start > 0, "lib/landing-copy.ts: no Indonesian block");
+  const english = lines.findIndex((l, i) => i > start && /^const copyEn\b/.test(l));
+  const end = english < 0 ? lines.length : english;
   const fails = [];
-  for (let i = start; i < lines.length; i++) {
+  for (let i = start; i < end; i++) {
     for (const [re, why] of BAD) {
       if (re.test(lines[i])) {
         const bad = report("register", "lib/landing-copy.ts", i + 1, why);

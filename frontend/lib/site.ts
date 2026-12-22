@@ -8,14 +8,6 @@ export const SITE_NAME = "Jejak Silsilah";
 /** Home-screen label only (public/manifest.webmanifest). */
 export const SITE_SHORT_NAME = "Silsilah";
 
-/** Fallback prices for when the catalog API is unreachable (and for the
- * server render). Keep in sync with backend/billing/plans.py, which is the
- * source of truth; the landing page swaps in live catalog prices on load. */
-export const FALLBACK_PRICES = {
-  keluarga_year: 249_000,
-  keluarga_month: 29_000,
-  warisan: 1_490_000,
-  paguyuban_500_year: 2_500_000,
-} as const;
-
-export type PriceCode = keyof typeof FALLBACK_PRICES;
+/** The public example tree (DECISIONS §10 #18), a path like "/share/{token}". Empty until the owner supplies one: the
+ * hero then links to "Lihat cara kerjanya". */
+export const SHOWCASE_SHARE_PATH = process.env.NEXT_PUBLIC_SHOWCASE_SHARE_PATH ?? "";

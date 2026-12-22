@@ -82,7 +82,7 @@ export default async function ArticlePage({ params }: { params: Params }) {
     return (
       <div className="lp bl-page" lang="id">
         <BlogNav />
-        <main className="lp-wrap bl-missing">
+        <main id="isi" className="lp-wrap bl-missing">
           <h1 className="lp-h2">Artikel belum bisa dimuat</h1>
           <p className="lp-lede">Coba muat ulang halaman sebentar lagi.</p>
           <Link href="/blog" className="btn">Ke semua artikel</Link>

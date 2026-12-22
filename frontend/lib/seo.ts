@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { LANDING, LANDING_PATH, type LandingLocale } from "./landing-copy";
+import { CATALOG } from "./catalog-data";
+import { COPY, LANDING_PATH, type LandingLocale } from "./landing-copy";
+import { fill, priceVars } from "./prices";
 import { SITE_NAME } from "./site";
 
 const OG_LOCALE: Record<LandingLocale, string> = { id: "id_ID", en: "en_US" };
@@ -7,7 +9,8 @@ const OG_LOCALE: Record<LandingLocale, string> = { id: "id_ID", en: "en_US" };
 /** Full metadata for one language of the landing page: canonical URL,
  * hreflang alternates, Open Graph and Twitter cards. */
 export function landingMetadata(locale: LandingLocale): Metadata {
-  const m = LANDING[locale].meta;
+  const meta = COPY[locale].meta;
+  const m = { ...meta, description: fill(meta.description, priceVars(CATALOG, locale)) };
   const other: LandingLocale = locale === "id" ? "en" : "id";
   return {
     title: { absolute: m.title },

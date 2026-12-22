@@ -113,11 +113,11 @@
 
 /* Related + closing band */
 .bl-related { display: grid; gap: 1.5rem; padding-bottom: clamp(3rem, 6vw, 4.5rem); border-top: 1px solid var(--border); padding-top: clamp(2.5rem, 5vw, 3.5rem); }
-.bl-cta { background: var(--lp-deep); color: var(--lp-on-deep); padding: clamp(3rem, 7vw, 5rem) 0; }
+.bl-cta { background: var(--deep); color: var(--on-deep); padding: clamp(3rem, 7vw, 5rem) 0; }
 .bl-cta-inner { display: grid; gap: 1rem; justify-items: center; text-align: center; }
-.bl-cta .lp-h2 { color: var(--lp-on-deep); }
+.bl-cta .lp-h2 { color: var(--on-deep); }
 .bl-cta .lp-h2 em { color: var(--gold-400); }
-.bl-cta p { margin: 0 0 0.5rem; max-width: 52ch; color: var(--lp-on-deep-soft); font-size: var(--t-lg); line-height: 1.6; }
+.bl-cta p { margin: 0 0 0.5rem; max-width: 52ch; color: var(--on-deep-soft); font-size: var(--t-lg); line-height: 1.6; }
 
 .bl-missing { display: grid; gap: 1rem; justify-items: start; padding-block: 5rem; }
 
@@ -137,3 +137,11 @@
   .bl-card-cover img { transition: none; }
   .bl-card:hover .bl-card-cover img { transform: none; }
 }
+
+/* Moved from the old landing.css (phase 06); phase 09 rewrites this file. */
+.lp-wrap { max-width: var(--w-content); margin: 0 auto; padding-left: var(--page-pad); padding-right: var(--page-pad); }
+.lp-h1 { margin: 0; font-family: var(--font-serif); font-size: var(--t-display); line-height: 1.08; font-weight: 600; letter-spacing: -0.01em; }
+.lp-h2 { margin: 0; font-size: var(--t-h1); line-height: var(--lh-h1); font-weight: 600; }
+.lp-h1 em, .lp-h2 em { font-style: normal; }
+.lp-lede { margin: 0; font-size: var(--t-lede); line-height: var(--lh-lede); color: var(--ink-soft); max-width: 60ch; }
+.eyebrow { font-size: var(--t-label); line-height: var(--lh-label); font-weight: 600; color: var(--muted); }
