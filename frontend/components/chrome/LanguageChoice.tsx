@@ -1,7 +1,7 @@
 "use client";
 
 import SegmentedControl from "@/components/ui/SegmentedControl";
-import Button from "@/components/ui/Button";
+import LanguageButton from "@/components/chrome/LanguageButton";
 import { useI18n } from "@/lib/i18n";
 import type { Locale } from "@/lib/locale";
 
@@ -9,14 +9,7 @@ import type { Locale } from "@/lib/locale";
  *  (`button`). Both write through lib/locale.ts, so every label changes at once. */
 export default function LanguageChoice({ variant }: { variant: "segmented" | "button" }) {
   const { t, locale, setLocale } = useI18n();
-  if (variant === "button") {
-    const other: Locale = locale === "id" ? "en" : "id";
-    return (
-      <Button onClick={() => setLocale(other)} aria-label={`${other.toUpperCase()}, ${t(other === "en" ? "lang.toEn" : "lang.toId")}`}>
-        {other.toUpperCase()}
-      </Button>
-    );
-  }
+  if (variant === "button") return <LanguageButton />;
   return (
     <div className="field">
       <span className="label" aria-hidden>{t("lang.label")}</span>

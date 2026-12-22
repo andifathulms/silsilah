@@ -1,5 +1,4 @@
-import LanguageChoice from "@/components/chrome/LanguageChoice";
-import Wordmark from "@/components/brand/Wordmark";
+import FocusedHeader from "@/components/chrome/FocusedHeader";
 import PublicHeader, { type PublicHeaderProps } from "@/components/chrome/PublicHeader";
 import AppHeaderLazy from "@/components/chrome/AppHeaderLazy";
 import type { AppHeaderProps } from "@/components/chrome/AppHeader";
@@ -18,10 +17,5 @@ export default function SiteHeader(props: SiteHeaderProps) {
     return <PublicHeader locale={locale} langHref={langHref} onLanding={onLanding} current={current} />;
   }
   if (props.variant === "app") return <AppHeaderLazy back={props.back} />;
-  return (
-    <header className={`site-header is-${props.variant}`} data-testid="site-header">
-      <Wordmark href="/" />
-      <LanguageChoice variant="button" />
-    </header>
-  );
+  return <FocusedHeader />;
 }

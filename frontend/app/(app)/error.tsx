@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { LoaderCircle } from "lucide-react";
-import SiteHeader from "@/components/chrome/SiteHeader";
+import FocusedHeader from "@/components/chrome/FocusedHeader";
 import Button from "@/components/ui/Button";
 import StateScreen from "@/components/ui/states/StateScreen";
 import { useI18n } from "@/lib/i18n";
@@ -29,7 +29,7 @@ export default function AppError({
 
   return (
     <>
-      <SiteHeader variant="focused" />
+      <FocusedHeader />
       <main className="app-error-page">
         {reloading ? (
           <div className="state-screen" role="status">
