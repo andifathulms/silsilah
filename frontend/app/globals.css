@@ -1054,21 +1054,6 @@ kbd {
 .status-pill.pending { background: var(--gold-100); color: var(--gold-600); }
 .status-pill.failed, .status-pill.expired { background: var(--danger-soft); color: var(--danger); }
 
-/* ---------- Standalone centered pages (checkout, patungan) ---------- */
-.center-page { min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 0 1rem 3rem; }
-.center-head { width: 100%; max-width: 560px; display: flex; justify-content: space-between; align-items: center; padding: 1.1rem 0; }
-.checkout-card, .pay-card { width: 100%; max-width: 560px; display: grid; gap: 1.25rem; }
-.checkout-state { display: flex; gap: 0.85rem; align-items: flex-start; }
-.checkout-state > .lucide { flex-shrink: 0; margin-top: 2px; color: var(--gold-600); }
-.checkout-state.paid > .lucide { color: var(--forest-500); }
-.checkout-state.failed > .lucide, .checkout-state.expired > .lucide { color: var(--danger); }
-.checkout-title { margin: 0 0 0.2rem; font-size: var(--t-xl); }
-.checkout-dl { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 1rem; margin: 0; padding: 1rem; background: var(--surface-2); border-radius: var(--r); font-size: var(--t-md); }
-.checkout-dl dt { color: var(--muted); }
-.checkout-dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.checkout-amount { font-size: var(--t-xl); font-weight: 650; }
-.order-id { font: 500 var(--t-sm) ui-monospace, Menlo, monospace; }
-.dev-box { padding: 1rem; border: 1px dashed var(--border-strong); border-radius: var(--r); display: grid; gap: 0.35rem; }
 
 /* ---------- Print orders + watermark ---------- */
 .print-notes { max-width: 1100px; margin: 1rem auto 0; padding: 0 var(--gutter); display: grid; gap: 0.75rem; }

@@ -1,4 +1,4 @@
-import SiteHeader from "@/components/chrome/SiteHeader";
+import FocusedHeader from "@/components/chrome/FocusedHeader";
 import Button from "@/components/ui/Button";
 import StateScreen from "@/components/ui/states/StateScreen";
 import { shareT } from "@/lib/i18n-share";
@@ -14,7 +14,7 @@ export default function DeadLink({ kind, locale, href }: { kind: "gone" | "faile
   const retry = locale === "en" ? "Try again" : "Coba lagi"; // common.retry, which shareT cannot read
   return (
     <div className="share-dead" data-theme="light">
-      <SiteHeader variant="focused" />
+      <FocusedHeader />
       <main>
         {kind === "gone" ? (
           <StateScreen

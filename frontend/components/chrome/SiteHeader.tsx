@@ -1,10 +1,11 @@
 import FocusedHeader from "@/components/chrome/FocusedHeader";
+import HeaderClose from "@/components/chrome/HeaderClose";
 import PublicHeader, { type PublicHeaderProps } from "@/components/chrome/PublicHeader";
 import AppHeaderLazy from "@/components/chrome/AppHeaderLazy";
 import type { AppHeaderProps } from "@/components/chrome/AppHeader";
 
 type SiteHeaderProps =
-  | { variant: "focused" }
+  | { variant: "focused"; close?: { href: string } }
   | ({ variant: "public" } & PublicHeaderProps)
   | ({ variant: "app" } & AppHeaderProps);
 
@@ -17,5 +18,5 @@ export default function SiteHeader(props: SiteHeaderProps) {
     return <PublicHeader locale={locale} langHref={langHref} onLanding={onLanding} current={current} />;
   }
   if (props.variant === "app") return <AppHeaderLazy back={props.back} />;
-  return <FocusedHeader />;
+  return <FocusedHeader end={props.close ? <HeaderClose href={props.close.href} /> : undefined} />;
 }
