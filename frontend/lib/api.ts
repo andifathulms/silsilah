@@ -767,6 +767,9 @@ export const api = {
   createReunion: (treeId: number, body: Partial<Reunion>) =>
     request<Reunion>(`/trees/${treeId}/reunions/`, { method: "POST", body: JSON.stringify(body) }),
 
+  updateReunion: (treeId: number, id: number, body: Partial<Reunion>) =>
+    request<Reunion>(`/trees/${treeId}/reunions/${id}/`, { method: "PATCH", body: JSON.stringify(body) }),
+
   deleteReunion: (treeId: number, id: number) =>
     request<void>(`/trees/${treeId}/reunions/${id}/`, { method: "DELETE" }),
 

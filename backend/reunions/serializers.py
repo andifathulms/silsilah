@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from accounts.display import display_name
+
 from .models import RSVP, Reunion
 
 
@@ -7,6 +9,7 @@ class ReunionSerializer(serializers.ModelSerializer):
     counts = serializers.SerializerMethodField()
     my_rsvp = serializers.SerializerMethodField()
     attendees = serializers.SerializerMethodField()
+    # Kept in the payload for old clients; the page never shows a username.
     created_by_username = serializers.CharField(source="created_by.username", read_only=True, default=None)
 
     class Meta:
@@ -42,7 +45,7 @@ class ReunionSerializer(serializers.ModelSerializer):
 
     def get_attendees(self, obj):
         return [
-            {"name": r.user.get_full_name() or r.user.username, "status": r.status, "guests": r.guests}
+            {"name": display_name(r.user), "status": r.status, "guests": r.guests}
             for r in self._rsvps(obj)
             if r.status != RSVP.NO
         ]
