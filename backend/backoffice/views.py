@@ -415,6 +415,7 @@ def print_row(o):
         "quantity": o.quantity, "amount": o.amount, "status": o.status,
         "recipient_name": o.recipient_name, "phone": o.phone, "address": o.address, "city": o.city,
         "postal_code": o.postal_code, "notes": o.notes, "tracking_number": o.tracking_number,
+        "province": o.province, "district": o.district, "village": o.village, "options": o.options,
         "created_at": o.created_at, "shipped_at": o.shipped_at,
     }
 

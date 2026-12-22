@@ -216,9 +216,11 @@ GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", "")
 
 MIDTRANS_SERVER_KEY = env("MIDTRANS_SERVER_KEY", "")
 MIDTRANS_IS_PRODUCTION = env_bool("MIDTRANS_IS_PRODUCTION", False)
-# Shown on the checkout page for manual payments (bank account / QRIS info).
-BANK_TRANSFER_INSTRUCTIONS = env(
-    "BANK_TRANSFER_INSTRUCTIONS",
-    "Transfer the exact amount and include the order ID in the transfer note. "
-    "Your plan activates as soon as we confirm the payment.",
-)
+# Shown on the checkout page for manual transfers, as rows that can be copied (spec-pages §1.7).
+# PAYMENT_WHATSAPP is digits only, 62…; BANK_TRANSFER_INSTRUCTIONS is an optional extra note.
+BANK_NAME = env("BANK_NAME", "")
+BANK_ACCOUNT_NUMBER = env("BANK_ACCOUNT_NUMBER", "")
+BANK_ACCOUNT_HOLDER = env("BANK_ACCOUNT_HOLDER", "")
+QRIS_IMAGE_URL = env("QRIS_IMAGE_URL", "")
+PAYMENT_WHATSAPP = env("PAYMENT_WHATSAPP", "")
+BANK_TRANSFER_INSTRUCTIONS = env("BANK_TRANSFER_INSTRUCTIONS", "")

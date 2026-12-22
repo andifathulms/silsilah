@@ -97,6 +97,8 @@ class Payment(models.Model):
         Patungan, on_delete=models.CASCADE, null=True, blank=True, related_name="contributions"
     )
     payer_name = models.CharField(max_length=120, blank=True)
+    # The contributor asked to be listed as "Tanpa nama"; staff still see the name to reconcile transfers.
+    payer_anonymous = models.BooleanField(default=False)
     payer_email = models.EmailField(blank=True)
     created_by = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name="payments"
@@ -144,6 +146,11 @@ class PrintOrder(models.Model):
     address = models.TextField()
     city = models.CharField(max_length=80)
     postal_code = models.CharField(max_length=10, blank=True)
+    province = models.CharField(max_length=60, blank=True)
+    district = models.CharField(max_length=80, blank=True)  # kecamatan
+    village = models.CharField(max_length=80, blank=True)  # kelurahan / desa
+    # The poster studio's choices (lib/poster.ts PosterQuery), so the print shop can redraw it.
+    options = models.JSONField(default=dict, blank=True)
     notes = models.CharField(max_length=500, blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_AWAITING)
     tracking_number = models.CharField(max_length=80, blank=True)

@@ -2,7 +2,7 @@ from django.conf import settings
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import ErrorDetail, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -12,7 +12,7 @@ from trees.models import Tree, TreeMembership
 from . import services
 from .entitlements import effective_plan, usage
 from .models import Patungan, Payment, PrintOrder
-from .plans import PRODUCTS, catalog
+from .plans import MIN_CONTRIBUTION, PRODUCTS, catalog
 from .providers import MidtransProvider, ProviderError, get_provider
 from .serializers import (
     CheckoutSerializer,
@@ -51,6 +51,7 @@ class CatalogView(APIView):
     def get(self, request):
         data = catalog()
         data["warisan_left"] = max(0, data["warisan_cap"] - services.warisan_sold())
+        data["contact_whatsapp"] = settings.PAYMENT_WHATSAPP
         return Response(data)
 
 
@@ -68,6 +69,13 @@ class TreeBillingView(APIView):
             "entitlements": plan.entitlements(),
             "usage": usage(tree),
             "is_owner": role == TreeMembership.ROLE_OWNER,
+            # Anyone holding the link may chip in, so every member gets it; the list with amounts stays the owner's.
+            "open_patungan": (
+                tree.patungan.filter(status=Patungan.STATUS_OPEN)
+                .order_by("-created_at")
+                .values_list("token", flat=True)
+                .first()
+            ),
         }
         if role == TreeMembership.ROLE_OWNER:
             data["payments"] = PaymentSerializer(
@@ -165,7 +173,13 @@ class PatunganContributeView(APIView):
         ser = ContributionSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         remaining = max(0, pat.target_amount - pat.raised)
-        amount = min(ser.validated_data["amount"], remaining)
+        amount = ser.validated_data["amount"]
+        # The last contribution may be below the minimum: it closes the patungan.
+        if amount < MIN_CONTRIBUTION and amount != remaining:
+            raise ValidationError(
+                {"amount": [ErrorDetail(f"Minimal Rp {MIN_CONTRIBUTION:,}".replace(",", "."), code="min_value")]}
+            )
+        amount = min(amount, remaining)
         if amount <= 0:
             raise ValidationError({"detail": "The target has already been reached."})
         product = PRODUCTS[pat.product]
@@ -176,7 +190,8 @@ class PatunganContributeView(APIView):
             description=f"Patungan {product.name} — {pat.tree.name}"[:200],
             amount=amount,
             patungan=pat,
-            payer_name=ser.validated_data["name"],
+            payer_name=(ser.validated_data.get("name") or "").strip(),
+            payer_anonymous=ser.validated_data["anonymous"],
             payer_email=ser.validated_data.get("email", ""),
         )
         try:
@@ -211,8 +226,22 @@ class PaymentStatusView(APIView):
                 "return_path": back,
                 "can_simulate": p.provider == "manual" and provider.can_simulate(),
                 "bank_transfer": settings.BANK_TRANSFER_INSTRUCTIONS if p.provider == "manual" else "",
+                "manual": _manual_details(p),
             }
         )
+
+
+def _manual_details(payment):
+    """Where to send a manual transfer (the checkout page's copy rows); empty strings for other providers."""
+    manual = payment.provider == "manual"
+    values = {
+        "bank": settings.BANK_NAME,
+        "account_number": settings.BANK_ACCOUNT_NUMBER,
+        "holder": settings.BANK_ACCOUNT_HOLDER,
+        "qris_url": settings.QRIS_IMAGE_URL,
+        "whatsapp": settings.PAYMENT_WHATSAPP,
+    }
+    return {k: (v if manual else "") for k, v in values.items()}
 
 
 class PaymentSimulateView(APIView):
