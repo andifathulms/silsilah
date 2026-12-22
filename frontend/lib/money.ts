@@ -14,8 +14,9 @@ export function formatIDRShort(amount: number, locale: string): string {
   return formatIDR(amount);
 }
 
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024 * 1024) return `${Math.max(0, Math.round(bytes / 1024))} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} GB`;
+/** "2,3 MB" (ID) · "2.3 MB" (EN) · "20 GB": one decimal at most, none when it is zero. */
+export function formatBytes(bytes: number, locale: "id" | "en" = "id"): string {
+  if (bytes < 1024 * 1024) return `${num(Math.max(0, Math.round(bytes / 1024)), locale)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${num(bytes / 1024 / 1024, locale, 1)} MB`;
+  return `${num(bytes / 1024 / 1024 / 1024, locale, 1)} GB`;
 }

@@ -413,3 +413,62 @@ button.hist-sentence { align-items: center; justify-content: flex-start; justify
 .hist-changes { margin-top: var(--s-2); padding-top: var(--s-3); border-top: 1px solid var(--border); }
 .hist-side { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-left: auto; }
 .cr-menu-words { display: grid; gap: 2px; max-width: 320px; white-space: normal; }
+
+/* ------------------------------------------------- Paket & pembayaran (07 Tasks 17-18) -- */
+.billing p, .billing h2, .billing h3, .billing dl, .billing dd { margin: 0; }
+
+/* "Paket saat ini": plan left, meters right from 760 (Paket frames 1, 2, 4). */
+.usage-card { display: grid; gap: var(--s-6); padding: var(--s-6); }
+@media (min-width: 760px) { .usage-card { grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: var(--s-9); } }
+.usage-plan { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); }
+.usage-kicker { font: 600 var(--t-label)/var(--lh-label) var(--font-sans); color: var(--muted); }
+.usage-name { font: 600 28px/34px var(--font-literata); overflow-wrap: anywhere; }
+.usage-since { color: var(--ink-soft); }
+.usage-rows { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+.usage-notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--pending-edge); border-radius: var(--r-md); background: var(--pending-tint); color: var(--ink-soft); }
+.usage-notice > .icon { color: var(--pending); }
+.usage-notice p { flex: 1 1 260px; min-width: 0; }
+.usage-list { display: flex; flex-direction: column; }
+.usage-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--s-2) var(--s-4); min-height: 52px;
+  padding: var(--s-3) 0; box-sizing: border-box; }
+.usage-row + .usage-row { border-top: 1px solid var(--border); }
+.usage-row dt { font: 600 var(--t-body)/var(--lh-body) var(--font-sans); color: var(--ink); }
+.usage-value { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px var(--s-2); text-align: right; color: var(--ink); }
+.usage-value > .icon { color: var(--ink-soft); }
+.usage-word { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.usage-help { flex-basis: 100%; font: 400 var(--t-small)/var(--lh-small) var(--font-sans); color: var(--ink-soft); }
+.usage-row[data-state="near"] .usage-value, .usage-row[data-state="full"] .usage-value { color: var(--pending); }
+.usage-bar { grid-column: 1 / -1; }
+.usage-track { display: block; height: 8px; overflow: hidden; border-radius: var(--r-pill); background: var(--surface-2); }
+.usage-fill { display: block; height: 100%; background: var(--accent); transform-origin: left center; }
+.usage-row[data-state="near"] .usage-fill, .usage-row[data-state="full"] .usage-fill { background: var(--pending-edge); }
+@media (min-width: 760px) {
+  .usage-row { grid-template-columns: 136px minmax(0, 1fr) 240px; column-gap: var(--s-6); }
+  .usage-value { justify-content: flex-start; text-align: left; }
+  .usage-bar { grid-column: auto; }
+}
+
+/* "Pilih paket": four cards whose rows line up (subgrid); 2 x 2 from 760, four from 1024, stacked below with the
+   current plan first. */
+.plans { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+@media (min-width: 760px) { .plans { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .plans { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.plans-card { display: grid; grid-row: span 13; grid-template-rows: subgrid; row-gap: 0; padding: var(--s-5);
+  border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
+@media (max-width: 759.98px) { .plans-card.is-current { order: -1; } }
+.plans-slot { min-height: 28px; margin-bottom: var(--s-2); }
+.plans-name { font: 700 var(--t-h3)/var(--lh-h3) var(--font-sans); }
+.plans-price { margin-top: var(--s-2); font: 600 24px/30px var(--font-literata); color: var(--ink); }
+.plans-sub { display: flex; flex-direction: column; gap: var(--s-2); margin-top: 4px; font: 400 var(--t-small)/var(--lh-small) var(--font-sans);
+  color: var(--ink-soft); }
+.plans-sub .select { margin-top: var(--s-2); }
+.plans-rows { display: grid; grid-row: span 8; grid-template-rows: subgrid; row-gap: 0; margin-top: var(--s-4); }
+.plans-rows > div { display: flex; flex-direction: column; gap: 2px; padding: var(--s-2) 0; }
+.plans-rows > div + div { border-top: 1px solid var(--border); }
+.plans-rows dt { font: 400 var(--t-small)/var(--lh-small) var(--font-sans); color: var(--muted); }
+.plans-rows dd { display: flex; align-items: center; gap: var(--s-2); color: var(--ink); }
+.plans-rows dd .icon { color: var(--success); }
+.plans-rows .is-off dd, .plans-rows .is-off dd .icon { color: var(--muted); }
+.plans-actions { display: flex; flex-direction: column; align-items: stretch; gap: var(--s-2); margin-top: var(--s-4); }
+.plans-actions:empty { display: none; }

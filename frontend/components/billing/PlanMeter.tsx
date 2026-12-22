@@ -15,13 +15,19 @@ export interface PlanMeterProps {
   href?: string;
 }
 
+/** "near" from 90 %, "full" from 100 %: the one place these thresholds live (PlanMeter, UsageCard). */
+export function meterState(used: number, max: number): "ok" | "near" | "full" {
+  const pct = max > 0 ? used / max : 1;
+  return pct >= 1 ? "full" : pct >= 0.9 ? "near" : "ok";
+}
+
 /** Row 32: "38 dari 50 orang" over an 8 px bar. From 90 % `--pending` with `clock` "Hampir penuh", at 100 % `lock`
  *  "Penuh"; never red, and only the colour changes (DECISIONS §9 row 32, §11.10). */
 export default function PlanMeter({ used, max, kind, compact, href }: PlanMeterProps) {
   const { t } = useI18n();
   if (max == null || max <= 0) return null;
   const pct = used / max;
-  const state = pct >= 1 ? "full" : pct >= 0.9 ? "near" : "ok";
+  const state = meterState(used, max);
   const text = t(kind === "people" ? "meter.people" : "meter.generations", { used, max });
   const word = state === "full" ? t("meter.full") : state === "near" ? t("meter.nearlyFull") : "";
   const Icon = state === "full" ? Lock : Clock;

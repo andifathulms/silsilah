@@ -1,8 +1,13 @@
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Minus } from "lucide-react";
 import { startHref } from "@/components/landing/parts";
+import StatusPill from "@/components/ui/StatusPill";
 import { COPY, type LandingLocale } from "@/lib/landing-copy";
 import { legalReady, legalRoute } from "@/lib/legal";
-import { fill, priceVars, product, type PublicCatalog } from "@/lib/prices";
+import { num } from "@/lib/format";
+import { planRows } from "@/lib/plan-rows";
+import { fill, formatRupiah, plan as planOf, priceVars, product, type PublicCatalog } from "@/lib/prices";
+
+export type PlanFamily = "gratis" | "keluarga" | "warisan" | "paguyuban";
 
 export interface PlanCompareProps {
   /** lib/catalog-data.ts CATALOG on static pages; the API's catalog in the app. */
@@ -11,10 +16,140 @@ export interface PlanCompareProps {
   /** "landing": four cards with sign-up links. "billing": the comparison table of the billing page (phase 07). */
   context: "landing" | "billing";
   current?: { plan: string; isOwner: boolean };
+  /** Billing: the Keluarga price shown. */
+  cycle?: "year" | "month";
+  /** Billing: the Paguyuban product code chosen in its size select. */
+  size?: string;
+  onSize?: (code: string) => void;
+  /** Billing: Warisan places left (live, from the API). */
+  warisanLeft?: number;
+  /** Billing: the buttons under a column (the owner's; nothing for everyone else). */
+  actions?: (family: PlanFamily) => React.ReactNode;
+}
+
+/** The column a plan code belongs to: Warisan is its own column although its plan family is "keluarga". */
+export function familyOf(plan: string): PlanFamily {
+  return plan === "warisan" ? "warisan" : plan.startsWith("paguyuban") ? "paguyuban" : plan === "keluarga" ? "keluarga" : "gratis";
+}
+
+const PAGUYUBAN_SIZES = ["paguyuban_500_year", "paguyuban_2000_year", "paguyuban_plus_year"];
+
+const WORDS = {
+  id: {
+    yourPlan: "Paket Anda",
+    names: { gratis: "Gratis", keluarga: "Keluarga", warisan: "Warisan", paguyuban: "Paguyuban" },
+    forever: "selamanya",
+    perYear: "{price} / tahun",
+    perMonth: "{price} / bulan",
+    equal: "setara {price} per bulan",
+    once: "sekali bayar",
+    left: "Tersisa {n} dari {cap} keluarga",
+    from: "mulai {price}",
+    yearly: "per tahun",
+    size: "Ukuran keluarga",
+    upTo: "Hingga {n} orang",
+    unlimited: "Tanpa batas orang",
+  },
+  en: {
+    yourPlan: "Your plan",
+    names: { gratis: "Gratis", keluarga: "Keluarga", warisan: "Warisan", paguyuban: "Paguyuban" },
+    forever: "forever",
+    perYear: "{price} / year",
+    perMonth: "{price} / month",
+    equal: "about {price} a month",
+    once: "one payment",
+    left: "{n} of {cap} families left",
+    from: "from {price}",
+    yearly: "per year",
+    size: "Family size",
+    upTo: "Up to {n} people",
+    unlimited: "Unlimited people",
+  },
+} as const;
+
+const put = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? "");
+
+/** The billing page's comparison (07 Task 17, Paket frame 1): four cards whose rows line up through a subgrid, every
+ *  number from the catalog. Server-renderable like the landing's cards; the size select needs `onSize`. */
+function BillingPlans({ catalog, locale, current, cycle = "year", size = PAGUYUBAN_SIZES[0], onSize, warisanLeft, actions }: PlanCompareProps) {
+  const w = WORDS[locale];
+  const mine = current ? familyOf(current.plan) : null;
+  const keluarga = product(catalog, cycle === "year" ? "keluarga_year" : "keluarga_month");
+  const year = product(catalog, "keluarga_year").price;
+  const warisan = product(catalog, "warisan");
+  const pag = product(catalog, size);
+  const sizes = PAGUYUBAN_SIZES.map((code) => {
+    const max = planOf(catalog, product(catalog, code).plan ?? "").max_people;
+    return { code, label: max == null ? w.unlimited : put(w.upTo, { n: num(max, locale) }) };
+  });
+  const cards: { family: PlanFamily; price: string; sub: React.ReactNode; rows: ReturnType<typeof planRows> }[] = [
+    { family: "gratis", price: formatRupiah(0), sub: <p>{w.forever}</p>, rows: planRows(planOf(catalog, "gratis"), null, locale) },
+    {
+      family: "keluarga",
+      price: put(cycle === "year" ? w.perYear : w.perMonth, { price: formatRupiah(keluarga.price) }),
+      sub: cycle === "year" ? <p>{put(w.equal, { price: formatRupiah(Math.round(year / 12)) })}</p> : null,
+      rows: planRows(planOf(catalog, "keluarga"), keluarga.days, locale),
+    },
+    {
+      family: "warisan",
+      price: formatRupiah(warisan.price),
+      sub: (
+        <>
+          <p>{w.once}</p>
+          {warisanLeft != null && <p>{put(w.left, { n: num(warisanLeft, locale), cap: num(catalog.warisan_cap, locale) })}</p>}
+        </>
+      ),
+      rows: planRows(planOf(catalog, "warisan"), warisan.days, locale),
+    },
+    {
+      family: "paguyuban",
+      price: size === PAGUYUBAN_SIZES[0] ? put(w.from, { price: formatRupiah(pag.price) }) : formatRupiah(pag.price),
+      sub: (
+        <>
+          <p>{w.yearly}</p>
+          <span className="select plans-size">
+            <select className="input" aria-label={w.size} value={size} onChange={(e) => onSize?.(e.target.value)}>
+              {sizes.map((o) => (
+                <option key={o.code} value={o.code}>{o.label}</option>
+              ))}
+            </select>
+            <ChevronDown className="icon" aria-hidden="true" />
+          </span>
+        </>
+      ),
+      rows: planRows(planOf(catalog, pag.plan ?? ""), pag.days, locale),
+    },
+  ];
+  return (
+    <div className="plans">
+      {cards.map((c) => (
+        <article key={c.family} className={`plans-card${c.family === mine ? " is-current" : ""}`}>
+          <div className="plans-slot">{c.family === mine && <StatusPill status="success">{w.yourPlan}</StatusPill>}</div>
+          <h3 className="plans-name">{w.names[c.family]}</h3>
+          <p className="plans-price tnum">{c.price}</p>
+          <div className="plans-sub tnum">{c.sub}</div>
+          <dl className="plans-rows">
+            {c.rows.map((r) => (
+              <div key={r.key} className={r.on ? "" : "is-off"}>
+                <dt>{r.label}</dt>
+                <dd>
+                  {r.on ? <Check className="icon icon-16" aria-hidden="true" /> : <Minus className="icon icon-16" aria-hidden="true" />}
+                  <span className="tnum">{r.value}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div className="plans-actions">{actions?.(c.family)}</div>
+        </article>
+      ))}
+    </div>
+  );
 }
 
 /** The four plans. Every number comes from the catalog. Server-renderable: the year/month switch is two radios and CSS. */
-export default function PlanCompare({ catalog, locale }: PlanCompareProps) {
+export default function PlanCompare(props: PlanCompareProps) {
+  if (props.context === "billing") return <BillingPlans {...props} />;
+  const { catalog, locale } = props;
   const t = COPY[locale].pricing;
   const vars = priceVars(catalog, locale);
   const f = (s: string) => fill(s, vars);
