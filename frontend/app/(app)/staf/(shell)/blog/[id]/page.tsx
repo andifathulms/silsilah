@@ -5,11 +5,19 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, Bold, ExternalLink, Heading2, Heading3, ImagePlus, Italic, Link2, List, ListOrdered, Minus, Quote, Trash2, Upload,
+  type LucideIcon,
 } from "lucide-react";
+import Button from "@/components/ui/Button";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import Dialog from "@/components/ui/Dialog";
+import { useFeedback } from "@/components/ui/Feedback";
+import Field, { Input, Select, Textarea } from "@/components/ui/Field";
+import SegmentedControl from "@/components/ui/SegmentedControl";
+import Skeleton from "@/components/ui/states/Skeleton";
+import { ARTICLE_STATUS, ErrorNote, Panel, StatusPill, staffError, useStaffUser } from "@/components/staff/ui";
 import { ApiError, staffBlog, type ArticleFields, type StaffArticle } from "@/lib/api";
-import { num } from "@/lib/format";
-import { STATE_LABEL, toWibInput, wibLabel } from "@/components/staff/useStaff";
-import { useStaffUser } from "@/components/staff/ui";
+import { useI18n } from "@/lib/i18n";
+import { dateTime, n, toWibInput } from "@/lib/staff-format";
 
 type Form = Required<Pick<StaffArticle, "title" | "slug" | "excerpt" | "body" | "category" | "cover_alt" | "author_name" | "seo_title">>;
 const FIELDS: (keyof Form)[] = ["title", "slug", "excerpt", "body", "category", "cover_alt", "author_name", "seo_title"];
@@ -18,23 +26,46 @@ function formOf(a: StaffArticle): Form {
   return Object.fromEntries(FIELDS.map((k) => [k, a[k] ?? ""])) as Form;
 }
 
-/** /staf/blog/<id>: write in the Markdown subset with a live preview, set the
- * cover, then save as a draft, publish now or schedule (times in WIB). */
+type Mark = "h2" | "h3" | "bold" | "italic" | "link" | "ul" | "ol" | "quote" | "hr";
+/** The format buttons, with words: an icon alone is not allowed here (DECISIONS §6.4). */
+const TOOLS: { mark: Mark | "image"; label: string; icon: LucideIcon }[] = [
+  { mark: "h2", label: "Judul bagian", icon: Heading2 },
+  { mark: "h3", label: "Sub-judul", icon: Heading3 },
+  { mark: "bold", label: "Tebal", icon: Bold },
+  { mark: "italic", label: "Miring", icon: Italic },
+  { mark: "link", label: "Tautan", icon: Link2 },
+  { mark: "ul", label: "Daftar", icon: List },
+  { mark: "ol", label: "Daftar bernomor", icon: ListOrdered },
+  { mark: "quote", label: "Kutipan", icon: Quote },
+  { mark: "hr", label: "Pemisah", icon: Minus },
+  { mark: "image", label: "Gambar", icon: ImagePlus },
+];
+
+/** /staf/blog/<id>: write in the Markdown subset with a live preview, set the cover, then save as a draft, publish
+ *  now or schedule (times in WIB). */
 export default function ArticleEditorPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: idParam } = use(params);
   const id = Number(idParam);
   const user = useStaffUser();
   const router = useRouter();
+  const { t } = useI18n();
+  const { toast } = useFeedback();
   const [article, setArticle] = useState<StaffArticle | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [form, setForm] = useState<Form | null>(null);
   const [when, setWhen] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<"write" | "preview">("write");
+  const [pane, setPane] = useState<"write" | "preview">("write");
   const [preview, setPreview] = useState<{ html: string; words: number; reading_minutes: number } | null>(null);
+  const [image, setImage] = useState<File | null>(null);
+  const [alt, setAlt] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const imageInput = useRef<HTMLInputElement>(null);
+  const toolRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [tool, setTool] = useState(0);
 
   const adopt = useCallback((a: StaffArticle) => {
     setArticle(a);
@@ -43,13 +74,17 @@ export default function ArticleEditorPage({ params }: { params: Promise<{ id: st
     setErrors({});
   }, []);
 
+  const load = useCallback(() => {
+    setLoadError(null);
+    staffBlog.get(id).then(adopt).catch(setLoadError);
+  }, [id, adopt]);
   useEffect(() => {
-    if (user) staffBlog.get(id).then(adopt).catch(() => setNotice("Artikel tidak ditemukan."));
-  }, [user, id, adopt]);
+    if (user) load();
+  }, [user, load]);
 
   const dirty = !!(article && form && FIELDS.some((k) => (article[k] ?? "") !== form[k]));
 
-  // Leaving with unsaved text asks first.
+  // Leaving the page with unsaved text asks first.
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -61,25 +96,27 @@ export default function ArticleEditorPage({ params }: { params: Promise<{ id: st
   const body = form?.body ?? "";
   useEffect(() => {
     if (!user) return;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       staffBlog.preview(body).then(setPreview).catch(() => {});
     }, 400);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [body, user]);
 
   async function save(extra: ArticleFields = {}, done = "Tersimpan") {
     if (!form || !article) return;
     setBusy(true);
-    setNotice("");
     try {
       const changed = Object.fromEntries(FIELDS.filter((k) => (article[k] ?? "") !== form[k]).map((k) => [k, form[k]]));
       adopt(await staffBlog.save(id, { ...changed, ...extra }));
-      setNotice(done);
+      toast({ tone: "success", message: done });
     } catch (e) {
       if (e instanceof ApiError && e.status === 400 && e.data && typeof e.data === "object") {
-        setErrors(e.data as Record<string, string>);
-        setNotice("Periksa isian yang ditandai.");
-      } else setNotice(e instanceof Error ? e.message : "Gagal menyimpan.");
+        const fields = Object.fromEntries(
+          Object.entries(e.data as Record<string, unknown>).map(([k, v]) => [k, Array.isArray(v) ? v.join(" ") : String(v)])
+        );
+        setErrors(fields);
+        toast({ tone: "error", message: "Periksa isian yang ditandai." });
+      } else toast({ tone: "error", message: staffError(e, t) });
     } finally {
       setBusy(false);
     }
@@ -87,7 +124,9 @@ export default function ArticleEditorPage({ params }: { params: Promise<{ id: st
 
   // ⌘S / Ctrl+S saves.
   const saveRef = useRef(save);
-  saveRef.current = save;
+  useEffect(() => {
+    saveRef.current = save;
+  });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
@@ -103,10 +142,11 @@ export default function ArticleEditorPage({ params }: { params: Promise<{ id: st
     setForm((f) => (f ? { ...f, [k]: v } : f));
   }
 
-  /** Wraps the selection (or inserts at the start of its lines) in the body. */
-  function mark(kind: "h2" | "h3" | "bold" | "italic" | "link" | "ul" | "ol" | "quote" | "hr") {
+  /** Wraps the selection (or prefixes the lines it touches) in the body. */
+  function mark(kind: Mark) {
     const el = bodyRef.current;
     if (!el || !form) return;
+    setPane("write");
     const { selectionStart: s, selectionEnd: e, value } = el;
     const sel = value.slice(s, e);
     let insert = sel;
@@ -120,30 +160,42 @@ export default function ArticleEditorPage({ params }: { params: Promise<{ id: st
       const prefix = { h2: "## ", h3: "### ", ul: "- ", ol: "1. ", quote: "> " }[kind];
       from = lineStart;
       const block = value.slice(lineStart, e) || "";
-      insert = (block || "Judul").split("\n").map((l, i) => `${kind === "ol" ? `${i + 1}. ` : prefix}${l.replace(/^(#{1,3}\s+|[-*]\s+|\d+[.)]\s+|>\s?)/, "")}`).join("\n");
+      insert = (block || "Judul")
+        .split("\n")
+        .map((l, i) => `${kind === "ol" ? `${i + 1}. ` : prefix}${l.replace(/^(#{1,3}\s+|[-*]\s+|\d+[.)]\s+|>\s?)/, "")}`)
+        .join("\n");
     }
-    const next = value.slice(0, from) + insert + value.slice(e);
-    set("body", next);
+    set("body", value.slice(0, from) + insert + value.slice(e));
     requestAnimationFrame(() => {
       el.focus();
       el.setSelectionRange(from + insert.length, from + insert.length);
     });
   }
 
-  async function addImage(file: File) {
+  /** The toolbar is one tab stop; arrow keys move between its buttons. */
+  function onToolKey(e: React.KeyboardEvent, i: number) {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    const to = e.key === "Home" ? 0 : e.key === "End" ? TOOLS.length - 1 : step ? (i + step + TOOLS.length) % TOOLS.length : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    setTool(to);
+    toolRefs.current[to]?.focus();
+  }
+
+  async function insertImage() {
     const el = bodyRef.current;
-    if (!form) return;
+    if (!form || !image) return;
     setBusy(true);
     try {
-      const alt = window.prompt("Teks alternatif gambar (untuk pembaca layar dan mesin pencari):", "") ?? "";
-      const { markdown } = await staffBlog.uploadImage(file, id, alt);
+      const { markdown } = await staffBlog.uploadImage(image, id, alt.trim());
       const at = el ? el.selectionEnd : form.body.length;
       const v = form.body;
       const line = `${v.slice(0, at).endsWith("\n") || at === 0 ? "" : "\n\n"}${markdown}\n\n`;
       set("body", v.slice(0, at) + line + v.slice(at));
-      setNotice("Gambar ditambahkan.");
+      setImage(null);
+      toast({ tone: "success", message: "Gambar ditambahkan." });
     } catch (e) {
-      setNotice(e instanceof ApiError ? Object.values((e.data as Record<string, string>) ?? {}).join(" ") || e.message : "Gagal mengunggah.");
+      toast({ tone: "error", message: staffError(e, t) });
     } finally {
       setBusy(false);
     }
@@ -154,191 +206,266 @@ export default function ArticleEditorPage({ params }: { params: Promise<{ id: st
     try {
       const a = await staffBlog.setCover(id, file);
       setArticle((prev) => (prev ? { ...prev, cover: a.cover, updated_at: a.updated_at } : a));
-      setNotice("Sampul diganti.");
+      toast({ tone: "success", message: "Sampul diganti." });
     } catch (e) {
-      setNotice(e instanceof ApiError ? Object.values((e.data as Record<string, string>) ?? {}).join(" ") || e.message : "Gagal mengunggah.");
+      toast({ tone: "error", message: staffError(e, t) });
     } finally {
       setBusy(false);
     }
   }
 
   async function removeCover() {
-    const a = await staffBlog.removeCover(id);
-    setArticle((prev) => (prev ? { ...prev, cover: a.cover } : a));
+    try {
+      const a = await staffBlog.removeCover(id);
+      setArticle((prev) => (prev ? { ...prev, cover: a.cover } : a));
+    } catch (e) {
+      toast({ tone: "error", message: staffError(e, t) });
+    }
   }
 
   async function remove() {
-    if (!article || !window.confirm(`Hapus "${article.title}" untuk selamanya? Ini tidak bisa dibatalkan.`)) return;
-    await staffBlog.remove(id);
-    router.push("/staf/blog");
+    try {
+      await staffBlog.remove(id);
+      router.push("/staf/blog");
+    } catch (e) {
+      setDeleting(false);
+      toast({ tone: "error", message: staffError(e, t) });
+    }
   }
 
-  if (!user || !article || !form) {
+  const crumb = (
+    <Link
+      href="/staf/blog"
+      className="bo-a bo-crumb"
+      onClick={(e) => {
+        if (!dirty) return;
+        e.preventDefault();
+        setLeaving(true);
+      }}
+    >
+      <ArrowLeft size={20} aria-hidden /> Semua artikel
+    </Link>
+  );
+
+  if (!user) return null;
+  if (!article || !form)
     return (
-      <div className="st-page"><p className="muted">{notice || "Memuat…"}</p></div>
+      <>
+        {crumb}
+        {loadError ? <ErrorNote error={loadError} onRetry={load} /> : <Skeleton height={480} radius="md" />}
+      </>
     );
-  }
 
   const state = article.state;
-  const future = when && new Date(`${when}:00+07:00`).getTime() > Date.now();
-  const err = (k: string) => errors[k] && <span className="st-err">{errors[k]}</span>;
+  const future = !!when && Date.parse(`${when}:00+07:00`) > Date.now();
+  const err = (k: string) => errors[k] || undefined;
 
   return (
     <>
-      <Link href="/staf/blog" className="st-crumb bo-crumb"><ArrowLeft size={14} /> Semua artikel</Link>
+      {crumb}
+      <h1 className="sr-only">Ubah artikel: {form.title || "tanpa judul"}</h1>
       <div className="st-editor">
         <div className="st-editor-main">
-          <input
-            className="st-title-input"
-            value={form.title}
-            onChange={(e) => set("title", e.target.value)}
-            placeholder="Judul artikel"
-            aria-label="Judul"
-            maxLength={140}
-          />
-          {err("title")}
-          <textarea
-            className="st-excerpt"
-            value={form.excerpt}
-            onChange={(e) => set("excerpt", e.target.value)}
-            placeholder="Ringkasan satu-dua kalimat. Tampil di bawah judul, di kartu, dan sebagai deskripsi di Google."
-            aria-label="Ringkasan"
-            maxLength={200}
-            rows={2}
-          />
-          <div className="st-counter muted text-xs">{form.excerpt.length}/200 {err("excerpt")}</div>
+          <Field label="Judul" error={err("title")}>
+            <Input className="st-title-input" value={form.title} onChange={(e) => set("title", e.target.value)} placeholder="Judul artikel" maxLength={140} />
+          </Field>
+          <Field label="Ringkasan" error={err("excerpt")} help={`${n(form.excerpt.length)}/200 · tampil di bawah judul, di kartu, dan sebagai deskripsi di Google.`}>
+            <Textarea value={form.excerpt} onChange={(e) => set("excerpt", e.target.value)} maxLength={200} rows={2}
+              placeholder="Ringkasan satu-dua kalimat." />
+          </Field>
 
-          <div className="st-pane-tabs" role="tablist" aria-label="Isi">
-            <button role="tab" aria-selected={tab === "write"} className="st-tab" onClick={() => setTab("write")}>Tulis</button>
-            <button role="tab" aria-selected={tab === "preview"} className="st-tab" onClick={() => setTab("preview")}>Pratinjau</button>
-            {preview && <span className="muted text-xs st-wc">{num(preview.words)} kata · {preview.reading_minutes} menit baca</span>}
+          <div className="st-pane-switch">
+            <SegmentedControl<"write" | "preview">
+              label="Isi artikel"
+              options={[{ value: "write", label: "Tulis" }, { value: "preview", label: "Pratinjau" }]}
+              value={pane}
+              onChange={setPane}
+            />
           </div>
+          {preview && <p className="bo-small">{n(preview.words)} kata · {n(preview.reading_minutes)} menit baca</p>}
 
-          <div className={`st-panes show-${tab}`}>
+          <div className={`st-panes show-${pane}`}>
             <div className="st-write">
-              <div className="st-tools" role="toolbar" aria-label="Format">
-                <button type="button" className="ghost icon-btn sm" onClick={() => mark("h2")} title="Judul bagian (##)"><Heading2 size={16} /></button>
-                <button type="button" className="ghost icon-btn sm" onClick={() => mark("h3")} title="Sub-judul (###)"><Heading3 size={16} /></button>
-                <button type="button" className="ghost icon-btn sm" onClick={() => mark("bold")} title="Tebal (**…**)"><Bold size={16} /></button>
-                <button type="button" className="ghost icon-btn sm" onClick={() => mark("italic")} title="Miring (*…*)"><Italic size={16} /></button>
-                <button type="button" className="ghost icon-btn sm" onClick={() => mark("link")} title="Tautan"><Link2 size={16} /></button>
-                <button type="button" className="ghost icon-btn sm" onClick={() => mark("ul")} title="Daftar"><List size={16} /></button>
-                <button type="button" className="ghost icon-btn sm" onClick={() => mark("ol")} title="Daftar bernomor"><ListOrdered size={16} /></button>
-                <button type="button" className="ghost icon-btn sm" onClick={() => mark("quote")} title="Kutipan"><Quote size={16} /></button>
-                <button type="button" className="ghost icon-btn sm" onClick={() => mark("hr")} title="Pemisah"><Minus size={16} /></button>
-                <button type="button" className="ghost icon-btn sm" onClick={() => imageInput.current?.click()} title="Sisipkan gambar" disabled={busy}><ImagePlus size={16} /></button>
-                <input ref={imageInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) addImage(f); }} />
-              </div>
-              <textarea
-                ref={bodyRef}
-                className="st-body"
-                value={form.body}
-                onChange={(e) => set("body", e.target.value)}
-                aria-label="Isi artikel"
-                placeholder={"Tulis di sini.\n\n## Judul bagian\n\nParagraf biasa. **Tebal**, *miring*, [tautan](https://…).\n\n- daftar\n\n> kutipan"}
-                spellCheck
+              <Field label="Isi" error={err("body")}>
+                <div className="st-tools" role="toolbar" aria-label="Format">
+                  {TOOLS.map((tl, i) => (
+                    <button
+                      key={tl.mark}
+                      ref={(el) => { toolRefs.current[i] = el; }}
+                      type="button"
+                      className="btn btn-dense"
+                      tabIndex={i === tool ? 0 : -1}
+                      disabled={tl.mark === "image" && busy}
+                      onKeyDown={(e) => onToolKey(e, i)}
+                      onFocus={() => setTool(i)}
+                      onClick={() => (tl.mark === "image" ? imageInput.current?.click() : mark(tl.mark))}
+                    >
+                      <tl.icon size={16} className="icon" aria-hidden />
+                      {tl.label}
+                    </button>
+                  ))}
+                </div>
+                <Textarea
+                  ref={bodyRef}
+                  className="st-body"
+                  value={form.body}
+                  onChange={(e) => set("body", e.target.value)}
+                  placeholder={"Tulis di sini.\n\n## Judul bagian\n\nParagraf biasa. **Tebal**, *miring*, [tautan](https://…).\n\n- daftar\n\n> kutipan"}
+                  spellCheck
+                />
+              </Field>
+              <input
+                ref={imageInput}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) {
+                    setAlt("");
+                    setImage(f);
+                  }
+                }}
               />
-              {err("body")}
             </div>
-            <div className="st-preview">
+            <section className="st-preview" aria-label="Pratinjau">
               {/* Safe: rendered and escaped by the server (backend blog/markdown.py). */}
-              <div className="bl-prose" dangerouslySetInnerHTML={{ __html: preview?.html || '<p class="muted">Pratinjau muncul di sini.</p>' }} />
-            </div>
+              {preview?.html ? (
+                <div className="bl-prose" dangerouslySetInnerHTML={{ __html: preview.html }} />
+              ) : (
+                <p className="bo-small">Pratinjau muncul di sini.</p>
+              )}
+            </section>
           </div>
         </div>
 
         <aside className="st-side" aria-label="Pengaturan artikel">
-          <section className="st-box">
-            <div className="st-box-head">
-              <span className={`st-state ${state}`}>{STATE_LABEL[state]}</span>
-              {state !== "draft" && <span className="muted text-xs">{wibLabel(article.published_at)}</span>}
-            </div>
-            <label htmlFor="st-when">Waktu terbit (WIB)</label>
-            <input id="st-when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
-            <p className="muted text-xs">Kosongkan untuk terbit sekarang. Waktu di masa depan menjadwalkan artikel.</p>
-            {err("published_at")}
-            <div className="st-actions">
-              <button onClick={() => save({}, "Tersimpan")} disabled={busy || !dirty}>{dirty ? "Simpan" : "Tersimpan"}</button>
+          <Panel title="Terbit">
+            <p className="bo-row">
+              <StatusPill map={ARTICLE_STATUS} status={state} />
+              {state !== "draft" && <span className="bo-small">{dateTime(article.published_at)}</span>}
+            </p>
+            <Field label="Waktu terbit (WIB)" error={err("published_at")} help="Kosongkan untuk terbit sekarang. Waktu di masa depan menjadwalkan artikel.">
+              <Input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+            </Field>
+            <div className="bo-row">
+              <Button disabled={busy || !dirty} keepFocus onClick={() => save({}, "Tersimpan")}>Simpan</Button>
               {future ? (
-                <button className="primary" onClick={() => save({ status: "published", published_at: when }, "Dijadwalkan")} disabled={busy}>
+                <Button variant="filled" loading={busy} onClick={() => save({ status: "published", published_at: when }, "Dijadwalkan")}>
                   {state === "scheduled" ? "Perbarui jadwal" : "Jadwalkan"}
-                </button>
+                </Button>
               ) : (
-                <button className="primary" onClick={() => save({ status: "published", published_at: when || null }, state === "live" ? "Diperbarui" : "Terbit!")} disabled={busy}>
+                <Button variant="filled" loading={busy}
+                  onClick={() => save({ status: "published", published_at: when || null }, state === "live" ? "Diperbarui" : "Terbit")}>
                   {state === "live" ? "Perbarui" : "Terbitkan"}
-                </button>
+                </Button>
               )}
             </div>
             {state !== "draft" && (
-              <button className="ghost sm" onClick={() => save({ status: "draft" }, "Kembali jadi draf")} disabled={busy}>
-                Tarik kembali jadi draf
-              </button>
+              <span><Button variant="text" disabled={busy} onClick={() => save({ status: "draft" }, "Kembali jadi draf")}>Tarik kembali jadi draf</Button></span>
             )}
             {state === "live" && (
-              <a className="btn sm" href={`/blog/${article.slug}`} target="_blank" rel="noopener">
-                Lihat artikel <ExternalLink size={13} />
+              <a className="bo-a" href={`/blog/${article.slug}`} target="_blank" rel="noopener">
+                Lihat artikel <ExternalLink size={16} aria-hidden />
               </a>
             )}
-            <p className="st-notice text-sm" aria-live="polite">{notice}</p>
-          </section>
+          </Panel>
 
-          <section className="st-box">
-            <h2>Sampul</h2>
+          <Panel title="Sampul">
             {article.cover ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img className="st-cover" src={article.cover} alt="" />
             ) : (
-              <p className="muted text-sm">Belum ada. Gambar mendatar (3:2) paling bagus; juga tampil di pratinjau WhatsApp.</p>
+              <p className="bo-small">Belum ada. Gambar mendatar (3:2) paling bagus; juga tampil di pratinjau WhatsApp.</p>
             )}
-            <div className="st-row-actions">
-              <label className="btn sm">
-                <Upload size={14} /> {article.cover ? "Ganti" : "Unggah"}
-                <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setCover(f); }} />
+            <div className="bo-row">
+              <label className="btn btn-dense">
+                <Upload className="icon" aria-hidden /> {article.cover ? "Ganti sampul" : "Unggah sampul"}
+                <input type="file" accept="image/jpeg,image/png,image/webp" hidden
+                  onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setCover(f); }} />
               </label>
-              {article.cover && <button className="ghost sm" onClick={removeCover}>Lepas</button>}
+              {article.cover && <Button variant="text" size={40} onClick={removeCover}>Lepas sampul</Button>}
             </div>
-            <label htmlFor="st-alt">Teks alt sampul</label>
-            <input id="st-alt" value={form.cover_alt} onChange={(e) => set("cover_alt", e.target.value)} maxLength={160} placeholder="Apa yang terlihat di gambar" />
-          </section>
+            <Field label="Teks alt sampul">
+              <Input value={form.cover_alt} onChange={(e) => set("cover_alt", e.target.value)} maxLength={160} placeholder="Apa yang terlihat di gambar" />
+            </Field>
+          </Panel>
 
-          <section className="st-box">
-            <h2>Detail</h2>
-            <label htmlFor="st-cat">Kategori</label>
-            <select id="st-cat" value={form.category} onChange={(e) => set("category", e.target.value)}>
-              {article.options.categories.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-            </select>
-            <label htmlFor="st-author">Penulis</label>
-            <input id="st-author" value={form.author_name} onChange={(e) => set("author_name", e.target.value)} maxLength={80} />
-            <label htmlFor="st-slug">Alamat</label>
-            <div className="st-slug">
-              <span className="muted">/blog/</span>
-              <input id="st-slug" value={form.slug} onChange={(e) => set("slug", e.target.value)} disabled={state === "live"} maxLength={120} />
+          <Panel title="Detail">
+            <Field label="Kategori">
+              <Select value={form.category} onChange={(e) => set("category", e.target.value)}>
+                {article.options.categories.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+              </Select>
+            </Field>
+            <Field label="Penulis">
+              <Input value={form.author_name} onChange={(e) => set("author_name", e.target.value)} maxLength={80} />
+            </Field>
+            <Field label="Alamat" error={err("slug")} help={state === "live" ? "Artikel yang sudah terbit tidak bisa ganti alamat." : `Tampil sebagai /blog/${form.slug || "…"}.`}>
+              <Input value={form.slug} onChange={(e) => set("slug", e.target.value)} disabled={state === "live"} maxLength={120} />
+            </Field>
+            <Field label="Judul di Google" help={`${n(form.seo_title.length)}/70`}>
+              <Input value={form.seo_title} onChange={(e) => set("seo_title", e.target.value)} maxLength={70} placeholder={form.title} />
+            </Field>
+            <div className="st-serp" role="group" aria-label="Contoh di hasil pencarian">
+              <span>jejaksilsilah.id › blog › {form.slug}</span>
+              <b>{form.seo_title || form.title} · Jejak Silsilah</b>
+              <span>{form.excerpt || "Tulis ringkasan supaya deskripsi di Google rapi."}</span>
             </div>
-            {state === "live" && <p className="muted text-xs">Artikel yang sudah terbit tidak bisa ganti alamat.</p>}
-            {err("slug")}
-            <label htmlFor="st-seo">Judul di Google <span className="muted">({form.seo_title.length}/70)</span></label>
-            <input id="st-seo" value={form.seo_title} onChange={(e) => set("seo_title", e.target.value)} maxLength={70} placeholder={form.title} />
-            <div className="st-serp" aria-label="Contoh di hasil pencarian">
-              <span className="st-serp-url">jejaksilsilah.id › blog › {form.slug}</span>
-              <span className="st-serp-title">{(form.seo_title || form.title)} · Jejak Silsilah</span>
-              <span className="st-serp-desc">{form.excerpt || "Tulis ringkasan supaya deskripsi di Google rapi."}</span>
-            </div>
-          </section>
+          </Panel>
 
-          <section className="st-box">
-            <h2>Pembaca</h2>
-            <dl className="st-kpis small">
-              <div><dt>Dibaca</dt><dd className="num">{num(article.stats.views)}</dd></div>
-              <div><dt>{article.stats.days} hari</dt><dd className="num">{num(article.stats.views_period)}</dd></div>
-              <div><dt>Dibagikan</dt><dd className="num">{num(article.stats.shares)}</dd></div>
+          <Panel title="Pembaca">
+            <dl className="bo-facts">
+              <div><dt>Dibaca</dt><dd>{n(article.stats.views)}</dd></div>
+              <div><dt>{article.stats.days} hari</dt><dd>{n(article.stats.views_period)}</dd></div>
+              <div><dt>Dibagikan</dt><dd>{n(article.stats.shares)}</dd></div>
             </dl>
-          </section>
+          </Panel>
 
           {article.options.can_delete && (
-            <button className="danger sm st-delete" onClick={remove}><Trash2 size={14} /> Hapus artikel</button>
+            <span><Button variant="danger" icon={Trash2} onClick={() => setDeleting(true)}>Hapus artikel</Button></span>
           )}
         </aside>
       </div>
+
+      <Dialog
+        open={!!image}
+        onClose={() => setImage(null)}
+        title="Teks alternatif gambar"
+        width={440}
+        footer={
+          <>
+            <Button onClick={() => setImage(null)}>Batal</Button>
+            <Button variant="filled" loading={busy} onClick={insertImage}>Sisipkan gambar</Button>
+          </>
+        }
+      >
+        <Field label="Apa yang terlihat di gambar?" help="Dibaca oleh pembaca layar dan mesin pencari.">
+          <Input value={alt} onChange={(e) => setAlt(e.target.value)} maxLength={160}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); insertImage(); } }} />
+        </Field>
+      </Dialog>
+      <ConfirmDialog
+        open={deleting}
+        title={`Hapus “${article.title}”?`}
+        body="Artikel hilang untuk selamanya. Ini tidak bisa dibatalkan."
+        confirmLabel="Hapus artikel"
+        danger
+        onConfirm={remove}
+        onCancel={() => setDeleting(false)}
+      />
+      <ConfirmDialog
+        open={leaving}
+        title="Buang perubahan?"
+        body="Perubahan yang belum disimpan akan hilang."
+        confirmLabel="Buang"
+        danger
+        onConfirm={() => {
+          setLeaving(false);
+          router.push("/staf/blog");
+        }}
+        onCancel={() => setLeaving(false)}
+      />
     </>
   );
 }

@@ -3,40 +3,49 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ExternalLink, Plus, Search } from "lucide-react";
-import { ApiError, staffBlog, type BlogAnalytics, type StaffArticleRow } from "@/lib/api";
-import { num } from "@/lib/format";
-import { STATE_LABEL, wibLabel } from "@/components/staff/useStaff";
-import { useStaffUser } from "@/components/staff/ui";
+import { ExternalLink, Plus } from "lucide-react";
+import Button from "@/components/ui/Button";
+import { useFeedback } from "@/components/ui/Feedback";
+import Field, { Input } from "@/components/ui/Field";
+import Skeleton from "@/components/ui/states/Skeleton";
+import {
+  ARTICLE_STATUS, Empty, ErrorNote, Filters, Head, KpiTile, Panel, Range, SearchBox, StatusPill, staffError, useStaffUser,
+  type RangeDays,
+} from "@/components/staff/ui";
+import { staffBlog, type BlogAnalytics, type StaffArticleRow } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
+import { dateTime, n } from "@/lib/staff-format";
 
 type StateKey = "" | "draft" | "scheduled" | "live";
 
-/** /staf/blog: every article by state, the blog's readers, and a button to
- * start a new one. Staff only (is_staff). */
+/** /staf/blog: every article by state, the blog's readers, and a button to start a new one. Staff only (is_staff). */
 export default function StaffBlogPage() {
   const user = useStaffUser();
   const router = useRouter();
+  const { t } = useI18n();
+  const { toast } = useFeedback();
   const [state, setState] = useState<StateKey>("");
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<StaffArticleRow[] | null>(null);
   const [counts, setCounts] = useState({ draft: 0, scheduled: 0, live: 0 });
-  const [error, setError] = useState("");
+  const [error, setError] = useState<unknown>(null);
   const [creating, setCreating] = useState(false);
 
   const load = useCallback(() => {
+    setError(null);
     staffBlog
       .list({ state, q })
       .then((d) => {
         setRows(d.results);
         setCounts(d.state_counts);
       })
-      .catch((e) => setError(e.message));
+      .catch(setError);
   }, [state, q]);
 
   useEffect(() => {
     if (!user) return;
-    const t = setTimeout(load, q ? 250 : 0);
-    return () => clearTimeout(t);
+    const id = setTimeout(load, q ? 250 : 0);
+    return () => clearTimeout(id);
   }, [user, load, q]);
 
   async function create() {
@@ -45,191 +54,189 @@ export default function StaffBlogPage() {
       const a = await staffBlog.create({ title: "Artikel tanpa judul" });
       router.push(`/staf/blog/${a.id}`);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Gagal membuat artikel.");
+      toast({ tone: "error", message: staffError(e, t) });
       setCreating(false);
     }
   }
 
   if (!user) return null;
   const total = counts.draft + counts.scheduled + counts.live;
-  const tabs: [StateKey, string, number][] = [
-    ["", "Semua", total],
-    ["live", STATE_LABEL.live, counts.live],
-    ["scheduled", STATE_LABEL.scheduled, counts.scheduled],
-    ["draft", STATE_LABEL.draft, counts.draft],
-  ];
 
   return (
     <>
-      <div className="st-page">
-        <header className="st-head">
-          <div>
-            <span className="eyebrow">Staf Jejak Silsilah</span>
-            <h1 className="st-title">Artikel blog</h1>
-          </div>
-          <div className="st-head-actions">
+      <Head
+        title="Artikel blog"
+        actions={
+          <>
             <a className="btn" href="/blog" target="_blank" rel="noopener">
-              Lihat blog <ExternalLink size={14} />
+              Lihat blog <ExternalLink className="icon" aria-hidden />
             </a>
-            <button className="primary" onClick={create} disabled={creating}>
-              <Plus size={16} /> Artikel baru
-            </button>
-          </div>
-        </header>
+            <Button variant="filled" icon={Plus} loading={creating} onClick={create}>Artikel baru</Button>
+          </>
+        }
+      />
 
-        {error && <div className="error">{error}</div>}
+      <Analytics />
 
-        <Analytics />
-
-        <section className="st-list" aria-label="Daftar artikel">
-          <div className="st-toolbar">
-            <div className="st-tabs" role="tablist" aria-label="Status">
-              {tabs.map(([key, label, n]) => (
-                <button key={key || "all"} role="tab" aria-selected={state === key} className="st-tab" onClick={() => setState(key)}>
-                  {label} <span className="num">{n}</span>
-                </button>
-              ))}
-            </div>
-            <label className="st-search">
-              <Search size={15} aria-hidden="true" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari judul atau alamat" aria-label="Cari artikel" />
-            </label>
-          </div>
-
-          {rows === null ? (
-            <p className="muted">Memuat…</p>
-          ) : rows.length === 0 ? (
-            <div className="st-empty">
-              <p>{total ? "Tidak ada artikel yang cocok." : "Belum ada artikel. Tulis yang pertama: cerita keluarga, istilah kekerabatan, atau cara menelusuri leluhur."}</p>
-              {!total && <button className="primary" onClick={create} disabled={creating}><Plus size={16} /> Artikel baru</button>}
-            </div>
-          ) : (
-            <ul className="st-rows">
-              {rows.map((a) => (
-                <li key={a.id}>
-                  <Link href={`/staf/blog/${a.id}`} className="st-row">
-                    <span className="st-thumb">{a.cover ? <img src={a.cover} alt="" /> : null}</span>
-                    <span className="st-row-main">
-                      <span className="st-row-title">{a.title}</span>
-                      <span className="st-row-sub muted">
-                        {a.category_label} · {num(a.words)} kata · diubah {wibLabel(a.updated_at)}
-                      </span>
+      <section className="bo-section" aria-labelledby="st-articles">
+        <h2 id="st-articles">Daftar artikel</h2>
+        <div className="bo-tools">
+          <Filters label="Status" value={state} onChange={setState} items={[
+            ["", "Semua", total], ["live", "Terbit", counts.live], ["scheduled", "Terjadwal", counts.scheduled],
+            ["draft", "Draf", counts.draft],
+          ]} />
+          <SearchBox value={q} onChange={setQ} placeholder="Cari judul atau alamat" label="Cari artikel" />
+        </div>
+        {error ? (
+          <ErrorNote error={error} onRetry={load} />
+        ) : rows === null ? (
+          <Skeleton height={240} radius="md" />
+        ) : rows.length === 0 ? (
+          <Empty>
+            {total
+              ? "Tidak ada artikel yang cocok."
+              : "Belum ada artikel. Tulis yang pertama: cerita keluarga, istilah kekerabatan, atau cara menelusuri leluhur."}
+          </Empty>
+        ) : (
+          <ul className="card bo-list">
+            {rows.map((a) => (
+              <li key={a.id}>
+                <Link href={`/staf/blog/${a.id}`} className="st-article">
+                  {a.cover ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img className="st-thumb" src={a.cover} alt="" />
+                  ) : (
+                    <span className="st-thumb" aria-hidden />
+                  )}
+                  <span className="bo-stack">
+                    <span className="st-article-title">{a.title}</span>
+                    <span className="bo-small">{a.category_label} · {n(a.words)} kata · diubah {dateTime(a.updated_at)}</span>
+                  </span>
+                  <span className="st-article-end">
+                    <span className="bo-small">{n(a.views)} baca · {n(a.shares)} bagi</span>
+                    <span className="bo-stack">
+                      <StatusPill map={ARTICLE_STATUS} status={a.state} />
+                      {a.state === "scheduled" && <span className="bo-small">{dateTime(a.published_at)}</span>}
                     </span>
-                    <span className="st-row-nums num">
-                      <span title="Pembaca">{num(a.views)} baca</span>
-                      <span title="Dibagikan" className="muted">{num(a.shares)} bagi</span>
-                    </span>
-                    <span className={`st-state ${a.state}`}>
-                      {STATE_LABEL[a.state]}
-                      {a.state === "scheduled" && <small>{wibLabel(a.published_at)}</small>}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </>
   );
 }
 
-/** Readers per day, where they came from, the most read, shares, and the
- * public threshold (superuser). */
+/** Readers per day, where they came from, the most read, shares, and the public threshold (superuser). */
 function Analytics() {
-  const [days, setDays] = useState(30);
+  const { t } = useI18n();
+  const { toast } = useFeedback();
+  const [days, setDays] = useState<RangeDays>(30);
   const [data, setData] = useState<BlogAnalytics | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [threshold, setThreshold] = useState("");
-  const [saved, setSaved] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setError(null);
     staffBlog.analytics(days).then((d) => {
       setData(d);
       setThreshold(String(d.public_views_threshold));
-    }).catch(() => setData(null));
+    }).catch(setError);
   }, [days]);
+  useEffect(load, [load]);
 
   async function saveThreshold(e: React.FormEvent) {
     e.preventDefault();
+    setSaving(true);
     try {
       const r = await staffBlog.setThreshold(Number(threshold));
       setThreshold(String(r.public_views_threshold));
-      setSaved("Tersimpan");
+      toast({ tone: "success", message: "Tersimpan" });
     } catch (err) {
-      setSaved(err instanceof ApiError ? "Isi angka 1 atau lebih." : "Gagal menyimpan.");
+      toast({ tone: "error", message: staffError(err, t) });
+    } finally {
+      setSaving(false);
     }
-    setTimeout(() => setSaved(""), 2000);
   }
 
-  if (!data) return null;
+  return (
+    <Panel title="Pembaca">
+      <Range value={days} onChange={setDays} />
+      {error ? (
+        <ErrorNote error={error} onRetry={load} />
+      ) : !data ? (
+        <Skeleton height={200} radius="md" />
+      ) : (
+        <AnalyticsBody data={data} days={days}>
+          {data.can_change_settings && (
+            <form className="bo-form" onSubmit={saveThreshold}>
+              <Field label="Tampilkan jumlah pembaca di publik mulai">
+                <Input type="number" min={1} inputMode="numeric" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
+              </Field>
+              <span><Button type="submit" loading={saving}>Simpan</Button></span>
+            </form>
+          )}
+        </AnalyticsBody>
+      )}
+    </Panel>
+  );
+}
+
+function AnalyticsBody({ data, days, children }: { data: BlogAnalytics; days: number; children?: React.ReactNode }) {
   const max = Math.max(1, ...data.daily.map((d) => d.views));
+  const peak = Math.max(0, ...data.daily.map((d) => d.views));
   const sources = data.by_source.filter((s) => s.views);
   const channels = data.shares_by_channel.filter((c) => c.shares);
-
   return (
-    <section className="st-stats" aria-label="Pembaca blog">
-      <div className="st-stats-head">
-        <h2>Pembaca</h2>
-        <div className="st-seg" role="group" aria-label="Rentang">
-          {[7, 30, 90].map((d) => (
-            <button key={d} className="sm" aria-pressed={days === d} onClick={() => setDays(d)}>{d} hari</button>
-          ))}
-        </div>
-      </div>
-      <dl className="st-kpis">
-        <div><dt>{days} hari terakhir</dt><dd className="num">{num(data.total_period)}</dd></div>
-        <div><dt>Sepanjang waktu</dt><dd className="num">{num(data.total_all_time)}</dd></div>
-        <div><dt>Dibagikan ({days} hari)</dt><dd className="num">{num(data.shares_period)}</dd></div>
+    <>
+      <dl className="bo-kpis is-three">
+        <KpiTile label={`${days} hari terakhir`} value={n(data.total_period)} note="pembaca" />
+        <KpiTile label="Sepanjang waktu" value={n(data.total_all_time)} note="pembaca" />
+        <KpiTile label={`Dibagikan (${days} hari)`} value={n(data.shares_period)} note="kali" />
       </dl>
-      <div className="st-bars" role="img" aria-label={`Pembaca per hari selama ${days} hari`}>
+      <div className="st-bars" role="img" aria-label={`Pembaca per hari selama ${days} hari, tertinggi ${peak}`}>
         {data.daily.map((d) => (
-          <span key={d.day} style={{ height: `${Math.max(2, (d.views / max) * 100)}%` }} title={`${d.day}: ${d.views}`} className={d.views ? "" : "zero"} />
+          <span key={d.day} style={{ height: `${Math.max(2, (d.views / max) * 100)}%` }} className={d.views ? undefined : "is-zero"} />
         ))}
       </div>
-      <div className="st-stats-cols">
-        <div>
+      <div className="bo-grid3">
+        <div className="bo-section">
           <h3>Asal pembaca</h3>
           {sources.length ? (
-            <ul className="st-meter">
+            <ul className="bo-meter">
               {sources.map((s) => (
                 <li key={s.key}>
                   <span>{s.label}</span>
-                  <span className="num">{s.views}</span>
-                  <i style={{ width: `${(s.views! / Math.max(1, data.total_period)) * 100}%` }} />
+                  <span>{n(s.views)}</span>
+                  <span className="track" aria-hidden><i style={{ width: `${((s.views ?? 0) / Math.max(1, data.total_period)) * 100}%` }} /></span>
                 </li>
               ))}
             </ul>
-          ) : <p className="muted text-sm">Belum ada pembaca di rentang ini.</p>}
+          ) : <p className="bo-small">Belum ada pembaca di rentang ini.</p>}
         </div>
-        <div>
+        <div className="bo-section">
           <h3>Paling dibaca</h3>
           {data.top.length ? (
-            <ol className="st-top">
-              {data.top.slice(0, 5).map((t) => (
-                <li key={t.id}><Link href={`/staf/blog/${t.id}`}>{t.title}</Link><span className="num muted">{t.views_period}</span></li>
+            <ol className="bo-list">
+              {data.top.slice(0, 5).map((a) => (
+                <li key={a.id}><Link href={`/staf/blog/${a.id}`} className="bo-a">{a.title}</Link><span className="bo-small">{n(a.views_period)}</span></li>
               ))}
             </ol>
-          ) : <p className="muted text-sm">Belum ada.</p>}
+          ) : <p className="bo-small">Belum ada.</p>}
         </div>
-        <div>
+        <div className="bo-section">
           <h3>Dibagikan lewat</h3>
           {channels.length ? (
-            <ul className="st-top">
-              {channels.map((c) => <li key={c.key}><span>{c.label}</span><span className="num muted">{c.shares}</span></li>)}
+            <ul className="bo-list">
+              {channels.map((c) => <li key={c.key}><span>{c.label}</span><span className="bo-small">{n(c.shares)}</span></li>)}
             </ul>
-          ) : <p className="muted text-sm">Belum ada.</p>}
-          {data.can_change_settings && (
-            <form className="st-threshold" onSubmit={saveThreshold}>
-              <label htmlFor="st-thr">Tampilkan jumlah pembaca di publik mulai</label>
-              <div>
-                <input id="st-thr" type="number" min={1} value={threshold} onChange={(e) => setThreshold(e.target.value)} />
-                <button className="sm">Simpan</button>
-                <span className="muted text-xs" aria-live="polite">{saved}</span>
-              </div>
-            </form>
-          )}
+          ) : <p className="bo-small">Belum ada.</p>}
         </div>
       </div>
-    </section>
+      {children}
+    </>
   );
 }
