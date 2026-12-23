@@ -463,8 +463,9 @@ Constant width on screen at every zoom. A non-default line carries its word as a
   descendants first), then everyone else top to bottom, left to right; a label is drawn only where it overlaps no
   other label, pill or chip.
 - **Every tree opens at k 1** with the start person 40 % down the free canvas, moved by up to 40 px so that no card or
-  chip is cut. It never opens at "fit all". Start: the selected or centred person, else "Anda", else the founders
-  (share page) or the tree's main root.
+  chip is cut. When the tree is cut on one side while the other side of the canvas is empty, it opens moved into the
+  empty side, by no more than what is cut. It never opens at "fit all". Start: the selected or centred person, else
+  "Anda", else the founders (share page) or the tree's main root.
 - "Lihat semua" is the only fit. Drag and wheel pan; pinch and Ctrl/⌘ + wheel zoom; double-tap zooms in one step.
 - A pan causes no React commit, also with 600 people.
 - **The fold pill** ("3 anak", 32 px, hit 48) is the only fold control on the canvas. It sits on the family's own stem

@@ -38,6 +38,19 @@ test("§12.17 opening frame: a pan of at most 40 px so nothing in view is cut; e
   assert.deepEqual(openingCam(start, [start, left, right], safe, 1), c, "cut on both sides: no pan helps");
 });
 
+test("opening frame: no empty canvas on one side while people are cut on the other", () => {
+  const safe = { x: 0, y: 0, w: 1000, h: 600 };
+  const start = { x: 1000, y: 0, w: 184, h: 76 }; // the founder: on screen 408-592, 202-278
+  const c = centreCam(start, safe, 1);
+  const row = (y, xs) => xs.map((x) => ({ x, y, w: 184, h: 76 }));
+  const leftHeavy = [start, ...row(156, [400, 618, 836, 1054])]; // left edge at -192, right edge at 646
+  assert.deepEqual(openingCam(start, leftHeavy, safe, 1), { ...c, x: c.x + 192 }, "the whole row shows");
+  const deep = [start, ...row(156, [1000]), ...row(312, [1000]), ...row(468, [1000])]; // bottom at 746
+  assert.deepEqual(openingCam(start, deep, safe, 1), { ...c, y: c.y - 146 }, "the fourth generation shows");
+  const founders = openingCam(start, [start, ...row(156, [1000]), ...row(2000, [1000])], safe, 1);
+  assert.equal(start.y + founders.y, 0, "never past the top edge");
+});
+
 test("§8.6 Lihat semua: fits up to k 1, floors at 0.2 centred on the tree's middle, and reports the raw fit", () => {
   const safe = { x: 0, y: 0, w: 1000, h: 800 };
   assert.equal(fitCam({ x: 0, y: 0, w: 500, h: 400 }, safe).cam.k, 1, "never zooms in past 1");

@@ -55,11 +55,28 @@ export function centreCam(box: Box, safe: Box, k: number): Cam {
   return { k: nk, x: safe.x + safe.w / 2 - (box.x + box.w / 2) * nk, y: safe.y + safe.h * START_Y - (box.y + box.h / 2) * nk };
 }
 
-/** §12.17 "First frames never cut a card or a chip": the opening camera. `centreCam`, then the smallest pan of at most
+/** How far to move along one axis so that no canvas stays empty on one side while people are cut on the other: `lo` and
+ * `hi` are the world's edges on screen, `a` and `b` the safe viewport's. 0 when it is cut on both sides or on neither. */
+function roomShift(lo: number, hi: number, a: number, b: number): number {
+  if (lo < a && hi < b) return Math.min(a - lo, b - hi);
+  if (hi > b && lo > a) return -Math.min(hi - b, lo - a);
+  return 0;
+}
+
+/** The opening camera. `centreCam`, moved into the empty side when the tree is cut on the other (DESIGN.md §11.5); then
+ * §12.17 "First frames never cut a card or a chip": the smallest pan of at most
  * START_SHIFT px (whole px, any direction) for which every box of `boxes` (world px: cards, chips, pills) that shows in
- * the safe viewport shows whole. No such pan (a wide tree): exactly `centreCam`. */
+ * the safe viewport shows whole. No such pan (a wide tree): no further move. */
 export function openingCam(box: Box, boxes: Iterable<Box>, safe: Box, k: number): Cam {
-  const c = centreCam(box, safe, k);
+  const mid = centreCam(box, safe, k);
+  const all = [box, ...boxes];
+  const lo = (at: "x" | "y") => Math.min(...all.map((q) => q[at])) * mid.k + mid[at];
+  const hi = (at: "x" | "y", size: "w" | "h") => Math.max(...all.map((q) => q[at] + q[size])) * mid.k + mid[at];
+  const c: Cam = {
+    k: mid.k,
+    x: mid.x + roomShift(lo("x"), hi("x", "w"), safe.x, safe.x + safe.w),
+    y: mid.y + roomShift(lo("y"), hi("y", "h"), safe.y, safe.y + safe.h),
+  };
   const right = safe.x + safe.w;
   const bottom = safe.y + safe.h;
   const near: { l: number; t: number; r: number; b: number }[] = [];
