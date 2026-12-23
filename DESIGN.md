@@ -457,7 +457,9 @@ Constant width on screen at every zoom. A non-default line carries its word as a
 ### 11.5 Zoom, opening and folding
 
 - **Two levels.** Baca (k 0.9 to 2): cards. Ikhtisar (k 0.2 to 0.9): bars 28 px tall, with at most 40 labels in 14/600
-  at a constant screen size. They switch at 0.85 and 0.95. Font size is never a function of k.
+  at a constant screen size. They switch at 0.85 and 0.95. Font size is never a function of k. Who gets a label, in
+  order: the selected, centred and "Anda" people, then people with children (most descendants first), then everyone
+  else top to bottom, left to right; a label is drawn only where it overlaps no other label, pill or chip.
 - **Every tree opens at k 1** with the start person 40 % down the free canvas, moved by up to 40 px so that no card or
   chip is cut. It never opens at "fit all". Start: the selected or centred person, else "Anda", else the founders
   (share page) or the tree's main root.

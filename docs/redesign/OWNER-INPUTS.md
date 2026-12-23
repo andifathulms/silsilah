@@ -203,3 +203,5 @@ mix of old and new looks. You may hold deploys and release several phases togeth
 2026-12-21 (05 C): `/share` keeps its 170 KB gzip budget. The share route loads only the words it needs and a lighter set of providers (no editor, collab or workspace dictionaries, no UpgradeSheet, no QR library), and the tree's code downloads when a finger or the focus reaches a cover button, not on page load. A return visit with the seen cookie (the tree shown at once) is not measured by `budget-share`.
 
 2026-12-22 (06 C): `tree-commits` runs only where there is a pannable canvas (`[data-testid="tree-canvas"]`); the landing's trees are drawn by `TreeScene` without a camera, so there is nothing to pan.
+
+2026-12-23: Ikhtisar labels also go to partners and people without children, after everyone with children, top to bottom and left to right (as the poster already did), still only where they overlap nothing and at most 40. The label size stays 14 px.

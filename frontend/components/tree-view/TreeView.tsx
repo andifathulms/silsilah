@@ -1421,7 +1421,8 @@ export default function TreeView(props: TreeViewProps) {
     () => (overview && selectedId != null ? overview.chips.filter((c) => c.people.includes(selectedId)) : []),
     [overview, selectedId]
   );
-  // Label candidates: everyone with children by their number of shown descendants (most first, ties by lower id).
+  // Label candidates: everyone with children by their number of shown descendants (most first, ties by lower id), then
+  // everyone else (partners, people without children) top to bottom, left to right, as the poster does (owner, 23 Dec).
   const ranked = useMemo(() => {
     if (level !== "ikhtisar") return [];
     const ids = new Set(layout.nodes.map((n) => n.id));
@@ -1439,7 +1440,10 @@ export default function TreeView(props: TreeViewProps) {
       }
       out.push({ id, n: seen.size });
     }
-    return out.sort((a, b) => b.n - a.n || a.id - b.id).map((q) => q.id);
+    const parents = out.sort((a, b) => b.n - a.n || a.id - b.id).map((q) => q.id);
+    const chosen = new Set(parents);
+    const rest = layout.nodes.filter((n) => !chosen.has(n.id)).sort((a, b) => a.y - b.y || a.x - b.x || a.id - b.id);
+    return [...parents, ...rest.map((n) => n.id)];
   }, [level, layout, graph]);
   const [labels, setLabels] = useState<(OverviewLabel & { w: number })[]>([]);
   const nodeAt = useMemo(() => new Map(layout.nodes.map((n) => [n.id, n])), [layout]);
