@@ -1,4 +1,4 @@
-import { ArrowRight, Cake, Calendar, FileDown, FileText, Image, MapPin, Mic, Minus } from "lucide-react";
+import { ArrowRight, Cake, Calendar, FileDown, FileText, Image, MapPin, Mic, Minus, Plus } from "lucide-react";
 import { buildPoster, ID } from "@/lib/landing-fixture";
 import { fill } from "@/lib/prices";
 import MiniTree from "./MiniTree";
@@ -32,6 +32,15 @@ export default function HeritageSection({ c, locale }: SectionProps) {
     <section className="ld-section" id="heritage">
       <div className="ld-wrap ld-stack">
         <SectionHead eyebrow={s.eyebrow} title={s.title} />
+        {/* Phone: the same three, folded like the questions. */}
+        <div className="ld-fold ld-faq-list ld-phone">
+          {s.items.map((x, i) => (
+            <details key={x.where}>
+              <summary><h3>{x.where}</h3><Plus size={20} strokeWidth={1.75} aria-hidden="true" /></summary>
+              <div className="ld-fold-body"><p>{x.d}</p><Point icon={icons[i]} b={x.b} t={x.t} /></div>
+            </details>
+          ))}
+        </div>
         <div className="ld-heritage">
           {s.items.map((x, i) => (
             <article key={x.where} className="ld-card ld-loss">

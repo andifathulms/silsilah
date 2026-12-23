@@ -1,4 +1,4 @@
-import { Check, Minus, ShieldCheck, UserCog, Users } from "lucide-react";
+import { Check, Minus, Plus, ShieldCheck, UserCog, Users } from "lucide-react";
 import { Fragment, Point, Sample, SectionHead, type SectionProps } from "./parts";
 
 const ICON = { size: 24, strokeWidth: 1.75, "aria-hidden": true } as const;
@@ -12,24 +12,34 @@ export default function FamilySection({ c, f }: SectionProps) {
       <span>{yes ? <Check size={16} strokeWidth={1.75} aria-hidden="true" /> : <Minus size={16} strokeWidth={1.75} aria-hidden="true" />}{f(text ?? s.yes)}</span>
     </td>
   );
+  const rights = (caption: React.ReactNode, label?: string) => (
+    <table className="ld-table ld-rights" aria-label={label}>
+      {caption}
+      <thead>
+        <tr>
+          <th scope="col"><span className="ld-sr">{s.colRight}</span></th>
+          <th scope="col">{s.colFree}</th>
+          <th scope="col">{s.colPaid}<span className="ld-sr"> {s.colPaidMore}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {s.rows.map((r) => <tr key={r.what}><th scope="row">{r.what}</th>{cell(r.free, !r.free)}{cell(r.paid, true)}</tr>)}
+      </tbody>
+    </table>
+  );
   return (
     <section className="ld-section" id="family">
       <div className="ld-wrap ld-stack">
         <SectionHead eyebrow={s.eyebrow} title={s.title} lede={s.lede} />
         <div className="ld-family">
-          <table className="ld-table ld-rights">
-            <caption className="ld-h3">{s.caption}</caption>
-            <thead>
-              <tr>
-                <th scope="col"><span className="ld-sr">{s.colRight}</span></th>
-                <th scope="col">{s.colFree}</th>
-                <th scope="col">{s.colPaid}<span className="ld-sr"> {s.colPaidMore}</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {s.rows.map((r) => <tr key={r.what}><th scope="row">{r.what}</th>{cell(r.free, !r.free)}{cell(r.paid, true)}</tr>)}
-            </tbody>
-          </table>
+          <div className="ld-from-tablet">{rights(<caption className="ld-h3">{s.caption}</caption>)}</div>
+          {/* Phone: folded, like the questions; it works without JavaScript. */}
+          <div className="ld-fold ld-faq-list ld-phone">
+            <details>
+              <summary><h3>{s.caption}</h3><Plus size={20} strokeWidth={1.75} aria-hidden="true" /></summary>
+              {rights(null, s.caption)}
+            </details>
+          </div>
           <div className="ld-family-side">
             <Fragment sr={s.invite.sr} sample={<Sample c={c} />} head={<p className="ld-strong">{s.invite.title}</p>}>
               <p className="code">RAHMA-7K4PQ9</p>

@@ -525,6 +525,7 @@ Pembaca and public links get the same rules, applied on the server before the da
 - Give every symbol its word, and every disabled action that may surprise its reason.
 - Show the real renderer when you show a tree, and tag examples "Contoh". A picture of the app holds no picture of a
   button: an action in it is a neutral tag.
+- On phones, fold the landing's reference sections (who may do what, why families start) like the questions.
 - Say who and what: "1 usulan menunggu persetujuan Anda · Kirana, anak Citra, diusulkan oleh Budi".
 - Offer "Urungkan" after a change that can be undone, instead of asking first.
 - Use only the fictional Rahman family in examples, fixtures and screenshots.
