@@ -142,7 +142,7 @@ html { scroll-padding-top: 72px; }
 /* ---------------------------------------------------------- structures -- */
 .ld-vignettes { display: grid; gap: var(--s-4); }
 .ld-vignette { overflow: hidden; }
-.ld-draw { display: grid; justify-content: center; height: 220px; background: var(--bg); border-bottom: 1px solid var(--border); overflow: hidden; }
+.ld-draw { display: grid; justify-content: center; height: 240px; background: var(--bg); border-bottom: 1px solid var(--border); overflow: hidden; }
 .ld-vignette-text { display: grid; gap: var(--s-2); padding: var(--s-5); }
 .ld-mini { position: relative; overflow: hidden; }
 .ld-mini-cam { position: absolute; width: 0; height: 0; transform-origin: 0 0; }
