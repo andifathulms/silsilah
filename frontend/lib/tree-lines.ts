@@ -182,6 +182,37 @@ export function layoutSegments(layout: TreeLayout, opts: SegmentOptions): { segm
   return { segments, groups };
 }
 
+/** The height of an Ikhtisar bar in world px (`--bar-h`), centred in its card's box. */
+export const BAR_H = 28;
+
+/** Ikhtisar: the lines that end on a card's top or bottom edge run on to its bar, which is lower than the card, so no
+ * line stops in the air. Only vertical ends move; the rest of the line stays where the layout put it. Pure. */
+export function linesToBars(segments: LineSegment[], layout: TreeLayout): LineSegment[] {
+  const G = layout.geometry ?? GEOMETRY_LEGACY;
+  const gap = (G.nodeH - BAR_H) / 2;
+  const boxes = [...layout.nodes, ...(layout.refs ?? [])];
+  /** The end (x, y) of a vertical piece coming from `fromY`, moved onto the bar when it lies on a card's edge. */
+  const end = (x: number, y: number, fromY: number) => {
+    const at = (edge: (b: { x: number; y: number }) => number) => boxes.some((b) => x >= b.x - 0.5 && x <= b.x + G.nodeW + 0.5 && Math.abs(edge(b) - y) < 0.75);
+    if (fromY < y && at((b) => b.y)) return y + gap;
+    if (fromY > y && at((b) => b.y + G.nodeH)) return y - gap;
+    return y;
+  };
+  return segments.map((s) => {
+    if (s.points) {
+      const p = s.points;
+      const n = p.length - 1;
+      const y0 = end(p[0][0], p[0][1], p[1][1]);
+      const yn = end(p[n][0], p[n][1], p[n - 1][1]);
+      if (y0 === p[0][1] && yn === p[n][1]) return s;
+      return { ...s, points: p.map(([x, y], i) => [x, i === 0 ? y0 : i === n ? yn : y] as [number, number]) };
+    }
+    const y1 = end(s.x1!, s.y1!, s.y2!);
+    const y2 = end(s.x2!, s.y2!, s.y1!);
+    return y1 === s.y1 && y2 === s.y2 ? s : { ...s, y1, y2 };
+  });
+}
+
 /** SVG path data of a segment in world px: `d` (the line), `ticks` (divorce: two 45° ticks in a 10 px gap 4 px from
  * the stem toward the ex-partner, §8.3), `ring` (adoption: an open ring r 5 centred 6 px below the bar). */
 export function segmentPath(s: LineSegment): { d: string; ticks?: string; ring?: { cx: number; cy: number; r: number } } {

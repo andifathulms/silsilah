@@ -10,7 +10,7 @@ import { raisedLinks, twinSets } from "@/lib/family-rules";
 import { GATES } from "@/lib/gates";
 import { computeTreeLayout, type TreeLayout } from "@/lib/tree-layout";
 import {
-  chipBox, chipWidth, drawRuns, findCrossings, foldPills, layoutSegments, lineChips, markPath, pillBox, pillStems, segmentPieces,
+  chipBox, chipWidth, drawRuns, findCrossings, foldPills, layoutSegments, lineChips, linesToBars, markPath, pillBox, pillStems, segmentPieces,
   type ChipSpec, type LineSegment,
 } from "@/lib/tree-lines";
 import { treeWords, wordFill } from "@/lib/tree-words";
@@ -146,7 +146,7 @@ export function sceneData(props: TreeSceneProps) {
   const { ghostIds, segments, groups, chips: lineChipsNow, pills } = sceneMarks({ layout, people, relationships, folds, privateMarks, ghosts, locale, measure });
   const chips = [...lineChipsNow, ...approvedChips(approvedIds, segments, words.chip.approved, measure)];
   const baca = level === "baca";
-  const lines = baca ? [...segments, ...pillStems(pills)] : segments;
+  const lines = baca ? [...segments, ...pillStems(pills)] : linesToBars(segments, layout);
   const order = baca ? [...groups, ...pills.map((p) => p.key)] : groups;
   const marked = pathIds?.length ? markPath(lines, layout, pathIds) : lines;
   const items = drawRuns(marked, order, findCrossings(marked, order));

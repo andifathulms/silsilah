@@ -59,7 +59,7 @@ import {
   layoutShift,
   type TreeLayout,
 } from "@/lib/tree-layout";
-import { jalurIds, type DrawItem, type LineSegment, type PillSpec } from "@/lib/tree-lines";
+import { BAR_H, jalurIds, type DrawItem, type LineSegment, type PillSpec } from "@/lib/tree-lines";
 import { treeWords, wordFill } from "@/lib/tree-words";
 import { fullName } from "@/lib/people";
 import { MQ } from "@/lib/breakpoints";
@@ -216,8 +216,6 @@ interface OverviewData {
   labels: { bx: number; by: number; w: number }[];
 }
 const PILL_H = 32;
-/** `--bar-h`: an overview bar's height, world px. */
-const BAR_H = 28;
 const CHIP_H = 24;
 const LABEL_H = 24;
 /** At most this many overview labels (DECISIONS §8.6). */

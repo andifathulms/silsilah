@@ -2,7 +2,7 @@
 // docs/redesign/reference/kit/tools/fit.test.mjs on the same scene; the rest run on the engine fixtures.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { layoutSegments, segmentPath, findCrossings, drawRuns, strokeWidth, jalurIds, markPath, jalurPaths, lineChips, chipWidth, chipBox, linesUnder, foldPills, pillStems, pillBox } from "./tree-lines.ts";
+import { layoutSegments, segmentPath, findCrossings, drawRuns, strokeWidth, jalurIds, markPath, jalurPaths, lineChips, chipWidth, chipBox, linesUnder, foldPills, pillStems, pillBox, linesToBars, BAR_H } from "./tree-lines.ts";
 import { computeTreeLayout, GEOMETRY_FULL, GEOMETRY_COMPACT } from "./tree-layout.ts";
 import { familyGraph, defaultRoot, lineageSet, foldGraph, hiddenFor, foldFamilies, withStandIns, splitStandIns } from "./lineage.ts";
 import { andaTabRect } from "./card-fit.ts";
@@ -320,5 +320,23 @@ test("a fork at the end of the bar: the bar reaches the fork point, no rounded g
     const ends = bars.flatMap((s) => [s.x1, s.x2]);
     assert.ok(ends.some((x) => Math.abs(x - fork.x1) < 0.5), "a bar piece ends at the fork point");
     assert.ok(Math.min(...ends) >= fork.x1 - 0.5, "the bar starts at the fork point");
+  }
+});
+
+test("Ikhtisar lines reach the bars: no line ends on the edge of a card that is not drawn", () => {
+  for (const [name, geometry] of [["full", GEOMETRY_FULL], ["compact", GEOMETRY_COMPACT]]) {
+    const f = rahman();
+    const layout = computeTreeLayout(f.people, f.rels, { geometry });
+    const before = layoutSegments(layout, { privateMarks: true }).segments;
+    const after = linesToBars(before, layout);
+    const gap = (geometry.nodeH - BAR_H) / 2;
+    const drops = before.filter((q) => q.id.startsWith("drop:"));
+    assert.ok(drops.length > 0, name);
+    for (const d of drops) {
+      const lastY = (q) => (q.points ? q.points[q.points.length - 1][1] : q.y2);
+      const to = after.find((q) => q.id === d.id);
+      assert.equal(lastY(to), lastY(d) + gap, `${name} ${d.id}`);
+    }
+    for (const q of before.filter((q) => q.id.startsWith("bar:"))) assert.deepEqual(after.find((r) => r.id === q.id), q);
   }
 });
