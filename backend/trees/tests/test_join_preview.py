@@ -67,6 +67,15 @@ class JoinPreviewTests(APITestCase):
         body = self.client.get(url).json()
         self.assertEqual((body["usable"], body["problem"], bool(body["expires_at"])), (False, "expired", True))
 
+    def test_summary_says_what_step_one_says(self):
+        inv = self.invite("editor", needs_approval=True)
+        body = self.client.get(f"/api/join/{inv.code}/summary/").json()
+        self.assertEqual((body["role"], body["effective_role"], body["approval_mode"], body["needs_approval"]),
+                         ("editor", "viewer", "contributors", True))  # Gratis has no editors
+        preview = self.client.get(f"/api/join/{inv.code}/").json()
+        self.assertEqual({k: body[k] for k in ("role", "effective_role", "approval_mode", "needs_approval")},
+                         {k: preview[k] for k in ("role", "effective_role", "approval_mode", "needs_approval")})
+
     def test_wrong_codes_count_per_visitor(self):
         codes = [self.client.get("/api/join/RAHMA-000000/summary/", HTTP_X_FORWARDED_FOR="10.0.0.1").status_code for _ in range(11)]
         self.assertEqual(codes, [404] * 10 + [429])

@@ -716,7 +716,9 @@ export interface PublicShareSummary extends FamilySummary {
 }
 /** What an invitation's page shell and its WhatsApp preview show, from /join/<code>/summary/. A known code that no
  *  longer works answers too, with its `problem`. */
-export interface JoinSummary extends Pick<FamilySummary, "people" | "generations" | "since" | "shape"> {
+export interface JoinSummary
+  extends Pick<FamilySummary, "people" | "generations" | "since" | "shape">,
+    Pick<InvitePreview, "role" | "effective_role" | "approval_mode" | "needs_approval"> {
   tree_name: string; inviter_name: string; usable: boolean; problem: InvitePreview["problem"]; expires_at: string | null;
 }
 export interface NewPersonInput { name: string; gender: string; parents: number[] }

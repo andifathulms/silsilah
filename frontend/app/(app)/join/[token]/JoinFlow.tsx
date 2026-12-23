@@ -169,11 +169,12 @@ export default function JoinFlow({ code, summary }: { code: string; summary: Joi
     );
   }
 
-  // Step 1: the invitation, from the summary until the preview arrives.
+  // Step 1: the invitation, from the summary (rendered on the server) until the preview arrives; only the founders wait.
   const facts = summary.since != null
     ? t("joinflow.facts", { people: summary.people, gens: summary.generations, since: summary.since })
     : t("joinflow.factsNoSince", { people: summary.people, gens: summary.generations });
   const p = preview;
+  const w = p ?? summary;
   return (
     <main className={stepClass} key={`step1-${moves}`}>
       <Steps n={1} />
@@ -203,22 +204,22 @@ export default function JoinFlow({ code, summary }: { code: string; summary: Joi
           </div>
           <Button variant="filled" size={56} fullWidth href="/join">{t("joinflow.another")}</Button>
         </>
-      ) : p ? (
+      ) : (
         <>
           <div className="join-words">
             <p>
-              {p.inviter_name
-                ? t("joinflow.by", { name: p.inviter_name, role: t(`role.${p.effective_role}`) })
-                : t("joinflow.byNobody", { role: t(`role.${p.effective_role}`) })}
+              {w.inviter_name
+                ? t("joinflow.by", { name: w.inviter_name, role: t(`role.${w.effective_role}`) })
+                : t("joinflow.byNobody", { role: t(`role.${w.effective_role}`) })}
             </p>
-            <RoleWords preview={p} />
+            <RoleWords preview={w} />
           </div>
           <div className="join-words">
             <p className="join-then">{t("joinflow.then")}</p>
             <ol>
               <li>{t("joinflow.then1")}</li>
               <li>{t("joinflow.then2")}</li>
-              <li>{t(p.needs_approval ? "joinflow.then3" : "joinflow.then3now")}</li>
+              <li>{t(w.needs_approval ? "joinflow.then3" : "joinflow.then3now")}</li>
             </ol>
           </div>
           <Button
@@ -233,12 +234,6 @@ export default function JoinFlow({ code, summary }: { code: string; summary: Joi
             {t("joinflow.signIn")}
           </Button>
         </>
-      ) : (
-        <div className="join-words" aria-busy="true">
-          <Skeleton height={24} />
-          <Skeleton width="80%" height={24} />
-          <Skeleton height={56} radius="md" />
-        </div>
       )}
     </main>
   );
@@ -261,7 +256,7 @@ function Steps({ n }: { n: 1 | 3 }) {
 }
 
 /** The role in plain words, from the role the invitation gives today (spec-share §3.2 table). */
-function RoleWords({ preview: p }: { preview: InvitePreview }) {
+function RoleWords({ preview: p }: { preview: Pick<InvitePreview, "role" | "effective_role" | "approval_mode"> }) {
   const { t } = useI18n();
   const noSlot = p.role === "editor" && p.effective_role === "viewer";
   const head = noSlot ? t("joinflow.noSlot") : t(`role.${p.effective_role}`);

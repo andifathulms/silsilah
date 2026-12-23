@@ -608,7 +608,7 @@ takes them through `lib/ranks.ts` `layoutRanks()`.
 | 05 | `POST /api/share/{token}/join-request/` (`IsAuthenticated`) | `{person?, new_person?: {name, gender, parents: [id, id?]}, message?}` → `{status: "pending", request, created_at}` or `{status: "member", tree, role}` (403 `join_closed`, 429 `too_many_requests`) |
 | 05 | `PATCH /api/trees/{id}/share-links/{sid}/` (owner or the link's creator) | `{allow_join_requests: bool}` |
 | 05 | `GET /api/join/{code}/` | adds `inviter_name`, `effective_role`, `approval_mode`, `family: {people, generations, since, shape, founders, more_founders}`, `my_request`; `for_person` adds `gender`, `hint`; removes `invited_by` |
-| 05 | `GET /api/join/{code}/summary/` | `{tree_name, inviter_name, people, generations, since, shape, usable, problem, expires_at}`; a known but unusable code answers 200 with `usable: false` and `problem` (404, 429; shares the wrong-guess counter) |
+| 05 | `GET /api/join/{code}/summary/` | `{tree_name, inviter_name, people, generations, since, shape, usable, problem, expires_at}`, plus (23 Dec, so step 1 renders on the server) `role`, `effective_role`, `approval_mode`, `needs_approval`; never founders; a known but unusable code answers 200 with `usable: false` and `problem` (404, 429; shares the wrong-guess counter) |
 | 05 | `GET /api/join/{code}/people/` | results add `hint` ("anak {up to 2 parents}") and `gender` |
 | 05 | `GET /api/trees/{id}/join-requests/` | items add `message`, `via_share_link_by` (display name of the link's creator, null for code requests), `user_name` |
 | 05 | `POST /api/auth/login/` | `{identifier, password}` (still accepts `username`) → `{token, user}` (400 `invalid_credentials`, 403 `inactive`) |

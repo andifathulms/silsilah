@@ -263,6 +263,11 @@ class InvitationSummaryView(APIView):
             {
                 "tree_name": tree.name,
                 "inviter_name": public_name(invite.invited_by),
+                # What the invitation's first step says, so the page renders it on the server.
+                "role": invite.role,
+                "effective_role": joining.role_in_effect(invite),
+                "approval_mode": tree.approval_mode,
+                "needs_approval": invite.needs_approval,
                 "usable": problem is None,
                 "problem": problem,
                 "expires_at": invite.expires_at if problem == "expired" else None,
