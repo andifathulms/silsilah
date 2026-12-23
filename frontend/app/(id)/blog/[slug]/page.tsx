@@ -137,7 +137,7 @@ export default async function ArticlePage({ params }: { params: Params }) {
             <h1 id="bl-article-title" className="bl-h1">{a.title}</h1>
             {a.excerpt && <p className="bl-lede">{a.excerpt}</p>}
             <div className="bl-byrow">
-              <Byline a={a} extra={updated ? <span>· Diperbarui {updated}</span> : null} />
+              <Byline a={a} extra={updated ? <span>Diperbarui {updated}</span> : null} />
               <ShareMenu slug={a.slug} title={a.title} />
             </div>
           </header>

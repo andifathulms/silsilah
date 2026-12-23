@@ -3,16 +3,16 @@ import Tag from "@/components/ui/Tag";
 import { articleDate, readers, type ArticleCardData } from "@/lib/blog";
 import BlogCoverFallback from "./BlogCoverFallback";
 
-/** Author, day, reading time and (above the public threshold) readers; each part keeps its own " ·" and never breaks
- * inside. `extra` adds parts at the end ("· Diperbarui …"). */
+/** Author, day, reading time and (above the public threshold) readers. No part breaks inside; the "·" between two parts
+ * is drawn by CSS and never starts or ends a line. `extra` adds parts at the end ("Diperbarui …"). */
 export function Byline({ a, extra }: { a: ArticleCardData; extra?: React.ReactNode }) {
   const count = readers(a.views);
   return (
     <p className="bl-byline">
-      <span>{a.author_name} ·</span>
-      <span><time dateTime={a.published_at ?? undefined}>{articleDate(a.published_at)}</time> ·</span>
+      <span>{a.author_name}</span>
+      <span><time dateTime={a.published_at ?? undefined}>{articleDate(a.published_at)}</time></span>
       <span>{a.reading_minutes} menit baca</span>
-      {count && <span>· {count}</span>}
+      {count && <span>{count}</span>}
       {extra}
     </p>
   );
@@ -34,7 +34,7 @@ export default function ArticleCard({ a, lead = false, as: Title = "h2" }: { a: 
           )}
         </div>
         <div className="bl-card-text">
-          <Tag>{a.category_label}</Tag>
+          {a.cover && <Tag>{a.category_label}</Tag>}
           <Title className="bl-card-title">{a.title}</Title>
           {a.excerpt && <p className="bl-card-excerpt">{a.excerpt}</p>}
           <Byline a={a} />
