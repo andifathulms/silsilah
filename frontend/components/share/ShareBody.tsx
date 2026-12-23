@@ -125,6 +125,11 @@ export default function ShareBody({ payload }: { payload: PublicShare }) {
       />
     );
   const person = profile();
+  // From 760 in the chip row; on a phone the row has no room for it, so it floats one row above the zoom bar, at the
+  // left, as in the workspace (DESIGN.md §4).
+  const legend = pohon && (
+    <Legend audience={s.support?.full ? "member" : "redacted"} leluhur={s.mode === "ancestors"} presentation={bp === "phone" ? "sheet" : "popover"} />
+  );
 
   return (
     <div className="share-body">
@@ -149,9 +154,7 @@ export default function ShareBody({ payload }: { payload: PublicShare }) {
               {t("cover.whoAmI")}
             </button>
           ))}
-        {pohon && (
-          <Legend audience={s.support?.full ? "member" : "redacted"} leluhur={s.mode === "ancestors"} presentation={bp === "phone" ? "sheet" : "popover"} />
-        )}
+        {bp !== "phone" && legend}
       </div>
       <div className="share-main">
         <div className="share-canvas">
@@ -195,6 +198,7 @@ export default function ShareBody({ payload }: { payload: PublicShare }) {
             />
           )}
           {pohon && !s.ready && <TreeCanvasSkeleton />}
+          {bp === "phone" && legend && <div className="share-legend">{legend}</div>}
           {pohon && (
             <div className={`share-zoom${drawer ? " is-drawer" : ""}`}>
               <ZoomBar camera={s.camera} k={zoom} showReadout={bp !== "phone"} />

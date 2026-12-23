@@ -217,7 +217,8 @@ One scale for the app, the landing, the share page and the blog. Tokens are `--t
 with "Ke Anda" to its left, both 16 px above the canvas edge; the context bar centred with its bottom 80 px above the
 edge. From 1024 to 1279 the zoom bar drops its readout and the context bar its label. On tablets: one row, with the
 readout, no context bar. On phones the zoom bar sits 12 px above the sheet's peek, without a readout, and "Keterangan"
-one row above, at the left. On share pages only the zoom bar floats; "Keterangan" is in the chip row.
+one row above, at the left, on share pages too: their chip row stays one row at 390 px. From 760 the share page keeps
+"Keterangan" in the chip row and only the zoom bar floats.
 
 ## 5. Elevation and depth
 

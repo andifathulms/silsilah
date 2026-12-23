@@ -136,6 +136,9 @@
 .share-panel.is-drawer { position: absolute; inset: 0 0 0 auto; z-index: var(--z-panel); box-shadow: var(--shadow-float); }
 .share-drawer-close { display: flex; justify-content: flex-end; margin: -16px -16px 0 0; }
 .share-zoom { position: absolute; z-index: var(--z-canvas-chrome); right: 12px; bottom: max(16px, calc(var(--sheet-top, 0px) + 12px)); }
+/* Phone: one row above the zoom bar, right of the 36 px generation rail. */
+.share-legend { position: absolute; z-index: var(--z-canvas-chrome); left: 48px; bottom: calc(max(16px, calc(var(--sheet-top, 0px) + 12px)) + 60px); }
+@media (max-width: 759.98px) { .share-skeleton .share-chips > :nth-child(3) { display: none; } }
 .share-pick { display: flex; flex-direction: column; gap: 8px; color: var(--ink-soft); }
 .share-pick h2, .share-pick p { margin: 0; }
 .share-pick h2 { font: 600 20px/26px var(--font-serif); color: var(--ink); }
