@@ -210,7 +210,7 @@ export default function ShareBody({ payload }: { payload: PublicShare }) {
             {person || (
               <div className="share-pick">
                 <h2>{t("panel.pickTitle")}</h2>
-                <p>{t("panel.pickBody")}</p>
+                <p>{t(pohon ? "panel.pickBody" : "panel.pickBodyList")}</p>
               </div>
             )}
           </aside>

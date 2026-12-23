@@ -142,6 +142,7 @@ export const commonEn: Dict = {
   "search.spouseOf": "spouse of {a}",
   "panel.pickTitle": "Choose someone",
   "panel.pickBody": "Tap a card in the tree to see their family.",
+  "panel.pickBodyList": "Tap a name in the list to see their family.",
 };
 
 export const commonId: Dict = {
@@ -282,4 +283,5 @@ export const commonId: Dict = {
   "search.spouseOf": "pasangan {a}",
   "panel.pickTitle": "Pilih seseorang",
   "panel.pickBody": "Ketuk kartu di pohon untuk melihat keluarganya.",
+  "panel.pickBodyList": "Ketuk nama di daftar untuk melihat keluarganya.",
 };
