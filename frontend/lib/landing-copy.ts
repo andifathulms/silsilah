@@ -90,7 +90,7 @@ const copyId = {
         sr: "Contoh: usulan perubahan yang menunggu persetujuan",
       },
     ],
-    parents: { step: "Langkah 2 dari 4", q: "Siapa orang tua Anda?", father: "Ayah", mother: "Ibu", next: "Lanjut" },
+    parents: { step: "Langkah 2 dari 4", q: "Siapa orang tua Anda?", father: "Ayah", mother: "Ibu" },
     link: {
       title: "Pohon Keluarga Besar Rahman",
       text: "12 orang · 4 generasi · sejak 1940. Lihat silsilahnya dan temukan bagaimana Anda bersaudara.",
@@ -125,7 +125,6 @@ const copyId = {
     invite: {
       title: "Kode undangan",
       hint: "Bacakan kodenya, atau minta kerabat memindai QR dengan kamera ponsel.",
-      big: "Tampilkan besar",
       sr: "Contoh: kode undangan RAHMA-7K4PQ9 dengan kode QR",
     },
     history: {
@@ -435,7 +434,7 @@ const copyEn: Copy = {
         sr: "Example: a suggested change waiting for approval",
       },
     ],
-    parents: { step: "Step 2 of 4", q: "Who are your parents?", father: "Father", mother: "Mother", next: "Next" },
+    parents: { step: "Step 2 of 4", q: "Who are your parents?", father: "Father", mother: "Mother" },
     link: {
       title: "Keluarga Besar Rahman family tree",
       text: "12 people · 4 generations · since 1940. See the tree and find out how you are related.",
@@ -470,7 +469,6 @@ const copyEn: Copy = {
     invite: {
       title: "Invite code",
       hint: "Read the code out, or let relatives scan the QR with their phone camera.",
-      big: "Show large",
       sr: "Example: invite code RAHMA-7K4PQ9 with a QR code",
     },
     history: {

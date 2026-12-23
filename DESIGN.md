@@ -523,7 +523,8 @@ Pembaca and public links get the same rules, applied on the server before the da
 - Use the tokens, base classes and components above; a new value needs a new line here first.
 - Design the phone first, at 390 x 844 in WhatsApp's in-app browser, then 1440 x 900, and look at both themes.
 - Give every symbol its word, and every disabled action that may surprise its reason.
-- Show the real renderer when you show a tree, and tag examples "Contoh".
+- Show the real renderer when you show a tree, and tag examples "Contoh". A picture of the app holds no picture of a
+  button: an action in it is a neutral tag.
 - Say who and what: "1 usulan menunggu persetujuan Anda · Kirana, anak Citra, diusulkan oleh Budi".
 - Offer "Urungkan" after a change that can be undone, instead of asking first.
 - Use only the fictional Rahman family in examples, fixtures and screenshots.

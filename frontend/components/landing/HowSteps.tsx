@@ -12,7 +12,6 @@ export default function HowSteps({ c }: SectionProps) {
         <span className="field"><b>{s.parents.father}</b><span className="input">Ahmad Rahman</span></span>
         <span className="field"><b>{s.parents.mother}</b><span className="input">Nadia</span></span>
       </div>
-      <div className="ld-from-tablet"><span className="btn">{s.parents.next}</span></div>
     </Fragment>,
     <Fragment key="2" sr={s.steps[1].sr} sample={sample} className="ld-frag-link">
       <div className="ld-link-card">
@@ -26,7 +25,7 @@ export default function HowSteps({ c }: SectionProps) {
         <p className="small tnum">{s.proposal.change}</p>
         <p className="ld-muted ld-from-tablet">{s.proposal.note}</p>
       </div>
-      <div className="ld-row ld-from-tablet"><span className="btn btn-danger">{s.proposal.reject}</span><span className="btn">{s.proposal.approve}</span></div>
+      <div className="ld-row ld-from-tablet"><span className="tag">{s.proposal.reject}</span><span className="tag">{s.proposal.approve}</span></div>
     </Fragment>,
   ];
   return (

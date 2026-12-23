@@ -37,13 +37,13 @@ export default function FamilySection({ c, f }: SectionProps) {
                 <svg className="ld-qr" width={96} height={96} viewBox="0 0 6 6" shapeRendering="crispEdges">
                   {[...QR].map((v, i) => v === "1" && <rect key={i} x={i % 6} y={Math.floor(i / 6)} width={1} height={1} />)}
                 </svg>
-                <div><p className="small">{s.invite.hint}</p><span className="btn">{s.invite.big}</span></div>
+                <p className="small">{s.invite.hint}</p>
               </div>
             </Fragment>
             <Fragment className="ld-from-tablet" sr={s.history.sr} sample={<Sample c={c} />} head={<p className="ld-strong">{s.history.title}</p>}>
               <div>
                 {s.history.rows.map((r) => (
-                  <div key={r.what} className="ld-history"><div><p>{r.what}</p><p className="ld-muted">{r.when}</p></div><span className="btn btn-text">{s.history.undo}</span></div>
+                  <div key={r.what} className="ld-history"><div><p>{r.what}</p><p className="ld-muted">{r.when}</p></div><span className="tag">{s.history.undo}</span></div>
                 ))}
               </div>
             </Fragment>
