@@ -137,7 +137,7 @@ export default function CodeForm({ initialCode = "", initialProblem = null, expi
         </Button>
       </form>
       <p className="join-note">{t("joinflow.noCode")}</p>
-      <div>
+      <div className="field-links">
         {signedIn ? (
           <Button variant="text" href="/trees">{t("joinflow.trees")}</Button>
         ) : (
