@@ -18,15 +18,21 @@ export function openUpgradeSheet(detail: Pick<PlanLimitDetail, "limit" | "allowe
 }
 
 /** "Kabari pemilik lewat WhatsApp": the message a member sends the owner. `limited`: a limit of the plan is (nearly)
- *  reached, so the message names it; otherwise it simply proposes Keluarga. */
+ *  reached, so the message names it; otherwise it simply proposes Keluarga. `message`: a page's own text instead
+ *  ({tree}, {url}), e.g. the reunion page's, which asks for Paguyuban. */
 export function tellOwnerHref(
   t: (k: string, v?: Record<string, string | number>) => string,
   tree: { id: number; name: string },
   plan: string,
-  limited: boolean
+  limited: boolean,
+  message?: string
 ): string {
   const url = typeof window === "undefined" ? "" : `${window.location.origin}/trees/${tree.id}/billing`;
-  const text = limited ? t("billing.waLimit", { tree: tree.name, plan, url }) : t("billing.waPropose", { tree: tree.name, url });
+  const text = message
+    ? t(message, { tree: tree.name, url })
+    : limited
+      ? t("billing.waLimit", { tree: tree.name, plan, url })
+      : t("billing.waPropose", { tree: tree.name, url });
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 

@@ -78,6 +78,8 @@ Rulings during the build: 2026-12-21 (02 C2): a tree card's aria-label puts the 
 
 2026-12-23 (after 10 B): a fold the viewer asks for (F, "Ciutkan anak", a fold pill) is kept, even on the selected or centred person. Fold safety (`keepOpen`) protects from automatic folding; a viewer's own fold opens only when someone it hides becomes protected (found by search, added, edited), as spec-editor §3.4 says.
 
+2026-12-23 (after 10 B): the locked reunion page's "Kabari pemilik lewat WhatsApp" sends its own message, since reunions need Paguyuban, not Keluarga: "Halo, ini tentang pohon keluarga "{tree}". Reuni keluarga butuh paket Paguyuban. Bisa ditingkatkan? {url}" (EN "Hello, this is about the family tree "{tree}". Family reunions need the Paguyuban plan. Could we upgrade? {url}"), key `reunion.waUpgrade`.
+
 ---
 
 ## Part B: Values only you can supply

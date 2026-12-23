@@ -145,7 +145,7 @@ export default function ReunionsPage() {
           owner ? (
             <Button variant="filled" href={`/trees/${treeId}/billing`}>{t("billing.seePlans")}</Button>
           ) : (
-            <Button icon={MessageCircle} href={tellOwnerHref(t, tree, tree.plan?.name ?? "", true)}>{t("upgrade.tellOwner")}</Button>
+            <Button icon={MessageCircle} href={tellOwnerHref(t, tree, tree.plan?.name ?? "", true, "reunion.waUpgrade")}>{t("upgrade.tellOwner")}</Button>
           )
         }
       />
