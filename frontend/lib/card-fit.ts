@@ -156,6 +156,20 @@ export function andaTabRect(preset: "full" | "compact" = "full", word = "Anda", 
   return { x: 12, y: -24, w: Math.ceil(8 + (preset === "compact" ? 0 : 16 + 4) + ww + 8), h: 24 };
 }
 
+/** Lines a card name takes in `column` px, broken at spaces. */
+function nameLineCount(name: string, column: number, measure: Measure): number {
+  let lines = 1;
+  let line = "";
+  for (const word of name.split(" ")) {
+    const next = line ? line + " " + word : word;
+    if (line && measure(next, 700) > column) {
+      lines++;
+      line = word;
+    } else line = next;
+  }
+  return lines;
+}
+
 export type CardState =
   | "deceased" | "redacted" | "pending" | "pendingEdit" | "centred" | "claimed" | "archived" | "placeholderPerson"
   | "selected" | "anda" | "reference";
@@ -182,6 +196,10 @@ export interface CardInput {
 
 export interface CardModel {
   name: string;
+  /** Set when an academic suffix does not fit the card's two lines: the two lines before ", S.Pd.". The
+   * card breaks the line there, so its two-line clamp ends in "Rahman…", never "Rahman,…". The whole name stays in the
+   * DOM (like `yearsText`), the aria-label and the title. */
+  nameCut: string | null;
   /** The years line as the card's DOM holds it: before step 5's cut. CSS ends it in "…" where it overflows, so the
    * visible text stays a run inside the aria-label (owner ruling 2026-12-21, WCAG 2.5.3). `years` is the measured cut. */
   yearsText: string;
@@ -250,6 +268,7 @@ export function cardModel(input: CardInput, words: TreeWords, measure: Measure =
   let yearsText = base;
   let fit: FitResult | null = null;
   let nameTone: CardModel["nameTone"] = "ink";
+  const fitColumn = w - 2 * CARD_PAD_X[input.preset] - 32;
   if (isRef) {
     years = words.shownElsewhere;
     yearsText = years;
@@ -258,14 +277,16 @@ export function cardModel(input: CardInput, words: TreeWords, measure: Measure =
     yearsTone = "muted";
     nameTone = "soft";
   } else {
-    const padX = input.preset === "compact" ? 10 : 12;
-    const args: FitInput = { name, years: base, column: w - 2 * padX - 32, slot: !!slot, lead: !!lead, keepName: !!input.keepName, weight: yearsWeight, measure, words: words.fit };
+    const args: FitInput = { name, years: base, column: fitColumn, slot: !!slot, lead: !!lead, keepName: !!input.keepName, weight: yearsWeight, measure, words: words.fit };
     const worded = wordYearsLine(args);
     yearsText = worded.out;
     fit = cutYearsLine(args, worded);
     name = fit.name;
     years = fit.years;
   }
+  const sm = fit && fit.steps.includes(1) ? name.match(SUFFIX_RE) : null;
+  const bareName = sm ? name.slice(0, sm.index) : "";
+  const nameCut = sm && nameLineCount(name, fitColumn, measure) > 2 && nameLineCount(bareName, fitColumn, measure) === 2 ? bareName : null;
   // The name starts with the card's visible text, the gender word after it (owner ruling 2026-12-21: WCAG 2.5.3, axe
   // label-content-name-mismatch).
   const g = input.gender === "male" ? ", " + words.aria.male : input.gender === "female" ? ", " + words.aria.female : "";
@@ -281,7 +302,7 @@ export function cardModel(input: CardInput, words: TreeWords, measure: Measure =
   const title = fit && fit.ellipsis ? full + " · " + fit.full.years : full;
   const frame: CardModel["frame"] = isRef ? "reference" : isPend ? "pending" : isDec ? "deceased" : isArch ? "archived" : "living";
   return {
-    name, years, yearsText, fit, yearsTone, yearsWeight, nameTone, lead, leadTone, slot, glyph: !isRef, aria, title,
+    name, nameCut, years, yearsText, fit, yearsTone, yearsWeight, nameTone, lead, leadTone, slot, glyph: !isRef, aria, title,
     tab: has("anda") && !isRef ? { icon: input.preset !== "compact", word: words.you } : null,
     frame, selected: !isRef && has("selected"),
   };

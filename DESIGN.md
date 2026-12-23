@@ -414,7 +414,8 @@ line (pending edit before centred before claimed before archived). Cards never s
 
 **The years line always fits.** When it is too long, in this order: an academic suffix goes back to the name; " Anda"
 is dropped from a relation word; "wafat, tahun belum diisi" becomes "wafat"; "tahun belum diisi" becomes "belum diisi";
-then "…". The full text stays in `title` and `aria-label`. Tapping an "already drawn" card selects that person and
+then "…". A suffix that does not fit the name's two lines either gives way with its comma: "Dewi Rahman…", never
+"Rahman,…". The full text stays in `title` and `aria-label`. Tapping an "already drawn" card selects that person and
 centres their real card in one move; it never looks selected itself.
 
 ### 11.3 Lines

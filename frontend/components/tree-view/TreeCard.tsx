@@ -57,7 +57,9 @@ function TreeCard({ card, kind, personId, gender, x, y, w, h, tabbable, ghostReq
         // eslint-disable-next-line @next/next/no-img-element
         ? <img className={`glyph ${shape} glyph-photo`} src={photo} alt="" width={24} height={24} />
         : <GenderGlyph gender={gender} size={24} />)}
-      <span className={`nm${card.nameTone === "soft" ? " tone-soft" : ""}`}>{card.name}</span>
+      <span className={`nm${card.nameTone === "soft" ? " tone-soft" : ""}`}>{card.nameCut
+        ? <>{card.nameCut}<span className="nm-rest">{card.name.slice(card.nameCut.length)}</span></>
+        : card.name}</span>
       {/* Text joined without a space reads as one word ("Rahmanlahir") to tools that read the visible text (axe
           label-content-name-mismatch); a whitespace-only text node is not a grid item, so the layout is unchanged. */}
       {years && " "}

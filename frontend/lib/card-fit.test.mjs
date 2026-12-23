@@ -54,6 +54,7 @@ test('§12.12: a suffix that fits nowhere: compact Dewi reads "Dewi" / "Rahman,�
   assert.ok(nameW("Dewi Rahman,") > TEXT_COLUMN.compact && nameW("Rahman, S.Pd.") > TEXT_COLUMN.compact);
   assert.deepEqual([m.name, m.years, m.fit.steps], ["Dewi Rahman, S.Pd.", "lahir 1968", [1]]);
   assert.deepEqual(nameLines(m.name, TEXT_COLUMN.compact), ["Dewi", "Rahman,…"]);
+  assert.equal(m.nameCut, "Dewi Rahman", "the card breaks the line here, so the clamp leaves no comma");
   assert.equal(m.title, "Dewi Rahman, S.Pd.");
   assert.equal(m.aria, "Dewi Rahman, S.Pd., lahir 1968");
   for (const years of ["Bibi Anda", "Masih hidup"]) {

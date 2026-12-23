@@ -432,6 +432,7 @@ kbd { font-family: var(--font-sans); font-size: 14px; line-height: 20px; padding
   font: 700 var(--t-node)/var(--lh-node) var(--font-sans);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
 }
+.node .nm-rest::before { content: "\a"; white-space: pre; }
 .node .yr {
   grid-column: 2;
   display: flex; align-items: center; gap: 4px;
