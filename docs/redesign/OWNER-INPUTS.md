@@ -205,3 +205,5 @@ mix of old and new looks. You may hold deploys and release several phases togeth
 2026-12-22 (06 C): `tree-commits` runs only where there is a pannable canvas (`[data-testid="tree-canvas"]`); the landing's trees are drawn by `TreeScene` without a camera, so there is nothing to pan.
 
 2026-12-23: Ikhtisar labels also go to partners and people without children, after everyone with children, top to bottom and left to right (as the poster already did), still only where they overlap nothing and at most 40. The label size stays 14 px.
+
+2026-12-23 (public pages review): a tree opens moved into the empty side of the canvas when it is cut on the other; "Keterangan" floats above the zoom bar on the share page's phone layout; the landing's pictures of the app hold no buttons, and its rights table and "Kenapa keluarga mulai" cards fold on phones; a blog card without a picture says its category once.
