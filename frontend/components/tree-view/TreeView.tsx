@@ -33,6 +33,7 @@ import { useI18n } from "@/lib/i18n";
 import { DUR, firstRevealThisSession, prefersReducedMotion, STAGGER_ITEM, STAGGER_ITEM_MAX, STAGGER_ROW, STAGGER_ROW_MAX } from "@/lib/motion";
 import {
   autoFold,
+  userFoldsAfter,
   defaultRoot,
   descendantSet,
   drawnParents,
@@ -407,16 +408,23 @@ export default function TreeView(props: TreeViewProps) {
   const safeIds = useMemo(() => {
     const ids: number[] = [...freshIds, ...editedIds];
     if (centredId != null) ids.push(centredId);
-    if (selectedId != null) {
-      ids.push(selectedId, ...(fg.drawn.get(selectedId) ?? []), ...(partners.get(selectedId) ?? []));
-      ids.push(...(graph.children.get(selectedId) ?? []).filter((c) => base.has(c)));
-    }
+    if (selectedId != null) ids.push(selectedId, ...(fg.drawn.get(selectedId) ?? []), ...(partners.get(selectedId) ?? []));
     return ids;
-  }, [freshIds, editedIds, centredId, selectedId, fg, partners, graph, base]);
+  }, [freshIds, editedIds, centredId, selectedId, fg, partners]);
+  // The selected person's children are protected from automatic folding only: a fold on the selected person is the
+  // viewer's way to hide them (owner ruling 23 Dec 2026).
+  const selectedKids = useMemo(
+    () => (selectedId != null ? (graph.children.get(selectedId) ?? []).filter((c) => base.has(c)) : []),
+    [selectedId, graph, base]
+  );
   const anchor = centredId ?? (view === "lineage" ? root : view === "all" ? mainRoot : start);
   const keep = useMemo(
     () => keepOpen(rels, [anchor, ...safeIds].filter((x): x is number => x != null)),
     [rels, anchor, safeIds]
+  );
+  const autoKeep = useMemo(
+    () => (selectedKids.length ? keepOpen(rels, [anchor, ...safeIds, ...selectedKids].filter((x): x is number => x != null)) : keep),
+    [rels, keep, anchor, safeIds, selectedKids]
   );
 
   // Folds made by hand (automatic folding is off from then on), per tree.
@@ -444,46 +452,33 @@ export default function TreeView(props: TreeViewProps) {
   const autoMemo = useRef<{ key: string; fold: Set<number> } | null>(null);
   const autoFolds = useMemo(() => {
     if (manualFolds || pedigree || !size) return new Set<number>();
-    const without = (fold: Set<number>) => new Set([...fold].filter((id) => !keep.has(id)));
+    const without = (fold: Set<number>) => new Set([...fold].filter((id) => !autoKeep.has(id)));
     if (tapped?.key === autoKey) return without(tapped.fold);
     if (autoMemo.current?.key === autoKey) return without(autoMemo.current.fold);
-    const fold = autoFold(viewPeople, viewRels, fg, openLayout, { keep, maxWidth, layout: layoutFn });
+    const fold = autoFold(viewPeople, viewRels, fg, openLayout, { keep: autoKeep, maxWidth, layout: layoutFn });
     autoMemo.current = { key: autoKey, fold };
     return fold;
-  }, [manualFolds, pedigree, size, tapped, autoKey, keep, viewPeople, viewRels, fg, openLayout, maxWidth, layoutFn]);
+  }, [manualFolds, pedigree, size, tapped, autoKey, autoKeep, viewPeople, viewRels, fg, openLayout, maxWidth, layoutFn]);
 
   const collapsed = manualFolds ?? autoFolds;
-  const hidden = useMemo(() => (pedigree ? new Set<number>() : hiddenFor(collapsed, fg, keep)), [pedigree, collapsed, fg, keep]);
+  const hidden = useMemo(
+    () => (pedigree ? new Set<number>() : hiddenFor(collapsed, fg, manualFolds ? keep : autoKeep)),
+    [pedigree, collapsed, fg, manualFolds, keep, autoKeep]
+  );
   const shown = useMemo(() => new Set([...base].filter((id) => !hidden.has(id))), [base, hidden]);
   const shownPeople = useMemo(() => all.filter((p) => shown.has(p.id)), [all, shown]);
   const shownRels = useMemo(() => rels.filter((r) => shown.has(r.person_a) && shown.has(r.person_b)), [rels, shown]);
 
-  // A manual fold never hides a kept person (spec-editor §3.4): the folds that hide one open. "Hides" is read without
-  // `keep`: `keep` already keeps the partners of kept people in view, which would leave such a fold half open.
+  // A fold the viewer made is kept, even on the selected or centred person; it opens only when someone it hides
+  // becomes protected (spec-editor §3.4, `userFoldsAfter`).
+  const wasSafe = useRef<Set<number>>(new Set());
   useEffect(() => {
+    const before = wasSafe.current;
+    wasSafe.current = new Set(safeIds);
     if (!manualFolds) return;
-    const hidden = hiddenFor(collapsed, fg);
-    const opens = new Set<number>();
-    const seen = new Set<number>();
-    const walk = (x: number) => {
-      if (seen.has(x)) return;
-      seen.add(x);
-      const up = fg.drawn.get(x) ?? [];
-      if (!up.length) {
-        for (const p of partners.get(x) ?? []) walk(p);
-        return;
-      }
-      for (const q of up) {
-        if (collapsed.has(q)) opens.add(q);
-        for (const p of partners.get(q) ?? []) if (collapsed.has(p)) opens.add(p);
-        if (hidden.has(q)) walk(q);
-      }
-    };
-    for (const x of safeIds) if (hidden.has(x)) walk(x);
-    if (!opens.size) return;
-    const drop = new Set([...opens, ...[...opens].flatMap((id) => partners.get(id) ?? [])]);
-    saveFolds(new Set([...manualFolds].filter((id) => !drop.has(id))));
-  }, [manualFolds, safeIds, hidden, collapsed, fg, partners, saveFolds]);
+    const next = userFoldsAfter(manualFolds, fg, safeIds, before);
+    if (next !== manualFolds) saveFolds(next);
+  }, [manualFolds, safeIds, fg, saveFolds]);
 
   const toggleFold = useCallback(
     (id: number) => {
@@ -498,14 +493,14 @@ export default function TreeView(props: TreeViewProps) {
         setTapped({
           key: autoKey,
           fold: autoFold(viewPeople, viewRels, fg, openLayout, {
-            keep, maxWidth, layout: layoutFn, folded: collapsed, opened: closedBy,
+            keep: autoKeep, maxWidth, layout: layoutFn, folded: collapsed, opened: closedBy,
           }),
         });
       } else {
         saveFolds(new Set([...collapsed, id]));
       }
     },
-    [partners, collapsed, manualFolds, saveFolds, autoKey, viewPeople, viewRels, fg, openLayout, keep, maxWidth, layoutFn]
+    [partners, collapsed, manualFolds, saveFolds, autoKey, viewPeople, viewRels, fg, openLayout, autoKeep, maxWidth, layoutFn]
   );
   const isFolded = useCallback(
     (id: number) => collapsed.has(id) || (partners.get(id) ?? []).some((p) => collapsed.has(p)),

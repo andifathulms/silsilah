@@ -1081,3 +1081,69 @@ test("§12.15 automatic folds are recomputed when a fold opens: none under anoth
   t.diagnostic(`${views} auto-folded views, ${taps} folds, each opened: ${again} fold the next generation again, ${alsoOpened} also open a fold that no longer narrows the tree`);
   assert.ok(again > 0);
 });
+
+// ---- Owner ruling 23 Dec 2026 (spec-editor §3.4, §8.1 F): a fold the viewer asks for (F, "Ciutkan anak", a pill) is
+// kept, even on the selected person; fold safety protects from automatic folds only. TreeView's sets, mirrored: the
+// protected people of a selection are the person, the parents they are drawn under and their partners (`safeIds`);
+// the selected person's children join them for the automatic folding only (`autoKeep`).
+
+test("owner ruling 23 Dec 2026: a fold the viewer makes on the selected person stays folded and hides the children; it opens only when someone it hides becomes protected", (t) => {
+  let folds = 0;
+  for (const [id, f] of [...scenarios.filter((s) => !s.big).map((s) => [s.id, s.build()]), ["rahman-redacted", rahmanRedacted().f], ...randomTrees()]) {
+    const g = familyGraph(f.people, f.rels);
+    const root = defaultRoot(g);
+    if (root == null) continue;
+    const V = lineageSet(g, root);
+    const fg = LIN.foldGraph(familyGraph(...sub(f, V)));
+    for (const x of V) {
+      const kids = (fg.children.get(x) ?? []).filter((c) => (fg.drawn.get(c) ?? []).includes(x) && !fg.pending.has(c));
+      if (!kids.length) continue;
+      folds++;
+      const safe = [x, ...(fg.drawn.get(x) ?? []), ...(fg.partners.get(x) ?? [])];
+      const keep = keepOpen(f.rels, [root, ...safe]);
+      const mine = new Set([x]); // F on the selected person
+      const what = `${id}: F on ${x}`;
+      assert.equal(LIN.userFoldsAfter(mine, fg, safe, new Set(safe)), mine, `${what}: the fold is kept`);
+      assert.equal(LIN.userFoldsAfter(mine, fg, safe, new Set()), mine, `${what}: selecting ${x} again keeps it`);
+      // the children go (§12.15 still keeps a partner of a kept person, e.g. r15's young wife beside the root)
+      const stays = new Set([...keep].flatMap((k) => fg.partners.get(k) ?? []));
+      const hidden = LIN.hiddenFor(mine, fg, keep);
+      for (const c of kids) if (!stays.has(c)) assert.ok(hidden.has(c), `${what}: hides ${c}`);
+      // a child added or edited under the fold becomes protected: the fold opens
+      const after = LIN.userFoldsAfter(mine, fg, [...safe, kids[0]], new Set(safe));
+      assert.ok(!after.has(x), `${what}: ${kids[0]} becomes protected and the fold opens`);
+    }
+  }
+  t.diagnostic(`${folds} folds on a selected person`);
+  assert.ok(folds > 1000);
+});
+
+test("owner ruling 23 Dec 2026: automatic folding still never hides the selected person, their drawn parents, partners or children", (t) => {
+  let checked = 0;
+  for (const [id, f] of [...scenarios.filter((s) => !s.big).map((s) => [s.id, s.build()]), ...randomTrees()]) {
+    const g = familyGraph(f.people, f.rels);
+    const root = defaultRoot(g);
+    if (root == null) continue;
+    const V = lineageSet(g, root);
+    const [vp, vr] = sub(f, V);
+    const fg = LIN.foldGraph(familyGraph(vp, vr));
+    const open = computeTreeLayout(vp, vr);
+    const viewW = 390;
+    if (open.width <= viewW * 1.5) continue;
+    const opts = { maxWidth: viewW * 1.5, layout: (pp, rr) => computeTreeLayout(pp, rr) };
+    // select the people the root's automatic folding folds: their children are what folding would hide
+    const a = LIN.autoFold(vp, vr, fg, open, { ...opts, keep: keepOpen(f.rels, [root]) });
+    for (const x of [...a].slice(0, 2)) {
+      const close = [x, ...(fg.drawn.get(x) ?? []), ...(fg.partners.get(x) ?? [])];
+      const kids = (g.children.get(x) ?? []).filter((c) => V.has(c));
+      const autoKeep = keepOpen(f.rels, [root, ...close, ...kids]);
+      const fold = LIN.autoFold(vp, vr, fg, open, { ...opts, keep: autoKeep });
+      const hidden = LIN.hiddenFor(fold, fg, autoKeep);
+      assert.deepEqual([...close, ...kids].filter((p) => hidden.has(p)), [], `${id}: selecting ${x}, automatic folding hides close family`);
+      assert.ok(!fold.has(x), `${id}: ${x}'s family is not folded automatically while selected`);
+      checked++;
+    }
+  }
+  t.diagnostic(`${checked} selections checked`);
+  assert.ok(checked > 20);
+});

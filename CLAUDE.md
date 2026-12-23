@@ -330,7 +330,10 @@ above — don't scatter role checks inline in each view.
   moves down its own stem.
 - Fold safety: the selected and centred people, their close family, people
   added in this tab and people edited in the last 10 minutes never fold away
-  (`keepOpen`), and their partners are never hidden. Pending people are never
+  (`keepOpen`), and their partners are never hidden. This protection is for
+  automatic folds: a fold the viewer asks for (F, "Ciutkan anak", a pill) is
+  kept, even on the selected or centred person, and opens only when someone
+  it hides becomes protected (`userFoldsAfter`). Pending people are never
   folded or counted in "N anak".
 - A viewer's own folds are kept per tree (localStorage) and switch the
   automatic folding off; opening an automatic fold does not.

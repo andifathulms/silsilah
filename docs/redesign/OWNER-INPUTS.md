@@ -76,6 +76,8 @@ Rulings during the build: 2026-12-21 (02 C2): a tree card's aria-label puts the 
 
 2026-12-22 (legal): 06 D is built and committed locally like any part; the final push waits for the owner's confirmation of review C2.
 
+2026-12-23 (after 10 B): a fold the viewer asks for (F, "Ciutkan anak", a fold pill) is kept, even on the selected or centred person. Fold safety (`keepOpen`) protects from automatic folding; a viewer's own fold opens only when someone it hides becomes protected (found by search, added, edited), as spec-editor §3.4 says.
+
 ---
 
 ## Part B: Values only you can supply

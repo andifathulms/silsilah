@@ -241,6 +241,45 @@ export function hiddenFor(collapsed: Set<number>, fg: FoldGraph, keep: Iterable<
   return hide;
 }
 
+/**
+ * The viewer's own folds once fold safety has had its say (spec-editor §3.4;
+ * owner ruling 23 Dec 2026). A fold the viewer asks for (F, "Ciutkan anak",
+ * a pill) is kept, even on the selected or centred person: it opens only
+ * when someone it hides *becomes* protected, that is, is in `now` and was
+ * not in `before` (found by search, added, edited). Then every fold above
+ * that person opens, with the folds of its partners. "Hides" is read without
+ * `keep`, which keeps the partners of kept people in view and would leave
+ * such a fold half open. Returns `folds` itself when nothing opens.
+ */
+export function userFoldsAfter(
+  folds: Set<number>,
+  fg: FoldGraph,
+  now: Iterable<number>,
+  before: ReadonlySet<number>
+): Set<number> {
+  const hidden = hiddenFor(folds, fg);
+  const opens = new Set<number>();
+  const seen = new Set<number>();
+  const walk = (x: number) => {
+    if (seen.has(x)) return;
+    seen.add(x);
+    const up = fg.drawn.get(x) ?? [];
+    if (!up.length) {
+      for (const p of fg.partners.get(x) ?? []) walk(p);
+      return;
+    }
+    for (const q of up) {
+      if (folds.has(q)) opens.add(q);
+      for (const p of fg.partners.get(q) ?? []) if (folds.has(p)) opens.add(p);
+      if (hidden.has(q)) walk(q);
+    }
+  };
+  for (const x of now) if (!before.has(x) && hidden.has(x)) walk(x);
+  if (!opens.size) return folds;
+  const drop = new Set([...opens, ...[...opens].flatMap((id) => fg.partners.get(id) ?? [])]);
+  return new Set([...folds].filter((id) => !drop.has(id)));
+}
+
 /** A folded family (DECISIONS §12.13): its parents stay, joined, with the "N anak" pill under them. */
 export interface FoldFamily {
   /** The family as it stands: its parents (rule P), "a:b" (or "a"), all in view. */
